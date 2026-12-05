@@ -158,3 +158,12 @@ test("the type itself refuses fingers outside climbing and another sport without
   const nameless: LoggedSession = { ...climbing, sport: "other", ratings: {} };
   expect([gym, renamed, nameless]).toHaveLength(3);
 });
+
+test("a logged session's sport cannot be changed apart from its ratings", () => {
+  const session: LoggedSession = parsedValue(toLoggedSession(bouldering));
+  const change = () => {
+    // @ts-expect-error the sport decides which ratings a session may hold
+    session.sport = "gym";
+  };
+  expect(change).toBeTypeOf("function");
+});
