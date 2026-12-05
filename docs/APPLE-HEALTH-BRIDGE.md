@@ -2,7 +2,7 @@
 
 How the bridge of D8 works, what was observed while building it, and what milestone 1 found. Read this before you touch the bridge endpoint, the shortcut, or the list of Health types.
 
-**Status: in trial.** Everything below marked "simulator" was observed on an iPhone 17 Pro simulator running iOS 26.1 on 2026-12-05, with invented Health entries. Nothing here has run on the user's iPhone yet. The sections "What arrived" and "Recommendation" are filled from real payloads when the trial ends.
+**Status: in trial since 2026-12-05.** Everything marked "simulator" was observed on an iPhone 17 Pro simulator running iOS 26.1, with invented Health entries. Everything marked "iPhone" was observed on the user's iPhone 15 Pro, which reports iOS 27.2 in its requests, either in the payloads the laptop stored or by the user on the phone's screen. The trial runs for several days. "What arrived" holds the first day, and "Recommendation" is written when the trial ends.
 
 ## How it works
 
@@ -146,7 +146,57 @@ Each stored name was loaded into a "Find Health Samples" action on the simulator
 
 ## What arrived
 
-To be filled from real payloads.
+From the user's iPhone on 2026-12-05, over Tailscale. Three runs started by hand and one by an automation. Counts and names only. `scripts/bridge-report.ts` prints the tables.
+
+### Setting up, as it went on the iPhone
+
+- The signed shortcut file arrived by AirDrop and was added to the Shortcuts app on iOS 27.
+- The first run read 200 Dietary Energy samples and then stopped at the post: "This action is trying to share 200 Health items, which is not allowed. You can allow this in Settings." The switch is Settings, Apps, Shortcuts, Advanced, "Allow Sharing Large Amounts of Data". It is off by default and applies to every shortcut on the phone. Six items needed no switch on the simulator, so the threshold lies between 6 and 200. With the switch on, the run went on.
+- The run in which the user answered the "Always Allow" questions stored 9 of 13 types and then stopped with no message at the first type that asks for 1000 samples. The cause was not established. The next run, started by hand, stored all 13 types and the end with no question asked.
+- On the iPhone the user searched the actions for "workout" and found only "Start Workout", "End Workout", and "Log Workout".
+
+### Fields that arrived, by source app
+
+Every sample carries `value`, `unit`, `start`, `end`, `duration`, `source`, and `name`.
+
+| Health type | Source app | What the samples look like |
+|---|---|---|
+| Dietary Energy, Carbohydrates, Protein, Total Fat | Yazio | Instants. Several per day, each with its own time to the second. The four types share the same times: one logged entry writes one sample per nutrient. |
+| Saturated Fat, Dietary Sugar, Fiber, Sodium | Yazio | The same, on fewer entries. Not every entry carries them. |
+| Active Energy | Yazio | Spans of about ten minutes. Yazio writes activity energy as well as nutrition. |
+| Steps, Active Energy | Suunto | Spans of ten minutes through the day. |
+| Walking + Running Distance | Suunto | One or two samples a day, each spanning tens of minutes up to about two hours. This looks like one sample per workout. It is not confirmed against a known workout yet. |
+| Steps, Walking + Running Distance, Active Energy, Resting Energy, Flights Climbed | The iPhone, under its own device name | Spans of a few minutes. |
+
+- `source` is the app's name, "Yazio" or "Suunto". The iPhone's own samples carry the name the user gave the phone.
+- `value` is a plain decimal with a point, with up to 19 decimals. `name` is the same number rounded and written for the phone's region, with a decimal comma here. Use `value`.
+- `duration` arrives as text in several shapes, such as `0`, `9:59`, and `1:02:03`. Compute a duration from `start` and `end`.
+- `start` and `end` carry the offset of the sample's own date, `+01:00` or `+02:00`.
+
+**Yazio writes per logged entry, not per day.** A day held up to 13 entries with distinct times. Whether an entry is one food item or one meal, and whether its time is when the food was eaten or when it was typed in, is not settled. The user could not say from memory. A day with noted entries settles it.
+
+### Expected fields that did not arrive
+
+| Expected | Result | Why |
+|---|---|---|
+| A workout: sport, total duration, the workout as one record | Did not arrive | The Shortcuts app has no action that reads workouts, on the simulator or on the iPhone. The Health app does show workouts. |
+| Heart rate, and heart-rate detail inside a workout | Did not arrive | The Health app on the iPhone has no heart-rate data at all. This is upstream of the bridge: Suunto is not writing heart rate to Apple Health on this phone. The user is checking the Suunto app's settings. |
+| Heart-rate variability, resting heart rate, cardio fitness, sleep | Not present in the Health app | The user ticked none of them as having data. |
+| Water, weight, body fat | Not present in the Health app | The user ticked none of them as having data. |
+| A sample identifier | Does not exist | The Shortcuts app exposes eight properties of a sample, and none is an identifier. |
+| The food's name or the meal | Did not arrive | A nutrition sample carries a number, a unit, and a time. |
+
+### The three reported failure modes
+
+**A locked phone: confirmed.** An automation set for 20:10 fired on time with the phone locked. Its start post arrived at 20:10:02, so the trigger and the network path worked. No Health data followed in eight minutes. In the unlocked run the first data arrived 1.5 seconds after the start. The phone showed a notification, and its text was not captured. One run is one observation. The daily runs at 13:00 and 21:30 add to it.
+
+**Heart-rate detail: not testable yet.** There is no heart-rate data in Apple Health on this phone. Volume was tested with other types instead. A type with 200 samples took about one second to read and post. A type with 1000 samples took 20 to 42 seconds. The whole run of 13 types and 6,000 samples took 121 seconds.
+
+**The same data twice across source apps: confirmed.** "Find Health Samples" returns the samples of every source app, side by side. On the first day Active Energy came from three sources on 15 shared days, Steps from two on 23 shared days, and Walking + Running Distance from two on 26 shared days. No sample was identical across sources, so the repeat is in overlapping time, not in equal records. A sum across sources counts the same activity two or three times.
+
+### Repeats between runs
+
+Each run sends the latest samples of each type, so most of a run repeats the one before. Of the samples delivered twice on the first day, all were removed by treating type, source, start, end, and value together as the sample's identity. Five of 1000 Resting Energy samples were equal on all five and count once. Whether those five are true repeats in Apple Health cannot be told from what the Shortcuts app exposes.
 
 ## Recommendation
 
