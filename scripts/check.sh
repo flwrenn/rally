@@ -1,0 +1,59 @@
+#!/bin/sh
+# Runs the checks CI runs, in the order CI runs them. CI runs this file and nothing else.
+# Commit messages are checked over $CHECK_RANGE, default origin/main..HEAD. Set it empty to skip.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+step() { printf '\n==> %s\n' "$*"; }
+
+# `next build` sends usage telemetry unless told not to, and docs/CONVENTIONS.md
+# says this command never needs the network.
+export NEXT_TELEMETRY_DISABLED=1
+
+step "Lint and format (Biome)"
+pnpm lint
+
+step "Typecheck"
+pnpm typecheck
+
+step "Test"
+pnpm test
+
+step "Engine purity"
+scripts/check-engine-purity.sh packages/engine/src
+
+# A gate that has never been seen to fail is not a gate. Each case holds one kind
+# of violation, so a rule that stops matching fails here instead of hiding behind the others.
+step "Engine purity gate rejects planted violations"
+for case_dir in scripts/fixtures/purity-violation/*/src; do
+	# Exit 1 is a rejection. Exit 2 is a bad invocation, which proves nothing.
+	code=0
+	scripts/check-engine-purity.sh "$case_dir" >/dev/null 2>&1 || code=$?
+	if [ "$code" -ne 1 ]; then
+		echo "The purity gate exited $code for $case_dir, which holds a planted violation. It must exit 1." >&2
+		exit 1
+	fi
+	echo "rejected: $case_dir"
+done
+
+step "Build"
+pnpm build
+
+range=${CHECK_RANGE-origin/main..HEAD}
+if [ "${CHECK_RANGE+set}" != set ] && ! git rev-parse --verify --quiet origin/main >/dev/null; then
+	step "Commit messages (skipped: there is no origin/main to compare with yet)"
+	range=
+fi
+# GitHub sends an all-zero "before" for the first push to a branch. With no base,
+# every commit reachable from the pushed head is new.
+zero=0000000000000000000000000000000000000000
+case $range in
+"$zero"..*) range=${range#"$zero"..} ;;
+esac
+if [ -n "$range" ]; then
+	step "Commit messages ($range)"
+	scripts/commit-lint.sh "$range"
+fi
+
+printf '\nAll checks passed.\n'
