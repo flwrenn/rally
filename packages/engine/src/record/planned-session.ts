@@ -11,20 +11,22 @@ export const TIERS = ["key", "supporting", "optional"] as const;
 export type Tier = (typeof TIERS)[number];
 
 type PlannedSessionFields = {
-  id: PlannedSessionId;
-  userId: UserId;
-  date: CalendarDate;
-  sessionType: SessionType;
-  tier: Tier;
+  readonly id: PlannedSessionId;
+  readonly userId: UserId;
+  readonly date: CalendarDate;
+  readonly sessionType: SessionType;
+  readonly tier: Tier;
   /** Absent when the plan gives no duration. */
-  minutes?: Minutes;
+  readonly minutes?: Minutes;
 } & SessionSport;
 
 /** A planned session the app may use: entered by hand, or extracted and then confirmed. */
-export type PlannedSession = PlannedSessionFields & { confirmation: UsableConfirmation };
+export type PlannedSession = PlannedSessionFields & { readonly confirmation: UsableConfirmation };
 
 /** A planned session the AI extracted and the user has not confirmed. Nothing may use it. */
-export type UnconfirmedPlannedSession = PlannedSessionFields & { confirmation: Unconfirmed };
+export type UnconfirmedPlannedSession = PlannedSessionFields & {
+  readonly confirmation: Unconfirmed;
+};
 
 export type PlannedSessionInput = SessionInput & {
   id: string;

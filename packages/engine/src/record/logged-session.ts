@@ -25,17 +25,17 @@ import {
 import type { CalendarDate, Minutes } from "./time.ts";
 
 type LoggedSessionFields = {
-  id: LoggedSessionId;
-  userId: UserId;
-  date: CalendarDate;
-  sessionType: SessionType;
-  minutes: Minutes;
-  effort: Effort;
+  readonly id: LoggedSessionId;
+  readonly userId: UserId;
+  readonly date: CalendarDate;
+  readonly sessionType: SessionType;
+  readonly minutes: Minutes;
+  readonly effort: Effort;
   /** The planned session this one carried out. Absent for a session that was not planned. */
-  plannedSessionId?: PlannedSessionId;
+  readonly plannedSessionId?: PlannedSessionId;
 };
 
-type RatingsWithoutFingers = BodyAreaRatings & { fingers?: never };
+type RatingsWithoutFingers = BodyAreaRatings & { readonly fingers?: never };
 
 /**
  * A session that happened. Its sport decides which body-area ratings it may
@@ -43,13 +43,21 @@ type RatingsWithoutFingers = BodyAreaRatings & { fingers?: never };
  */
 export type LoggedSession = LoggedSessionFields &
   (
-    | { sport: ClimbingSport; sportName?: never; ratings: BodyAreaRatings }
     | {
-        sport: Exclude<KnownSport, ClimbingSport>;
-        sportName?: never;
-        ratings: RatingsWithoutFingers;
+        readonly sport: ClimbingSport;
+        readonly sportName?: never;
+        readonly ratings: BodyAreaRatings;
       }
-    | { sport: "other"; sportName: SportName; ratings: RatingsWithoutFingers }
+    | {
+        readonly sport: Exclude<KnownSport, ClimbingSport>;
+        readonly sportName?: never;
+        readonly ratings: RatingsWithoutFingers;
+      }
+    | {
+        readonly sport: "other";
+        readonly sportName: SportName;
+        readonly ratings: RatingsWithoutFingers;
+      }
   );
 
 type RatingInput = number | undefined;

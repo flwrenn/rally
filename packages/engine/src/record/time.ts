@@ -3,7 +3,7 @@ export type CalendarDate = string & { readonly __brand: "CalendarDate" };
 
 /**
  * A point in time in the exact form `Date.prototype.toISOString` writes for
- * years 0000 to 9999. One form per instant makes equal instants equal text and
+ * years 0001 to 9999. One form per instant makes equal instants equal text and
  * sorts them in time order.
  */
 export type Instant = string & { readonly __brand: "Instant" };
@@ -11,8 +11,10 @@ export type Instant = string & { readonly __brand: "Instant" };
 /** A duration in whole minutes, at least one. Load is effort × minutes (D13). */
 export type Minutes = number & { readonly __brand: "Minutes" };
 
-const calendarDate = /^\d{4}-\d{2}-\d{2}$/;
-const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+// PostgreSQL has no year 0000, so a date or a time in it could not be stored.
+const year = String.raw`(?!0000)\d{4}`;
+const calendarDate = new RegExp(String.raw`^${year}-\d{2}-\d{2}$`);
+const instant = new RegExp(String.raw`^${year}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`);
 
 // Date.parse rolls an impossible day such as 2026-02-30 over into March, so
 // only a value that survives the trip back to text names a real day.

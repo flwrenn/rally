@@ -23,8 +23,8 @@ export type SessionType = string & { readonly __brand: "SessionType" };
 
 /** The sport of a session, with the user's name for it when rally has none. */
 export type SessionSport =
-  | { sport: KnownSport; sportName?: never }
-  | { sport: "other"; sportName: SportName };
+  | { readonly sport: KnownSport; readonly sportName?: never }
+  | { readonly sport: "other"; readonly sportName: SportName };
 
 // One line, no leading or trailing space, no runs of spaces. Labels are
 // compared as text, so "easy  run" must not become a second session type.

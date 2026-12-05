@@ -10,10 +10,10 @@ export type BodyAreaRating = number & { readonly __brand: "BodyAreaRating" };
 
 /** Each rating is optional on its own. Only a climbing session may rate fingers. */
 export type BodyAreaRatings = {
-  breathing?: BodyAreaRating;
-  legs?: BodyAreaRating;
-  upperBody?: BodyAreaRating;
-  fingers?: BodyAreaRating;
+  readonly breathing?: BodyAreaRating;
+  readonly legs?: BodyAreaRating;
+  readonly upperBody?: BodyAreaRating;
+  readonly fingers?: BodyAreaRating;
 };
 
 // JSON.parse("-0") yields -0, which JSON.stringify writes back as 0, so -0
