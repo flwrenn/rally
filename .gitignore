@@ -1,0 +1,13 @@
+.DS_Store
+node_modules/
+
+# Next.js build output and the type file it regenerates on every dev, build and typegen run
+.next/
+next-env.d.ts
+
+*.tsbuildinfo
+coverage/
+
+.env
+.env.*
+!.env.example
