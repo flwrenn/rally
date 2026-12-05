@@ -53,7 +53,7 @@ Each item was seen on screen or in a stored request. None is taken from document
 
 **What the Shortcuts app can read**
 
-- "Find Health Samples" is the only action that reads Health data. Searching the action list for "health", "workout", and "fitness" shows no action that reads workouts. The workout actions are "Start Workout", "End Workout", and "Log Workout". The Type list of "Find Health Samples" runs from "Abdominal Cramps" to "Zinc" and has no workout entry. A real iPhone may list more actions than the simulator, so this is checked again on the phone.
+- "Find Health Samples" is the only action that reads Health data. Searching the action list for "health", "workout", and "fitness" shows no action that reads workouts. The workout actions are "Start Workout", "End Workout", and "Log Workout". The Type list of "Find Health Samples" runs from "Abdominal Cramps" to "Zinc" and has no workout entry. On the user's iPhone, which runs iOS 27, the user searched the actions for "workout" on 2026-12-05 and found the same three.
 - A Health sample has eight properties: Type, Value, Unit, Start Date, End Date, Duration, Source, and Name. There is no sample identifier.
 - The Type field stores a different name from the label it shows. The label "Dietary Energy" is stored as "Dietary Calories". The stored names were read from the simulator's `ActionKit` framework.
 - A date formatted as ISO 8601 with time arrives as `2026-12-05T14:02:00+01:00`. A value entered as "12,5" on a comma keypad arrived as `12.5`. Every value arrives as text.
@@ -89,6 +89,60 @@ Each item was seen on screen or in a stored request. None is taken from document
 - A read of thousands of heart-rate samples.
 - Any sample written by Suunto or Yazio. Every simulator sample has the source "Health".
 - An automation firing on its own.
+
+## The trial setup
+
+Set up on 2026-12-05. Nothing in this section is in the repo except the commands.
+
+**On the laptop**
+
+| Piece | Where | Note |
+|---|---|---|
+| Token and folder | `~/.config/rally/bridge.env`, mode 600 | Holds `RALLY_BRIDGE_TOKEN` and `RALLY_BRIDGE_DIR`. |
+| Payload files | `~/.local/share/rally/bridge/` | One file per request. |
+| The server | `~/Library/LaunchAgents/dev.rally.bridge.plist` | Runs `next start` on `127.0.0.1:4310` from the worktree at login and restarts it if it exits. Remove it with `launchctl bootout gui/$(id -u)/dev.rally.bridge` and delete the file. |
+| Private access | `tailscale serve --bg --https=8445 http://127.0.0.1:4310` | Tailnet only. Undo with `tailscale serve --https=8445 off`. Never `tailscale serve reset`: the laptop serves other ports. |
+| The signed shortcut | `~/.local/share/rally/shortcut/rally bridge.shortcut` | Written by `node scripts/bridge-shortcut.ts`, converted with `plutil -convert binary1`, signed with `shortcuts sign --mode anyone`. |
+
+`shortcuts sign` timed out on an XML property list in `/tmp` and worked on a binary one under the home folder. Which of the two differences mattered was not isolated.
+
+After a change to the bridge code, run `pnpm build`, then `launchctl kickstart -k gui/$(id -u)/dev.rally.bridge`.
+
+**On the iPhone**
+
+The labels are the ones the iOS 26.1 simulator showed. The user's iPhone runs iOS 27, so a label may differ.
+
+1. Open the Tailscale app and connect. Leave VPN On Demand at its default.
+2. AirDrop `rally bridge.shortcut` from the laptop to the iPhone and add it to the Shortcuts app.
+3. Open the shortcut for editing. Replace the first "Text", `PASTE THE BRIDGE URL HERE`, with `https://<laptop>.<tailnet>.ts.net:8445/api/bridge/apple-health`. Replace the second "Text", `PASTE THE BRIDGE TOKEN HERE`, with the token. The "Get Contents of URL" actions send it as `Authorization: Bearer <token>`.
+4. On every "Find Health Samples" action that says "Shortcuts does not have access to your … data", tap "Allow Access", then "Turn On All", then "Allow". There is one per Health type. A type left without access makes the run wait on a sheet that may never show.
+5. Run the shortcut once by hand with the phone unlocked. Answer "Allow" to the question about connecting, and "Always Allow" to each question about sending health samples. There is one per Health type.
+6. Run it a second time. It should ask nothing.
+7. Automation, New Automation, "Time of Day", a time when the laptop is awake, "Daily", "Run Immediately", then choose "rally bridge" under "My Shortcuts".
+
+If a run shows "No Samples Found", the type it names has no data. Remove that type from `bridgeTypes`, generate and sign the shortcut again, and repeat from step 2.
+
+### The Health types the trial reads
+
+The user read these in the Health app on 2026-12-05 as the types that have data. The Heart and Sleep categories had none ticked, which is checked again before it is recorded as a finding.
+
+| Health app label | Stored name |
+|---|---|
+| Dietary Energy | Dietary Calories |
+| Carbohydrates | Carbohydrates |
+| Protein | Protein |
+| Total Fat | Total Fat |
+| Saturated Fat | Saturated Fat |
+| Fiber | Fiber |
+| Dietary Sugar | Sugar |
+| Sodium | Sodium |
+| Flights Climbed | Flights Climbed |
+| Walking + Running Distance | Walking + Running Distance |
+| Active Energy | Active Calories |
+| Resting Energy | Resting Calories |
+| Steps | Steps |
+
+Each stored name was loaded into a "Find Health Samples" action on the simulator, and the action showed the label in the left column.
 
 ## What arrived
 
