@@ -1,0 +1,79 @@
+import { isUserId, type UserId } from "./ids.ts";
+import { check, type Issue } from "./parsed.ts";
+import {
+  isSessionType,
+  isSport,
+  isSportName,
+  normalizeLabel,
+  type SessionSport,
+  type SessionType,
+  SPORTS,
+} from "./sport.ts";
+import { type CalendarDate, isCalendarDate, isMinutes, type Minutes } from "./time.ts";
+
+/** The fields planned and logged sessions share, as a boundary sends them. */
+export type SessionInput = {
+  userId: string;
+  date: string;
+  sport: string;
+  sportName?: string | undefined;
+  sessionType: string;
+};
+
+export type SessionFields = {
+  userId: UserId;
+  date: CalendarDate;
+  sessionType: SessionType;
+} & SessionSport;
+
+export const idProblem = "must be non-empty text without whitespace";
+
+export function parseSessionFields(
+  issues: Issue[],
+  input: SessionInput,
+): SessionFields | undefined {
+  const userId = check(issues, "userId", input.userId, isUserId, idProblem);
+  const date = check(
+    issues,
+    "date",
+    input.date,
+    isCalendarDate,
+    "must be a real day as YYYY-MM-DD",
+  );
+  const sessionType = check(
+    issues,
+    "sessionType",
+    normalizeLabel(input.sessionType),
+    isSessionType,
+    "must be a one-line label",
+  );
+  const sport = parseSessionSport(issues, input);
+  if (userId === undefined || date === undefined || sessionType === undefined) return undefined;
+  if (sport === undefined) return undefined;
+  return { userId, date, sessionType, ...sport };
+}
+
+function parseSessionSport(issues: Issue[], input: SessionInput): SessionSport | undefined {
+  const { sport, sportName } = input;
+  if (!isSport(sport)) {
+    issues.push({ field: "sport", problem: `must be one of ${SPORTS.join(", ")}` });
+    return undefined;
+  }
+  if (sport !== "other") {
+    if (sportName === undefined) return { sport };
+    issues.push({ field: "sportName", problem: "is only for a sport that is not in the list" });
+    return undefined;
+  }
+  const name = check(
+    issues,
+    "sportName",
+    normalizeLabel(sportName ?? ""),
+    isSportName,
+    "must be a one-line label that is not a sport in the list",
+  );
+  return name === undefined ? undefined : { sport, sportName: name };
+}
+
+export function checkMinutes(issues: Issue[], minutes: number): Minutes | undefined {
+  return check(issues, "minutes", minutes, isMinutes, "must be a whole number, at least one");
+}

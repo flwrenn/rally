@@ -1,3 +1,4 @@
+export type { Confirmation, Unconfirmed, UsableConfirmation } from "./record/confirmation.ts";
 export {
   isLoggedSessionId,
   isPlannedSessionId,
@@ -6,6 +7,22 @@ export {
   type PlannedSessionId,
   type UserId,
 } from "./record/ids.ts";
+export {
+  type LoggedSession,
+  type LoggedSessionInput,
+  toLoggedSession,
+} from "./record/logged-session.ts";
+export type { Issue, Parsed } from "./record/parsed.ts";
+export {
+  confirmPlannedSession,
+  isTier,
+  type PlannedSession,
+  type PlannedSessionInput,
+  TIERS,
+  type Tier,
+  toPlannedSession,
+  type UnconfirmedPlannedSession,
+} from "./record/planned-session.ts";
 export {
   type BodyAreaRating,
   type BodyAreaRatings,
