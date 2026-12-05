@@ -37,6 +37,24 @@ for case_dir in scripts/fixtures/purity-violation/*/src; do
 	echo "rejected: $case_dir"
 done
 
+step "Dependency direction"
+node scripts/check-dependency-direction.ts
+
+# The clean root uses every import the table allows, so a gate that rejects everything fails here.
+step "Dependency direction gate accepts what the table allows"
+node scripts/check-dependency-direction.ts scripts/fixtures/direction-clean
+
+step "Dependency direction gate rejects planted violations"
+for case_dir in scripts/fixtures/direction-violation/*/; do
+	code=0
+	node scripts/check-dependency-direction.ts "$case_dir" >/dev/null 2>&1 || code=$?
+	if [ "$code" -ne 1 ]; then
+		echo "The direction gate exited $code for $case_dir, which holds a planted violation. It must exit 1." >&2
+		exit 1
+	fi
+	echo "rejected: $case_dir"
+done
+
 step "Build"
 pnpm build
 

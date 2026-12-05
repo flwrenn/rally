@@ -1,0 +1,8 @@
+{
+  "name": "@rally/engine",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@rally/db": "workspace:*"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@rally/web",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@rally/ai": "workspace:*",
+    "@rally/db": "workspace:*",
+    "@rally/engine": "workspace:*",
+    "@rally/ingest": "workspace:*",
+    "next": "^16.5.0"
+  }
+}

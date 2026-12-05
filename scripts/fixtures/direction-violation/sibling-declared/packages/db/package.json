@@ -1,0 +1,8 @@
+{
+  "name": "@rally/db",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@rally/ingest": "workspace:*"
+  }
+}
