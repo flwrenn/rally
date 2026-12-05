@@ -13,6 +13,7 @@ Read the document that matches the moment. Do not guess from this file.
 | Touching the replanner, a rule, or an eval scenario | `docs/RULES.md` |
 | Citing a study, a threshold, or a guideline band | `docs/EVIDENCE.md` |
 | Adding or changing a data source | `docs/DATA-SOURCES.md` |
+| Touching the bridge endpoint, the shortcut, or the list of Health types | `docs/APPLE-HEALTH-BRIDGE.md` |
 | Touching consent, export, delete, hosting, or the model provider | `docs/PRIVACY-AND-HOSTING.md` |
 | Naming a thing in code, interface copy, or a commit | `docs/GLOSSARY.md` |
 | Adding a package, an import across packages, or an endpoint | `docs/ARCHITECTURE.md` |
