@@ -1,0 +1,94 @@
+# Replanner rules
+
+The rules the engine applies to a proposal, with each rule's kind, evidence grade, and citation. The code in `packages/engine` must carry the same ID, kind, grade, and citation for each rule. When this table and the code disagree, fix one of them in the same pull request.
+
+**No coach has reviewed these rules.** The review is planned in two parts with no date (D27 in `docs/DECISIONS.md`).
+
+## Kinds
+
+| Kind | What the engine does |
+|---|---|
+| Limit | Rejects any proposal that breaks it. No exception. |
+| Preference | Lets a proposal break it only when the proposal says why. |
+
+## Evidence grades
+
+The design thread named three grades and did not define them. These definitions were written at setup and are the user's to correct.
+
+| Grade | Meaning |
+|---|---|
+| Trial evidence | Published empirical studies support the claim for some population. The entry names the population. |
+| Expert guideline | A position statement or consensus of a professional body states the claim. No trial tests it as rally uses it. |
+| Convention | Coaching practice, a design choice, or a product boundary. No published support. |
+
+A grade says where a rule comes from. It does not say the rule is right for you.
+
+The citations point into `docs/EVIDENCE.md`. The letter after a reference number is how far the research agent verified that source: A means abstract read, P means open-access excerpt read, M means the citation was checked and the content came from recall, U means not verified. No complete paper was read.
+
+## Limits
+
+| ID | Rule | Grade | Basis, as recorded in the design thread | Citation |
+|---|---|---|---|---|
+| L1 | The week never carries more load than the week as planned. The replanner may drop, move, shorten, or substitute. It never adds. | Convention | Design choice | None |
+| L2 | A fixed session does not move. When the user marks it "can't attend", the replanner may propose an alternative on another slot with the same purpose. | Convention | Design choice | None |
+| L3 | A session goes only in an available slot that has the equipment it needs. | Convention | Design choice | None |
+| L4 | No optional session is kept while a key session of the same sport is dropped. | Convention | Coaching convention | None |
+| L5 | A note that mentions pain, injury, or illness stops all changes. The app suggests rest and points to a professional. | Convention | Product boundary | None |
+
+Notes on the limits:
+
+- **L1 is a ceiling because no threshold has support.** Load-spike ratios and the 10% rule failed their trials [29 A, 31 A, 32 A]. The design chose "never more than planned" because it needs no threshold. That reasoning explains the form of the rule. It is not evidence that the ceiling is safe or sufficient.
+- **L2 needs every fixed session to carry a type and a tier**, even when its content is unknown until the day. "Club intervals, key session" is enough to find a substitute.
+- **L5 is also where provider policy sits.** Model providers restrict medical guidance without a qualified person (`docs/PRIVACY-AND-HOSTING.md`).
+
+## Preferences
+
+| ID | Rule | Grade | Basis, as recorded in the design thread | Citation |
+|---|---|---|---|---|
+| P1 | Strength and endurance sessions on the same day sit 3 to 6 hours apart. Strength goes first when strength is the priority. | Trial evidence, lower body only | Trial evidence, lower body only | Spacing [42 A], [43 A], [47 A]. Order [45 A], [46 A]. |
+| P2 | No two sessions expected to rate high on the same body area fall on consecutive days. | Convention | Coaching convention, from the user's own history | None for the rule. The ratings follow [23 A], [24 A]. |
+| P3 | A missed supporting or optional session is dropped, not moved, when the week is full. | Convention | Coaching convention | None for the rule. Related: [50 A]. |
+
+Notes on the preferences:
+
+- **P1 rests on abstracts of meta-analyses that are overwhelmingly lower-body.** The effect on maximal strength was small and non-significant. The loss was in explosive strength, and it was worse in the same session than with at least 3 hours between [42 A]. One meta-analysis found lower-body interference in males only [44 A]. One trial of 58 people found under 6 hours suboptimal and 24 hours best [47 A]. The review found no study that combines climbing with running or lifting, so P1 says nothing about climbing.
+- **P2 has no published support.** The review found generic rules such as "48 hours between hard sessions" unsupported. The "expected" rating comes from the expected profile, which is learned from the user's history. The ratings follow differential RPE, which is published for team sports only. The fingers rating is rally's own extension.
+- **P3 has no published support.** Nothing is published on a single missed session. A narrative review of maintenance doses suggests one missed session costs little [50 A]. That reading is the design agent's inference.
+
+## Not specified yet
+
+Milestone 3 has to settle these before the engine can implement the rules. Each is also listed in `docs/DECISIONS.md`.
+
+- What rating counts as "high" in P2.
+- What makes a week "full" in P3.
+- How many logged sessions of a type make an expected profile usable. The design thread said "two or three".
+- How the engine recognises a note about pain, injury, or illness for L5.
+
+## Other claims the product relies on
+
+These are not replanner rules. They are graded here so that the README and the interface can say what each rests on.
+
+| Claim | Grade | Citation | Caveat |
+|---|---|---|---|
+| Load is effort (0 to 10) × minutes | Trial evidence for endurance and team sport, weaker for strength, none for climbing | [2 A, P], caveat [6 A] | The review rated it moderate. |
+| Load adds up across sports | Convention | None | Rally's own choice. |
+| Ratings for breathing, legs, and upper body | Trial evidence in team sports only, with no outcome validation | [23 A], [24 A] | The papers use a 0 to 100 scale. Rally uses 0 to 10. |
+| A fingers rating for climbing | Convention | None | Rally's extension of the published method. |
+| Expected profiles learned from the user's history | Convention | None | |
+| Three tiers: key, supporting, optional | Convention | None | Coaches rank races A, B, and C, from Friel's books. |
+| No risk or readiness score | Trial evidence against the popular ratios | [29 A], [31 A], [32 A] | Reviews recommend showing load and its change descriptively [38 A]. |
+| Carbohydrate bands in g/kg/day by training time | Expert guideline | [59 M], [60 M] | Band values come from recall. Read both sources before milestone 7 uses them. |
+| Protein range in g/kg/day | Expert guideline | [60 M], [62 M], and [61 A] | |
+| Calories are shown and never flagged | Trial evidence that the inputs are too noisy | [56 A], [57 A], [58 A] | |
+| Session type names such as limit and volume bouldering | Convention | None | The review found no consensus taxonomy. |
+
+## Storage units
+
+These are units, not claims, so they carry no grade. The review listed each as "formal or published".
+
+| Unit | Citation | Note |
+|---|---|---|
+| Climbing grades on the IRCRA scale | [16 P] | A reporting standard from a position statement. Not a load measure. |
+| Lifting as sets × reps × weight, with reps in reserve | [10 M], [64 M], [65 M] | Volume load is not comparable across exercises. |
+| Endurance intensity in the three-zone model | [66 M] | Anchored to the two lactate or ventilatory thresholds. |
+| Effort on the 0 to 10 scale | [1 M], [2 A, P] | The CR-10 scale of session RPE. |
