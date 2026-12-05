@@ -24,19 +24,29 @@ export type BridgeShortcutOptions = {
   token?: string;
 };
 
-// Provisional until the Health app's own lists of what Suunto and Yazio wrote
-// are read. A type with no sample ends the run, so the order is the order of
-// interest: nutrition first, heart rate last because it is the largest.
+// The types that have data in the Health app on the user's iPhone, as the user
+// read them there on 2026-12-05. A type with no sample ends the run, so no
+// other type is listed. Nutrition comes first because it is small. The types a
+// phone or a watch writes all day come last, largest last, so that a read that
+// fails on volume costs only what follows it.
+//
+// Stored names where they differ from the Health app's labels: "Dietary
+// Calories" is Dietary Energy, "Sugar" is Dietary Sugar, "Active Calories" is
+// Active Energy, and "Resting Calories" is Resting Energy.
 export const bridgeTypes: BridgeShortcutType[] = [
   { type: "Dietary Calories", limit: 200 },
   { type: "Carbohydrates", limit: 200 },
   { type: "Protein", limit: 200 },
   { type: "Total Fat", limit: 200 },
-  { type: "Weight", limit: 20 },
-  { type: "Walking + Running Distance", limit: 500 },
-  { type: "Active Calories", limit: 500 },
-  { type: "Steps", limit: 500 },
-  { type: "Heart Rate", limit: 2000 },
+  { type: "Saturated Fat", limit: 200 },
+  { type: "Fiber", limit: 200 },
+  { type: "Sugar", limit: 200 },
+  { type: "Sodium", limit: 200 },
+  { type: "Flights Climbed", limit: 200 },
+  { type: "Walking + Running Distance", limit: 1000 },
+  { type: "Active Calories", limit: 1000 },
+  { type: "Resting Calories", limit: 1000 },
+  { type: "Steps", limit: 1000 },
 ];
 
 // "Find Health Samples" has no filter for "any date", and it stops the whole
