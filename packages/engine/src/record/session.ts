@@ -21,9 +21,9 @@ export type SessionInput = {
 };
 
 export type SessionFields = {
-  userId: UserId;
-  date: CalendarDate;
-  sessionType: SessionType;
+  readonly userId: UserId;
+  readonly date: CalendarDate;
+  readonly sessionType: SessionType;
 } & SessionSport;
 
 export const idProblem = "must be non-empty text without whitespace";

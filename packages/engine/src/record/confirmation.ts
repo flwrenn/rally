@@ -7,6 +7,8 @@ import type { Instant } from "./time.ts";
  */
 export type Confirmation = UsableConfirmation | Unconfirmed;
 
-export type UsableConfirmation = { kind: "entered" } | { kind: "confirmed"; confirmedAt: Instant };
+export type UsableConfirmation =
+  | { readonly kind: "entered" }
+  | { readonly kind: "confirmed"; readonly confirmedAt: Instant };
 
-export type Unconfirmed = { kind: "unconfirmed" };
+export type Unconfirmed = { readonly kind: "unconfirmed" };
