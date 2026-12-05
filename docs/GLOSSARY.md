@@ -92,7 +92,7 @@ A rule a proposal may break if it says why.
 _Avoid_: soft rule, guideline
 
 **Engine**:
-The deterministic package that checks a proposal against the rules. It imports no framework and no database code.
+The deterministic package. It holds the record's types and checks a proposal against the rules. It imports nothing but its own files.
 
 ## Data
 

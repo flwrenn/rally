@@ -6,7 +6,7 @@ You bring your own plan. The app never generates one. When you ask, a model prop
 
 ## Status
 
-Setup only. The workspace, the docs, and CI exist. No product code exists yet. The next step is milestone 1 in [docs/ROADMAP.md](docs/ROADMAP.md): the Apple Health bridge test.
+Early. The Apple Health bridge of milestone 1 is built and in trial. The data layer of milestone 2 is being built. Nothing a user can run a training week on exists yet. The milestones are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What the rules rest on
 
@@ -44,7 +44,7 @@ pnpm dev           # the web app on localhost
 
 ```
 apps/web/          the Next.js app, the one deployable: pages and the HTTP API
-packages/engine/   the deterministic rules engine; imports nothing
+packages/engine/   the deterministic core: the record's types and the rules engine; imports nothing
 packages/ai/       every model call, behind one interface
 packages/ingest/   parsing of what arrives: the Apple Health bridge, export files
 packages/db/       all database access
