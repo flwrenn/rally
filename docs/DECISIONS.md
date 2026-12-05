@@ -1,0 +1,135 @@
+# Decisions
+
+What is settled, what a trial decides later, what the user decides, and what is open.
+
+The design ran in T3 Code thread `487f1031-0554-49d8-bdb2-d1d9aab4495a` on 2026-12-04 and 2026-12-05. Each entry names the question in that thread where the user accepted it, so that you can find the reasoning. "R2 Q7" means question 7 of round 2. From Q11 on, the thread numbers questions once across all rounds. "Brief" means the project brief that closed the thread.
+
+Each entry says what is true now. Fix the wording of an entry by editing it. To change what an entry decides, add a new entry that supersedes it, and say what changed and why. Never reuse an ID.
+
+A settled entry stays settled. Reopen it only with new evidence, such as a failed prototype, a changed platform term, or a source read in full.
+
+## Product
+
+**D1. The user brings the plan. The app never generates one.** Generating a good plan for three sports is a second hard problem, and people arrive with what they already do. (R1 Q3)
+
+**D2. Goal order.** First a tool the user runs every week. Second a portfolio piece that proves AI engineering. Other users are supported by the architecture. (R1 Q1, R1 Q8)
+
+**D3. Version 1 is a persistent training record, a progress view, and a replanner on request.** The record is the part a chat conversation cannot replace. (R1 Q2, R2 Q1)
+
+**D4. Web app first.** A mobile app follows once the core works. (Q20, corrected after Q69)
+
+**D5. Any sport can be logged by hand.** Trail running, gym, and bouldering get their own metrics first. Every piece of data can be entered by hand. (R2 Q3, Q14)
+
+**D6. No coach features in version 1.** "Coach" means a sports coach. The product has no role or feature for a dietitian, a physiotherapist, or a doctor, because health professionals in the product could bring the French certified-hosting rule into scope. The export every user gets is what the user hands to a coach. (Q53, Q74)
+
+## Data
+
+**D7. Clean sources only.** Data comes from Apple Health, file imports, and APIs whose terms allow AI use. No Strava API. No unofficial Yazio API, including for the user's own data. See `docs/DATA-SOURCES.md`. (Q12, Q33, Q49)
+
+**D8. The Apple Health bridge.** A daily automation in the iOS Shortcuts app sends Apple Health data to the server, labelled by source app. The Apple Health export file is read in the browser, and only the extracted records go to the server. (Q26, Q47)
+
+**D9. Trust and confirmation.** Imported data is trusted on arrival. Anything the AI extracted needs one confirmation from the user before the app uses it. The AI acts only on data it already has and that is confirmed. (Q13, Q25)
+
+**D10. Standard units in storage.** Effort ratings on the 0 to 10 scale. Lifting as sets × reps × weight with reps in reserve. Climbing grades on the IRCRA scale, shown in the user's own grading system. Endurance intensity in the three-zone model when heart-rate data exists. The default view asks only for effort and minutes. An advanced panel exposes the rest, and none of it is required. (Q38, Q43. The brief does not restate this entry.)
+
+**D11. Bouldering detail is optional.** Grades, attempts, and sends feed progress only. They never feed load. (Q19)
+
+## Measures
+
+**D12. Load, value, and progress are three separate measures.** There is no single score. A session can be high value and low load, or the reverse. (Q16)
+
+**D13. Load is effort (0 to 10) × minutes.** Each session has one type. Optional ratings cover breathing, legs, and upper body, plus fingers for climbing. Load for a body area is that area's rating × minutes. (Q17, Q22, Q34, Q67)
+
+**D14. Expected profiles are learned from the user's own history.** A planned session has no rating yet, so the replanner uses the average ratings of past sessions of the same type. The session type is a descriptive label and the lookup key. Until a type has enough logged sessions, the replanner falls back to tier and sport, and says so. The user accepted this "to be specified". (Q34, Q67)
+
+**D15. Value is ranked goals mapped to three tiers: key, supporting, and optional.** (R2 Q6, Q27)
+
+**D16. No risk or readiness scores.** The load view shows weekly totals by sport and by body area, the change from last week, and plain notices such as "highest week in eight". It has no colour-coded zones. (Q36, Q42)
+
+**D17. Fueling is day to day.** The fueling view shows carbohydrate and protein in g/kg of body weight against published bands for that day's training. Calories are shown and never flagged. The wording is observation, never instruction. In-effort fueling waits until after version 1. (Q31, Q37, Q39)
+
+## Replanner
+
+**D18. The replanner runs only on request, for the current week, with an optional one-line note.** It never asks a question. It states its assumptions in the proposal. (Q24, narrowed by the user's reply to round 7: "Replan works when requested", for the current week only)
+
+**D19. The model proposes structured edits, and a deterministic engine checks them.** The edits are drop, move, shorten, and substitute. The engine rejects any proposal that breaks a limit. A substitute is matched on the purpose of the session. (R2 Q7)
+
+**D20. The user accepts or rejects the whole proposal.** A proposal shows the week before and after, with a reason for each change. A rejection with a one-line note produces one new proposal. Partial acceptance waits for a later version, because keeping one change without another could break a limit. (Q61)
+
+**D21. The rule table in `docs/RULES.md` is the first rule set.** A limit makes a proposal invalid. A preference may be broken if the proposal says why. (Q55, Q58)
+
+**D22. Availability comes from a weekly template.** The user sets days, time slots, and equipment access once. The one-line note adjusts it. Version 1 has no calendar integration. (Q29)
+
+**D23. Every rule carries its evidence grade and citation in code.** A proposal shows them as one line in its reasons. Editable rules and a coach view wait. The product describes itself as "standard records, labelled rules", never as "science-based replanning". (Q35, Q40)
+
+## Evals and review
+
+**D24. Two kinds of test.** Rule tests run on every push. The model scenario suite runs on demand and saves its report in the repo, with the model named. (Q46, brief)
+
+**D25. About 30 eval scenarios.** Each scenario is one week: the plan, the sessions done, the availability, and the note. Each has automatic checks that every limit holds, plus two or three hand-written expectations such as "the long run is kept". Scenarios are written before the code they judge, starting from the user's real missed weeks. (Q56, brief)
+
+**D26. The README says that no coach has reviewed the rules, until one has.** (Q63, brief)
+
+**D27. Coach review in two parts, with no date.** Early, a coach reads the rule table and marks what they would change. After milestone 3, a coach sees ten weeks with the proposal for each, and marks each "I'd do the same", "acceptable", or "I'd advise against", with one line of why. The answers go in the repo beside the eval report. Arranging the review is the user's task. (Q63)
+
+## Stack
+
+**D28. One pnpm workspace.** It holds `apps/web`, `packages/engine`, `packages/ai`, `packages/ingest`, and `packages/db`. Next.js is the one deployable, with no separate API service and no job queue. PostgreSQL, Vitest, Biome, strict TypeScript, and zod at boundaries. (Q32, Q44, Q45)
+
+**D29. The engine package is framework-free.** It imports no framework and no database code. `scripts/check-engine-purity.sh` enforces it. (Q32)
+
+**D30. Every data operation goes through an HTTP API.** A mobile app can then use the same endpoints. (Q72)
+
+**D31. The model is Claude through one API key, behind one interface.** The user's plan credits fund the key. The app sends summaries with no name or email. There is no subscription-login backend. (Q51, Q60, Q69)
+
+**D32. Laptop first, as a container.** The app runs as a container on the user's laptop while the user is the only user, with nothing specific to one host. The laptop is reached over private access only. One encrypted database backup each night is stored on another machine. (Q48, Q54, Q59)
+
+**D33. Invite-only after that.** Before the first invite, the app has sign-in, a consent screen, a privacy notice, an AI notice, export, delete, a processing record, a light impact assessment, and a cloud host. Requests for invited users run on Anthropic's direct API with the plan credits, processed in the United States and disclosed in the privacy notice. (R2 Q9, Q52, Q64)
+
+**D34. Public sign-up is a later milestone.** It opens once three things exist: a spending cap per user, the legal documents, and a coach's review of the rules. (Q71)
+
+**D35. The repo is private on GitHub at first and open source later.** (Round 4 answer, brief)
+
+## Decided by trial at the milestone
+
+Do not install or commit to these before the milestone that needs them. Prototype, observe, and recommend from what you saw. Keep each behind the boundary named in `docs/ARCHITECTURE.md`.
+
+| ID | Question | Milestone |
+|---|---|---|
+| T1 | What the Apple Health bridge delivers, how reliable it is, and how to deduplicate it | 1 |
+| T2 | The private-access tool that lets the phone reach the laptop | 1 |
+| T3 | Whether the Apple Health export parses acceptably in the browser | 2 |
+| T4 | What the Hevy export file contains, to decide the gym route. Gym sessions are entered by hand until then. (Q68) | 2 |
+| T5 | Drizzle, by a short trial. Database access stays in `packages/db`. (Q73, Q75) | 2 |
+| T6 | The AI SDK, by a short trial. Model calls stay behind one "propose edits" function. (Q73, Q75) | 3 |
+| T7 | Which Claude model tier passes the first ten scenarios reliably | 3 |
+| T8 | The sign-in library, by a short trial. Sign-in stays behind one "current user" function. The thread's candidates were Better Auth and Firebase Auth. (Q73, Q75) | 6 |
+| T9 | The cloud host, with fresh prices. (Q59) | 6 |
+| T10 | Whether the credit program terms allow serving invited users. The terms page was not read. (Q64) | 6 |
+
+## Left to the user
+
+Ask. Do not decide these.
+
+| ID | Decision | First needed |
+|---|---|---|
+| U1 | The exact wording and scales of the body-area ratings | Milestone 2 |
+| U2 | How tiers are assigned and corrected in the interface | Milestone 2 |
+| U3 | Progress metrics per sport | Milestone 5 |
+| U4 | Whether and how coaches get involved | After version 1 |
+| U5 | When to open sign-up | After milestone 6 |
+
+## Open questions
+
+No one has decided these. Each needs an answer before the milestone that depends on it.
+
+| ID | Question | Blocks |
+|---|---|---|
+| O1 | Does the app show a notice when a single run is more than 10% longer than the longest run of the past 30 days? Q36 proposed it as one optional, observational notice [35 in `docs/EVIDENCE.md`]. The user asked for sharpening, and no later question brought it back. | Milestone 5 |
+| O2 | What rating counts as "high" in preference P2, and what makes a week "full" in preference P3? | Milestone 3 |
+| O3 | How many logged sessions of a type make an expected profile usable? The thread said "two or three". | Milestone 3 |
+| O4 | What exactly is in the summary sent to the model? D31 fixes only that it has no name and no email. | Milestone 3 |
+| O5 | How does the engine recognise a note about pain, injury, or illness for limit L5? | Milestone 3 |
+| O6 | Are the evidence grade definitions in `docs/RULES.md` right? They were written at setup. The thread used the three names without defining them. | Milestone 3 |
+| O7 | Which licence does the open-source release use? The repo has no licence file while it is private. | Opening the repo |
+| O8 | Does `main` get a ruleset that requires the `check` job and blocks direct pushes? None was set at setup. | Milestone 1 |

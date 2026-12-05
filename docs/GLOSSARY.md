@@ -1,0 +1,140 @@
+# Glossary
+
+The words rally uses, each with one meaning. Use them in code, interface copy, commits, and docs. An `_Avoid_` line lists words that mean something else here or that caused confusion in the design thread.
+
+## Measures
+
+**Load**:
+What a session costs the body. Effort (0 to 10) × minutes. Load for a body area is that area's rating × minutes. Load adds up across sessions and sports, which is rally's own choice.
+_Avoid_: training stress, TSS, score, strain
+
+**Value**:
+What a session contributes to a goal. Expressed as the session's tier.
+_Avoid_: priority, importance, weight
+
+**Progress**:
+What has improved over time, shown as a few metrics per sport. Separate from load and value. The metrics are the user's to choose.
+_Avoid_: score, fitness, form
+
+**Effort**:
+The overall rating of how hard a session was, from 0 to 10. Required for every logged session.
+_Avoid_: RPE in interface copy, intensity
+
+**Body-area rating**:
+An optional rating of one session for one body area: breathing, legs, upper body, or fingers. Fingers applies to climbing only. The wording and scales are the user's to set.
+_Avoid_: stress level, body-system score
+
+**Expected profile**:
+The ratings a planned session is expected to get, learned from the user's past sessions of the same session type. Unknown until the type has enough logged sessions.
+_Avoid_: session profile table, default profile
+
+## Plan and sessions
+
+**Plan**:
+The training plan the user brings. The app never generates one.
+
+**Plan import**:
+Getting the user's plan into the app by paste or photo. The AI parses it and the user confirms it once.
+_Avoid_: plan intake, intake (the user read "intake" as nutrition intake)
+
+**Session**:
+One bout of training. A planned session is in the plan. A logged session happened.
+_Avoid_: workout for a planned session, activity
+
+**Session type**:
+A descriptive label for a session within its sport, such as limit bouldering or easy run. One type per session. It is the lookup key for the expected profile and carries no fixed load.
+
+**Goal**:
+Something the user is training for, such as a race on a date or a boulder grade. Goals are ranked.
+
+**Tier**:
+The value of a planned session, derived from the ranked goals. One of key, supporting, or optional.
+_Avoid_: priority, A/B/C
+
+**Fixed session**:
+A planned session that cannot move, such as group training. Its content may be unknown until the day, but it carries a session type and a tier. The user can mark it "can't attend", which allows an alternative with the same purpose.
+_Avoid_: locked session, group session as a synonym
+
+**Slot**:
+A time the user can train, with the equipment available then. Slots come from the weekly availability template.
+
+**Week**:
+The unit the replanner works on. The week as planned is the reference for load.
+
+## Replanner
+
+**Replan**:
+Restructuring the current week on request after sessions are missed. Runs only when the user asks.
+_Avoid_: reschedule, regenerate, auto-adjust
+
+**Note**:
+The optional one line the user gives with a replan request, such as "no gym this week".
+
+**Proposal**:
+The replanner's answer: a set of edits, a reason for each, and the assumptions it made. The user accepts or rejects it whole.
+_Avoid_: suggestion, recommendation, advice
+
+**Edit**:
+One structured change in a proposal. One of drop, move, shorten, or substitute.
+
+**Assumption**:
+Something the replanner took as true because context was missing. It states the assumption in the proposal and never asks a question.
+
+**Rule**:
+A limit or a preference, with an evidence grade and a citation.
+
+**Limit**:
+A rule the engine enforces. A proposal that breaks a limit is invalid.
+_Avoid_: constraint, hard rule, guardrail
+
+**Preference**:
+A rule a proposal may break if it says why.
+_Avoid_: soft rule, guideline
+
+**Engine**:
+The deterministic package that checks a proposal against the rules. It imports no framework and no database code.
+
+## Data
+
+**Record**:
+The persistent store of plans, sessions, ratings, and daily nutrition totals for one user.
+_Avoid_: log as a noun for the whole store, history
+
+**Apple Health bridge**:
+The daily automation, built in the iOS Shortcuts app, that sends Apple Health data to rally's server, labelled by source app.
+_Avoid_: shortcut, the Shortcut, Shortcut experiment. Say "Shortcuts app" only for the tool the bridge is built with.
+
+**Source app**:
+The app that wrote an entry to Apple Health, such as Suunto or Yazio. The bridge labels every entry with it.
+
+**Imported data**:
+Data that arrived from a device, the Apple Health bridge, or an export file. Trusted on arrival.
+
+**Confirmation**:
+The one approval the user gives to anything the AI extracted, such as a parsed plan. Unconfirmed data is not used.
+
+**Fueling**:
+Day-to-day carbohydrate and protein in g/kg of body weight, set against the band for that day's training.
+_Avoid_: diet, nutrition quality, energy deficit, intake as a noun on its own
+
+**Band**:
+A published range of g/kg per day for carbohydrate or protein. An expert guideline.
+_Avoid_: target, goal, recommendation
+
+**Notice**:
+A plain statement of fact in the interface, such as "highest week in eight" or "carbohydrate below the band on five of seven days". An observation, never an instruction.
+_Avoid_: warning, alert, flag, risk
+
+## Evidence
+
+**Evidence grade**:
+Where a rule or claim comes from. One of trial evidence, expert guideline, or convention. Defined in `docs/RULES.md`.
+
+**Verification level**:
+How far someone checked a source: abstract read, excerpt read, citation checked with content from recall, or not verified. Defined in `docs/EVIDENCE.md`. Never raise it without reading the source.
+
+**Scenario**:
+One eval case: one week with its plan, sessions done, availability, and note, plus automatic limit checks and two or three written expectations.
+
+**Coach**:
+A sports coach. Never a dietitian, a physiotherapist, or a doctor.
