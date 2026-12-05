@@ -1,0 +1,376 @@
+{
+  "id": "c26d56bd-7597-4fad-b4ae-a322371f22e9",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.logged_sessions": {
+      "name": "logged_sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sport_kind": {
+          "name": "sport_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sport_name": {
+          "name": "sport_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "session_type": {
+          "name": "session_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "minutes": {
+          "name": "minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effort": {
+          "name": "effort",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "breathing": {
+          "name": "breathing",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "legs": {
+          "name": "legs",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "upper_body": {
+          "name": "upper_body",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fingers": {
+          "name": "fingers",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "planned_session_id": {
+          "name": "planned_session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "logged_at": {
+          "name": "logged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "logged_user_date_idx": {
+          "name": "logged_user_date_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "logged_sessions_planned_session_id_planned_sessions_id_fk": {
+          "name": "logged_sessions_planned_session_id_planned_sessions_id_fk",
+          "tableFrom": "logged_sessions",
+          "tableTo": "planned_sessions",
+          "columnsFrom": [
+            "planned_session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "logged_sport_known": {
+          "name": "logged_sport_known",
+          "value": "\"logged_sessions\".\"sport_kind\" in ('trail-running', 'gym', 'bouldering', 'other')"
+        },
+        "logged_sport_name_only_for_other": {
+          "name": "logged_sport_name_only_for_other",
+          "value": "(\"logged_sessions\".\"sport_kind\" = 'other') = (\"logged_sessions\".\"sport_name\" is not null)"
+        },
+        "logged_minutes_positive": {
+          "name": "logged_minutes_positive",
+          "value": "\"logged_sessions\".\"minutes\" > 0"
+        },
+        "logged_effort_range": {
+          "name": "logged_effort_range",
+          "value": "\"logged_sessions\".\"effort\" between 0 and 10"
+        },
+        "logged_breathing_range": {
+          "name": "logged_breathing_range",
+          "value": "\"logged_sessions\".\"breathing\" between 0 and 10"
+        },
+        "logged_legs_range": {
+          "name": "logged_legs_range",
+          "value": "\"logged_sessions\".\"legs\" between 0 and 10"
+        },
+        "logged_upper_body_range": {
+          "name": "logged_upper_body_range",
+          "value": "\"logged_sessions\".\"upper_body\" between 0 and 10"
+        },
+        "logged_fingers_range": {
+          "name": "logged_fingers_range",
+          "value": "\"logged_sessions\".\"fingers\" between 0 and 10"
+        },
+        "logged_fingers_only_for_climbing": {
+          "name": "logged_fingers_only_for_climbing",
+          "value": "\"logged_sessions\".\"fingers\" is null or \"logged_sessions\".\"sport_kind\" = 'bouldering'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.planned_sessions": {
+      "name": "planned_sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "plan_id": {
+          "name": "plan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sport_kind": {
+          "name": "sport_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sport_name": {
+          "name": "sport_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "session_type": {
+          "name": "session_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tier": {
+          "name": "tier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "minutes": {
+          "name": "minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "planned_plan_date_idx": {
+          "name": "planned_plan_date_idx",
+          "columns": [
+            {
+              "expression": "plan_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "planned_sessions_plan_id_plans_id_fk": {
+          "name": "planned_sessions_plan_id_plans_id_fk",
+          "tableFrom": "planned_sessions",
+          "tableTo": "plans",
+          "columnsFrom": [
+            "plan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "planned_sport_known": {
+          "name": "planned_sport_known",
+          "value": "\"planned_sessions\".\"sport_kind\" in ('trail-running', 'gym', 'bouldering', 'other')"
+        },
+        "planned_sport_name_only_for_other": {
+          "name": "planned_sport_name_only_for_other",
+          "value": "(\"planned_sessions\".\"sport_kind\" = 'other') = (\"planned_sessions\".\"sport_name\" is not null)"
+        },
+        "planned_tier_known": {
+          "name": "planned_tier_known",
+          "value": "\"planned_sessions\".\"tier\" in ('key', 'supporting', 'optional')"
+        },
+        "planned_minutes_positive": {
+          "name": "planned_minutes_positive",
+          "value": "\"planned_sessions\".\"minutes\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.plans": {
+      "name": "plans",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "plans_user_idx": {
+          "name": "plans_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "plans_origin_known": {
+          "name": "plans_origin_known",
+          "value": "\"plans\".\"origin\" in ('entered', 'extracted')"
+        },
+        "plans_entered_has_no_confirmation": {
+          "name": "plans_entered_has_no_confirmation",
+          "value": "\"plans\".\"origin\" = 'extracted' or \"plans\".\"confirmed_at\" is null"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

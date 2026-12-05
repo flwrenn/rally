@@ -1,0 +1,22 @@
+{
+  "name": "@rally/db-v1",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@rally/engine": "workspace:*",
+    "drizzle-orm": "1.0.0-rc.6",
+    "pg": "8.23.1",
+    "postgres": "4.2.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@types/node": "^24.19.4",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "1.0.0-rc.6"
+  }
+}

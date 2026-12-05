@@ -10,6 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@rally/db": "workspace:*",
+    "@rally/engine": "workspace:*",
     "@rally/ingest": "workspace:*",
     "next": "^16.5.0",
     "react": "^19.3.1",
