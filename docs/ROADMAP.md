@@ -4,6 +4,8 @@ Milestones and what makes each one done. A milestone is done when it works, not 
 
 **One milestone at a time.** Do not start milestone N+1 until milestone N is done. When something from a later milestone looks easy, file an issue and move on.
 
+**The one exception is a milestone that waits on elapsed time (D36).** When everything left in milestone N is a trial that needs calendar days, milestone N+1 may start on the parts that the trial cannot change. Milestone N+1 lists the parts that are held. The exception reaches one milestone ahead and no further.
+
 Each milestone gets its own T3 Code thread. IDs such as T1, U1, and O2 point into `docs/DECISIONS.md`.
 
 ## Milestone 0. Setup. Done.
@@ -39,6 +41,8 @@ Log by hand with ratings, import workouts and daily nutrition totals, and see th
 *Decide here:* T3 (Apple Health export in the browser), T4 (the Hevy export and the gym route), T5 (Drizzle).
 
 *Ask the user first:* U1 (wording and scales of the body-area ratings) and U2 (how tiers are assigned and corrected). Both shape the logging card and the plan form.
+
+*Held until milestone 1 is done:* every part that stores or reads what the bridge delivers. T1 decides how to deduplicate it and how far to rely on it. The rest of this milestone may start while the bridge trial runs (D36).
 
 *Notes:*
 

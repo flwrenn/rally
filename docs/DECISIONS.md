@@ -90,6 +90,10 @@ A settled entry stays settled. Reopen it only with new evidence, such as a faile
 
 **D35. The repo is private on GitHub at first and open source later.** (Round 4 answer, brief)
 
+## Process
+
+**D36. A milestone that waits on elapsed time does not block the next one.** When everything left in a milestone is a trial that needs calendar days, the next milestone may start on the parts that the trial cannot change. `docs/ROADMAP.md` lists the held parts under that next milestone. The exception reaches one milestone ahead. The strict rule, "do not start milestone N+1 until milestone N is done", was written at setup. The design thread fixed the order of the milestones and never asked whether they overlap. The user decided this on 2026-12-05, in the T3 Code thread that followed the first day of the bridge trial, because the trial's remaining days decide only how bridge data is stored.
+
 ## Decided by trial at the milestone
 
 Do not install or commit to these before the milestone that needs them. Prototype, observe, and recommend from what you saw. Keep each behind the boundary named in `docs/ARCHITECTURE.md`.

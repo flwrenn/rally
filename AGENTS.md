@@ -21,7 +21,7 @@ Read the document that matches the moment. Do not guess from this file.
 ## Judgment calls
 
 - A decision in `docs/DECISIONS.md` is settled. Reopen it only with new evidence: a failed prototype, a changed platform term, or a source read in full.
-- One milestone at a time. File an issue for anything that belongs to a later one.
+- One milestone at a time. File an issue for anything that belongs to a later one. `docs/ROADMAP.md` has the one exception, for a milestone that waits on elapsed time.
 - Where a decision is marked "by trial", prototype it at its milestone and recommend from what you observed. Do not choose from memory.
 - When a doc and the running code disagree, believe the code, and fix the doc in the same pull request.
 
