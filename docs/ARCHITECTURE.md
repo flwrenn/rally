@@ -2,13 +2,13 @@
 
 How rally is laid out and which boundaries hold. The reasons are in `docs/DECISIONS.md`. This file names the decision behind each boundary.
 
-**Status: setup only.** The packages exist and are empty. `apps/web` has one health endpoint. Nothing below is built yet unless it says so.
+**Status: milestone 2 has started.** The Apple Health bridge of milestone 1 is built and in trial. The data layer of milestone 2 is being built. Nothing below is built unless it says so.
 
 ## Layout
 
 ```
 apps/web/          the Next.js app, the one deployable: pages and the HTTP API
-packages/engine/   the deterministic rules engine; imports nothing
+packages/engine/   the deterministic core: the record's types and the rules engine; imports nothing
 packages/ai/       every model call, behind one interface
 packages/ingest/   parsing of what arrives: the Apple Health bridge, export files
 packages/db/       all database access
@@ -44,6 +44,33 @@ Each boundary keeps one later choice cheap or one claim testable. Do not work ar
 
 11. **Nothing is specific to one host.** The app ships as a container. It reads its configuration from the environment and uses no host-only service. (D32)
 
+12. **Dependencies point at the engine.** A package imports only the workspace packages in its row. `packages/db`, `packages/ingest`, and `packages/ai` never import each other, and no relative import leaves its package. `scripts/check-dependency-direction.ts` enforces the table, and `scripts/check.sh` proves the gate rejects a fixture of planted violations. A package that is not in the table fails the gate, so a new package needs a decision entry and a new row. Built at milestone 2. (D36)
+
+    | Package | May import |
+    |---|---|
+    | `packages/engine` | Nothing |
+    | `packages/db` | `@rally/engine` |
+    | `packages/ingest` | `@rally/engine` |
+    | `packages/ai` | `@rally/engine` |
+    | `apps/web` | `@rally/engine`, `@rally/db`, `@rally/ingest`, `@rally/ai` |
+
+    The record's types live in `packages/engine/src/record`, as plain types and pure constructor functions. Every other package takes them from there. The engine has no zod, so a boundary parses with zod first and then calls the engine's constructor functions (boundary 8).
+
+## Patterns
+
+Rally names a design pattern only where the pattern keeps one later change cheap. (D37)
+
+| Pattern | What it means here | The later change it keeps cheap |
+|---|---|---|
+| Ports and adapters | The engine is the core and knows no other package. `packages/db`, `packages/ingest`, and `packages/ai` are adapters: each one translates between the engine's types and one outside system. `apps/web` connects them. | A new database library, data source, or model provider changes one package (T5, milestone 8, D31). |
+| Repository | `packages/db` exports functions that take and return the engine's types. No other package sees a table, a row, or the database library. | A change of library or of schema stays inside `packages/db` (T5). |
+| One adapter per data source | `packages/ingest` has one module per source. Every module produces the same record type. Extract the shared shape when a second source exists, not before. | A new source adds one module (milestone 8). |
+| State as a type | AI-extracted data is either unconfirmed or confirmed, and the two are different types. A function that uses data accepts only the confirmed type. | Plan import cannot use unconfirmed data by mistake (boundary 9, milestone 4). |
+
+Write these with functions and tagged unions, not class hierarchies. A tagged union is a union of object types that one literal field tells apart. Rally does not use Singleton, Abstract Factory, Visitor, Mediator, or an event bus.
+
+Milestone 3 decides how a rule and an edit are shaped in code.
+
 ## Not decided here
 
-The dependency direction between `packages/ai`, `packages/ingest`, `packages/db`, and `packages/engine`, the shape of an edit, and the database schema are designed at the milestone that first needs them.
+The shape of an edit and the database schema are designed at the milestone that first needs them.
