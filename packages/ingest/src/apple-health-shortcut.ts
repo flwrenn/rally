@@ -1,0 +1,263 @@
+// Builds the "rally bridge" shortcut as a property list, so the automation on
+// the phone is generated from the same list of Health types the parser knows.
+//
+// The action format is not documented by Apple. It was read on 2026-12-05 from
+// a shortcut built by hand in the Shortcuts app on an iOS 26.1 simulator, and
+// the output of this file ran there against the bridge endpoint. Type names
+// are the stored ones, which differ from the labels the app shows: the app's
+// "Dietary Energy" is stored as "Dietary Calories".
+
+type Plist = string | number | boolean | Plist[] | { [key: string]: Plist };
+
+export type BridgeShortcutType = {
+  // The stored name of the Health sample type.
+  type: string;
+  // How many of the latest samples one run sends.
+  limit: number;
+};
+
+export type BridgeShortcutOptions = {
+  types: BridgeShortcutType[];
+  // Placeholders by default, so a generated file carries no secret. The person
+  // importing the shortcut replaces both texts on the phone.
+  url?: string;
+  token?: string;
+};
+
+// Provisional until the Health app's own lists of what Suunto and Yazio wrote
+// are read. A type with no sample ends the run, so the order is the order of
+// interest: nutrition first, heart rate last because it is the largest.
+export const bridgeTypes: BridgeShortcutType[] = [
+  { type: "Dietary Calories", limit: 200 },
+  { type: "Carbohydrates", limit: 200 },
+  { type: "Protein", limit: 200 },
+  { type: "Total Fat", limit: 200 },
+  { type: "Weight", limit: 20 },
+  { type: "Walking + Running Distance", limit: 500 },
+  { type: "Active Calories", limit: 500 },
+  { type: "Steps", limit: 500 },
+  { type: "Heart Rate", limit: 2000 },
+];
+
+// "Find Health Samples" has no filter for "any date", and it stops the whole
+// shortcut with "No Samples Found" when its result is empty. A ten-year window
+// with a limit keeps a type that has any history from ending the run.
+const windowDays = 3650;
+
+// Shortcuts marks the place of a variable inside a text with U+FFFC.
+const variableMark = "￼";
+
+type Token = { [key: string]: Plist };
+
+function text(...parts: (string | Token)[]): Plist {
+  let string = "";
+  const attachmentsByRange: { [range: string]: Plist } = {};
+  for (const part of parts) {
+    if (typeof part === "string") {
+      string += part;
+    } else {
+      attachmentsByRange[`{${string.length}, 1}`] = part;
+      string += variableMark;
+    }
+  }
+  return { Value: { string, attachmentsByRange }, WFSerializationType: "WFTextTokenString" };
+}
+
+function variable(name: string): Token {
+  return { Type: "Variable", VariableName: name };
+}
+
+function output(uuid: string, name: string, ...aggrandizements: Plist[]): Token {
+  return aggrandizements.length > 0
+    ? { Type: "ActionOutput", OutputUUID: uuid, OutputName: name, Aggrandizements: aggrandizements }
+    : { Type: "ActionOutput", OutputUUID: uuid, OutputName: name };
+}
+
+function property(name: string): Plist {
+  return { Type: "WFPropertyVariableAggrandizement", PropertyName: name };
+}
+
+const iso8601: Plist = {
+  Type: "WFDateFormatVariableAggrandizement",
+  WFDateFormatStyle: "ISO 8601",
+  WFISO8601IncludeTime: true,
+};
+
+function attachment(token: Token): Plist {
+  return { Value: token, WFSerializationType: "WFTextTokenAttachment" };
+}
+
+function dictionary(rows: [key: string, value: Plist][]): Plist {
+  return {
+    Value: {
+      WFDictionaryFieldValueItems: rows.map(([key, value]) => ({
+        WFItemType: 0,
+        WFKey: text(key),
+        WFValue: value,
+      })),
+    },
+    WFSerializationType: "WFDictionaryFieldValue",
+  };
+}
+
+function action(identifier: string, parameters: { [key: string]: Plist }): Plist {
+  return {
+    WFWorkflowActionIdentifier: `is.workflow.actions.${identifier}`,
+    WFWorkflowActionParameters: parameters,
+  };
+}
+
+function setVariable(name: string, from: Token): Plist {
+  return action("setvariable", { WFVariableName: name, WFInput: attachment(from) });
+}
+
+function findLatestSamples(uuid: string, { type, limit }: BridgeShortcutType): Plist {
+  return action("filter.health.quantity", {
+    UUID: uuid,
+    WFContentItemFilter: {
+      Value: {
+        WFActionParameterFilterPrefix: 1,
+        WFActionParameterFilterTemplates: [
+          {
+            Bounded: true,
+            Operator: 4,
+            Property: "Type",
+            Removable: false,
+            Values: {
+              Enumeration: { Value: type, WFSerializationType: "WFStringSubstitutableState" },
+            },
+          },
+          {
+            Bounded: true,
+            Operator: 1001,
+            Property: "Start Date",
+            Removable: false,
+            // Unit 16 is days.
+            Values: { Number: String(windowDays), Unit: 16 },
+          },
+        ],
+        WFContentPredicateBoundedDate: false,
+      },
+      WFSerializationType: "WFContentPredicateTableTemplate",
+    },
+    WFContentItemSortProperty: "Start Date",
+    WFContentItemSortOrder: "Latest First",
+    WFContentItemLimitEnabled: true,
+    WFContentItemLimitNumber: limit,
+  });
+}
+
+function post(uuid: string, fields: [key: string, value: Plist][]): Plist {
+  return action("downloadurl", {
+    UUID: uuid,
+    WFURL: text(variable("url")),
+    WFHTTPMethod: "POST",
+    ShowHeaders: true,
+    WFHTTPHeaders: dictionary([["Authorization", text("Bearer ", variable("token"))]]),
+    WFHTTPBodyType: "JSON",
+    WFJSONValues: dictionary([["run", text(variable("run"))], ...fields]),
+  });
+}
+
+export function bridgeShortcutActions({
+  types,
+  url = "PASTE THE BRIDGE URL HERE",
+  token = "PASTE THE BRIDGE TOKEN HERE",
+}: BridgeShortcutOptions): Plist[] {
+  // Counted identifiers keep the output the same from one build to the next.
+  let count = 0;
+  const uuid = () => `00000000-0000-4000-8000-${String(++count).padStart(12, "0")}`;
+
+  const urlText = uuid();
+  const tokenText = uuid();
+  const now = uuid();
+  const formatted = uuid();
+  const actions: Plist[] = [
+    action("gettext", { UUID: urlText, WFTextActionText: text(url) }),
+    setVariable("url", output(urlText, "Text")),
+    action("gettext", { UUID: tokenText, WFTextActionText: text(token) }),
+    setVariable("token", output(tokenText, "Text")),
+    action("date", { UUID: now }),
+    action("format.date", {
+      UUID: formatted,
+      WFDateFormatStyle: "ISO 8601",
+      WFISO8601IncludeTime: true,
+      WFDate: text(output(now, "Date")),
+    }),
+    setVariable("run", output(formatted, "Formatted Date")),
+    // Posted before Health is read. A start with nothing after it means the
+    // network worked and the first Health read did not.
+    post(uuid(), [
+      ["stage", text("start")],
+      ["types", text(types.map(({ type }) => type).join("\n"))],
+    ]),
+  ];
+
+  // One post per type, in order. A read that finds nothing ends the run, so
+  // the server learns which type that was: the one after the last it received.
+  for (const entry of types) {
+    const find = uuid();
+    // A list of samples becomes one text with a line per sample. This avoids a
+    // "Repeat" loop, which is the slow part with thousands of samples.
+    const column = (...aggrandizements: Plist[]) =>
+      text(output(find, "Health Samples", ...aggrandizements));
+    actions.push(
+      findLatestSamples(find, entry),
+      post(uuid(), [
+        ["stage", text("data")],
+        ["type", text(entry.type)],
+        ["value", column(property("Value"))],
+        ["unit", column(property("Unit"))],
+        ["start", column(property("Start Date"), iso8601)],
+        ["end", column(property("End Date"), iso8601)],
+        ["duration", column(property("Duration"))],
+        ["source", column(property("Source"))],
+        ["name", column(property("Name"))],
+      ]),
+    );
+  }
+
+  actions.push(post(uuid(), [["stage", text("end")]]));
+  return actions;
+}
+
+function escapeXml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+function toXml(value: Plist, indent: string): string {
+  if (typeof value === "string") return `${indent}<string>${escapeXml(value)}</string>\n`;
+  if (typeof value === "number") return `${indent}<integer>${value}</integer>\n`;
+  if (typeof value === "boolean") return `${indent}<${value}/>\n`;
+  if (Array.isArray(value)) {
+    const items = value.map((item) => toXml(item, `${indent}\t`)).join("");
+    return `${indent}<array>\n${items}${indent}</array>\n`;
+  }
+  const entries = Object.entries(value)
+    .map(([key, item]) => `${indent}\t<key>${escapeXml(key)}</key>\n${toXml(item, `${indent}\t`)}`)
+    .join("");
+  return `${indent}<dict>\n${entries}${indent}</dict>\n`;
+}
+
+// The file the Shortcuts app imports, once `shortcuts sign` has signed it.
+export function bridgeShortcutFile(options: BridgeShortcutOptions): string {
+  const file: Plist = {
+    WFWorkflowActions: bridgeShortcutActions(options),
+    WFWorkflowClientVersion: "4042.0.4",
+    WFWorkflowMinimumClientVersion: 900,
+    WFWorkflowMinimumClientVersionString: "900",
+    WFWorkflowHasShortcutInputVariables: false,
+    WFWorkflowIcon: { WFWorkflowIconStartColor: 4282601983, WFWorkflowIconGlyphNumber: 59511 },
+    WFWorkflowImportQuestions: [],
+    WFWorkflowInputContentItemClasses: [],
+    WFWorkflowOutputContentItemClasses: [],
+    WFWorkflowTypes: [],
+  };
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>\n',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n',
+    '<plist version="1.0">\n',
+    toXml(file, ""),
+    "</plist>\n",
+  ].join("");
+}
