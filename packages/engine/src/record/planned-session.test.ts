@@ -181,6 +181,19 @@ test("an unconfirmed session cannot be passed where a usable one is expected", (
   const usable: PlannedSession[] = [];
   // @ts-expect-error data the AI extracted is unusable until the user confirms it (D9)
   usable.push(extracted);
+  const at = "2026-12-06T09:30:00.000Z";
+  if (!isInstant(at)) throw new Error("fixture is not an instant");
   // @ts-expect-error a session that is already usable has nothing to confirm
-  confirmPlannedSession(parsedValue(toPlannedSession(entered)), "2026-12-06T09:30:00.000Z");
+  confirmPlannedSession(parsedValue(toPlannedSession(entered)), at);
+});
+
+test("a planned session's fields cannot be changed in place", () => {
+  const session = parsedValue(toPlannedSession(entered));
+  const change = () => {
+    // @ts-expect-error a new tier makes a new session, so that no reader sees one change
+    session.tier = "key";
+    // @ts-expect-error confirmation changes only through confirmPlannedSession
+    session.confirmation = { kind: "entered" };
+  };
+  expect(change).toBeTypeOf("function");
 });
