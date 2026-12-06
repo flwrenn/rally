@@ -1,6 +1,10 @@
+import { isUserId, toLoggedSession } from "@rally/engine";
 import { sql } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { connectDatabase, DatabaseError, run } from "./database.ts";
+import { newLoggedSessionId } from "./ids.ts";
+import { listLoggedSessions, saveLoggedSession } from "./sessions.ts";
+import { openTestDatabase } from "./testing.ts";
 
 test("a server that cannot be reached is named by its network code, not by a missing SQLSTATE", async () => {
   // Port 1 on this machine has no listener, so the connection is refused at once.
@@ -21,7 +25,7 @@ test("a server that cannot be reached is named by its network code, not by a mis
 test("a database handle gives a caller outside this package nothing to call", async () => {
   const { db, close } = connectDatabase("postgres://rally:rally@127.0.0.1:1/rally");
   try {
-    expect(Object.keys(db)).toEqual([]);
+    expect(Reflect.ownKeys(db)).toEqual([]);
     // @ts-expect-error the driver is reached only through this package's own functions
     expect(db.run).toBeUndefined();
   } finally {
@@ -53,6 +57,35 @@ test.skipIf(!serverUrl)(
     } finally {
       await admin.close();
       await close();
+    }
+  },
+);
+
+// One connection, so `set timezone` holds for the read that follows. A server's
+// pool gives no such promise, so this runs on PGlite only.
+test.skipIf(Boolean(serverUrl))(
+  "a calendar date comes back as the same day in a time zone that skipped it",
+  async () => {
+    const database = await openTestDatabase();
+    try {
+      // Samoa moved across the date line and had no 2011-12-30.
+      await database.execute("set timezone = 'Pacific/Apia'");
+      const userId = "user-apia";
+      const parsed = toLoggedSession({
+        id: newLoggedSessionId(),
+        userId,
+        date: "2011-12-30",
+        sport: "gym",
+        sessionType: "lower body",
+        minutes: 60,
+        effort: 6,
+      });
+      if (!parsed.ok || !isUserId(userId)) throw new Error("the test built an invalid session");
+      await saveLoggedSession(database.db, parsed.value);
+      const range = { from: parsed.value.date, to: parsed.value.date };
+      expect(await listLoggedSessions(database.db, userId, range)).toStrictEqual([parsed.value]);
+    } finally {
+      await database.close();
     }
   },
 );
