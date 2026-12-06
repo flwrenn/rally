@@ -17,11 +17,11 @@ What has improved over time, shown as a few metrics per sport. Separate from loa
 _Avoid_: score, fitness, form
 
 **Effort**:
-The overall rating of how hard a session was, from 0 to 10. Required for every logged session.
+The overall rating of how hard a session was, a whole number from 0 to 10. Required for every logged session.
 _Avoid_: RPE in interface copy, intensity
 
 **Body-area rating**:
-An optional rating of one session for one body area: breathing, legs, upper body, or fingers. Fingers applies to climbing only. The wording and scales are the user's to set.
+An optional rating of one session for one body area: breathing, legs, upper body, or fingers. Fingers applies to climbing only. Stored as a whole number from 0 to 10. The wording is the user's to set.
 _Avoid_: stress level, body-system score
 
 **Expected profile**:
@@ -31,14 +31,14 @@ _Avoid_: session profile table, default profile
 ## Plan and sessions
 
 **Plan**:
-The training plan the user brings. The app never generates one.
+The training plan the user brings. The app never generates one. In the record, the plan is the user's planned sessions.
 
 **Plan import**:
 Getting the user's plan into the app by paste or photo. The AI parses it and the user confirms it once.
 _Avoid_: plan intake, intake (the user read "intake" as nutrition intake)
 
 **Session**:
-One bout of training. A planned session is in the plan. A logged session happened.
+One bout of training. A planned session is in the plan and always has a duration in minutes. A logged session happened.
 _Avoid_: workout for a planned session, activity
 
 **Session type**:
