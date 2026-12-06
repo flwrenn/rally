@@ -20,7 +20,9 @@ type LoggedSessionRow = typeof loggedSessions.$inferSelect;
 // PostgreSQL writes a date and a timestamp as text in the session's date
 // style and time zone, and a host may set either (boundary 11). So the server
 // writes the engine's CalendarDate and Instant forms itself.
-const calendarDate = (column: PgColumn) => sql<string>`to_char(${column}, 'YYYY-MM-DD')`;
+// The cast keeps to_char off its timestamptz form, which would move the date
+// to local midnight first: in Pacific/Apia, 2011-12-30 came back as 2011-12-31.
+const calendarDate = (column: PgColumn) => sql<string>`to_char(${column}::timestamp, 'YYYY-MM-DD')`;
 
 /** What to select for `plannedSessionFromRow`. */
 export const plannedSessionColumns = {

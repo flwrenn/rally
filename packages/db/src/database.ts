@@ -7,20 +7,26 @@ import { migrate, type PgAsyncDatabase, type PgQueryResultHKT } from "drizzle-or
 export type Driver = PgAsyncDatabase<PgQueryResultHKT>;
 
 type Call<T> = (driver: Driver) => PromiseLike<T>;
-
-// The key stays in this module, so no other package can reach the driver
-// through a handle it holds (boundary 4).
-const runKey: unique symbol = Symbol("run");
+type Run = <T>(call: Call<T>) => Promise<T>;
 
 /**
- * The database, as the rest of the app holds it. A handle has nothing a caller
- * outside this package can use. Inside, `run` is the only way to the driver,
- * so no call can skip the translation of what the driver throws.
+ * The database, as the rest of the app holds it. A handle is an empty object:
+ * it has nothing a caller outside this package can use or find (boundary 4).
  */
-export type Database = { readonly [runKey]: <T>(call: Call<T>) => Promise<T> };
+export type Database = { readonly __brand: "Database" };
+
+// The way to the driver is kept here, off the handle. `run` is the only use of
+// it, so no call can skip the translation of what the driver throws.
+const runs = new WeakMap<object, Run>();
+
+function isDatabase(value: object): value is Database {
+  return runs.has(value);
+}
 
 export function run<T>(db: Database, call: Call<T>): Promise<T> {
-  return db[runKey](call);
+  const guarded = runs.get(db);
+  if (guarded === undefined) throw new Error("not a database handle from this package");
+  return guarded(call);
 }
 
 /**
@@ -85,15 +91,16 @@ function toDatabaseError(thrown: unknown): DatabaseError {
 }
 
 export function guard(driver: Driver): Database {
-  return {
-    [runKey]: async (call) => {
-      try {
-        return await call(driver);
-      } catch (thrown) {
-        throw toDatabaseError(thrown);
-      }
-    },
-  };
+  const handle = Object.freeze({});
+  runs.set(handle, async (call) => {
+    try {
+      return await call(driver);
+    } catch (thrown) {
+      throw toDatabaseError(thrown);
+    }
+  });
+  if (!isDatabase(handle)) throw new Error("the handle was not registered");
+  return handle;
 }
 
 export function connectDatabase(url: string): { db: Database; close: () => Promise<void> } {
