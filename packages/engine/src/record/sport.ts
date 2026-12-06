@@ -28,7 +28,7 @@ export type SessionSport =
 
 // One line, no leading or trailing space, no runs of spaces. Labels are
 // compared as text, so "easy  run" must not become a second session type.
-const label = /^[^\s\p{Cc}]+( [^\s\p{Cc}]+)*$/u;
+const label = /^[^\s\p{Cc}\p{Cs}]+( [^\s\p{Cc}\p{Cs}]+)*$/u;
 
 export function isSport(value: unknown): value is Sport {
   return SPORTS.some((sport) => sport === value);
@@ -45,7 +45,7 @@ export function isSessionType(value: unknown): value is SessionType {
 export function isSportName(value: unknown): value is SportName {
   if (typeof value !== "string" || !label.test(value)) return false;
   const asSport = value.toLowerCase().replaceAll(" ", "-");
-  return !SPORTS.some((sport) => sport !== "other" && sport === asSport);
+  return !SPORTS.some((sport) => sport === asSport);
 }
 
 /** Trims a label and collapses its whitespace, before the guard checks it. */

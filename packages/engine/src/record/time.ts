@@ -8,7 +8,10 @@ export type CalendarDate = string & { readonly __brand: "CalendarDate" };
  */
 export type Instant = string & { readonly __brand: "Instant" };
 
-/** A duration in whole minutes, at least one. Load is effort × minutes (D13). */
+/**
+ * A duration in whole minutes, at least one and at most what a PostgreSQL
+ * integer holds. Load is effort × minutes (D13).
+ */
 export type Minutes = number & { readonly __brand: "Minutes" };
 
 // PostgreSQL has no year 0000, so a date or a time in it could not be stored.
@@ -34,5 +37,5 @@ export function isInstant(value: unknown): value is Instant {
 }
 
 export function isMinutes(value: unknown): value is Minutes {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 2147483647;
 }
