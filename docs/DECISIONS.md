@@ -102,6 +102,8 @@ A settled entry stays settled. Reopen it only with new evidence, such as a faile
 
 **D37. Design patterns are named in `docs/ARCHITECTURE.md`, each with the later change it keeps cheap.** The file records four: ports and adapters, repository, one adapter per data source, and state as a type. Code uses functions and tagged unions, not class hierarchies. Singleton, Abstract Factory, Visitor, Mediator, and an event bus are not used. The planning thread also proposed Strategy for rules and Command for edits. They are not recorded, because the shape of a rule and of an edit is designed at milestone 3. (The user chose "record what binds now" in the milestone 2 data-layer thread on 2026-12-05.)
 
+**D41. Drizzle is the database library, at 1.0.0-rc.6, pinned exactly.** `pg` is the driver, and PGlite runs the database tests inside `pnpm check`. The T5 trial ran one repository three ways, on Drizzle 0.45.4, on Drizzle 1.0.0-rc.6, and on plain SQL with zod, against PGlite and against PostgreSQL 18.7. All three passed the same tests. Drizzle was chosen because the compiler reads its one copy of each table: in the trial, a schema change failed the typecheck until the engine's type followed. Plain SQL keeps three copies of each table in step by tests alone, and plain `pg` returned a `date` one day early in UTC. The release candidate was chosen over 0.45.4 for two observed reasons. The record starts empty, and converting a 0.45 migration folder later made the next migration drop and re-add every CHECK constraint. And 0.45.4 writes a query's parameter values into its error text. Move to 1.0.0 when it ships. Three rules came out of the trial. No raw database error leaves `packages/db`, because PostgreSQL prints the refused row in the error's detail. `pnpm-workspace.yaml` denies esbuild's build script, because pnpm 11 fails the install on a build script that nobody has reviewed. Biome skips the generated migration snapshots. (The user chose Drizzle and the version in the milestone 2 data-layer thread on 2026-12-06, after weighing what an ORM is worth when agents write the code.)
+
 ## Decided by trial at the milestone
 
 Do not install or commit to these before the milestone that needs them. Prototype, observe, and recommend from what you saw. Keep each behind the boundary named in `docs/ARCHITECTURE.md`.
@@ -112,7 +114,7 @@ Do not install or commit to these before the milestone that needs them. Prototyp
 | T2 | The private-access tool that lets the phone reach the laptop | 1 |
 | T3 | Whether the Apple Health export parses acceptably in the browser | 2 |
 | T4 | What the Hevy export file contains, to decide the gym route. Gym sessions are entered by hand until then. (Q68) | 2 |
-| T5 | Drizzle, by a short trial. Database access stays in `packages/db`. (Q73, Q75) | 2 |
+| T5 | Drizzle, by a short trial. Database access stays in `packages/db`. (Q73, Q75) Decided at milestone 2: D41. | 2 |
 | T6 | The AI SDK, by a short trial. Model calls stay behind one "propose edits" function. (Q73, Q75) | 3 |
 | T7 | Which Claude model tier passes the first ten scenarios reliably | 3 |
 | T8 | The sign-in library, by a short trial. Sign-in stays behind one "current user" function. The thread's candidates were Better Auth and Firebase Auth. (Q73, Q75) | 6 |
