@@ -1,10 +1,29 @@
 import { isUserId, toLoggedSession } from "@rally/engine";
 import { sql } from "drizzle-orm";
 import { expect, test } from "vitest";
-import { connectDatabase, DatabaseError, run } from "./database.ts";
+import { connectDatabase, DatabaseError, isDatabaseUrl, run } from "./database.ts";
 import { newLoggedSessionId } from "./ids.ts";
 import { listLoggedSessions, saveLoggedSession } from "./sessions.ts";
 import { openTestDatabase } from "./testing.ts";
+
+test("a database URL is a postgres or postgresql URL that the driver can read", () => {
+  for (const url of [
+    "postgres://rally:invented@db.rally.test:5432/rally",
+    "postgresql://rally@db.rally.test/rally",
+  ]) {
+    expect(isDatabaseUrl(url)).toBe(true);
+  }
+  for (const url of [
+    "",
+    "not a url",
+    "mysql://rally:invented@db.rally.test/rally",
+    "https://rally:invented@db.rally.test/rally",
+    // The driver throws on this password when it decodes it.
+    "postgres://rally:%FF@db.rally.test/rally",
+  ]) {
+    expect(isDatabaseUrl(url)).toBe(false);
+  }
+});
 
 test("a server that cannot be reached is named by its network code, not by a missing SQLSTATE", async () => {
   // Port 1 on this machine has no listener, so the connection is refused at once.
