@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
-import { connectDatabase, type Database, guard, migrateDatabase } from "./database.ts";
+import { connectDatabase, type Database, guard, migrateDatabase, run } from "./database.ts";
 
 export type TestDatabase = {
   readonly db: Database;
@@ -31,7 +31,7 @@ export async function openTestDatabase(): Promise<TestDatabase> {
 }
 
 async function execute(db: Database, statement: string): Promise<void> {
-  await db.run((driver) => driver.execute(sql.raw(statement)));
+  await run(db, (driver) => driver.execute(sql.raw(statement)));
 }
 
 function openInMemory(): Opened {

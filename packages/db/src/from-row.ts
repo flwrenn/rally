@@ -7,7 +7,8 @@ import {
   toPlannedSession,
 } from "@rally/engine";
 import { getTableColumns, sql } from "drizzle-orm";
-import { type loggedSessions, plannedSessions } from "./schema.ts";
+import type { PgColumn } from "drizzle-orm/pg-core";
+import { loggedSessions, plannedSessions } from "./schema.ts";
 
 // Rows become the engine's types here, through the engine's own constructors.
 // No rule of the record is written in this file. A row a constructor refuses
@@ -16,17 +17,24 @@ import { type loggedSessions, plannedSessions } from "./schema.ts";
 type PlannedSessionRow = typeof plannedSessions.$inferSelect;
 type LoggedSessionRow = typeof loggedSessions.$inferSelect;
 
-/**
- * What to select for `plannedSessionFromRow`. PostgreSQL writes a timestamp
- * as text in the session's time zone and date style, and JavaScript does not
- * promise to parse that text. So the server writes the engine's Instant form
- * itself, in UTC, whatever the host is set to (boundary 11).
- */
+// PostgreSQL writes a date and a timestamp as text in the session's date
+// style and time zone, and a host may set either (boundary 11). So the server
+// writes the engine's CalendarDate and Instant forms itself.
+const calendarDate = (column: PgColumn) => sql<string>`to_char(${column}, 'YYYY-MM-DD')`;
+
+/** What to select for `plannedSessionFromRow`. */
 export const plannedSessionColumns = {
   ...getTableColumns(plannedSessions),
+  date: calendarDate(plannedSessions.date),
   confirmedAt: sql<
     string | null
   >`to_char(${plannedSessions.confirmedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+};
+
+/** What to select for `loggedSessionFromRow`. */
+export const loggedSessionColumns = {
+  ...getTableColumns(loggedSessions),
+  date: calendarDate(loggedSessions.date),
 };
 
 function accepted<T>(what: string, id: string, parsed: Parsed<T>): T {
