@@ -1,14 +1,8 @@
-import { connectDatabase, type Database } from "@rally/db";
+import { connectDatabase, type Database, isDatabaseUrl } from "@rally/db";
 import { z } from "zod";
 
-function isPostgresUrl(value: string): boolean {
-  if (!URL.canParse(value)) return false;
-  const { protocol } = new URL(value);
-  return protocol === "postgres:" || protocol === "postgresql:";
-}
-
 const databaseEnvSchema = z.object({
-  DATABASE_URL: z.string().refine(isPostgresUrl, "must be a postgres:// or postgresql:// URL"),
+  DATABASE_URL: z.string().refine(isDatabaseUrl, "must be a postgres:// or postgresql:// URL"),
 });
 
 export type DatabaseConfigResult = { ok: true; url: string } | { ok: false; problems: string[] };
