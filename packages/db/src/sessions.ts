@@ -7,8 +7,13 @@ import type {
   UserId,
 } from "@rally/engine";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
-import type { Database } from "./database.ts";
-import { loggedSessionFromRow, plannedSessionColumns, plannedSessionFromRow } from "./from-row.ts";
+import { type Database, run } from "./database.ts";
+import {
+  loggedSessionColumns,
+  loggedSessionFromRow,
+  plannedSessionColumns,
+  plannedSessionFromRow,
+} from "./from-row.ts";
 import { isMintedId } from "./ids.ts";
 import { loggedSessions, plannedSessions } from "./schema.ts";
 import { loggedSessionToRow, plannedSessionToRow } from "./to-row.ts";
@@ -37,19 +42,20 @@ function usablePlannedSessionsOf(userId: UserId) {
 
 export async function savePlannedSession(db: Database, session: PlannedSession): Promise<void> {
   const row = plannedSessionToRow(session);
-  await db.run((driver) => driver.insert(plannedSessions).values(row));
+  await run(db, (driver) => driver.insert(plannedSessions).values(row));
 }
 
 export async function saveLoggedSession(
   db: Database,
   session: LoggedSession,
 ): Promise<SaveLoggedSessionResult> {
+  // Taken before the lookup, so the row that is checked is the row that is written.
+  const row = loggedSessionToRow(session);
   const { plannedSessionId, userId } = session;
   if (plannedSessionId !== undefined && !(await isUsable(db, userId, plannedSessionId))) {
     return { kind: "planned-session-not-usable" };
   }
-  const row = loggedSessionToRow(session);
-  await db.run((driver) => driver.insert(loggedSessions).values(row));
+  await run(db, (driver) => driver.insert(loggedSessions).values(row));
   return { kind: "saved" };
 }
 
@@ -57,7 +63,7 @@ export async function saveLoggedSession(
 // that is usable here is still usable when the insert that follows runs.
 async function isUsable(db: Database, userId: UserId, id: PlannedSessionId): Promise<boolean> {
   if (!isMintedId(id)) return false;
-  const rows = await db.run((driver) =>
+  const rows = await run(db, (driver) =>
     driver
       .select({ id: plannedSessions.id })
       .from(plannedSessions)
@@ -71,7 +77,7 @@ export async function listPlannedSessions(
   userId: UserId,
   range: DateRange,
 ): Promise<PlannedSession[]> {
-  const rows = await db.run((driver) =>
+  const rows = await run(db, (driver) =>
     driver
       .select(plannedSessionColumns)
       .from(plannedSessions)
@@ -93,9 +99,9 @@ export async function listLoggedSessions(
   userId: UserId,
   range: DateRange,
 ): Promise<LoggedSession[]> {
-  const rows = await db.run((driver) =>
+  const rows = await run(db, (driver) =>
     driver
-      .select()
+      .select(loggedSessionColumns)
       .from(loggedSessions)
       .where(
         and(

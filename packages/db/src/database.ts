@@ -6,13 +6,22 @@ import { migrate, type PgAsyncDatabase, type PgQueryResultHKT } from "drizzle-or
 /** Any PostgreSQL driver Drizzle wraps: node-postgres in the app, PGlite in the tests. */
 export type Driver = PgAsyncDatabase<PgQueryResultHKT>;
 
+type Call<T> = (driver: Driver) => PromiseLike<T>;
+
+// The key stays in this module, so no other package can reach the driver
+// through a handle it holds (boundary 4).
+const runKey: unique symbol = Symbol("run");
+
 /**
- * The database, as the rest of the app holds it. `run` is the only way to the
- * driver, so no call can skip the translation of what the driver throws.
+ * The database, as the rest of the app holds it. A handle has nothing a caller
+ * outside this package can use. Inside, `run` is the only way to the driver,
+ * so no call can skip the translation of what the driver throws.
  */
-export type Database = {
-  readonly run: <T>(call: (driver: Driver) => PromiseLike<T>) => Promise<T>;
-};
+export type Database = { readonly [runKey]: <T>(call: Call<T>) => Promise<T> };
+
+export function run<T>(db: Database, call: Call<T>): Promise<T> {
+  return db[runKey](call);
+}
 
 /**
  * The only error a database call throws out of this package. It names the
@@ -77,7 +86,7 @@ function toDatabaseError(thrown: unknown): DatabaseError {
 
 export function guard(driver: Driver): Database {
   return {
-    run: async (call) => {
+    [runKey]: async (call) => {
       try {
         return await call(driver);
       } catch (thrown) {
@@ -103,5 +112,5 @@ export async function migrateDatabase(db: Database): Promise<void> {
   // this file gives it another folder, and only a caller that migrates needs it.
   const migrationsFolder = join(import.meta.dirname, "..", "migrations");
   const migrations = readMigrationFiles({ migrationsFolder });
-  await db.run((driver) => migrate(migrations, driver, { migrationsFolder }));
+  await run(db, (driver) => migrate(migrations, driver, { migrationsFolder }));
 }
