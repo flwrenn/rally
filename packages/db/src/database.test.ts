@@ -1,16 +1,29 @@
 import { sql } from "drizzle-orm";
 import { expect, test } from "vitest";
-import { connectDatabase, DatabaseError } from "./database.ts";
+import { connectDatabase, DatabaseError, run } from "./database.ts";
 
 test("a server that cannot be reached is named by its network code, not by a missing SQLSTATE", async () => {
   // Port 1 on this machine has no listener, so the connection is refused at once.
   const { db, close } = connectDatabase("postgres://rally:rally@127.0.0.1:1/rally");
   try {
-    const failure = await db.run((driver) => driver.execute(sql`select 1`)).catch((error) => error);
+    const failure = await run(db, (driver) => driver.execute(sql`select 1`)).catch(
+      (error) => error,
+    );
     expect(failure).toBeInstanceOf(DatabaseError);
     expect(failure).toMatchObject({ networkCode: "ECONNREFUSED", sqlState: undefined });
     expect(String(failure)).toContain("ECONNREFUSED");
     expect(String(failure)).not.toContain("rally:rally");
+  } finally {
+    await close();
+  }
+});
+
+test("a database handle gives a caller outside this package nothing to call", async () => {
+  const { db, close } = connectDatabase("postgres://rally:rally@127.0.0.1:1/rally");
+  try {
+    expect(Object.keys(db)).toEqual([]);
+    // @ts-expect-error the driver is reached only through this package's own functions
+    expect(db.run).toBeUndefined();
   } finally {
     await close();
   }
@@ -28,15 +41,15 @@ test.skipIf(!serverUrl)(
     const { db, close } = connectDatabase(mine.href);
     const admin = connectDatabase(serverUrl ?? "");
     try {
-      await db.run((driver) => driver.execute(sql`select 1`));
-      await admin.db.run((driver) =>
+      await run(db, (driver) => driver.execute(sql`select 1`));
+      await run(admin.db, (driver) =>
         driver.execute(
           sql`select pg_terminate_backend(pid) from pg_stat_activity where application_name = ${name}`,
         ),
       );
       // The pool hears of the dropped connection on a later turn of the event loop.
       await new Promise((resolve) => setTimeout(resolve, 200));
-      await expect(db.run((driver) => driver.execute(sql`select 1`))).resolves.toBeDefined();
+      await expect(run(db, (driver) => driver.execute(sql`select 1`))).resolves.toBeDefined();
     } finally {
       await admin.close();
       await close();
