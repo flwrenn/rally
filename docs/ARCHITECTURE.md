@@ -2,7 +2,7 @@
 
 How rally is laid out and which boundaries hold. The reasons are in `docs/DECISIONS.md`. This file names the decision behind each boundary.
 
-**Status: milestone 2 has started.** The Apple Health bridge of milestone 1 is built and in trial. The data layer of milestone 2 is being built. Nothing below is built unless it says so.
+**Status: milestone 2 has started.** The Apple Health bridge of milestone 1 is built and in trial. The data layer of milestone 2 is built: the record's types, the tables for planned and logged sessions, the current user, and one endpoint that reads them. Nothing below is built unless it says so.
 
 ## Layout
 
@@ -26,11 +26,11 @@ Each boundary keeps one later choice cheap or one claim testable. Do not work ar
 
 2. **The engine decides, the model proposes.** The model returns structured edits. The engine rejects any proposal that breaks a limit. No code path applies an edit that the engine has not checked. (D19)
 
-3. **Every data operation goes through an HTTP API.** Each read and write the interface needs is a route handler under `apps/web/app/api`. No Server Actions. Pages use the endpoints and do not import `@rally/db`. A mobile app then uses the same endpoints. (D30)
+3. **Every data operation goes through an HTTP API.** Each read and write the interface needs is a route handler under `apps/web/app/api`. No Server Actions. Pages use the endpoints and do not import `@rally/db`. A mobile app then uses the same endpoints. Built at milestone 2 for one read, `GET /api/sessions`. A `route.ts` stays thin, and its logic is a function beside it that takes the request, the database, and the current-user function as arguments. (D30)
 
 4. **Database access lives only in `packages/db`.** No other package imports a database client or writes SQL. The library is Drizzle on PostgreSQL (D41). Other packages hold a `Database` handle and call functions that take and return the engine's types. A row becomes an engine type through the engine's own constructors, so no rule of the record is written twice. No raw database error leaves the package. PostgreSQL prints the refused row in an error's detail, so `DatabaseError` carries the SQLSTATE and the constraint name, or the network code, and nothing else. One more case uses it: a stored row that the engine refuses, which no function of the package writes. That error names the session's id and the refused fields. The tables are in `packages/db/src/schema.ts`. `pnpm --filter @rally/db generate` writes a migration from a change to that file. Built at milestone 2 for planned and logged sessions.
 
-5. **One "current user" function.** Every route handler gets the user from it. No other code reads a session or assumes a user. It exists from milestone 2, while there is one user, so that sign-in at milestone 6 changes one function (T8).
+5. **One "current user" function.** Every route handler gets the user from it. No other code reads a session or assumes a user. It exists from milestone 2, while there is one user, so that sign-in at milestone 6 changes one function (T8). Built at milestone 2: `currentUser` in `apps/web/lib/current-user.ts` answers signed in or signed out. Today it always answers signed in, as the one user. A handler handles both answers now, so sign-in changes the function and no handler.
 
 6. **One "propose edits" function.** It lives in `packages/ai` and is the only entry to a model for replanning. Every model call in the product lives in `packages/ai`, behind one interface, so that the provider or the endpoint can change in one place (D31, T6).
 
