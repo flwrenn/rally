@@ -33,8 +33,10 @@ test("a session type is a one-line label with single spaces", () => {
 });
 
 test("another sport is named by the user, with the same label rules as a session type", () => {
-  for (const name of ["padel", "Road cycling", "Ski touring"]) expect(isSportName(name)).toBe(true);
-  for (const name of ["", " padel", "road  cycling", "ski\ntouring"]) {
+  for (const name of ["padel", "Road cycling", "Ski touring", "\ud83e\uddd7 climbing"]) {
+    expect(isSportName(name)).toBe(true);
+  }
+  for (const name of ["", " padel", "road  cycling", "ski\ntouring", "padel\ud800", "Other"]) {
     expect(isSportName(name)).toBe(false);
   }
 });

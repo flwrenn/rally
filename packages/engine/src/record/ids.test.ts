@@ -10,7 +10,13 @@ import {
 const guards = [isUserId, isPlannedSessionId, isLoggedSessionId];
 
 test("an identifier is any non-empty text without whitespace, whatever made it", () => {
-  const ids = ["1", "4f9c2b1e-8d3a-4c5b-9e7f-0a1b2c3d4e5f", "usr_2Nf8kqZ", "auth0|5f7c8ec7"];
+  const ids = [
+    "1",
+    "4f9c2b1e-8d3a-4c5b-9e7f-0a1b2c3d4e5f",
+    "usr_2Nf8kqZ",
+    "auth0|5f7c8ec7",
+    "\ud83e\uddd7",
+  ];
   for (const guard of guards) {
     for (const id of ids) expect(guard(id)).toBe(true);
   }
@@ -18,7 +24,10 @@ test("an identifier is any non-empty text without whitespace, whatever made it",
 
 test("an empty identifier, or one with whitespace or control characters, is rejected", () => {
   for (const guard of guards) {
-    for (const id of ["", " ", "a b", " a", "a\n", "a\u0000b"]) expect(guard(id)).toBe(false);
+    // A lone surrogate is half a character and has no UTF-8 form to store.
+    for (const id of ["", " ", "a b", " a", "a\n", "a\u0000b", "a\ud800"]) {
+      expect(guard(id)).toBe(false);
+    }
   }
 });
 

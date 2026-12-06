@@ -44,8 +44,9 @@ test("a point in time with an offset, without milliseconds, or out of range is r
 });
 
 test("a duration is a whole number of minutes, at least one", () => {
-  for (const minutes of [1, 45, 2000]) expect(isMinutes(minutes)).toBe(true);
-  for (const minutes of [0, -30, 45.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+  for (const minutes of [1, 45, 2000, 2147483647]) expect(isMinutes(minutes)).toBe(true);
+  // 2147483648 is one more than a PostgreSQL integer holds.
+  for (const minutes of [0, -30, 45.5, Number.NaN, Number.POSITIVE_INFINITY, 2147483648]) {
     expect(isMinutes(minutes)).toBe(false);
   }
 });
