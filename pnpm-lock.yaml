@@ -20,6 +20,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@rally/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@rally/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@rally/ingest':
         specifier: workspace:*
         version: link:../../packages/ingest
