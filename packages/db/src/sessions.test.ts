@@ -1,0 +1,497 @@
+import { setTimeout as pause } from "node:timers/promises";
+import { inspect } from "node:util";
+import {
+  type CalendarDate,
+  isCalendarDate,
+  isUserId,
+  type LoggedSession,
+  type LoggedSessionInput,
+  type PlannedSession,
+  type PlannedSessionInput,
+  toLoggedSession,
+  toPlannedSession,
+  type UserId,
+} from "@rally/engine";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import {
+  DatabaseError,
+  listLoggedSessions,
+  listPlannedSessions,
+  migrateDatabase,
+  newLoggedSessionId,
+  newPlannedSessionId,
+  saveLoggedSession,
+  savePlannedSession,
+} from "./index.ts";
+import { openTestDatabase, type TestDatabase } from "./testing.ts";
+
+let database: TestDatabase;
+
+beforeAll(async () => {
+  database = await openTestDatabase();
+});
+
+afterAll(async () => {
+  await database.close();
+});
+
+// One database serves the whole file, so each test works as a user of its own.
+let users = 0;
+
+function newUser(): UserId {
+  users += 1;
+  const userId = `user-${users}`;
+  if (!isUserId(userId)) throw new Error("the test made a user id the record refuses");
+  return userId;
+}
+
+function day(text: string): CalendarDate {
+  if (!isCalendarDate(text)) throw new Error("the test wrote a day the record refuses");
+  return text;
+}
+
+const week = { from: day("2026-01-05"), to: day("2026-01-11") };
+
+function planned(input: { userId: string } & Partial<PlannedSessionInput>): PlannedSession {
+  const parsed = toPlannedSession({
+    id: newPlannedSessionId(),
+    date: "2026-01-05",
+    sport: "trail-running",
+    sessionType: "easy run",
+    tier: "supporting",
+    minutes: 45,
+    confirmation: { kind: "entered" },
+    ...input,
+  });
+  if (!parsed.ok) throw new Error(`the test built a session the record refuses: ${why(parsed)}`);
+  return parsed.value;
+}
+
+function logged(input: { userId: string } & Partial<LoggedSessionInput>): LoggedSession {
+  const parsed = toLoggedSession({
+    id: newLoggedSessionId(),
+    date: "2026-01-05",
+    sport: "trail-running",
+    sessionType: "easy run",
+    minutes: 45,
+    effort: 4,
+    ...input,
+  });
+  if (!parsed.ok) throw new Error(`the test built a session the record refuses: ${why(parsed)}`);
+  return parsed.value;
+}
+
+function why(parsed: { issues: { field: string; problem: string }[] }): string {
+  return parsed.issues.map((issue) => `${issue.field} ${issue.problem}`).join(", ");
+}
+
+// PGlite's clock has millisecond resolution: 50 saves in a row got 8 distinct
+// creation times. A real server gave 50. A test that reads the order of
+// creation therefore leaves more than a millisecond between two saves.
+async function saveInOrder<T>(sessions: readonly T[], save: (session: T) => Promise<unknown>) {
+  for (const session of sessions) {
+    await save(session);
+    await pause(5);
+  }
+}
+
+type Planted = Record<string, string | number | null>;
+
+/** Writes a row with SQL, for a state that no repository function writes. */
+function plant(table: string, row: Planted): Promise<void> {
+  const literal = (value: string | number | null) => {
+    if (value === null) return "null";
+    return typeof value === "number" ? String(value) : `'${value.replaceAll("'", "''")}'`;
+  };
+  const columns = Object.keys(row).join(", ");
+  const values = Object.values(row).map(literal).join(", ");
+  return database.execute(`insert into ${table} (${columns}) values (${values})`);
+}
+
+// No test saves a session of this type, so finding it in an error proves that
+// the error carries a value of the refused row.
+const plantedSessionType = "planted hill repeats";
+
+function plannedRow(userId: string, overrides: Planted = {}): Planted {
+  return {
+    id: newPlannedSessionId(),
+    user_id: userId,
+    date: "2026-01-05",
+    sport: "trail-running",
+    sport_name: null,
+    session_type: plantedSessionType,
+    tier: "key",
+    minutes: 45,
+    confirmation: "entered",
+    confirmed_at: null,
+    ...overrides,
+  };
+}
+
+function loggedRow(userId: string, overrides: Planted = {}): Planted {
+  return {
+    id: newLoggedSessionId(),
+    user_id: userId,
+    date: "2026-01-05",
+    sport: "trail-running",
+    sport_name: null,
+    session_type: plantedSessionType,
+    minutes: 45,
+    effort: 4,
+    breathing: null,
+    legs: null,
+    upper_body: null,
+    fingers: null,
+    planned_session_id: null,
+    ...overrides,
+  };
+}
+
+const sportVariants = [
+  { sport: "trail-running" },
+  { sport: "gym" },
+  { sport: "bouldering" },
+  { sport: "other", sportName: "padel" },
+];
+
+describe("planned sessions", () => {
+  test.each(sportVariants)("a saved $sport session comes back equal", async (variant) => {
+    const userId = newUser();
+    const session = planned({ userId, ...variant });
+
+    await savePlannedSession(database.db, session);
+
+    expect(await listPlannedSessions(database.db, userId, week)).toStrictEqual([session]);
+  });
+
+  test.each(["2026-12-06T09:30:00.123Z", "0001-01-01T00:00:00.000Z", "9999-12-31T23:59:59.999Z"])(
+    "a session confirmed at %s comes back with that time",
+    async (confirmedAt) => {
+      const userId = newUser();
+      const session = planned({ userId, confirmation: { kind: "confirmed", confirmedAt } });
+
+      await savePlannedSession(database.db, session);
+
+      const listed = await listPlannedSessions(database.db, userId, week);
+      expect(listed).toStrictEqual([session]);
+      expect(listed[0]?.confirmation).toStrictEqual({ kind: "confirmed", confirmedAt });
+    },
+  );
+
+  test("an unconfirmed session is not listed", async () => {
+    const userId = newUser();
+    const entered = planned({ userId });
+    await plant("planned_sessions", plannedRow(userId, { confirmation: "unconfirmed" }));
+    await savePlannedSession(database.db, entered);
+
+    expect(await listPlannedSessions(database.db, userId, week)).toStrictEqual([entered]);
+  });
+
+  test("another user's sessions never come back", async () => {
+    const userId = newUser();
+    const mine = planned({ userId });
+    await savePlannedSession(database.db, mine);
+    await savePlannedSession(database.db, planned({ userId: newUser() }));
+
+    expect(await listPlannedSessions(database.db, userId, week)).toStrictEqual([mine]);
+  });
+
+  test("the range includes its first and its last day", async () => {
+    const userId = newUser();
+    const first = planned({ userId, date: "2026-01-05" });
+    const last = planned({ userId, date: "2026-01-11" });
+    for (const session of [
+      planned({ userId, date: "2026-01-04" }),
+      first,
+      last,
+      planned({ userId, date: "2026-01-12" }),
+    ]) {
+      await savePlannedSession(database.db, session);
+    }
+
+    expect(await listPlannedSessions(database.db, userId, week)).toStrictEqual([first, last]);
+  });
+
+  test("the first and the last day of the record come back equal", async () => {
+    const userId = newUser();
+    const first = planned({ userId, date: "0001-01-01" });
+    const last = planned({ userId, date: "9999-12-31" });
+    await savePlannedSession(database.db, last);
+    await savePlannedSession(database.db, first);
+
+    const all = { from: day("0001-01-01"), to: day("9999-12-31") };
+    expect(await listPlannedSessions(database.db, userId, all)).toStrictEqual([first, last]);
+  });
+
+  test("sessions come back by date, and within a day in the order they were saved", async () => {
+    const userId = newUser();
+    const later = planned({ userId, date: "2026-01-07" });
+    const sameDay = ["one", "two", "three", "four", "five"].map((sessionType) =>
+      planned({ userId, date: "2026-01-06", sessionType }),
+    );
+    await saveInOrder([later, ...sameDay], (session) => savePlannedSession(database.db, session));
+
+    expect(await listPlannedSessions(database.db, userId, week)).toStrictEqual([...sameDay, later]);
+  });
+});
+
+describe("logged sessions", () => {
+  test.each([
+    { sport: "trail-running", ratings: { breathing: 7, legs: 6, upperBody: 1 } },
+    { sport: "gym", ratings: { breathing: 3, legs: 8, upperBody: 9 } },
+    { sport: "bouldering", ratings: { breathing: 2, legs: 3, upperBody: 8, fingers: 10 } },
+    { sport: "other", sportName: "padel", ratings: { breathing: 5, legs: 5, upperBody: 4 } },
+  ])("a saved $sport session comes back equal", async (variant) => {
+    const userId = newUser();
+    const session = logged({ userId, ...variant });
+
+    expect(await saveLoggedSession(database.db, session)).toStrictEqual({ kind: "saved" });
+
+    expect(await listLoggedSessions(database.db, userId, week)).toStrictEqual([session]);
+  });
+
+  test("ratings that were not given and a missing planned session come back absent", async () => {
+    const userId = newUser();
+    const session = logged({ userId, sport: "bouldering" });
+    await saveLoggedSession(database.db, session);
+
+    const listed = await listLoggedSessions(database.db, userId, week);
+    expect(listed).toStrictEqual([session]);
+    expect(listed[0]?.ratings).toStrictEqual({});
+    expect(Object.keys(listed[0] ?? {})).not.toContain("plannedSessionId");
+    expect(Object.keys(listed[0] ?? {})).not.toContain("sportName");
+  });
+
+  test("a rating of zero comes back as zero, beside ratings that were not given", async () => {
+    const userId = newUser();
+    const session = logged({ userId, effort: 0, ratings: { legs: 0 } });
+    await saveLoggedSession(database.db, session);
+
+    const listed = await listLoggedSessions(database.db, userId, week);
+    expect(listed).toStrictEqual([session]);
+    expect(listed[0]?.effort).toBe(0);
+    expect(listed[0]?.ratings).toStrictEqual({ legs: 0 });
+  });
+
+  test("another user's sessions never come back", async () => {
+    const userId = newUser();
+    const mine = logged({ userId });
+    await saveLoggedSession(database.db, mine);
+    await saveLoggedSession(database.db, logged({ userId: newUser() }));
+
+    expect(await listLoggedSessions(database.db, userId, week)).toStrictEqual([mine]);
+  });
+
+  test("the range includes its first and its last day", async () => {
+    const userId = newUser();
+    const first = logged({ userId, date: "2026-01-05" });
+    const last = logged({ userId, date: "2026-01-11" });
+    for (const session of [
+      logged({ userId, date: "2026-01-04" }),
+      first,
+      last,
+      logged({ userId, date: "2026-01-12" }),
+    ]) {
+      await saveLoggedSession(database.db, session);
+    }
+
+    expect(await listLoggedSessions(database.db, userId, week)).toStrictEqual([first, last]);
+  });
+
+  test("sessions come back by date, and within a day in the order they were saved", async () => {
+    const userId = newUser();
+    const later = logged({ userId, date: "2026-01-07" });
+    const sameDay = ["one", "two", "three", "four", "five"].map((sessionType) =>
+      logged({ userId, date: "2026-01-06", sessionType }),
+    );
+    await saveInOrder([later, ...sameDay], (session) => saveLoggedSession(database.db, session));
+
+    expect(await listLoggedSessions(database.db, userId, week)).toStrictEqual([...sameDay, later]);
+  });
+
+  test.each([
+    { kind: "entered" } as const,
+    { kind: "confirmed", confirmedAt: "2026-01-04T18:00:00.000Z" } as const,
+  ])("a session keeps the $kind planned session it carried out", async (confirmation) => {
+    const userId = newUser();
+    const plan = planned({ userId, confirmation });
+    await savePlannedSession(database.db, plan);
+    const session = logged({ userId, plannedSessionId: plan.id });
+
+    expect(await saveLoggedSession(database.db, session)).toStrictEqual({ kind: "saved" });
+
+    const listed = await listLoggedSessions(database.db, userId, week);
+    expect(listed).toStrictEqual([session]);
+    expect(listed[0]?.plannedSessionId).toBe(plan.id);
+  });
+
+  test("a session cannot name another user's planned session", async () => {
+    const userId = newUser();
+    const theirs = planned({ userId: newUser() });
+    await savePlannedSession(database.db, theirs);
+
+    const result = await saveLoggedSession(
+      database.db,
+      logged({ userId, plannedSessionId: theirs.id }),
+    );
+
+    expect(result).toStrictEqual({ kind: "planned-session-not-usable" });
+    expect(await listLoggedSessions(database.db, userId, week)).toStrictEqual([]);
+  });
+
+  test("a session cannot name an unconfirmed planned session", async () => {
+    const userId = newUser();
+    const plannedSessionId = newPlannedSessionId();
+    await plant(
+      "planned_sessions",
+      plannedRow(userId, { id: plannedSessionId, confirmation: "unconfirmed" }),
+    );
+
+    const result = await saveLoggedSession(database.db, logged({ userId, plannedSessionId }));
+
+    expect(result).toStrictEqual({ kind: "planned-session-not-usable" });
+    expect(await listLoggedSessions(database.db, userId, week)).toStrictEqual([]);
+  });
+
+  test.each([
+    { name: "that was never saved", plannedSessionId: newPlannedSessionId() },
+    { name: "whose id this package did not mint", plannedSessionId: "not-a-uuid" },
+  ])("a session cannot name a planned session $name", async ({ plannedSessionId }) => {
+    const userId = newUser();
+
+    const result = await saveLoggedSession(database.db, logged({ userId, plannedSessionId }));
+
+    expect(result).toStrictEqual({ kind: "planned-session-not-usable" });
+    expect(await listLoggedSessions(database.db, userId, week)).toStrictEqual([]);
+  });
+});
+
+describe("what the database itself refuses", () => {
+  const confirmedAt = "2026-01-04T18:00:00Z";
+
+  test("it accepts the rows that each refusal below changes in one place", async () => {
+    const userId = newUser();
+    const plannedSessionId = newPlannedSessionId();
+
+    await plant("planned_sessions", plannedRow(userId, { id: plannedSessionId }));
+    await plant("logged_sessions", loggedRow(userId, { planned_session_id: plannedSessionId }));
+    await plant("logged_sessions", loggedRow(userId, { sport: "bouldering", fingers: 10 }));
+    await plant("logged_sessions", loggedRow(userId, { sport: "other", sport_name: "padel" }));
+    await plant(
+      "planned_sessions",
+      plannedRow(userId, { confirmation: "confirmed", confirmed_at: confirmedAt }),
+    );
+  });
+
+  const rows = { planned_sessions: plannedRow, logged_sessions: loggedRow };
+  type Table = keyof typeof rows;
+
+  function refusedBy(table: Table, rule: string, changes: Planted[]) {
+    return changes.map((change) => ({ table, constraint: `${table}_${rule}`, change }));
+  }
+
+  test.each([
+    ...refusedBy("planned_sessions", "sport_listed", [{ sport: "swimming" }]),
+    ...refusedBy("planned_sessions", "sport_name_only_for_other", [
+      { sport_name: "padel" },
+      { sport: "other" },
+    ]),
+    ...refusedBy("planned_sessions", "minutes_at_least_one", [{ minutes: 0 }]),
+    ...refusedBy("planned_sessions", "tier_listed", [{ tier: "urgent" }]),
+    ...refusedBy("planned_sessions", "confirmation_listed", [{ confirmation: "guessed" }]),
+    ...refusedBy("planned_sessions", "confirmed_at_only_when_confirmed", [
+      { confirmation: "confirmed" },
+      { confirmed_at: confirmedAt },
+      { confirmation: "unconfirmed", confirmed_at: confirmedAt },
+    ]),
+    ...refusedBy("logged_sessions", "sport_listed", [{ sport: "swimming" }]),
+    ...refusedBy("logged_sessions", "sport_name_only_for_other", [
+      { sport_name: "padel" },
+      { sport: "other" },
+    ]),
+    ...refusedBy("logged_sessions", "minutes_at_least_one", [{ minutes: 0 }]),
+    ...refusedBy("logged_sessions", "effort_0_to_10", [{ effort: 11 }, { effort: -1 }]),
+    ...refusedBy("logged_sessions", "breathing_0_to_10", [{ breathing: 11 }, { breathing: -1 }]),
+    ...refusedBy("logged_sessions", "legs_0_to_10", [{ legs: 11 }, { legs: -1 }]),
+    ...refusedBy("logged_sessions", "upper_body_0_to_10", [{ upper_body: 11 }, { upper_body: -1 }]),
+    ...refusedBy("logged_sessions", "fingers_0_to_10", [
+      { sport: "bouldering", fingers: 11 },
+      { sport: "bouldering", fingers: -1 },
+    ]),
+    ...refusedBy("logged_sessions", "fingers_only_for_climbing", [
+      { fingers: 3 },
+      { sport: "gym", fingers: 3 },
+      { sport: "other", sport_name: "padel", fingers: 3 },
+    ]),
+  ])("$constraint refuses $change", async ({ table, constraint, change }) => {
+    const refusal: unknown = await plant(table, rows[table](newUser(), change)).catch(
+      (error: unknown) => error,
+    );
+
+    expect(refusal).toBeInstanceOf(DatabaseError);
+    expect(refusal).toMatchObject({ sqlState: "23514", constraint });
+    expect(inspect(refusal, { depth: null, showHidden: true })).not.toContain(plantedSessionType);
+  });
+
+  test("a logged row cannot point at another user's planned session", async () => {
+    const plannedSessionId = newPlannedSessionId();
+    await plant("planned_sessions", plannedRow(newUser(), { id: plannedSessionId }));
+
+    const refusal: unknown = await plant(
+      "logged_sessions",
+      loggedRow(newUser(), { planned_session_id: plannedSessionId }),
+    ).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(DatabaseError);
+    expect(refusal).toMatchObject({
+      sqlState: "23503",
+      constraint: "logged_sessions_planned_session_of_same_user_fkey",
+    });
+  });
+});
+
+describe("a refused write", () => {
+  test("names the rule that refused it and holds no value of the row", async () => {
+    const userId = newUser();
+    const session = logged({
+      userId,
+      date: "2031-03-17",
+      sport: "other",
+      sportName: "underwater hockey",
+      sessionType: "tournament final",
+      minutes: 86_399,
+    });
+    await saveLoggedSession(database.db, session);
+
+    const refusal: unknown = await saveLoggedSession(database.db, session).catch(
+      (error: unknown) => error,
+    );
+
+    expect(refusal).toBeInstanceOf(DatabaseError);
+    expect(refusal).toMatchObject({ sqlState: "23505", constraint: "logged_sessions_pkey" });
+    expect(refusal).not.toHaveProperty("cause");
+    const printed = inspect(refusal, { depth: null, showHidden: true });
+    for (const value of [
+      session.id,
+      session.userId,
+      session.date,
+      session.sportName,
+      session.sessionType,
+      String(session.minutes),
+    ]) {
+      expect(printed).not.toContain(value);
+    }
+  });
+});
+
+describe("the migrations", () => {
+  test("applying them a second time changes nothing", async () => {
+    const userId = newUser();
+    const session = planned({ userId });
+    await savePlannedSession(database.db, session);
+
+    await migrateDatabase(database.db);
+
+    expect(await listPlannedSessions(database.db, userId, week)).toStrictEqual([session]);
+  });
+});
