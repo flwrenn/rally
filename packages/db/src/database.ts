@@ -16,49 +16,63 @@ export type Database = {
 
 /**
  * The only error a database call throws out of this package. It names the
- * SQLSTATE and the constraint and nothing else. The driver's own error holds
- * the query, its parameters, and in `detail` the whole refused row, so it would
- * put health values in a log.
+ * SQLSTATE and the constraint, or the network code when the server was not
+ * reached, and nothing else. The driver's own error holds the query, its
+ * parameters, and in `detail` the whole refused row, so it would put health
+ * values in a log.
  */
 export class DatabaseError extends Error {
   override readonly name = "DatabaseError";
   readonly sqlState: string | undefined;
   readonly constraint: string | undefined;
+  readonly networkCode: string | undefined;
 
-  constructor(sqlState: string | undefined, constraint: string | undefined) {
+  constructor(code: FailureCode | undefined, constraint: string | undefined) {
     super(
-      sqlState === undefined
-        ? "a database call failed with no SQLSTATE"
-        : `a database call failed with SQLSTATE ${sqlState}${
-            constraint === undefined ? "" : ` on ${constraint}`
-          }`,
+      code === undefined
+        ? "a database call failed with no code"
+        : code.kind === "network"
+          ? `a database call failed with ${code.value}`
+          : `a database call failed with SQLSTATE ${code.value}${
+              constraint === undefined ? "" : ` on ${constraint}`
+            }`,
     );
-    this.sqlState = sqlState;
+    this.sqlState = code?.kind === "sql-state" ? code.value : undefined;
+    this.networkCode = code?.kind === "network" ? code.value : undefined;
     this.constraint = constraint;
   }
 }
 
-// A driver also fails with codes that are not SQLSTATEs, such as ECONNREFUSED.
-const sqlState = /^[0-9A-Z]{5}$/;
+type FailureCode = { kind: "sql-state" | "network"; value: string };
 
-function hasSqlState(value: unknown): value is { code: string } {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "code" in value &&
-    typeof value.code === "string" &&
-    sqlState.test(value.code)
-  );
+const sqlState = /^[0-9A-Z]{5}$/;
+// What Node names a failed connection, such as ECONNREFUSED or ETIMEDOUT.
+const networkCode = /^E[A-Z0-9_]+$/;
+
+function failureCode(value: unknown): FailureCode | undefined {
+  if (typeof value !== "object" || value === null || !("code" in value)) return undefined;
+  if (typeof value.code !== "string") return undefined;
+  if (sqlState.test(value.code)) return { kind: "sql-state", value: value.code };
+  if (networkCode.test(value.code)) return { kind: "network", value: value.code };
+  return undefined;
 }
 
 // Drizzle wraps what the driver threw and keeps it as `cause`.
 function toDatabaseError(thrown: unknown): DatabaseError {
   const cause = thrown instanceof Error ? thrown.cause : undefined;
-  const source = [thrown, cause].find(hasSqlState);
-  if (source === undefined) return new DatabaseError(undefined, undefined);
-  const constraint =
-    "constraint" in source && typeof source.constraint === "string" ? source.constraint : undefined;
-  return new DatabaseError(source.code, constraint);
+  for (const source of [thrown, cause]) {
+    const code = failureCode(source);
+    if (code === undefined) continue;
+    const constraint =
+      typeof source === "object" &&
+      source !== null &&
+      "constraint" in source &&
+      typeof source.constraint === "string"
+        ? source.constraint
+        : undefined;
+    return new DatabaseError(code, constraint);
+  }
+  return new DatabaseError(undefined, undefined);
 }
 
 export function guard(driver: Driver): Database {
@@ -75,6 +89,10 @@ export function guard(driver: Driver): Database {
 
 export function connectDatabase(url: string): { db: Database; close: () => Promise<void> } {
   const driver = drizzle(url);
+  // The pool emits "error" when an idle connection drops, as after the laptop
+  // sleeps or PostgreSQL restarts. With no listener Node ends the process. The
+  // pool has already removed that connection, and the next call opens a new one.
+  driver.$client.on("error", () => {});
   return { db: guard(driver), close: () => driver.$client.end() };
 }
 
