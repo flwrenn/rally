@@ -25,6 +25,8 @@ Run `pnpm check` before you push. CI runs the same command and nothing else. If 
 - **Engine work is test-first.** Write the failing test that encodes the rule, then satisfy it.
 - **Never weaken a test to make it pass.**
 - Assert what a user of the code can observe, not how the code does it.
+- **Database tests run on a real PostgreSQL engine.** `openTestDatabase` from `@rally/db/testing` gives a migrated, empty database. Inside `pnpm check` it is PGlite in memory, so the check needs no service. Set `RALLY_TEST_DATABASE_URL` to a PostgreSQL server to run the same tests there, each file in its own database. Do that before a pull request that changes `packages/db`.
+- **Never change a committed migration.** Change `packages/db/src/schema.ts` and generate a new one. From milestone 2 the laptop holds real data.
 - **A gate that has never been seen to fail is not a gate.** Where practical, test the gate. `scripts/check-engine-purity.sh` has a fixture of planted violations, and the check fails if the gate passes that fixture.
 
 ## Evals
@@ -55,7 +57,8 @@ Run `pnpm check` before you push. CI runs the same command and nothing else. If 
 ## Dependencies
 
 - Adding a dependency is a design decision. Say why in the pull request.
-- Drizzle, the sign-in library, and the AI SDK are each chosen by a short trial at the milestone that needs them (T5, T6, and T8 in `docs/DECISIONS.md`). Do not install one earlier.
+- Drizzle was chosen at milestone 2 (D41 in `docs/DECISIONS.md`). The sign-in library and the AI SDK are each chosen by a short trial at the milestone that needs them (T6 and T8). Do not install one earlier.
+- `pnpm-workspace.yaml` lists every dependency that has a build script, each allowed or denied. pnpm fails the install on one that is not listed.
 - `packages/engine` has no dependencies, ever.
 
 ## Commits
