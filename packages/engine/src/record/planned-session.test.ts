@@ -53,23 +53,10 @@ test("the tiers are key, supporting, and optional", () => {
   for (const tier of ["Key", "A", "priority", ""]) expect(isTier(tier)).toBe(false);
 });
 
-test("a planned session may leave its duration out, and then has no minutes at all", () => {
+test("a planned session needs its minutes, so that the week as planned has a load", () => {
   const { minutes: _, ...withoutMinutes } = entered;
-  expect(toPlannedSession(withoutMinutes)).toStrictEqual({
-    ok: true,
-    value: {
-      id: "ps-1",
-      userId: "user-1",
-      date: "2026-12-08",
-      sport: "trail-running",
-      sessionType: "easy run",
-      tier: "supporting",
-      confirmation: { kind: "entered" },
-    },
-  });
-  expect(toPlannedSession({ ...entered, minutes: undefined })).toStrictEqual(
-    toPlannedSession(withoutMinutes),
-  );
+  // @ts-expect-error minutes are required for every planned session (D40)
+  expect(fieldsOf(toPlannedSession(withoutMinutes))).toEqual(["minutes"]);
 });
 
 test("labels lose their outer spaces and runs of spaces", () => {
@@ -137,9 +124,7 @@ test("a session that is still unconfirmed is refused, even from an untyped calle
 test("a planned session comes back unchanged from JSON and from its own constructor", () => {
   const sessions = [
     parsedValue(toPlannedSession(entered)),
-    parsedValue(
-      toPlannedSession({ ...entered, minutes: undefined, sport: "other", sportName: "Padel" }),
-    ),
+    parsedValue(toPlannedSession({ ...entered, sport: "other", sportName: "Padel" })),
     parsedValue(
       toPlannedSession({
         ...entered,
