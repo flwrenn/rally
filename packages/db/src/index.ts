@@ -1,4 +1,10 @@
-export { connectDatabase, type Database, DatabaseError, migrateDatabase } from "./database.ts";
+export {
+  connectDatabase,
+  type Database,
+  DatabaseError,
+  isDatabaseUrl,
+  migrateDatabase,
+} from "./database.ts";
 export { newLoggedSessionId, newPlannedSessionId } from "./ids.ts";
 export {
   type DateRange,
