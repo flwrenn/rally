@@ -116,6 +116,25 @@ export function guard(driver: Driver): Database {
   return handle;
 }
 
+/**
+ * Whether a value names a database this package can connect to. The driver
+ * reads a host out of any URL, whatever its scheme, and throws on an escape it
+ * cannot decode only when the first call runs. A caller checks here first.
+ */
+export function isDatabaseUrl(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") return false;
+  try {
+    for (const part of [url.username, url.password, url.hostname, url.pathname]) {
+      decodeURIComponent(part);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function connectDatabase(url: string): { db: Database; close: () => Promise<void> } {
   const driver = drizzle(url);
   // The pool emits "error" when an idle connection drops, as after the laptop
