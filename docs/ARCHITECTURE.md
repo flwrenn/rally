@@ -38,7 +38,7 @@ Each boundary keeps one later choice cheap or one claim testable. Do not work ar
 
 8. **Parse at the boundary with zod.** HTTP request bodies, bridge payloads, imported files, model output, and environment configuration are parsed where they enter. Code inside the boundary trusts its types. (D28)
 
-9. **AI-extracted data is unusable until confirmed.** The data model carries the confirmation state. Imported data is trusted on arrival. (D9)
+9. **AI-extracted data is unusable until confirmed.** The data model carries the confirmation state. Imported data is trusted on arrival. Built for planned sessions at milestone 2: An `UnconfirmedPlannedSession` is not assignable to a `PlannedSession`, and `confirmPlannedSession` turns one into the other. (D9, D39)
 
 10. **Every rule carries its ID, kind, evidence grade, and citation in code.** `docs/RULES.md` holds the same table. (D23)
 
@@ -58,7 +58,7 @@ Each boundary keeps one later choice cheap or one claim testable. Do not work ar
     | `packages/ai` | `@rally/engine` |
     | `apps/web` | `@rally/engine`, `@rally/db`, `@rally/ingest`, `@rally/ai` |
 
-    The record's types go in `packages/engine/src/record`, as plain types and pure constructor functions. Every other package takes them from there. The engine has no zod, so a boundary parses with zod first and then calls the engine's constructor functions (boundary 8).
+    The record's types live in `packages/engine/src/record`, as plain types, guards, and pure constructor functions. Every other package takes them from there. The engine has no zod, so a boundary parses with zod first and then calls the engine's guards and constructor functions (boundary 8). `toPlannedSession` and `toLoggedSession` hold the rules of the record once and report every field they refuse.
 
 ## Patterns
 
