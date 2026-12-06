@@ -1,0 +1,666 @@
+{
+  "type": "base",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "decf508a-060e-4c12-bb4c-d7d1714d50a1",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "logged_sessions"
+      ],
+      "writes": [
+        "s|tbl|public.logged_sessions",
+        "n|tbl|public.logged_sessions",
+        "e|tbl|public.logged_sessions",
+        "n|rel|public.logged_sessions",
+        "n|type|public.logged_sessions",
+        "n|rel|public.logged_sessions_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "planned_sessions"
+      ],
+      "writes": [
+        "s|tbl|public.planned_sessions",
+        "n|tbl|public.planned_sessions",
+        "e|tbl|public.planned_sessions",
+        "n|rel|public.planned_sessions",
+        "n|type|public.planned_sessions",
+        "n|rel|public.planned_sessions_pkey",
+        "n|rel|public.planned_sessions_id_user_id_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "logged_sessions",
+        "logged_sessions_user_id_date_idx"
+      ],
+      "writes": [
+        "s|idx|public.logged_sessions_user_id_date_idx",
+        "n|idx|public.logged_sessions_user_id_date_idx",
+        "e|idx|public.logged_sessions_user_id_date_idx",
+        "n|rel|public.logged_sessions_user_id_date_idx"
+      ],
+      "reads": [
+        "n|tbl|public.logged_sessions",
+        "n|sch|public",
+        "n|col|public.logged_sessions.user_id",
+        "n|col|public.logged_sessions.date"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "planned_sessions",
+        "planned_sessions_user_id_date_idx"
+      ],
+      "writes": [
+        "s|idx|public.planned_sessions_user_id_date_idx",
+        "n|idx|public.planned_sessions_user_id_date_idx",
+        "e|idx|public.planned_sessions_user_id_date_idx",
+        "n|rel|public.planned_sessions_user_id_date_idx"
+      ],
+      "reads": [
+        "n|tbl|public.planned_sessions",
+        "n|sch|public",
+        "n|col|public.planned_sessions.user_id",
+        "n|col|public.planned_sessions.date"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "logged_sessions"
+      ],
+      "writes": [
+        "s|fk|public.logged_sessions.logged_sessions_planned_session_of_same_user_fkey",
+        "n|fk|public.logged_sessions.logged_sessions_planned_session_of_same_user_fkey",
+        "e|fk|public.logged_sessions.logged_sessions_planned_session_of_same_user_fkey",
+        "n|con|public.logged_sessions.logged_sessions_planned_session_of_same_user_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.logged_sessions",
+        "n|sch|public",
+        "n|tbl|public.planned_sessions",
+        "n|sch|public",
+        "n|col|public.logged_sessions.planned_session_id",
+        "n|col|public.logged_sessions.user_id",
+        "n|col|public.planned_sessions.id",
+        "n|col|public.planned_sessions.user_id",
+        "e|uniqueness|public.planned_sessions.id.user_id"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "schema": "public",
+      "name": "logged_sessions",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "planned_sessions",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "user_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "date",
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "sport",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "sport_name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "session_type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "minutes",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "effort",
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "breathing",
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "legs",
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "upper_body",
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "fingers",
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "planned_session_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "user_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "date",
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "sport",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "sport_name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "session_type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "minutes",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "tier",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "confirmation",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "confirmed_at",
+      "type": "timestamp(3) with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "logged_sessions_user_id_date_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "date",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "planned_sessions_user_id_date_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "date",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "logged_sessions_planned_session_of_same_user_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "planned_session_id",
+        "user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "planned_sessions",
+      "columnsTo": [
+        "id",
+        "user_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "logged_sessions_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "planned_sessions_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "planned_sessions_id_user_id_unique",
+      "nameExplicit": true,
+      "columns": [
+        "id",
+        "user_id"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "logged_sessions_sport_listed",
+      "value": "\"sport\" in ('trail-running', 'gym', 'bouldering', 'other')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "logged_sessions_sport_name_only_for_other",
+      "value": "(\"sport\" = 'other') = (\"sport_name\" is not null)",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "logged_sessions_minutes_at_least_one",
+      "value": "\"minutes\" >= 1",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "logged_sessions_effort_0_to_10",
+      "value": "\"effort\" between 0 and 10",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "logged_sessions_breathing_0_to_10",
+      "value": "\"breathing\" between 0 and 10",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "logged_sessions_legs_0_to_10",
+      "value": "\"legs\" between 0 and 10",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "logged_sessions_upper_body_0_to_10",
+      "value": "\"upper_body\" between 0 and 10",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "logged_sessions_fingers_0_to_10",
+      "value": "\"fingers\" between 0 and 10",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "logged_sessions_fingers_only_for_climbing",
+      "value": "\"fingers\" is null or \"sport\" in ('bouldering')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "planned_sessions_sport_listed",
+      "value": "\"sport\" in ('trail-running', 'gym', 'bouldering', 'other')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "planned_sessions_sport_name_only_for_other",
+      "value": "(\"sport\" = 'other') = (\"sport_name\" is not null)",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "planned_sessions_minutes_at_least_one",
+      "value": "\"minutes\" >= 1",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "planned_sessions_tier_listed",
+      "value": "\"tier\" in ('key', 'supporting', 'optional')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "planned_sessions_confirmation_listed",
+      "value": "\"confirmation\" in ('entered', 'unconfirmed', 'confirmed')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "planned_sessions",
+      "name": "planned_sessions_confirmed_at_only_when_confirmed",
+      "value": "(\"confirmation\" = 'confirmed') = (\"confirmed_at\" is not null)",
+      "entityType": "checks"
+    }
+  ]
+}
