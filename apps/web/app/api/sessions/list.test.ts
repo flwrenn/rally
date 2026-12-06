@@ -232,29 +232,18 @@ test("a signed-out request is answered 401 before its dates are read", async () 
 });
 
 const notADay = "must be a real day as YYYY-MM-DD";
+const refused = (...fields: string[]) => fields.map((field) => ({ field, problem: notADay }));
 
 test.each([
-  {
-    query: "",
-    issues: [
-      { field: "from", problem: notADay },
-      { field: "to", problem: notADay },
-    ],
-  },
-  { query: "?to=2026-01-11", issues: [{ field: "from", problem: notADay }] },
-  { query: "?from=2026-01-05", issues: [{ field: "to", problem: notADay }] },
-  { query: "?from=&to=2026-01-11", issues: [{ field: "from", problem: notADay }] },
-  { query: "?from=2026-02-30&to=2026-03-01", issues: [{ field: "from", problem: notADay }] },
-  { query: "?from=2026-01-05&to=2026-1-11", issues: [{ field: "to", problem: notADay }] },
-  { query: "?from=2026-01-05&to=2026-01-11T00:00", issues: [{ field: "to", problem: notADay }] },
-  {
-    query: "?from=05.01.2026&to=11.01.2026",
-    issues: [
-      { field: "from", problem: notADay },
-      { field: "to", problem: notADay },
-    ],
-  },
-  { query: "?from=2026-01-11&to=2026-01-05", issues: [{ field: "from", problem: "is after to" }] },
+  { issues: refused("from", "to"), query: "" },
+  { issues: refused("from"), query: "?to=2026-01-11" },
+  { issues: refused("to"), query: "?from=2026-01-05" },
+  { issues: refused("from"), query: "?from=&to=2026-01-11" },
+  { issues: refused("from"), query: "?from=2026-02-30&to=2026-03-01" },
+  { issues: refused("to"), query: "?from=2026-01-05&to=2026-1-11" },
+  { issues: refused("to"), query: "?from=2026-01-05&to=2026-01-11T00:00" },
+  { issues: refused("from", "to"), query: "?from=05.01.2026&to=11.01.2026" },
+  { issues: [{ field: "from", problem: "is after to" }], query: "?from=2026-01-11&to=2026-01-05" },
 ])("the query $query is answered 400 with what was refused", async ({ query, issues }) => {
   const userId = newUser();
   await savePlanned({ userId });
