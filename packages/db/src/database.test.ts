@@ -20,6 +20,8 @@ test("a database URL is a postgres or postgresql URL that the driver can read", 
     "https://rally:invented@db.rally.test/rally",
     // The driver throws on this password when it decodes it.
     "postgres://rally:%FF@db.rally.test/rally",
+    // And on an option whose value it does not know.
+    "postgres://rally@db.rally.test/rally?sslnegotiation=typo",
   ]) {
     expect(isDatabaseUrl(url)).toBe(false);
   }
