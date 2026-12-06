@@ -15,3 +15,31 @@ test("a server that cannot be reached is named by its network code, not by a mis
     await close();
   }
 });
+
+const serverUrl = process.env.RALLY_TEST_DATABASE_URL;
+
+// PGlite has no second connection to drop the first one from, so this runs on a server only.
+test.skipIf(!serverUrl)(
+  "a connection the server drops while idle does not end the process, and the next call works",
+  async () => {
+    const name = `rally-drop-${process.pid}-${Date.now()}`;
+    const mine = new URL(serverUrl ?? "");
+    mine.searchParams.set("application_name", name);
+    const { db, close } = connectDatabase(mine.href);
+    const admin = connectDatabase(serverUrl ?? "");
+    try {
+      await db.run((driver) => driver.execute(sql`select 1`));
+      await admin.db.run((driver) =>
+        driver.execute(
+          sql`select pg_terminate_backend(pid) from pg_stat_activity where application_name = ${name}`,
+        ),
+      );
+      // The pool hears of the dropped connection on a later turn of the event loop.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await expect(db.run((driver) => driver.execute(sql`select 1`))).resolves.toBeDefined();
+    } finally {
+      await admin.close();
+      await close();
+    }
+  },
+);
