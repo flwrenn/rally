@@ -34,6 +34,12 @@ A settled entry stays settled. Reopen it only with new evidence, such as a faile
 
 **D11. Bouldering detail is optional.** Grades, attempts, and sends feed progress only. They never feed load. (Q19)
 
+**D38. Effort and each body-area rating are stored as a whole number from 0 to 10.** A later move to half steps widens the column and keeps every stored value. The reverse would round real ratings. D38 settles the stored steps of U1. The wording of the ratings stays with U1. (The user chose this in the milestone 2 data-layer thread on 2026-12-05.)
+
+**D39. In the record, the plan is the user's planned sessions. There is no plan entity yet.** Each planned session carries its own confirmation: entered by hand, or confirmed at a time. An unconfirmed planned session is a different type, so code that uses the plan cannot take one by mistake (D9). A plan header would hold an identifier and a user at milestone 2 and nothing else, and it would force an answer to how long one plan lasts. The plan form or plan import adds the entity when one of them needs it. A plan-import identifier on a planned session is then a new optional field, and stored sessions need no change. (The user chose this in the milestone 2 data-layer thread on 2026-12-06. Two candidate designs were compared. A cross-vendor judge preferred the one with a plan entity, and found that it let an unconfirmed session be read as usable.)
+
+**D40. A planned session always has a duration in minutes.** Limit L1 compares the load of the week with the week as planned, and a planned session without minutes has no load. Requiring minutes now can be relaxed later with no change to stored data. (The user chose this in the milestone 2 data-layer thread on 2026-12-06.)
+
 ## Measures
 
 **D12. Load, value, and progress are three separate measures.** There is no single score. A session can be high value and low load, or the reverse. (Q16)
@@ -117,7 +123,7 @@ Ask. Do not decide these.
 
 | ID | Decision | First needed |
 |---|---|---|
-| U1 | The exact wording and scales of the body-area ratings | Milestone 2 |
+| U1 | The exact wording of the body-area ratings, and what the logging card shows. D38 settled the stored steps. | Milestone 2 |
 | U2 | How tiers are assigned and corrected in the interface | Milestone 2 |
 | U3 | Progress metrics per sport | Milestone 5 |
 | U4 | Whether and how coaches get involved | After version 1 |
@@ -137,3 +143,7 @@ No one has decided these. Each needs an answer before the milestone that depends
 | O6 | Are the evidence grade definitions in `docs/RULES.md` right? They were written at setup. The thread used the three names without defining them. | Milestone 3 |
 | O7 | Which licence does the open-source release use? The repo has no licence file while it is private. | Opening the repo |
 | O8 | Does `main` get a ruleset that requires the `check` job and blocks direct pushes? None was set at setup. | Milestone 1 |
+| O9 | Can two logged sessions carry out the same planned session? The types allow it. | The week view, milestone 2 |
+| O10 | Does the lookup of a session type ignore letter case? A session type is stored as typed, with its spaces collapsed, so "Easy run" and "easy run" are two types today (D14). | Milestone 3 |
+| O11 | Which time zone places an imported workout on a calendar date? A calendar date in the record has no zone, and no doc records the user's. | Workout import (T3), milestone 2 |
+| O12 | A sport that is not in rally's list cannot rate fingers. Does lead climbing, logged under the user's own name for it, need the rating before it joins the list? | The logging card, milestone 2 |
