@@ -28,7 +28,7 @@ Each boundary keeps one later choice cheap or one claim testable. Do not work ar
 
 3. **Every data operation goes through an HTTP API.** Each read and write the interface needs is a route handler under `apps/web/app/api`. No Server Actions. Pages use the endpoints and do not import `@rally/db`. A mobile app then uses the same endpoints. (D30)
 
-4. **Database access lives only in `packages/db`.** No other package imports a database client or writes SQL. The library is chosen by trial at milestone 2 (T5).
+4. **Database access lives only in `packages/db`.** No other package imports a database client or writes SQL. The library is Drizzle on PostgreSQL (D41). Other packages hold a `Database` handle and call functions that take and return the engine's types. A row becomes an engine type through the engine's own constructors, so no rule of the record is written twice. No raw database error leaves the package. PostgreSQL prints the refused row in an error's detail, so `DatabaseError` carries the SQLSTATE and the constraint name, or the network code, and nothing else. The tables are in `packages/db/src/schema.ts`. `pnpm --filter @rally/db generate` writes a migration from a change to that file. Built at milestone 2 for planned and logged sessions.
 
 5. **One "current user" function.** Every route handler gets the user from it. No other code reads a session or assumes a user. It exists from milestone 2, while there is one user, so that sign-in at milestone 6 changes one function (T8).
 
@@ -77,4 +77,4 @@ Milestone 3 decides how a rule and an edit are shaped in code.
 
 ## Not decided here
 
-The shape of an edit and the database schema are designed at the milestone that first needs them.
+The shape of an edit is designed at the milestone that first needs it. The schema grows with each milestone: milestone 2 has planned and logged sessions, and what the Apple Health bridge delivers gets its tables when the bridge trial ends (T1).
