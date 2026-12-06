@@ -80,6 +80,10 @@ test("another sport needs the user's name for it, and a sport rally has takes no
   expect(fieldsOf(toPlannedSession({ ...entered, sport: "other", sportName: "Gym" }))).toEqual([
     "sportName",
   ]);
+  expect(fieldsOf(toPlannedSession({ ...entered, sport: "", sportName: "" }))).toEqual([
+    "sport",
+    "sportName",
+  ]);
   expect(fieldsOf(toPlannedSession({ ...entered, sport: "gym", sportName: "padel" }))).toEqual([
     "sportName",
   ]);
