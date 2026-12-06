@@ -3,11 +3,21 @@
 // exit:  0 the database has every committed migration, 1 a database call failed, 2 bad invocation.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { connectDatabase, DatabaseError, migrateDatabase } from "../packages/db/src/index.ts";
+import {
+  connectDatabase,
+  DatabaseError,
+  isDatabaseUrl,
+  migrateDatabase,
+} from "../packages/db/src/index.ts";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
   console.error("DATABASE_URL is not set. It names the database that gets the migrations.");
+  process.exit(2);
+}
+if (!isDatabaseUrl(url)) {
+  // The value holds a password, so it is not printed.
+  console.error("DATABASE_URL is not a postgres:// or postgresql:// URL the driver can read.");
   process.exit(2);
 }
 
