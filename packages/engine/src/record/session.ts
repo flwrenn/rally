@@ -27,6 +27,7 @@ export type SessionFields = {
 } & SessionSport;
 
 export const idProblem = "must be non-empty text without whitespace";
+const sportNameProblem = "must be a one-line label that is not a sport in the list";
 
 export function parseSessionFields(
   issues: Issue[],
@@ -57,6 +58,10 @@ function parseSessionSport(issues: Issue[], input: SessionInput): SessionSport |
   const { sport, sportName } = input;
   if (!isSport(sport)) {
     issues.push({ field: "sport", problem: `must be one of ${SPORTS.join(", ")}` });
+    // No sport accepts a name that is not a label, so it is reported with the sport.
+    if (sportName !== undefined && !isSportName(normalizeLabel(sportName))) {
+      issues.push({ field: "sportName", problem: sportNameProblem });
+    }
     return undefined;
   }
   if (sport !== "other") {
@@ -69,11 +74,17 @@ function parseSessionSport(issues: Issue[], input: SessionInput): SessionSport |
     "sportName",
     normalizeLabel(sportName ?? ""),
     isSportName,
-    "must be a one-line label that is not a sport in the list",
+    sportNameProblem,
   );
   return name === undefined ? undefined : { sport, sportName: name };
 }
 
 export function checkMinutes(issues: Issue[], minutes: number): Minutes | undefined {
-  return check(issues, "minutes", minutes, isMinutes, "must be a whole number, at least one");
+  return check(
+    issues,
+    "minutes",
+    minutes,
+    isMinutes,
+    "must be a whole number from 1 to 2147483647",
+  );
 }
