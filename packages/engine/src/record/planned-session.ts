@@ -16,8 +16,8 @@ type PlannedSessionFields = {
   readonly date: CalendarDate;
   readonly sessionType: SessionType;
   readonly tier: Tier;
-  /** Absent when the plan gives no duration. */
-  readonly minutes?: Minutes;
+  /** Required, so that the week as planned has a load to compare with (L1, D40). */
+  readonly minutes: Minutes;
 } & SessionSport;
 
 /** A planned session the app may use: entered by hand, or extracted and then confirmed. */
@@ -31,7 +31,7 @@ export type UnconfirmedPlannedSession = PlannedSessionFields & {
 export type PlannedSessionInput = SessionInput & {
   id: string;
   tier: string;
-  minutes?: number | undefined;
+  minutes: number;
   confirmation: { kind: "entered" } | { kind: "confirmed"; confirmedAt: string };
 };
 
@@ -44,14 +44,13 @@ export function toPlannedSession(input: PlannedSessionInput): Parsed<PlannedSess
   const id = check(issues, "id", input.id, isPlannedSessionId, idProblem);
   const fields = parseSessionFields(issues, input);
   const tier = check(issues, "tier", input.tier, isTier, `must be one of ${TIERS.join(", ")}`);
-  const minutes = input.minutes === undefined ? undefined : checkMinutes(issues, input.minutes);
+  const minutes = checkMinutes(issues, input.minutes);
   const confirmation = parseConfirmation(issues, input.confirmation);
   if (issues.length > 0 || id === undefined || fields === undefined) return { ok: false, issues };
-  if (tier === undefined || confirmation === undefined) return { ok: false, issues };
-  return {
-    ok: true,
-    value: { ...fields, id, tier, ...(minutes === undefined ? {} : { minutes }), confirmation },
-  };
+  if (tier === undefined || minutes === undefined || confirmation === undefined) {
+    return { ok: false, issues };
+  }
+  return { ok: true, value: { ...fields, id, tier, minutes, confirmation } };
 }
 
 function parseConfirmation(
