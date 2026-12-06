@@ -40,6 +40,14 @@ pnpm check         # everything CI runs
 pnpm dev           # the web app on localhost
 ```
 
+The record needs PostgreSQL. Set `DATABASE_URL` to a `postgres://` URL, then apply the committed migrations:
+
+```sh
+DATABASE_URL=postgres://… node scripts/db-migrate.ts
+```
+
+Without `DATABASE_URL` the app still runs, and `GET /api/sessions` answers 503.
+
 ## Layout
 
 ```
