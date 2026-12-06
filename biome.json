@@ -18,7 +18,8 @@
       "**/*.cjs",
       "**/*.json",
       "**/*.jsonc",
-      "!scripts/fixtures"
+      "!scripts/fixtures",
+      "!packages/db/migrations/*/snapshot.json"
     ]
   },
   "formatter": {
