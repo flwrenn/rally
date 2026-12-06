@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate, type PgAsyncDatabase, type PgQueryResultHKT } from "drizzle-orm/pg-core";
+import pg from "pg";
 
 /** Any PostgreSQL driver Drizzle wraps: node-postgres in the app, PGlite in the tests. */
 export type Driver = PgAsyncDatabase<PgQueryResultHKT>;
@@ -118,17 +119,16 @@ export function guard(driver: Driver): Database {
 
 /**
  * Whether a value names a database this package can connect to. The driver
- * reads a host out of any URL, whatever its scheme, and throws on an escape it
- * cannot decode only when the first call runs. A caller checks here first.
+ * reads a host out of any URL, whatever its scheme, so the scheme is checked
+ * here. Everything else is the driver's own reading of the value: building a
+ * client parses it and connects to nothing.
  */
 export function isDatabaseUrl(value: string): boolean {
   if (!URL.canParse(value)) return false;
-  const url = new URL(value);
-  if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") return false;
+  const { protocol } = new URL(value);
+  if (protocol !== "postgres:" && protocol !== "postgresql:") return false;
   try {
-    for (const part of [url.username, url.password, url.hostname, url.pathname]) {
-      decodeURIComponent(part);
-    }
+    new pg.Client({ connectionString: value });
     return true;
   } catch {
     return false;
