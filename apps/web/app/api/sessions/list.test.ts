@@ -69,9 +69,7 @@ function get(query: string): Request {
 
 const getWeek = () => get(`?from=${week.from}&to=${week.to}`);
 
-async function savePlanned(
-  input: { userId: string } & Partial<PlannedSessionInput>,
-): Promise<PlannedSession> {
+function plannedSession(input: { userId: string } & Partial<PlannedSessionInput>): PlannedSession {
   const parsed = toPlannedSession({
     id: newPlannedSessionId(),
     date: "2026-01-05",
@@ -83,8 +81,15 @@ async function savePlanned(
     ...input,
   });
   if (!parsed.ok) throw new Error("the test built a planned session the record refuses");
-  await savePlannedSession(database.db, parsed.value);
   return parsed.value;
+}
+
+async function savePlanned(
+  input: { userId: string } & Partial<PlannedSessionInput>,
+): Promise<PlannedSession> {
+  const session = plannedSession(input);
+  await savePlannedSession(database.db, session);
+  return session;
 }
 
 async function saveLogged(
@@ -198,20 +203,14 @@ test("another user's sessions never appear", async () => {
 test("an unconfirmed planned session never appears", async () => {
   const userId = newUser();
   const entered = await savePlanned({ userId });
-  // No function of the database package writes an unconfirmed session yet.
-  const unconfirmedId = newPlannedSessionId();
-  await database.execute(
-    `insert into planned_sessions
-       (id, user_id, date, sport, session_type, tier, minutes, confirmation)
-     values
-       ('${unconfirmedId}', '${userId}', '2026-01-06', 'gym', 'extracted', 'key', 60, 'unconfirmed')`,
-  );
+  const extracted = plannedSession({ userId, sessionType: "extracted" });
+  await database.plantUnconfirmed(extracted);
 
   const response = await listSessions(getWeek(), database.db, signedInAs(userId));
 
   const text = await response.text();
   expect(JSON.parse(text)).toStrictEqual({ planned: [entered], logged: [] });
-  expect(text).not.toContain(unconfirmedId);
+  expect(text).not.toContain(extracted.id);
 });
 
 test("a signed-out request is answered 401 with no session", async () => {
