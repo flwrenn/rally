@@ -49,11 +49,13 @@ const GAP = String.raw`(?:\s|/\*(?:(?!\*/)[\s\S])*\*/|//[^\n]*\n)*`;
 // Both patterns are tried at one keyword at a time ("y"). Every keyword in the
 // file is read on its own, so text that only looks like an import, inside a
 // string for example, cannot use up a real import that follows it.
-const STATIC = new RegExp(String.raw`(?:from|import)${GAP}(["'])(.*?)\1`, "y");
+// A string that does not close on its line, as after a line continuation,
+// leaves the target unread and is reported.
+const STATIC = new RegExp(String.raw`(?:from|import)${GAP}(["'])(?:(.*?)\1)?`, "y");
 // The target is one whole string and nothing else. An expression after the
 // string, such as "../" + name, leaves the target unread and is reported.
 const CALL = new RegExp(
-  String.raw`(?:import|require)${GAP}\(\s*(?:(["'\`])((?:(?!\1).)*)\1\s*[,)])?`,
+  String.raw`(?:import|require)${GAP}\(${GAP}(?:(["'\`])((?:(?!\1).)*)\1${GAP}[,)])?`,
   "y",
 );
 // A range that names a folder instead of a package, such as link:../ingest.
@@ -117,9 +119,22 @@ function blankWholeLineComments(source: string): string {
     .join("\n");
 }
 
+// JavaScript ends a line at more than "\n", and reads a Unicode escape in a
+// name as the character it spells. Both are undone first, so that a comment
+// ends where the language ends it and `requ\\u0069re` is read as `require`.
+function asWritten(source: string): string {
+  return source
+    .replace(/\r\n?|[\u2028\u2029]/g, "\n")
+    .replace(/\\u(?:\{([0-9a-fA-F]{1,6})\}|([0-9a-fA-F]{4}))/g, (written, braced, plain) => {
+      const point = Number.parseInt(braced ?? plain, 16);
+      return point <= 0x10ffff ? String.fromCodePoint(point) : written;
+    });
+}
+
 function specifiersIn(source: string): Specifier[] {
-  const code = blankWholeLineComments(source);
-  const lines = source.split("\n");
+  const text = asWritten(source);
+  const code = blankWholeLineComments(text);
+  const lines = text.split("\n");
   const at = (pattern: RegExp, index: number) => {
     pattern.lastIndex = index;
     return pattern.exec(code);
@@ -128,9 +143,9 @@ function specifiersIn(source: string): Specifier[] {
     const match = at(STATIC, index) ?? at(CALL, index);
     if (match === null) return [];
     const target = match[2];
-    // An escape can spell a name the text does not show, such as "@rally/db",
+    // An escape or a percent-encoding can spell a path the text does not show,
     // and a template can compute one.
-    const plain = target !== undefined && !target.includes("\\") && !target.includes("${");
+    const plain = target !== undefined && !/[\\%]|\$\{/.test(target);
     const line = code.slice(0, index).split("\n").length;
     return [{ line, value: plain ? target : null, text: lines[line - 1]?.trim() ?? match[0] }];
   });
