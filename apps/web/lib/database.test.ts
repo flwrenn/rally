@@ -21,6 +21,7 @@ test.each([
   "not a url, with invented-password in it",
   "mysql://rally:invented-password@db.rally.test/rally",
   "https://rally:invented-password@db.rally.test/rally",
+  "postgres://rally:%FF@db.rally.test/rally",
 ])("the value %j is refused without echoing it", (value) => {
   const result = parseDatabaseConfig({ DATABASE_URL: value });
 
