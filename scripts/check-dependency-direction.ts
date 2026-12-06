@@ -49,9 +49,10 @@ const GAP = String.raw`(?:\s|/\*(?:(?!\*/)[\s\S])*\*/|//[^\n]*\n)*`;
 // Both patterns are tried at one keyword at a time ("y"). Every keyword in the
 // file is read on its own, so text that only looks like an import, inside a
 // string for example, cannot use up a real import that follows it.
-// A string that does not close on its line, as after a line continuation,
-// leaves the target unread and is reported.
-const STATIC = new RegExp(String.raw`(?:from|import)${GAP}(["'])(?:(.*?)\1)?`, "y");
+// A specifier that a line continuation carries to the next line leaves the
+// target unread and is reported. A quote that follows the keyword with no
+// string after it is the end of a string such as "from", and is not an import.
+const STATIC = new RegExp(String.raw`(?:from|import)${GAP}(["'])(?:(.*?)\1|.*\\(?=\n|$))`, "y");
 // The target is one whole string and nothing else. An expression after the
 // string, such as "../" + name, leaves the target unread and is reported.
 const CALL = new RegExp(
