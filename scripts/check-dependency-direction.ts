@@ -42,7 +42,9 @@ const SKIPPED_FOLDERS = new Set(["node_modules", ".next", "coverage"]);
 const WORKSPACE_NAME = /@rally\/[\w.-]+/g;
 // A keyword counts only when it is not part of a longer name or a member
 // access. A spread, `...require("x")`, is not a member access.
-const KEYWORD = /(?<![\w$#])(?<!(?<!\.)\.)(?:from|import|require)(?![\w$])/g;
+// `module.require` is the one member access that loads a module.
+const KEYWORD =
+  /(?:(?<![\w$#])(?<!(?<!\.)\.)(?:from|import|require)|(?<=(?<![\w$#.])module\s*\.\s*)require)(?![\w$])/g;
 // A comment may sit between the keyword and what follows it. Neither kind of
 // comment can stretch past its own end, so the gap never swallows code.
 const GAP = String.raw`(?:\s|/\*(?:(?!\*/)[\s\S])*\*/|//[^\n]*\n)*`;
@@ -59,8 +61,9 @@ const CALL = new RegExp(
   String.raw`(?:import|require)${GAP}\(${GAP}(?:(["'\`])((?:(?!\1).)*)\1${GAP}[,)])?`,
   "y",
 );
-// A range that names a folder instead of a package, such as link:../ingest.
-const LOCAL_PATH_RANGE = /^(?:link|file|portal):|^workspace:\.{0,2}\//;
+// A range that names a folder instead of a package, such as link:../ingest
+// or a bare ../ingest, which pnpm links the same way.
+const LOCAL_PATH_RANGE = /^(?:link|file|portal):|^(?:workspace:)?(?:\.{0,2}|~)\//;
 
 type Violation = {
   readonly file: string;
