@@ -1,0 +1,8 @@
+{
+  "name": "@rally/ai",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#store": "@rally/db"
+  }
+}
