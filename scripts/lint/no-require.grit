@@ -1,7 +1,9 @@
 language js
 
 or {
-    JsReferenceIdentifier() as $loader where { $loader <: r"^(?:require|createRequire)$" },
+    JsReferenceIdentifier() as $loader where {
+        $loader <: r"^(?:require|createRequire|getBuiltinModule)$"
+    },
     `module.require` as $loader,
     `module?.require` as $loader,
     `module!.require` as $loader,

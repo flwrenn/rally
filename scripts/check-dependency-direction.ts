@@ -91,9 +91,9 @@ const UNRESOLVED_DIAGNOSTIC = /^(.+)\((\d+),\d+\): error TS(?:2307|2882|2688): (
 // it does not know, a file "extends" does not find, no input at all. It then
 // carries on with what is left, and what it prints proves nothing.
 const CONFIG_DIAGNOSTIC = /^(?:.+[(][0-9]+,[0-9]+[)]: )?error TS(?:5[0-9]{3}|18003): (.*)$/;
-// Any complaint about a JSON file, such as a missing comma: the tsconfig
-// itself, or a config it extends under any name.
-const TSCONFIG_DIAGNOSTIC = /^.+[.]jsonc?[(][0-9]+,[0-9]+[)]: error TS[0-9]+: (.*)$/;
+// Any complaint about a file that is not source, such as a missing comma: the
+// tsconfig itself, or a config it extends under any name.
+const LOCATED_DIAGNOSTIC = /^(.+)[(][0-9]+,[0-9]+[)]: error TS[0-9]+: (.*)$/;
 // Where the compiler looks for a module it then may not resolve. For an alias
 // in tsconfig "paths" this is the file the alias stands for.
 const CANDIDATE =
@@ -223,7 +223,12 @@ function stringsIn(value: unknown): string[] {
   return isRecord(value) ? Object.values(value).flatMap(stringsIn) : [];
 }
 
-function importsTargetProblem(target: string, folder: string, row: Row): string | null {
+function importsTargetProblem(
+  target: string,
+  folder: string,
+  packageFolder: string,
+  row: Row,
+): string | null {
   const named = packageNamed(target);
   if (named !== null) {
     return row.mayDependOn.includes(named)
@@ -236,9 +241,57 @@ function importsTargetProblem(target: string, folder: string, row: Row): string 
   if (!PATH_SPECIFIER.test(target)) return null;
   // A pattern such as "./src/*" is judged by the folder before the star.
   const led = real(resolve(folder, target.split("*")[0] ?? target));
-  return led === folder || isWithin(folder, led)
+  return led === packageFolder || isWithin(packageFolder, led)
     ? null
     : "maps a name onto a path that leaves the package";
+}
+
+// "imports" gives a folder private names for modules. The compiler may take
+// one branch of an entry and the run time another, so every target is read
+// here: it may name a file of the package or an installed dependency, and
+// nothing else.
+function importsViolations(
+  file: string,
+  manifest: Record<string, unknown>,
+  lines: readonly string[],
+  packageFolder: string,
+  row: Row,
+): Violation[] {
+  return [...new Set(stringsIn(manifest.imports))].flatMap((target) => {
+    const problem = importsTargetProblem(target, dirname(file), packageFolder, row);
+    if (problem === null) return [];
+    const line = lines.findIndex((candidate) => candidate.includes(JSON.stringify(target)));
+    return [
+      {
+        file,
+        line: line === -1 ? null : line + 1,
+        problem: `"imports" ${problem}`,
+        text: JSON.stringify(target),
+      },
+    ];
+  });
+}
+
+// A package.json deeper in the package can hold "imports" too, and Node and
+// the compiler both read the nearest one.
+function nestedManifestViolations(own: Package): Violation[] {
+  return manifestsUnder(own.path).flatMap((file) => {
+    const text = readFileSync(file, "utf8");
+    const manifest: unknown = JSON.parse(text);
+    return isRecord(manifest)
+      ? importsViolations(file, manifest, text.split("\n"), own.path, own.row)
+      : [];
+  });
+}
+
+function manifestsUnder(folder: string, isRoot = true): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) {
+      return SKIPPED_FOLDERS.has(entry.name) ? [] : manifestsUnder(path, false);
+    }
+    return !isRoot && entry.isFile() && entry.name === "package.json" ? [path] : [];
+  });
 }
 
 function manifestViolations(file: string, row: Row): Violation[] {
@@ -258,21 +311,7 @@ function manifestViolations(file: string, row: Row): Violation[] {
     });
   }
 
-  // "imports" gives a package private names for modules. The compiler may take
-  // one branch of an entry and the run time another, so every target is read
-  // here: it may name a file of this package or an installed dependency, and
-  // nothing else.
-  for (const target of new Set(stringsIn(manifest.imports))) {
-    const problem = importsTargetProblem(target, dirname(file), row);
-    if (problem === null) continue;
-    const line = lines.findIndex((candidate) => candidate.includes(JSON.stringify(target)));
-    violations.push({
-      file,
-      line: line === -1 ? null : line + 1,
-      problem: `"imports" ${problem}`,
-      text: JSON.stringify(target),
-    });
-  }
+  violations.push(...importsViolations(file, manifest, lines, dirname(file), row));
 
   for (const field of DEPENDENCY_FIELDS) {
     const declared = manifest[field];
@@ -417,7 +456,10 @@ function factsFrom(output: string, folder: string): Facts {
       }
       continue;
     }
-    const config = (CONFIG_DIAGNOSTIC.exec(line) ?? TSCONFIG_DIAGNOSTIC.exec(line))?.[1];
+    const [, diagnosed, complaint] = LOCATED_DIAGNOSTIC.exec(line) ?? [];
+    const config =
+      CONFIG_DIAGNOSTIC.exec(line)?.[1] ??
+      (diagnosed !== undefined && !SOURCE_FILE.test(diagnosed) ? complaint : undefined);
     if (config !== undefined) {
       throw new Error(`the compiler could not use tsconfig.json: ${config.slice(0, 200)}`);
     }
@@ -564,7 +606,7 @@ async function packageViolations(
       },
     ];
   }
-  const declared = manifestViolations(manifestFile, own.row);
+  const declared = [...manifestViolations(manifestFile, own.row), ...nestedManifestViolations(own)];
   if (!existsSync(join(own.path, "tsconfig.json"))) {
     return [
       ...declared,
