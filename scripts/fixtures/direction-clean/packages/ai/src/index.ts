@@ -18,3 +18,15 @@ export const heading = "Plan import (paste or photo)";
 export const hint = 'Use require ( or import ( to load "100%" of it';
 const feature = "Plan";
 export const help = `${feature} import (paste or photo), from ${keywords.length} sources`;
+
+// Ordinary code that declares a method named after a keyword.
+export interface Importer {
+  import(text: string): Promise<number>;
+  require(name?: string): void;
+}
+export class PlanImporter implements Importer {
+  async import(text: string): Promise<number> {
+    return text.length;
+  }
+  require() {}
+}
