@@ -9,8 +9,8 @@
 //
 // The compiler follows neither a `require` nor an import whose target is
 // computed. Both are banned by two lint plugins, scripts/lint/*.grit, which
-// match syntax: any use of the names `require` and `createRequire`, and a
-// computed import. What stays unseen is a module loaded with no import and
+// match syntax: any use of the names `require` and `createRequire`, the
+// module that holds `createRequire`, and a computed import. What stays unseen is a module loaded with no import and
 // none of those names, as through `globalThis` or `new Function`.
 //
 // usage: node scripts/check-dependency-direction.ts [ROOT]   (default: the repo root)
