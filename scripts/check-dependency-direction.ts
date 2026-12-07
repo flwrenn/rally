@@ -2,9 +2,9 @@
 // at the engine. DIRECTION below is the only place the direction is written.
 //
 // TypeScript 7 ships no JavaScript API to parse with, so this matches text. It
-// is built to fail closed: a comment beside code can cause a false report but
-// cannot hide an import, and an import or require passes only when its target
-// is one plain string. Two things are skipped: a comment that fills whole
+// is built to fail closed: a comment beside code can cause a false report, and
+// can hide an import only through a quote inside it, and an import or require
+// passes only when its target is one plain string. Two things are skipped: a comment that fills whole
 // lines, and a keyword inside a string that opens and closes on its line.
 // docs/ARCHITECTURE.md boundary 12 says what a text matcher cannot see.
 //
@@ -63,6 +63,9 @@ const CALL = new RegExp(
   String.raw`(?:import|require)${GAP}\(${GAP}(?:(["'\`])((?:(?!\1).)*)\1${GAP}[,)])?`,
   "y",
 );
+// What follows the "(" of a declaration and never of a call: nothing, or a
+// name and its type.
+const PARAMETERS = /^(?:\)|[A-Za-z_$][\w$]*\??\s*:)/;
 // A range that names a folder instead of a package, such as link:../ingest
 // or a bare ../ingest, which pnpm links the same way.
 const LOCAL_PATH_RANGE = /^(?:link|file|portal):|^(?:workspace:)?(?:\.{0,2}|~)\//;
@@ -128,9 +131,10 @@ function blankWholeLineComments(source: string): string {
 // JavaScript ends a line at more than a line feed, and reads a Unicode escape
 // in a name as the letter it spells. Both are undone first, so that a comment
 // ends where the language ends it and an escaped letter inside `require` is
-// read as that letter. Only an escape that spells a letter, a digit, "_" or "$"
-// is undone. Any other one, such as an escaped quote, stays as written, so it
-// cannot open or close a string that the source does not open or close.
+// read as that letter. Only an escape that spells a letter, a digit or "_" is
+// undone. Any other one, such as an escaped quote or dollar sign, stays as
+// written, so it cannot open or close a string or a template expression that
+// the source does not open or close.
 function asWritten(source: string): string {
   return source
     .replace(/\r\n?|[\u2028\u2029]/g, "\n")
@@ -138,7 +142,7 @@ function asWritten(source: string): string {
       const point = Number.parseInt(braced ?? plain, 16);
       if (point > 0x10ffff) return written;
       const spelled = String.fromCodePoint(point);
-      return /[A-Za-z0-9_$]/.test(spelled) ? spelled : written;
+      return /[A-Za-z0-9_]/.test(spelled) ? spelled : written;
     });
 }
 
@@ -217,6 +221,8 @@ function specifiersIn(source: string): Specifier[] {
     const match = at(STATIC, index) ?? at(CALL, index);
     if (match === null) return [];
     const target = match[2];
+    // A parameter list is not a call: `import(text: string)` declares a method.
+    if (target === undefined && PARAMETERS.test(code.slice(index + match[0].length))) return [];
     // An escape or a percent-encoding can spell a path the text does not show,
     // and a template can compute one.
     const plain = target !== undefined && !/[\\%]|\$\{/.test(target);
