@@ -384,6 +384,44 @@ describe("logged sessions", () => {
   });
 });
 
+describe("what the functions refuse before the database is asked", () => {
+  // The engine takes any text without whitespace as an id. The column is a
+  // uuid, which refuses "plan-1" and rewrites an upper-case uuid to lower case.
+  test.each(["plan-1", "E125F0FE-C44F-4F17-BDFB-FF38E08DEED4"])(
+    "a session is not saved under %s, an id this package did not mint",
+    async (id) => {
+      const userId = newUser();
+
+      await expect(savePlannedSession(database.db, planned({ userId, id }))).rejects.toThrow(
+        /minted/,
+      );
+      await expect(saveLoggedSession(database.db, logged({ userId, id }))).rejects.toThrow(
+        /minted/,
+      );
+
+      expect(await listPlannedSessions(database.db, userId, week)).toStrictEqual([]);
+      expect(await listLoggedSessions(database.db, userId, week)).toStrictEqual([]);
+    },
+  );
+});
+
+describe("a stored row that the record cannot hold", () => {
+  test("is reported as a database error that names the session and the field", async () => {
+    const userId = newUser();
+    const id = newPlannedSessionId();
+    // The table takes an empty session type, and the engine does not.
+    await plant("planned_sessions", plannedRow(userId, { id, session_type: "" }));
+
+    const failure: unknown = await listPlannedSessions(database.db, userId, week).catch(
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBeInstanceOf(DatabaseError);
+    expect(String(failure)).toContain(id);
+    expect(String(failure)).toContain("sessionType");
+  });
+});
+
 describe("what the database itself refuses", () => {
   const confirmedAt = "2026-01-04T18:00:00Z";
 
