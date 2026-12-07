@@ -10,7 +10,10 @@ or {
     `$object!.createRequire` as $loader,
     // The module that holds createRequire, however it is reached or renamed.
     JsModuleSource() as $loader where { $loader <: r"^[\"'](?:node:)?module[\"']$" },
-    JsStringLiteralExpression() as $loader where { $loader <: r"^[\"'](?:node:)?module[\"']$" }
+    // A plain string "module" is an ordinary word. It names the loader's
+    // module only with its prefix, or as the target of an import.
+    JsStringLiteralExpression() as $loader where { $loader <: r"^[\"']node:module[\"']$" },
+    `import($loader, $...)` where { $loader <: r"^[\"']module[\"']$" }
 } where {
     register_diagnostic(
         span = $loader,
