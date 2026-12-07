@@ -1,6 +1,5 @@
-// Effort and the body-area ratings share a scale today, and each has its own
-// type and guard so that U1 can give the body areas a different scale without
-// touching effort.
+// Effort and the body-area ratings share a scale (D38), and each has its own
+// type and guard, so that one cannot stand in for the other.
 
 /** How hard a session was overall, a whole number from 0 to 10 (D10, D13). */
 export type Effort = number & { readonly __brand: "Effort" };

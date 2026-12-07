@@ -23,7 +23,7 @@ for (const [name, guard] of scales) {
   });
 }
 
-test("effort and a body-area rating are not interchangeable, so U1 can change one scale", () => {
+test("effort and a body-area rating are not interchangeable", () => {
   const seven = 7;
   if (!isEffort(seven) || !isBodyAreaRating(seven)) throw new Error("fixture is not a rating");
   const takesEffort = (effort: Effort) => effort;
