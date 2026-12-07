@@ -1,1 +1,1 @@
-export { parsed } from "@rally/ingest";
+export { parsed } from "store";
