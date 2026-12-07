@@ -1,0 +1,5 @@
+{
+  "name": "@rally/db",
+  "private": true,
+  "type": "module"
+}

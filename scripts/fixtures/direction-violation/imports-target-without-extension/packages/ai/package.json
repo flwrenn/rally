@@ -1,0 +1,11 @@
+{
+  "name": "@rally/ai",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#store": {
+      "types": "./src/store.d.ts",
+      "default": "./src/store"
+    }
+  }
+}
