@@ -30,3 +30,12 @@ export class PlanImporter implements Importer {
   }
   require() {}
 }
+
+// Ordinary code that the text gate reported, and that the compiler reads as text or as a name.
+export const continued = "Use import(\
+  the plan) to load it";
+export const loader = {
+  import(text) {
+    return text;
+  },
+};

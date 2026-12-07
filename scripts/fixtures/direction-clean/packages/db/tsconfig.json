@@ -1,4 +1,10 @@
 {
   "extends": "../../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@rally/engine": ["../engine/src/index.ts"],
+      "@rally/engine/*": ["../engine/src/*"]
+    }
+  },
   "include": ["src"]
 }

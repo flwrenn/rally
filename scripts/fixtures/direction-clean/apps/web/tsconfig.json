@@ -1,4 +1,14 @@
 {
   "extends": "../../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "preserve",
+    "paths": {
+      "@/*": ["./app/*"],
+      "@rally/engine": ["../../packages/engine/src/index.ts"],
+      "@rally/db": ["../../packages/db/src/index.ts"],
+      "@rally/ingest": ["../../packages/ingest/src/index.ts"],
+      "@rally/ai": ["../../packages/ai/src/index.ts"]
+    }
+  },
   "include": ["app"]
 }
