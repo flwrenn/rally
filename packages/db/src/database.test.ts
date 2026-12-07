@@ -10,6 +10,8 @@ test("a database URL is a postgres or postgresql URL that the driver can read", 
   for (const url of [
     "postgres://rally:invented@db.rally.test:5432/rally",
     "postgresql://rally@db.rally.test/rally",
+    // A Unix socket, which the driver reads and a generic URL parser does not.
+    "postgresql://rally:invented@/rally?host=/var/run/postgresql",
   ]) {
     expect(isDatabaseUrl(url)).toBe(true);
   }
@@ -22,6 +24,8 @@ test("a database URL is a postgres or postgresql URL that the driver can read", 
     "postgres://rally:%FF@db.rally.test/rally",
     // And on an option whose value it does not know.
     "postgres://rally@db.rally.test/rally?sslnegotiation=typo",
+    // The driver keeps a port that no socket can use.
+    "postgres://rally@db.rally.test/rally?port=65536",
   ]) {
     expect(isDatabaseUrl(url)).toBe(false);
   }
