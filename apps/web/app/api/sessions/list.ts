@@ -58,7 +58,8 @@ async function listSessionsOf(userId: UserId, request: Request, db: Database): P
   } catch (error) {
     if (!(error instanceof DatabaseError)) throw error;
     // A database error here is a bug or an outage, and the client can act on
-    // neither. Its message names a code and a constraint and holds no value.
+    // neither. Its message names a code and a constraint, or a stored session's
+    // id and fields, and holds no health value.
     console.error("GET /api/sessions:", error.message);
     return Response.json({ error: "database call failed" }, { status: 500 });
   }
