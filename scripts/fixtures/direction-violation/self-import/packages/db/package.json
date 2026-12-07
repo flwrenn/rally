@@ -1,5 +1,6 @@
 {
   "name": "@rally/db",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "exports": "./src/tables.ts"
 }

@@ -1,3 +1,3 @@
-import type { Database } from "@rally/db";
+import { tables } from "@rally/db";
 
-export type Store = Database;
+export const copy = tables;

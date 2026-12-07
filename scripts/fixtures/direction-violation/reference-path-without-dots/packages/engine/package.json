@@ -1,0 +1,5 @@
+{
+  "name": "@rally/engine",
+  "private": true,
+  "type": "module"
+}
