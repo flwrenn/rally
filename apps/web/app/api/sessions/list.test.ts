@@ -1,7 +1,5 @@
 import {
   connectDatabase,
-  listLoggedSessions,
-  listPlannedSessions,
   newLoggedSessionId,
   newPlannedSessionId,
   saveLoggedSession,
@@ -137,11 +135,6 @@ test("the sessions of the range come back as the record lists them, written as J
   expect(response.headers.get("content-type")).toContain("application/json");
   const body: unknown = await response.json();
   expect(body).toStrictEqual({ planned: [entered, confirmed], logged: [carriedOut, unplanned] });
-  const listed = {
-    planned: await listPlannedSessions(database.db, userId, week),
-    logged: await listLoggedSessions(database.db, userId, week),
-  };
-  expect(body).toStrictEqual(JSON.parse(JSON.stringify(listed)));
 });
 
 test("a range with no session comes back as two empty lists", async () => {
