@@ -72,12 +72,14 @@ const COMPILER_FLAGS = [
   "-p",
   ".",
 ];
-const RESOLVING_MODULE = /^======== Resolving module '(.*)' from '(.*)'\. ========$/;
+// The specifier ends at the first "' from '", so a file with those words in
+// its name is read whole.
+const RESOLVING_MODULE = /^======== Resolving module '(.*?)' from '(.*)'\. ========$/;
 const RESOLVING_TYPES =
   /^======== Resolving type reference directive '(.*)', containing file '(.*?)', root directory '.*'\. ========$/;
 const RESOLVED_TO =
   /^successfully resolved to '(.*?)'(?: with Package ID '.*')?(?:, primary: (?:true|false))?\. ========$/;
-const REFERENCED_BY_PATH = /^ {3}Referenced via '(.*)' from file '(.*)'$/;
+const REFERENCED_BY_PATH = /^ {3}Referenced via '(.*?)' from file '(.*)'$/;
 // Why --explainFiles says a file is read when the tsconfig names it and no
 // import leads to it.
 const NAMED_BY_TSCONFIG =
@@ -111,6 +113,8 @@ type Unresolved = {
   readonly kind: "unresolved";
   readonly importer: string;
   readonly specifier: string;
+  // The alias the source wrote, when the specifier is what the alias maps to.
+  readonly writtenAs?: string;
 };
 type Reference = Reached | Unresolved;
 
@@ -316,6 +320,17 @@ function factsFrom(output: string, folder: string): Facts {
       const opened = resolving.findLastIndex((candidate) => line.startsWith(candidate.start));
       const ended = resolving[opened];
       if (ended === undefined) throw unreadable(line);
+      // A start with no end of its own is the target of an alias. Its name
+      // is kept, so a forbidden package behind an alias is still seen when
+      // the alias does not resolve.
+      for (const inner of resolving.slice(opened + 1)) {
+        references.push({
+          kind: "unresolved",
+          importer: ended.importer,
+          specifier: inner.specifier,
+          writtenAs: ended.specifier,
+        });
+      }
       resolving.length = opened;
       const result = line.slice(ended.start.length);
       const { specifier, importer } = ended;
@@ -337,7 +352,7 @@ function factsFrom(output: string, folder: string): Facts {
         program.add(listed);
       }
       if (listed === null) throw unreadable(line);
-      if (NAMED_BY_TSCONFIG.test(line)) roots.add(listed);
+      if (NAMED_BY_TSCONFIG.test(line)) roots.add(real(listed));
       const [, specifier, importer] = REFERENCED_BY_PATH.exec(line) ?? [];
       if (specifier !== undefined && importer !== undefined) {
         references.push({
@@ -373,6 +388,11 @@ function problemWith(
 ): string | null {
   const named = packageNamed(reference.specifier);
   if (named === own.row.name) return `${own.row.name} imports itself by name`;
+  // The name alone decides, wherever it resolves: a copy under node_modules
+  // is the forbidden package all the same.
+  if (named !== null && !own.row.mayDependOn.includes(named)) {
+    return `imports ${mayNot(own.row, named)}`;
+  }
   // The compiler does not resolve a stylesheet or an image, and a bundler
   // loads it all the same. A path says where it leads without the compiler.
   const led =
@@ -381,11 +401,8 @@ function problemWith(
       : PATH_SPECIFIER.test(reference.specifier)
         ? resolve(dirname(reference.importer), reference.specifier)
         : null;
-  if (led === null) {
-    // An unresolved import of anything else is the typecheck's to report.
-    const forbidden = named !== null && !own.row.mayDependOn.includes(named);
-    return forbidden ? `imports ${mayNot(own.row, named)}` : null;
-  }
+  // An unresolved import of anything else is the typecheck's to report.
+  if (led === null) return null;
   if (isWithin(own.path, led)) return null;
   const target = packages.find((other) => isWithin(other.path, led));
   if (target !== undefined && !own.row.mayDependOn.includes(target.row.name)) {
@@ -421,7 +438,11 @@ function importViolations(
     if (problem === null) return [];
 
     // From here on it is the report: which line to show for it.
-    const { importer, specifier } = reference;
+    const { importer } = reference;
+    const specifier =
+      reference.kind === "unresolved"
+        ? (reference.writtenAs ?? reference.specifier)
+        : reference.specifier;
     const source = existsSync(importer) ? readFileSync(importer, "utf8").split("\n") : [];
     const reported = facts.located.find(
       (candidate) =>

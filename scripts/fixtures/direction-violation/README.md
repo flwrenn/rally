@@ -4,12 +4,12 @@ Each folder is a small workspace root that holds exactly one violation of bounda
 
 The gate asks the compiler what each package imports. So every package here has a `tsconfig.json` that extends the repo's base config, and the gate runs the repo's compiler on it. Nothing else reads these files. They are not workspace members, and Biome, `pnpm typecheck`, and Vitest skip them.
 
-A fixture has no `node_modules`, so the compiler resolves no package by name here. The gate rejects such an import from the name alone. A case that needs the compiler to reach a sibling's file holds the sibling too, and reaches it by a path or by an alias in tsconfig `paths`.
+A fixture has no installed `node_modules`, so the compiler resolves no package by name here. Two cases hold a `node_modules` folder of their own, added to git by force because the repo ignores that name: `link-kept-as-written` holds a link, and `forbidden-name-installed` a copy. The gate rejects such an import from the name alone. A case that needs the compiler to reach a sibling's file holds the sibling too, and reaches it by a path or by an alias in tsconfig `paths`.
 
 | What the gate rejects | Cases |
 |---|---|
 | A manifest that breaks the table | `unknown-package`, `name-mismatch`, `sibling-declared`, `sibling-declared-by-alias`, `engine-declares-adapter`, `local-path-dependency`, `bare-path-dependency` |
-| The name of a package the row forbids | `sibling-imported`, `sibling-reexported`, `side-effect-import`, `type-only-import`, `dynamic-import`, `type-reference-to-sibling`, `types-option-names-sibling` |
+| The name of a package the row forbids | `sibling-imported`, `sibling-reexported`, `side-effect-import`, `type-only-import`, `dynamic-import`, `type-reference-to-sibling`, `types-option-names-sibling`, `imports-alias-to-sibling`, `forbidden-name-installed` |
 | The same, in a spelling the text gate once misread | `escaped-specifier`, `import-in-template-expression`, `import-after-keyword-in-string`, `comment-before-specifier` |
 | A file of a package the row forbids | `relative-escape`, `alias-to-sibling`, `reference-path-to-sibling`, `link-kept-as-written`, `asset-path-to-sibling` |
 | An allowed package under another name | `alias-to-allowed` |
