@@ -49,7 +49,7 @@
   "overrides": [
     {
       "includes": [
-        "**/*.config.ts",
+        "**/*.config.{ts,mts,cts,js,mjs,cjs}",
         "apps/web/app/**/{page,layout,template,default,loading,error,global-error,not-found,forbidden,unauthorized}.tsx",
         "apps/web/app/**/{icon,apple-icon,opengraph-image,twitter-image,sitemap,robots,manifest}.{ts,tsx}"
       ],

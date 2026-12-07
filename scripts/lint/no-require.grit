@@ -1,12 +1,13 @@
 language js
 
 or {
-    `require($args)`,
-    `module.require($args)`,
-    `createRequire($args)`
-} as $call where {
+    JsReferenceIdentifier() as $loader where { $loader <: r"^(?:require|createRequire)$" },
+    `module.require` as $loader,
+    `module?.require` as $loader,
+    `module!.require` as $loader
+} where {
     register_diagnostic(
-        span = $call,
-        message = "This loads a module that neither the compiler nor the direction gate follows (docs/ARCHITECTURE.md boundary 12). Write an import."
+        span = $loader,
+        message = "This names a loader that neither the compiler nor the direction gate follows (docs/ARCHITECTURE.md boundary 12). Write an import."
     )
 }
