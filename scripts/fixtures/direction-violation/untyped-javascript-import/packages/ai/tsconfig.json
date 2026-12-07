@@ -1,4 +1,9 @@
 {
   "extends": "../../../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@tools/*": ["../../tools/*"]
+    }
+  },
   "include": ["src"]
 }

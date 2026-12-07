@@ -1,3 +1,3 @@
-import "../../../tools/setup.js";
+import "@tools/setup";
 
 export const name = "ai";
