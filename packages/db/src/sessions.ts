@@ -50,7 +50,7 @@ function usablePlannedSessionsOf(userId: UserId) {
 // then come back under another id than the caller saved.
 function mustBeMinted(id: string): void {
   if (!isMintedId(id)) {
-    throw new Error("a session is saved under an id that this package minted");
+    throw new Error("the session's id was not minted by this package, so it was not saved");
   }
 }
 
