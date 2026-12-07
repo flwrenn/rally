@@ -124,6 +124,13 @@ function badInvocation(message: string): never {
   process.exit(2);
 }
 
+// For a run that cannot say whether the direction holds. It is not a
+// rejection, so it does not exit 1.
+function provesNothing(message: string): never {
+  console.error(`dependency-direction: cannot check, which proves nothing: ${message}`);
+  process.exit(2);
+}
+
 function isFolder(path: string): boolean {
   return existsSync(path) && statSync(path).isDirectory();
 }
@@ -467,7 +474,7 @@ const folders = workspaceFolders(root);
 if (folders.length === 0) badInvocation(`no package under packages/ or apps/ in ${root}`);
 // The repo's own compiler, also for a fixture root, which has none.
 const compiler = join(repoRoot, "node_modules", ".bin", "tsc");
-if (!existsSync(compiler)) badInvocation(`no compiler at ${compiler}: run pnpm install first`);
+if (!existsSync(compiler)) provesNothing(`no compiler at ${compiler}. Run pnpm install first`);
 
 const packages = folders.flatMap((folder): Package[] => {
   const row = DIRECTION.get(folder);
@@ -481,9 +488,8 @@ try {
   );
   violations = perPackage.flat();
 } catch (error) {
-  // An unreadable package or a broken compiler run proves nothing either way,
-  // so it is not a rejection.
-  badInvocation(`cannot check a package in ${root}: ${String(error)}`);
+  // An unreadable package or a broken compiler run is not a rejection.
+  provesNothing(`${shown(root)}: ${error instanceof Error ? error.message : String(error)}`);
 }
 
 if (violations.length > 0) {
