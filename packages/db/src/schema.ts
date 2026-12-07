@@ -112,6 +112,9 @@ export const loggedSessions = pgTable(
       columns: [t.plannedSessionId, t.userId],
       foreignColumns: [plannedSessions.id, plannedSessions.userId],
     }),
+    // One logged session carries out a planned session, at most (D43). A unique
+    // constraint leaves every row without a planned session alone.
+    unique("logged_sessions_planned_session_id_unique").on(t.plannedSessionId),
     index("logged_sessions_user_id_date_idx").on(t.userId, t.date),
   ],
 );

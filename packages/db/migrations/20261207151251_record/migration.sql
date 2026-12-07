@@ -10,7 +10,7 @@ CREATE TABLE "logged_sessions" (
 	"breathing" smallint,
 	"legs" smallint,
 	"upper_body" smallint,
-	"planned_session_id" uuid,
+	"planned_session_id" uuid CONSTRAINT "logged_sessions_planned_session_id_unique" UNIQUE,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "logged_sessions_sport_listed" CHECK ("sport" in ('trail-running', 'gym', 'bouldering', 'other')),
 	CONSTRAINT "logged_sessions_sport_name_only_for_other" CHECK (("sport" = 'other') = ("sport_name" is not null)),
