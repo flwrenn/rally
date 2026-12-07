@@ -6,7 +6,19 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**/*.ts", "**/*.tsx", "**/*.json", "**/*.jsonc", "!scripts/fixtures"]
+    "includes": [
+      "**/*.ts",
+      "**/*.tsx",
+      "**/*.mts",
+      "**/*.cts",
+      "**/*.js",
+      "**/*.jsx",
+      "**/*.mjs",
+      "**/*.cjs",
+      "**/*.json",
+      "**/*.jsonc",
+      "!scripts/fixtures"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -25,6 +37,7 @@
     "rules": {
       "preset": "recommended",
       "style": {
+        "noCommonJs": "error",
         "noDefaultExport": "error"
       },
       "suspicious": {
