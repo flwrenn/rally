@@ -10,8 +10,10 @@
 // The compiler follows neither a `require` nor an import whose target is
 // computed. Both are banned by two lint plugins, scripts/lint/*.grit, which
 // match syntax: any use of the names `require` and `createRequire`, the
-// module that holds `createRequire`, and a computed import. What stays unseen is a module loaded with no import and
-// none of those names, as through `globalThis` or `new Function`.
+// module that holds `createRequire`, and a computed import. What stays unseen
+// is a module loaded with no import and none of those names, as through
+// `globalThis` or `new Function`, and an alias that only a bundler knows,
+// which the compiler reports as unresolved.
 //
 // usage: node scripts/check-dependency-direction.ts [ROOT]   (default: the repo root)
 // exit:  0 clean, 1 violations found, 2 bad invocation or a compiler run that proves nothing.
