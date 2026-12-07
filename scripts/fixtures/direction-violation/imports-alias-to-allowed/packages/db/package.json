@@ -1,0 +1,8 @@
+{
+  "name": "@rally/db",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#core": "@rally/engine"
+  }
+}
