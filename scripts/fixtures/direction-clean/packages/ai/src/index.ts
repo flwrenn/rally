@@ -11,3 +11,8 @@ export const keywords = [
   "require",
 ];
 export const issues = [{ field: "from", problem: missing }, { field: "import", problem: missing }];
+
+// Ordinary code that names a keyword inside a string, with more text after it.
+export const label = (field: string, a: string) => (field === "from" ? `${a}` : "to");
+export const heading = "Plan import (paste or photo)";
+export const hint = 'Use require ( or import ( to load "100%" of it';
