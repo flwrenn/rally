@@ -83,7 +83,7 @@ const REFERENCED_BY_PATH = /^ {3}Referenced via '(.*?)' from file '(.*)'$/;
 // Why --explainFiles says a file is read when the tsconfig names it and no
 // import leads to it.
 const NAMED_BY_TSCONFIG =
-  /^ {3}(?:Matched by include pattern|Part of 'files' list|Root file specified)/;
+  /^ {3}(?:Matched by (?:default )?include pattern|Part of 'files' list|Root file specified)/;
 const UNRESOLVED_DIAGNOSTIC = /^(.+)\((\d+),\d+\): error TS(?:2307|2882|2688): (.*)$/;
 // What the compiler says when it cannot use a tsconfig as written: an option
 // it does not know, a file "extends" does not find, no input at all. It then
@@ -421,8 +421,8 @@ function problemWith(
     reference.kind === "reached"
       ? reference.file
       : PATH_SPECIFIER.test(reference.specifier)
-        ? resolve(dirname(reference.importer), reference.specifier)
-        : (reference.candidates.find((candidate) => isFile(candidate)) ?? null);
+        ? real(resolve(dirname(reference.importer), reference.specifier))
+        : (reference.candidates.map(real).find((candidate) => isFile(candidate)) ?? null);
   // An unresolved import of anything else is the typecheck's to report.
   if (led === null) return null;
   if (isWithin(own.path, led)) return null;
