@@ -2,9 +2,11 @@
 // at the engine. DIRECTION below is the only place the direction is written.
 //
 // TypeScript 7 ships no JavaScript API to parse with, so this matches text. It
-// is built to fail closed: only a comment that fills whole lines is skipped, so
-// a comment beside code can cause a false report but cannot hide an import, and
-// an import or require passes only when its target is one plain string.
+// is built to fail closed: a comment beside code can cause a false report but
+// cannot hide an import, and an import or require passes only when its target
+// is one plain string. Two things are skipped: a comment that fills whole
+// lines, and a keyword inside a string that opens and closes on its line.
+// docs/ARCHITECTURE.md boundary 12 says what a text matcher cannot see.
 //
 // usage: node scripts/check-dependency-direction.ts [ROOT]   (default: the repo root)
 // exit:  0 clean, 1 violations found, 2 bad invocation.
@@ -142,18 +144,29 @@ function asWritten(source: string): string {
 
 const ESCAPE = "\\";
 
-// Whether a column of a line sits inside a string that opens on that line: a
-// quoted string, or the text of a template. A keyword there is text, not code.
-// The expression of a template, between its opening brace and the matching
-// closing brace, is code again. The answer is "no" wherever it is unsure, so
-// that a keyword is read as code: after a line comment starts, and in a block
-// comment that does not close before the column.
+// Whether a column of a line sits inside a string that opens and closes on
+// that line: a quoted string, or the text of a template. A keyword there is
+// text, not code. The expression of a template, between its opening brace and
+// the matching closing brace, is code again. The answer is "no" wherever it is
+// unsure, so that a keyword is read as code: when the string does not close on
+// the line, after a line comment starts, and in a block comment that does not
+// close on the line. A quote that closes nothing on its line is not trusted,
+// because it may be the end of a template that began on an earlier line, or
+// no quote at all, as in a regular expression.
 function insideString(line: string, column: number): boolean {
   let quote: string | null = null;
   // One entry per open template: -1 in its text, else the depth of braces
   // opened inside its expression.
   const templates: number[] = [];
-  for (let i = 0; i < column; i++) {
+  // Set once the column is reached inside a string: how many templates were
+  // open there, or null for a quoted string. The string has to close.
+  let open: { templates: number | null } | undefined;
+  for (let i = 0; i < line.length; i++) {
+    if (open === undefined && i >= column) {
+      if (quote !== null) open = { templates: null };
+      else if (templates.at(-1) === -1) open = { templates: templates.length };
+      else return false;
+    }
     const char = line[i];
     const depth = templates.at(-1);
     if (quote !== null) {
@@ -178,11 +191,14 @@ function insideString(line: string, column: number): boolean {
       return false;
     } else if (char === "/" && line[i + 1] === "*") {
       const end = line.indexOf("*/", i + 2);
-      if (end === -1 || end >= column) return false;
+      if (end === -1) return false;
       i = end + 1;
     }
+    if (open !== undefined) {
+      if (open.templates === null ? quote === null : templates.length < open.templates) return true;
+    }
   }
-  return quote !== null || templates.at(-1) === -1;
+  return false;
 }
 
 function specifiersIn(source: string): Specifier[] {
