@@ -13,6 +13,7 @@ Run `pnpm check` before you push. CI runs the same command and nothing else. If 
 - Strict mode with the flags in `tsconfig.base.json`. `noUncheckedIndexedAccess` is on, so indexing returns `T | undefined` and you handle it.
 - No `any`. Biome reports `noExplicitAny` as an error.
 - No default exports, except where Next.js or a config file format requires one.
+- ES modules only. Biome reports `require` and `module.exports` as errors, and the direction gate fails a `.cjs` or `.cts` file in a package. The compiler does not follow a `require`, so the gate could not check one.
 - Parse external data with zod where it enters. See boundary 8 in `docs/ARCHITECTURE.md`.
 - Biome formats and lints. Do not hand-format.
 - Comments say why: a measurement, a platform quirk, a rejected alternative. Do not narrate what the next line does.
