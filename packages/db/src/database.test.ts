@@ -10,6 +10,7 @@ test("a database URL is a postgres or postgresql URL that the driver can read", 
   for (const url of [
     "postgres://rally:invented@db.rally.test:5432/rally",
     "postgresql://rally@db.rally.test/rally",
+    "POSTGRESQL://rally@db.rally.test/rally",
     // A Unix socket, which the driver reads and a generic URL parser does not.
     "postgresql://rally:invented@/rally?host=/var/run/postgresql",
   ]) {

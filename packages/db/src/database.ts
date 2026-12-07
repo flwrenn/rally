@@ -125,7 +125,7 @@ export function guard(driver: Driver): Database {
  * to nothing.
  */
 export function isDatabaseUrl(value: string): boolean {
-  if (!/^postgres(?:ql)?:\/\//.test(value)) return false;
+  if (!/^postgres(?:ql)?:\/\//i.test(value)) return false;
   try {
     const { port } = new pg.Client({ connectionString: value });
     return Number.isInteger(port) && port >= 1 && port <= 65535;
