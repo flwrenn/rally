@@ -4,7 +4,10 @@ or {
     JsReferenceIdentifier() as $loader where { $loader <: r"^(?:require|createRequire)$" },
     `module.require` as $loader,
     `module?.require` as $loader,
-    `module!.require` as $loader
+    `module!.require` as $loader,
+    `$object.createRequire` as $loader,
+    `$object?.createRequire` as $loader,
+    `$object!.createRequire` as $loader
 } where {
     register_diagnostic(
         span = $loader,
