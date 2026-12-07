@@ -40,11 +40,13 @@ A settled entry stays settled. Reopen it only with new evidence, such as a faile
 
 **D40. A planned session always has a duration in minutes.** Limit L1 compares the load of the week with the week as planned, and a planned session without minutes has no load. Requiring minutes now can be relaxed later with no change to stored data. (The user chose this in the milestone 2 data-layer thread on 2026-12-06.)
 
+**D42. Version 1 has no fingers rating.** The body-area ratings are breathing, legs, and upper body, for every sport. D13 had added a fingers rating for climbing. It was rally's own extension. `docs/EVIDENCE.md` records no published method for rating finger load, and its search found no verified study that validates effort ratings for climbing. The published body-area ratings cover breathlessness, legs, upper body, and technical demand, in team sports [23], [24]. The overall effort of a session stands for climbing until a source supports more. Adding the rating back later is one optional field, with no history for it. D42 supersedes that part of D13, and it settles O12, which asked whether a sport outside rally's list needs the rating. (The user chose this in the milestone 2 data-layer thread on 2026-12-07.)
+
 ## Measures
 
 **D12. Load, value, and progress are three separate measures.** There is no single score. A session can be high value and low load, or the reverse. (Q16)
 
-**D13. Load is effort (0 to 10) × minutes.** Each session has one type. Optional ratings cover breathing, legs, and upper body, plus fingers for climbing. Load for a body area is that area's rating × minutes. (Q17, Q22, Q34, Q67)
+**D13. Load is effort (0 to 10) × minutes.** Each session has one type. Optional ratings cover breathing, legs, and upper body. Load for a body area is that area's rating × minutes. (Q17, Q22, Q34, Q67. This entry first added a fingers rating for climbing, which D42 removed.)
 
 **D14. Expected profiles are learned from the user's own history.** A planned session has no rating yet, so the replanner uses the average ratings of past sessions of the same type. The session type is a descriptive label and the lookup key. Until a type has enough logged sessions, the replanner falls back to tier and sport, and says so. The user accepted this "to be specified". (Q34, Q67)
 
@@ -146,4 +148,3 @@ No one has decided these. Each needs an answer before the milestone that depends
 | O9 | Can two logged sessions carry out the same planned session? The types allow it. | The week view, milestone 2 |
 | O10 | Does the lookup of a session type ignore letter case? A session type is stored as typed, with its spaces collapsed, so "Easy run" and "easy run" are two types today (D14). | Milestone 3 |
 | O11 | Which time zone places an imported workout on a calendar date? A calendar date in the record has no zone, and no doc records the user's. | Workout import (T3), milestone 2 |
-| O12 | A sport that is not in rally's list cannot rate fingers. Does lead climbing, logged under the user's own name for it, need the rating before it joins the list? | The logging card, milestone 2 |
