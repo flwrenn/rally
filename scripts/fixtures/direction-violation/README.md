@@ -4,7 +4,7 @@ Each folder is a small workspace root that holds exactly one violation of bounda
 
 The gate asks the compiler what each package imports. So every package here has a `tsconfig.json` that extends the repo's base config, and the gate runs the repo's compiler on it. Nothing else reads these files. They are not workspace members, and Biome, `pnpm typecheck`, and Vitest skip them.
 
-A fixture has no installed `node_modules`, so the compiler resolves no package by name here. Two cases hold a `node_modules` folder of their own, added to git by force because the repo ignores that name: `link-kept-as-written` holds a link, and `forbidden-name-installed` a copy. The gate rejects such an import from the name alone. A case that needs the compiler to reach a sibling's file holds the sibling too, and reaches it by a path or by an alias in tsconfig `paths`.
+A fixture has no installed `node_modules`, so the compiler resolves no package by name here. Two cases hold a `node_modules` folder of their own, added to git by force because the repo ignores that name. `link-kept-as-written` holds a link under a neutral name, and the gate rejects it by where the link really leads. `forbidden-name-installed` holds a copy of a forbidden package, and the gate rejects it by the name. The gate rejects such an import from the name alone. A case that needs the compiler to reach a sibling's file holds the sibling too, and reaches it by a path or by an alias in tsconfig `paths`.
 
 | What the gate rejects | Cases |
 |---|---|
@@ -12,7 +12,7 @@ A fixture has no installed `node_modules`, so the compiler resolves no package b
 | The name of a package the row forbids | `sibling-imported`, `sibling-reexported`, `side-effect-import`, `type-only-import`, `dynamic-import`, `type-reference-to-sibling`, `types-option-names-sibling`, `imports-alias-to-sibling`, `forbidden-name-installed` |
 | The same, in a spelling the text gate once misread | `escaped-specifier`, `import-in-template-expression`, `import-after-keyword-in-string`, `comment-before-specifier` |
 | A file of a package the row forbids | `relative-escape`, `alias-to-sibling`, `reference-path-to-sibling`, `link-kept-as-written`, `asset-path-to-sibling`, `asset-alias-to-sibling`, `reference-path-to-link`, `asset-path-through-link` |
-| An allowed package under another name | `alias-to-allowed` |
+| An allowed package under another name | `alias-to-allowed`, `imports-alias-to-allowed` |
 | A path that leaves the package, also into an allowed one | `relative-into-allowed`, `reference-path-without-dots` |
 | An import the compiler resolves to a file it does not read | `untyped-javascript-import`, which two rules reject: the path that leaves, and the file outside every package |
 | The package's own name | `self-import` |

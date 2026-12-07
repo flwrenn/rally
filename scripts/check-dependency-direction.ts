@@ -89,9 +89,9 @@ const UNRESOLVED_DIAGNOSTIC = /^(.+)\((\d+),\d+\): error TS(?:2307|2882|2688): (
 // it does not know, a file "extends" does not find, no input at all. It then
 // carries on with what is left, and what it prints proves nothing.
 const CONFIG_DIAGNOSTIC = /^(?:.+[(][0-9]+,[0-9]+[)]: )?error TS(?:5[0-9]{3}|18003): (.*)$/;
-// Any complaint about the tsconfig file itself, such as a missing comma.
-const TSCONFIG_DIAGNOSTIC =
-  /^(?:.*[/])?tsconfig[^/]*[.]json[(][0-9]+,[0-9]+[)]: error TS[0-9]+: (.*)$/;
+// Any complaint about a JSON file, such as a missing comma: the tsconfig
+// itself, or a config it extends under any name.
+const TSCONFIG_DIAGNOSTIC = /^.+[.]json[(][0-9]+,[0-9]+[)]: error TS[0-9]+: (.*)$/;
 // Where the compiler looks for a module it then may not resolve. For an alias
 // in tsconfig "paths" this is the file the alias stands for.
 const CANDIDATE =
@@ -423,8 +423,15 @@ function problemWith(
       : PATH_SPECIFIER.test(reference.specifier)
         ? real(resolve(dirname(reference.importer), reference.specifier))
         : (reference.candidates.map(real).find((candidate) => isFile(candidate)) ?? null);
-  // An unresolved import of anything else is the typecheck's to report.
-  if (led === null) return null;
+  if (led === null) {
+    // What an alias in package.json "imports" maps to is not what the source
+    // wrote, so an allowed package behind one is reached under another name.
+    if (reference.kind === "unresolved" && reference.writtenAs !== undefined && named !== null) {
+      return `reaches ${named} under another name, and a package uses another only by its name`;
+    }
+    // An unresolved import of anything else is the typecheck's to report.
+    return null;
+  }
   if (isWithin(own.path, led)) return null;
   const target = packages.find((other) => isWithin(other.path, led));
   if (target !== undefined && !own.row.mayDependOn.includes(target.row.name)) {
