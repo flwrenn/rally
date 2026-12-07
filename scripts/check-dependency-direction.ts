@@ -1,17 +1,24 @@
 // Enforces docs/ARCHITECTURE.md boundary 12 (decision D36): dependencies point
 // at the engine. DIRECTION below is the only place the direction is written.
 //
-// TypeScript 7 ships no JavaScript API to parse with, so this matches text. It
-// is built to fail closed: a comment beside code can cause a false report, and
-// can hide an import only through a quote inside it, and an import or require
-// passes only when its target is one plain string. Two things are skipped: a comment that fills whole
-// lines, and a keyword inside a string that opens and closes on its line.
-// docs/ARCHITECTURE.md boundary 12 says what a text matcher cannot see.
+// The gate asks the TypeScript compiler which file each import reaches, and
+// applies the table to the answer. It used to find imports by matching text,
+// and eight review rounds each proved another spelling it missed or another
+// ordinary line it failed. The compiler reads the language, so spelling is
+// not this file's problem.
+//
+// What stays unseen, on purpose: code that loads a module without an import
+// the compiler resolves. That is an `import(expression)` whose target is
+// computed, and a `require` reached under another name, such as
+// `module.require` or `createRequire`. A plain `require(...)` is banned by
+// Biome (style/noCommonJs). A computed import of a package by name still
+// needs the package declared, and the manifest check refuses that.
 //
 // usage: node scripts/check-dependency-direction.ts [ROOT]   (default: the repo root)
-// exit:  0 clean, 1 violations found, 2 bad invocation.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+// exit:  0 clean, 1 violations found, 2 bad invocation or a compiler run that proves nothing.
+import { spawn } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 type Row = { readonly name: string; readonly mayDependOn: readonly string[] };
 
@@ -37,38 +44,44 @@ const DEPENDENCY_FIELDS = [
   "optionalDependencies",
 ];
 const SOURCE_FILE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
+// Biome turns its ban on `require` off in these, and the compiler does not
+// follow a `require` call in any file.
+const COMMONJS_FILE = /\.(?:cjs|cts)$/;
 // The folders .gitignore keeps out of the repo. Nothing else is skipped, so a
 // source folder cannot hide behind a name that only looks like build output.
 const SKIPPED_FOLDERS = new Set(["node_modules", ".next", "coverage"]);
 
 const WORKSPACE_NAME = /@rally\/[\w.-]+/g;
-// A keyword counts only when it is not part of a longer name or a member
-// access. A spread, `...require("x")`, is not a member access.
-// `module.require` is the one member access that loads a module.
-const KEYWORD =
-  /(?:(?<![\w$#])(?<!(?<!\.)\.)(?:from|import|require)|(?<=(?<![\w$#.])module\s*\.\s*)require)(?![\w$])/g;
-// A comment may sit between the keyword and what follows it. Neither kind of
-// comment can stretch past its own end, so the gap never swallows code.
-const GAP = String.raw`(?:\s|/\*(?:(?!\*/)[\s\S])*\*/|//[^\n]*\n)*`;
-// Both patterns are tried at one keyword at a time ("y"). Every keyword in the
-// file is read on its own, so text that only looks like an import, inside a
-// string for example, cannot use up a real import that follows it.
-// A specifier that a line continuation carries to the next line leaves the
-// target unread and is reported. A quote that follows the keyword with no
-// string after it is the end of a string such as "from", and is not an import.
-const STATIC = new RegExp(String.raw`(?:from|import)${GAP}(["'])(?:(.*?)\1|.*\\(?=\n|$))`, "y");
-// The target is one whole string and nothing else. An expression after the
-// string, such as "../" + name, leaves the target unread and is reported.
-const CALL = new RegExp(
-  String.raw`(?:import|require)${GAP}\(${GAP}(?:(["'\`])((?:(?!\1).)*)\1${GAP}[,)])?`,
-  "y",
-);
-// What follows the "(" of a declaration and never of a call: nothing, or a
-// name and its type.
-const PARAMETERS = /^(?:\)|[A-Za-z_$][\w$]*\??\s*:)/;
 // A range that names a folder instead of a package, such as link:../ingest
 // or a bare ../ingest, which pnpm links the same way.
 const LOCAL_PATH_RANGE = /^(?:link|file|portal):|^(?:workspace:)?(?:\.{0,2}|~)\//;
+// A specifier that names a file by where it is instead of a package: "./a",
+// "../a", ".", "..", or a path from the root of the disk.
+const PATH_SPECIFIER = /^(?:\.{1,2}(?:\/|$)|\/)/;
+
+// --traceResolution says where every import of every file leads, with the
+// specifier as the language reads it. --explainFiles lists the files the
+// compiler reads. It also lists an import, but as written in the source,
+// escapes and all, and only when the target is a file the compiler reads: an
+// import of a .js file with no types is missing from it and is in the trace.
+const COMPILER_FLAGS = [
+  "--noEmit",
+  "--pretty",
+  "false",
+  "--traceResolution",
+  "--explainFiles",
+  "-p",
+  ".",
+];
+const RESOLVING_MODULE = /^======== Resolving module '(.*)' from '(.*)'\. ========$/;
+const RESOLVING_TYPES =
+  /^======== Resolving type reference directive '(.*)', containing file '(.*?)', root directory '.*'\. ========$/;
+const RESOLVED_TO =
+  /^successfully resolved to '(.*?)'(?: with Package ID '.*')?(?:, primary: (?:true|false))?\. ========$/;
+const REFERENCED_BY_PATH = /^ {3}Referenced via '(.*)' from file '(.*)'$/;
+const UNRESOLVED_DIAGNOSTIC = /^(.+)\((\d+),\d+\): error TS(?:2307|2882|2688): (.*)$/;
+// The compiler's name for "the `types` option of the tsconfig in this folder".
+const TYPES_OPTION_FILE = "__inferred type names__.ts";
 
 type Violation = {
   readonly file: string;
@@ -76,7 +89,35 @@ type Violation = {
   readonly problem: string;
   readonly text: string;
 };
-type Specifier = { readonly line: number; readonly value: string | null; readonly text: string };
+
+// One thing a file names and where the compiler found it. Paths are absolute.
+type Reached = {
+  readonly kind: "reached";
+  readonly importer: string;
+  readonly specifier: string;
+  // "path" is a `/// <reference path>`, which names a file even with no "./"
+  // in front. Everything else is resolved as a module name.
+  readonly via: "module" | "path";
+  readonly file: string;
+};
+type Unresolved = {
+  readonly kind: "unresolved";
+  readonly importer: string;
+  readonly specifier: string;
+};
+type Reference = Reached | Unresolved;
+
+// Where the compiler reported an import it could not resolve. Used to print a
+// line number, never to decide.
+type Located = { readonly importer: string; readonly line: number; readonly message: string };
+
+type Facts = {
+  readonly program: ReadonlySet<string>;
+  readonly references: readonly Reference[];
+  readonly located: readonly Located[];
+};
+
+type Package = { readonly folder: string; readonly path: string; readonly row: Row };
 
 function badInvocation(message: string): never {
   console.error(`usage: check-dependency-direction.ts [ROOT] (${message})`);
@@ -89,6 +130,21 @@ function isFolder(path: string): boolean {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// A root outside the working directory, as a scratch root is, reads better
+// whole than as a row of "../".
+function shown(path: string): string {
+  const fromHere = relative(process.cwd(), path);
+  return fromHere.startsWith("..") ? path : fromHere || ".";
+}
+
+function isWithin(folder: string, file: string): boolean {
+  return file.startsWith(folder + sep);
+}
+
+function isInstalled(file: string): boolean {
+  return file.split(sep).includes("node_modules");
 }
 
 function workspaceFolders(root: string): string[] {
@@ -112,126 +168,8 @@ function sourceFiles(folder: string): string[] {
     });
 }
 
-// Lines are blanked, never deleted, so reported line numbers match the file.
-// Text after the end of a block comment is kept, because it can be code.
-function blankWholeLineComments(source: string): string {
-  let insideBlock = false;
-  return source
-    .split("\n")
-    .map((line) => {
-      const opensBlock = !insideBlock && line.trimStart().startsWith("/*");
-      if (!insideBlock && !opensBlock) return line.trimStart().startsWith("//") ? "" : line;
-      const end = line.indexOf("*/", opensBlock ? line.indexOf("/*") + 2 : 0);
-      insideBlock = end === -1;
-      return insideBlock ? "" : line.slice(end + 2);
-    })
-    .join("\n");
-}
-
-// JavaScript ends a line at more than a line feed, and reads a Unicode escape
-// in a name as the letter it spells. Both are undone first, so that a comment
-// ends where the language ends it and an escaped letter inside `require` is
-// read as that letter. Only an escape that spells a letter, a digit or "_" is
-// undone. Any other one, such as an escaped quote or dollar sign, stays as
-// written, so it cannot open or close a string or a template expression that
-// the source does not open or close.
-function asWritten(source: string): string {
-  return source
-    .replace(/\r\n?|[\u2028\u2029]/g, "\n")
-    .replace(/\\u(?:\{([0-9a-fA-F]{1,6})\}|([0-9a-fA-F]{4}))/g, (written, braced, plain) => {
-      const point = Number.parseInt(braced ?? plain, 16);
-      if (point > 0x10ffff) return written;
-      const spelled = String.fromCodePoint(point);
-      return /[A-Za-z0-9_]/.test(spelled) ? spelled : written;
-    });
-}
-
-const ESCAPE = "\\";
-
-// Whether a column of a line sits inside a string that opens and closes on
-// that line: a quoted string, or the text of a template. A keyword there is
-// text, not code. The expression of a template, between its opening brace and
-// the matching closing brace, is code again. The answer is "no" wherever it is
-// unsure, so that a keyword is read as code: when the string does not close on
-// the line, after a line comment starts, and in a block comment that does not
-// close on the line. A quote that closes nothing on its line is not trusted,
-// because it may be the end of a template that began on an earlier line, or
-// no quote at all, as in a regular expression.
-function insideString(line: string, column: number): boolean {
-  let quote: string | null = null;
-  // One entry per open template: -1 in its text, else the depth of braces
-  // opened inside its expression.
-  const templates: number[] = [];
-  // Set once the column is reached inside a string: how many templates were
-  // open there, or null for a quoted string. The string has to close.
-  let open: { templates: number | null } | undefined;
-  for (let i = 0; i < line.length; i++) {
-    if (open === undefined && i >= column) {
-      if (quote !== null) open = { templates: null };
-      else if (templates.at(-1) === -1) open = { templates: templates.length };
-      else return false;
-    }
-    const char = line[i];
-    const depth = templates.at(-1);
-    if (quote !== null) {
-      if (char === ESCAPE) i++;
-      else if (char === quote) quote = null;
-    } else if (depth === -1) {
-      if (char === ESCAPE) i++;
-      else if (char === "`") templates.pop();
-      else if (char === "$" && line[i + 1] === "{") {
-        templates[templates.length - 1] = 0;
-        i++;
-      }
-    } else if (char === '"' || char === "'") {
-      quote = char;
-    } else if (char === "`") {
-      templates.push(-1);
-    } else if (char === "{" && depth !== undefined) {
-      templates[templates.length - 1] = depth + 1;
-    } else if (char === "}" && depth !== undefined) {
-      templates[templates.length - 1] = depth - 1;
-    } else if (char === "/" && line[i + 1] === "/") {
-      return false;
-    } else if (char === "/" && line[i + 1] === "*") {
-      const end = line.indexOf("*/", i + 2);
-      if (end === -1) return false;
-      i = end + 1;
-    }
-    if (open !== undefined) {
-      if (open.templates === null ? quote === null : templates.length < open.templates) return true;
-    }
-  }
-  return false;
-}
-
-function specifiersIn(source: string): Specifier[] {
-  const text = asWritten(source);
-  const code = blankWholeLineComments(text);
-  const lines = text.split("\n");
-  const codeLines = code.split("\n");
-  const at = (pattern: RegExp, index: number) => {
-    pattern.lastIndex = index;
-    return pattern.exec(code);
-  };
-  return [...code.matchAll(KEYWORD)].flatMap(({ index }) => {
-    const lineStart = code.lastIndexOf("\n", index - 1) + 1;
-    const line = code.slice(0, lineStart).split("\n").length;
-    if (insideString(codeLines[line - 1] ?? "", index - lineStart)) return [];
-    const match = at(STATIC, index) ?? at(CALL, index);
-    if (match === null) return [];
-    const target = match[2];
-    // A parameter list is not a call: `import(text: string)` declares a method.
-    if (target === undefined && PARAMETERS.test(code.slice(index + match[0].length))) return [];
-    // An escape or a percent-encoding can spell a path the text does not show,
-    // and a template can compute one.
-    const plain = target !== undefined && !/[\\%]|\$\{/.test(target);
-    return [{ line, value: plain ? target : null, text: lines[line - 1]?.trim() ?? match[0] }];
-  });
-}
-
-function packageOf(specifier: string): string {
-  return specifier.split("/").slice(0, 2).join("/");
+function packageNamed(specifier: string): string | null {
+  return specifier.startsWith("@rally/") ? specifier.split("/").slice(0, 2).join("/") : null;
 }
 
 function mayNot(row: Row, target: string): string {
@@ -288,31 +226,207 @@ function manifestViolations(file: string, row: Row): Violation[] {
   return violations;
 }
 
-function sourceViolations(file: string, packageFolder: string, row: Row): Violation[] {
-  const violations: Violation[] = [];
-  for (const { line, value, text } of specifiersIn(readFileSync(file, "utf8"))) {
-    const report = (problem: string) => violations.push({ file, line, problem, text });
-
-    if (value === null) {
-      report("an import or require of anything but a plain string, which cannot be checked");
-    } else if (value.startsWith("@rally/")) {
-      const target = packageOf(value);
-      if (!row.mayDependOn.includes(target)) report(`imports ${mayNot(row, target)}`);
-    } else if (/^\.\.?(?:\/|$)/.test(value)) {
-      const target = resolve(dirname(file), value);
-      if (target !== packageFolder && !target.startsWith(packageFolder + sep)) {
-        report(`a relative import that leaves ${row.name}`);
-      }
-    }
-  }
-  return violations;
+function compile(compiler: string, folder: string): Promise<string> {
+  return new Promise((done, fail) => {
+    // The compiler takes its folder from PWD when PWD names the same folder,
+    // and prints paths under it. Both are set, so every path it prints starts
+    // at the real root and can be compared with the paths this file builds.
+    const child = spawn(compiler, COMPILER_FLAGS, {
+      cwd: folder,
+      env: { ...process.env, PWD: folder },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const printed: Buffer[] = [];
+    const complained: Buffer[] = [];
+    child.stdout.on("data", (chunk: Buffer) => printed.push(chunk));
+    child.stderr.on("data", (chunk: Buffer) => complained.push(chunk));
+    child.on("error", fail);
+    child.on("close", (_code, signal) => {
+      const output = Buffer.concat(printed).toString("utf8");
+      const complaint = Buffer.concat(complained).toString("utf8").trim();
+      // The exit code says nothing here: it is 1 for a type error and 2 for a
+      // config error, and the compiler prints its answer in both cases. It
+      // writes to stderr only when it breaks, and it always prints something.
+      if (signal !== null) fail(new Error(`the compiler was stopped by ${signal}`));
+      else if (complaint !== "") fail(new Error(`the compiler failed: ${complaint.slice(0, 400)}`));
+      else if (output.trim() === "") fail(new Error("the compiler printed nothing"));
+      else done(output);
+    });
+  });
 }
 
-function packageViolations(root: string, folder: string): Violation[] {
-  const packageFolder = join(root, folder);
-  const manifestFile = join(packageFolder, "package.json");
-  const row = DIRECTION.get(folder);
-  if (row === undefined) {
+// Turns what the compiler printed into plain data. A line that marks a
+// resolution and does not read as one stops the run, because a guess here
+// could drop an import.
+function factsFrom(output: string, folder: string): Facts {
+  const unreadable = (line: string) =>
+    new Error(`cannot read this line of the compiler's output: ${line.slice(0, 200)}`);
+  const lines = output.split(/\r?\n/);
+  const program = new Set<string>();
+  const references: Reference[] = [];
+  const located: Located[] = [];
+  let resolving: { label: string; specifier: string; importer: string } | null = null;
+  let listed: string | null = null;
+
+  for (const [index, line] of lines.entries()) {
+    if (line.startsWith("======== ")) {
+      if (resolving === null) {
+        const module = RESOLVING_MODULE.exec(line);
+        const types = RESOLVING_TYPES.exec(line);
+        const [label, match] = module
+          ? ["Module name", module]
+          : ["Type reference directive", types];
+        const [, specifier, importer] = match ?? [];
+        if (specifier === undefined || importer === undefined) throw unreadable(line);
+        const inTypesOption = basename(importer) === TYPES_OPTION_FILE;
+        resolving = {
+          label,
+          specifier,
+          importer: inTypesOption ? join(dirname(importer), "tsconfig.json") : importer,
+        };
+        continue;
+      }
+      // The end of a resolution repeats the specifier of its start, so the
+      // two are matched as whole text and a quote in a specifier splits nothing.
+      const start = `======== ${resolving.label} '${resolving.specifier}' was `;
+      if (!line.startsWith(start)) throw unreadable(line);
+      const result = line.slice(start.length);
+      const { specifier, importer } = resolving;
+      resolving = null;
+      const file = RESOLVED_TO.exec(result)?.[1];
+      if (file !== undefined)
+        references.push({ kind: "reached", importer, specifier, via: "module", file });
+      else if (result === "not resolved. ========")
+        references.push({ kind: "unresolved", importer, specifier });
+      else throw unreadable(line);
+      continue;
+    }
+    // --explainFiles prints a file on a line of its own and the reasons it is
+    // read under it, indented by three spaces. Nothing else the compiler
+    // prints is indented by three.
+    if (/^ {3}\S/.test(line)) {
+      const before = lines[index - 1] ?? " ";
+      if (!before.startsWith(" ")) {
+        listed = resolve(folder, before);
+        program.add(listed);
+      }
+      if (listed === null) throw unreadable(line);
+      const [, specifier, importer] = REFERENCED_BY_PATH.exec(line) ?? [];
+      if (specifier !== undefined && importer !== undefined) {
+        references.push({
+          kind: "reached",
+          importer: resolve(folder, importer),
+          specifier,
+          via: "path",
+          file: listed,
+        });
+      }
+      continue;
+    }
+    const [, importer, at, message] = UNRESOLVED_DIAGNOSTIC.exec(line) ?? [];
+    if (importer !== undefined && at !== undefined && message !== undefined) {
+      located.push({ importer: resolve(folder, importer), line: Number(at), message });
+    }
+  }
+  if (resolving !== null) throw new Error(`the compiler's output stops inside a resolution`);
+  return { program, references, located };
+}
+
+// Applies the table to one reference from one of the package's own files.
+// Every decision is made from what the compiler resolved, never from how the
+// source spells it. The order is the order of what is worth saying first.
+function problemWith(
+  reference: Reference,
+  own: Package,
+  packages: readonly Package[],
+): string | null {
+  const named = packageNamed(reference.specifier);
+  if (named === own.row.name) return `${own.row.name} imports itself by name`;
+  if (reference.kind === "unresolved") {
+    // An unresolved import of anything else is the typecheck's to report.
+    const forbidden = named !== null && !own.row.mayDependOn.includes(named);
+    return forbidden ? `imports ${mayNot(own.row, named)}` : null;
+  }
+  if (isWithin(own.path, reference.file)) return null;
+  const target = packages.find((other) => isWithin(other.path, reference.file));
+  if (target !== undefined && !own.row.mayDependOn.includes(target.row.name)) {
+    return `imports ${mayNot(own.row, target.row.name)}`;
+  }
+  if (reference.via === "path" || PATH_SPECIFIER.test(reference.specifier)) {
+    return `a path that leaves ${own.row.name}, and a package uses another only by its name`;
+  }
+  if (target !== undefined || isInstalled(reference.file)) return null;
+  return "imports a file that is outside every package";
+}
+
+function importViolations(
+  facts: Facts,
+  own: Package,
+  packages: readonly Package[],
+  root: string,
+): Violation[] {
+  // The compiler resolves a specifier once for every import that names it.
+  const seen = new Set<string>();
+  return facts.references.flatMap((reference) => {
+    // A file of another package shows up here with its own imports when this
+    // package imports it. Those are that package's doing, and its own run's.
+    if (!isWithin(own.path, reference.importer) || isInstalled(reference.importer)) return [];
+    const key = JSON.stringify(reference);
+    if (seen.has(key)) return [];
+    seen.add(key);
+    const problem = problemWith(reference, own, packages);
+    if (problem === null) return [];
+
+    // From here on it is the report: which line to show for it.
+    const { importer, specifier } = reference;
+    const source = existsSync(importer) ? readFileSync(importer, "utf8").split("\n") : [];
+    const reported = facts.located.find(
+      (candidate) =>
+        candidate.importer === importer && candidate.message.includes(`'${specifier}'`),
+    );
+    const quoted = ['"', "'", "`"].map((quote) => quote + specifier + quote);
+    const found = source.findIndex((line) => quoted.some((text) => line.includes(text)));
+    const line = reported?.line ?? (found === -1 ? null : found + 1);
+    const written =
+      (line === null ? undefined : source[line - 1]?.trim()) ?? JSON.stringify(specifier);
+    const leadsTo = reference.kind === "reached" ? `  -> ${relative(root, reference.file)}` : "";
+    return [{ file: importer, line, problem, text: written + leadsTo }];
+  });
+}
+
+function unreadFileViolations(facts: Facts, own: Package): Violation[] {
+  return sourceFiles(own.path).flatMap((file) => {
+    if (COMMONJS_FILE.test(file)) {
+      return [
+        {
+          file,
+          line: null,
+          problem: "a CommonJS file, where neither the compiler nor the linter sees a require",
+          text: "write it as an ES module in a .ts file",
+        },
+      ];
+    }
+    if (facts.program.has(file)) return [];
+    return [
+      {
+        file,
+        line: null,
+        problem: "the compiler does not read this file, so its imports cannot be checked",
+        text: `add it to "include" in ${own.folder}/tsconfig.json, or remove it`,
+      },
+    ];
+  });
+}
+
+async function packageViolations(
+  root: string,
+  folder: string,
+  packages: readonly Package[],
+  compiler: string,
+): Promise<Violation[]> {
+  const manifestFile = join(root, folder, "package.json");
+  const own = packages.find((candidate) => candidate.folder === folder);
+  if (own === undefined) {
     return [
       {
         file: manifestFile,
@@ -322,38 +436,66 @@ function packageViolations(root: string, folder: string): Violation[] {
       },
     ];
   }
+  const declared = manifestViolations(manifestFile, own.row);
+  if (!existsSync(join(own.path, "tsconfig.json"))) {
+    return [
+      ...declared,
+      {
+        file: manifestFile,
+        line: null,
+        problem: `${folder} has no tsconfig.json, so the compiler cannot say what its files import`,
+        text: `add ${folder}/tsconfig.json`,
+      },
+    ];
+  }
+  const facts = factsFrom(await compile(compiler, own.path), own.path);
   return [
-    ...manifestViolations(manifestFile, row),
-    ...sourceFiles(packageFolder).flatMap((file) => sourceViolations(file, packageFolder, row)),
+    ...declared,
+    ...importViolations(facts, own, packages, root),
+    ...unreadFileViolations(facts, own),
   ];
 }
 
+const repoRoot = join(import.meta.dirname, "..");
 const args = process.argv.slice(2);
 if (args.length > 1) badInvocation("it takes one folder at most");
-const root = resolve(args[0] ?? join(import.meta.dirname, ".."));
-if (!isFolder(root)) badInvocation(`no such directory: ${root}`);
+const given = resolve(args[0] ?? repoRoot);
+if (!isFolder(given)) badInvocation(`no such directory: ${given}`);
+// The compiler prints the real path of a file it reaches through a link.
+const root = realpathSync(given);
 const folders = workspaceFolders(root);
 if (folders.length === 0) badInvocation(`no package under packages/ or apps/ in ${root}`);
+// The repo's own compiler, also for a fixture root, which has none.
+const compiler = join(repoRoot, "node_modules", ".bin", "tsc");
+if (!existsSync(compiler)) badInvocation(`no compiler at ${compiler}: run pnpm install first`);
+
+const packages = folders.flatMap((folder): Package[] => {
+  const row = DIRECTION.get(folder);
+  return row === undefined ? [] : [{ folder, path: join(root, folder), row }];
+});
 
 let violations: Violation[];
 try {
-  violations = folders.flatMap((folder) => packageViolations(root, folder));
+  const perPackage = await Promise.all(
+    folders.map((folder) => packageViolations(root, folder, packages, compiler)),
+  );
+  violations = perPackage.flat();
 } catch (error) {
-  // An unreadable package proves nothing either way, so it is not a rejection.
-  badInvocation(`cannot read a package in ${root}: ${String(error)}`);
+  // An unreadable package or a broken compiler run proves nothing either way,
+  // so it is not a rejection.
+  badInvocation(`cannot check a package in ${root}: ${String(error)}`);
 }
 
-const shown = relative(process.cwd(), root) || ".";
 if (violations.length > 0) {
   for (const { file, line, problem, text } of violations) {
-    const where = relative(process.cwd(), file) + (line === null ? "" : `:${line}`);
+    const where = shown(file) + (line === null ? "" : `:${line}`);
     console.error(`  ${where}: ${problem}\n      ${text}`);
   }
-  console.error(`\ndependency-direction: FAILED for ${shown}`);
+  console.error(`\ndependency-direction: FAILED for ${shown(root)}`);
   console.error(
     "This is boundary 12 in docs/ARCHITECTURE.md, decided in D36 in docs/DECISIONS.md. Do not add an exception here.",
   );
   console.error("Move the code to the package that may import what it needs, or pass it in.");
   process.exit(1);
 }
-console.log(`dependency-direction: clean (${shown}, ${folders.length} packages)`);
+console.log(`dependency-direction: clean (${shown(root)}, ${folders.length} packages)`);
