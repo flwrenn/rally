@@ -119,17 +119,16 @@ export function guard(driver: Driver): Database {
 
 /**
  * Whether a value names a database this package can connect to. The driver
- * reads a host out of any URL, whatever its scheme, so the scheme is checked
- * here. Everything else is the driver's own reading of the value: building a
- * client parses it and connects to nothing.
+ * reads a host out of any URL, whatever its scheme, and keeps a port that no
+ * socket can use, so those two are checked here. Everything else is the
+ * driver's own reading of the value: building a client parses it and connects
+ * to nothing.
  */
 export function isDatabaseUrl(value: string): boolean {
-  if (!URL.canParse(value)) return false;
-  const { protocol } = new URL(value);
-  if (protocol !== "postgres:" && protocol !== "postgresql:") return false;
+  if (!/^postgres(?:ql)?:\/\//.test(value)) return false;
   try {
-    new pg.Client({ connectionString: value });
-    return true;
+    const { port } = new pg.Client({ connectionString: value });
+    return Number.isInteger(port) && port >= 1 && port <= 65535;
   } catch {
     return false;
   }
