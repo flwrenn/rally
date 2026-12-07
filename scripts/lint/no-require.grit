@@ -20,6 +20,7 @@ or {
     `$object.getBuiltinModule` as $loader,
     `$object?.getBuiltinModule` as $loader,
     `$object[$loader]` where { $loader <: r"^[\"']getBuiltinModule[\"']$" },
+    `$object?.[$loader]` where { $loader <: r"^[\"']getBuiltinModule[\"']$" },
     // The module that holds createRequire, however it is reached or renamed.
     JsModuleSource() as $loader where { $loader <: r"^[\"'](?:node:)?module[\"']$" },
     // A plain string "module" is an ordinary word. It names the loader's

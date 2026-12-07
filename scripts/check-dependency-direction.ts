@@ -178,9 +178,19 @@ function isWithin(folder: string, file: string): boolean {
 }
 
 // With preserveSymlinks the compiler prints a linked file where the link is,
-// under node_modules. Where the file really is decides whose it is.
+// under node_modules. Where the file really is decides whose it is. For a path
+// that does not exist, the part that does is followed, so a folder that is a
+// link still leads where it leads.
 function real(file: string): string {
-  return existsSync(file) ? realpathSync(file) : file;
+  const missing: string[] = [];
+  let existing = file;
+  while (!existsSync(existing)) {
+    const parent = dirname(existing);
+    if (parent === existing) return file;
+    missing.unshift(basename(existing));
+    existing = parent;
+  }
+  return join(realpathSync(existing), ...missing);
 }
 
 function isInstalled(file: string): boolean {
@@ -198,13 +208,19 @@ function workspaceFolders(root: string): string[] {
   );
 }
 
-function sourceFiles(folder: string): string[] {
+// A link is followed, so that a linked file or folder is scanned like any
+// other. `seen` holds the real folders already walked, against a link that
+// leads back up.
+function sourceFiles(folder: string, seen: Set<string> = new Set()): string[] {
+  const here = realpathSync(folder);
+  if (seen.has(here)) return [];
+  seen.add(here);
   return readdirSync(folder, { withFileTypes: true })
     .sort((a, b) => a.name.localeCompare(b.name))
     .flatMap((entry) => {
       const path = join(folder, entry.name);
-      if (entry.isDirectory()) return SKIPPED_FOLDERS.has(entry.name) ? [] : sourceFiles(path);
-      return entry.isFile() && SOURCE_FILE.test(entry.name) ? [path] : [];
+      if (isFolder(path)) return SKIPPED_FOLDERS.has(entry.name) ? [] : sourceFiles(path, seen);
+      return isFile(path) && SOURCE_FILE.test(entry.name) ? [path] : [];
     });
 }
 
@@ -336,7 +352,19 @@ function manifestViolations(file: string, row: Row): Violation[] {
       // "store": "workspace:@rally/db@*".
       const targets = `${key} ${String(range)}`.match(WORKSPACE_NAME) ?? [];
       for (const target of new Set(targets)) {
-        if (row.mayDependOn.includes(target)) continue;
+        if (row.mayDependOn.includes(target)) {
+          if (key === target) continue;
+          const line = lines.findIndex((candidate) =>
+            candidate.includes(`${JSON.stringify(key)}:`),
+          );
+          violations.push({
+            file,
+            line: line === -1 ? null : line + 1,
+            problem: `${field} declares ${target} under another name, and a package uses another only by its name`,
+            text: `${JSON.stringify(key)}: ${JSON.stringify(range)}`,
+          });
+          continue;
+        }
         const line = lines.findIndex((candidate) => candidate.includes(`${JSON.stringify(key)}:`));
         violations.push({
           file,

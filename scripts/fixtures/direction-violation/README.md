@@ -13,12 +13,12 @@ A fixture has no installed `node_modules`, so the compiler resolves no package b
 | The name of a package the row forbids | `sibling-imported`, `sibling-reexported`, `side-effect-import`, `type-only-import`, `dynamic-import`, `type-reference-to-sibling`, `types-option-names-sibling`, `forbidden-name-installed` |
 | The same, in a spelling the text gate once misread | `escaped-specifier`, `import-in-template-expression`, `import-after-keyword-in-string`, `comment-before-specifier` |
 | A file of a package the row forbids | `relative-escape`, `alias-to-sibling`, `reference-path-to-sibling`, `link-kept-as-written`, `asset-path-to-sibling`, `asset-alias-to-sibling`, `reference-path-to-link`, `asset-path-through-link` |
-| An allowed package under another name | `alias-to-allowed` |
+| An allowed package under another name | `alias-to-allowed`, `allowed-declared-by-alias` |
 | A path that leaves the package, also into an allowed one | `relative-into-allowed`, `reference-path-without-dots` |
 | An import the compiler resolves to a file it does not read | `untyped-javascript-import`, which two rules reject: the path that leaves, and the file outside every package |
 | The package's own name | `self-import` |
 | A file outside every package | `alias-outside-every-package` |
-| A source file the compiler does not read | `unread-file`, `javascript-file` |
+| A source file the compiler does not read | `unread-file`, `javascript-file`, `linked-source-file` |
 | A CommonJS file | `commonjs-typescript-file`, and `commonjs-file`, which the unread-file rule rejects too |
 | A tsconfig that names a file outside its package | `tsconfig-includes-sibling`, `default-include-link` |
 | A package with no tsconfig | `no-tsconfig` |
