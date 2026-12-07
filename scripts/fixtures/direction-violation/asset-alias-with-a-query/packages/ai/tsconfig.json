@@ -1,0 +1,9 @@
+{
+  "extends": "../../../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@assets/*": ["../db/src/*"]
+    }
+  },
+  "include": ["src"]
+}
