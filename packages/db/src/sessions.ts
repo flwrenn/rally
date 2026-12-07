@@ -45,7 +45,17 @@ function usablePlannedSessionsOf(userId: UserId) {
   );
 }
 
+// The engine takes any text without whitespace as an id, and the column is a
+// uuid: it refuses other text and rewrites an upper-case uuid, which would
+// then come back under another id than the caller saved.
+function mustBeMinted(id: string): void {
+  if (!isMintedId(id)) {
+    throw new Error("a session is saved under an id that this package minted");
+  }
+}
+
 export async function savePlannedSession(db: Database, session: PlannedSession): Promise<void> {
+  mustBeMinted(session.id);
   const row = plannedSessionToRow(session);
   await run(db, (driver) => driver.insert(plannedSessions).values(row));
 }
@@ -54,6 +64,7 @@ export async function saveLoggedSession(
   db: Database,
   session: LoggedSession,
 ): Promise<SaveLoggedSessionResult> {
+  mustBeMinted(session.id);
   // Taken before the lookup, so the row that is checked is the row that is written.
   const row = loggedSessionToRow(session);
   const { plannedSessionId, userId } = session;

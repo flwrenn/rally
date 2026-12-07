@@ -8,6 +8,7 @@ import {
 } from "@rally/engine";
 import { getTableColumns, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
+import { unreadableRow } from "./database.ts";
 import { loggedSessions, plannedSessions } from "./schema.ts";
 
 // Rows become the engine's types here, through the engine's own constructors.
@@ -42,7 +43,7 @@ export const loggedSessionColumns = {
 function accepted<T>(what: string, id: string, parsed: Parsed<T>): T {
   if (parsed.ok) return parsed.value;
   const issues = parsed.issues.map((issue) => `${issue.field} ${issue.problem}`).join(", ");
-  throw new Error(`the database holds ${what} ${id} that the record cannot: ${issues}`);
+  throw unreadableRow(`the database holds ${what} ${id} that the record cannot: ${issues}`);
 }
 
 function confirmationFromRow(row: PlannedSessionRow): PlannedSessionInput["confirmation"] {
@@ -51,7 +52,7 @@ function confirmationFromRow(row: PlannedSessionRow): PlannedSessionInput["confi
     // The engine refuses the empty text, as it refuses any time it cannot read.
     return { kind: "confirmed", confirmedAt: row.confirmedAt ?? "" };
   }
-  throw new Error(
+  throw unreadableRow(
     `planned session ${row.id} is ${row.confirmation}, and only a usable one may be read`,
   );
 }

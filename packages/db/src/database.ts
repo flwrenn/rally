@@ -32,9 +32,10 @@ export function run<T>(db: Database, call: Call<T>): Promise<T> {
 /**
  * The only error a database call throws out of this package. It names the
  * SQLSTATE and the constraint, or the network code when the server was not
- * reached, and nothing else. The driver's own error holds the query, its
- * parameters, and in `detail` the whole refused row, so it would put health
- * values in a log.
+ * reached, or the stored session the record cannot hold, by its id and its
+ * fields. It carries no other value of a row. The driver's own error holds the
+ * query, its parameters, and in `detail` the whole refused row, so it would put
+ * health values in a log.
  */
 export class DatabaseError extends Error {
   override readonly name = "DatabaseError";
@@ -42,16 +43,12 @@ export class DatabaseError extends Error {
   readonly constraint: string | undefined;
   readonly networkCode: string | undefined;
 
-  constructor(code: FailureCode | undefined, constraint: string | undefined) {
-    super(
-      code === undefined
-        ? "a database call failed with no code"
-        : code.kind === "network"
-          ? `a database call failed with ${code.value}`
-          : `a database call failed with SQLSTATE ${code.value}${
-              constraint === undefined ? "" : ` on ${constraint}`
-            }`,
-    );
+  constructor(
+    code: FailureCode | undefined,
+    constraint: string | undefined,
+    message: string = failureMessage(code, constraint),
+  ) {
+    super(message);
     this.sqlState = code?.kind === "sql-state" ? code.value : undefined;
     this.networkCode = code?.kind === "network" ? code.value : undefined;
     this.constraint = constraint;
@@ -59,6 +56,22 @@ export class DatabaseError extends Error {
 }
 
 type FailureCode = { kind: "sql-state" | "network"; value: string };
+
+function failureMessage(code: FailureCode | undefined, constraint: string | undefined): string {
+  if (code === undefined) return "a database call failed with no code";
+  if (code.kind === "network") return `a database call failed with ${code.value}`;
+  const on = constraint === undefined ? "" : ` on ${constraint}`;
+  return `a database call failed with SQLSTATE ${code.value}${on}`;
+}
+
+/**
+ * A stored row that the engine's constructors refuse. The table took a write
+ * that did not come through this package. `description` names the row by its
+ * id and the refused fields, and holds no other value of the row.
+ */
+export function unreadableRow(description: string): DatabaseError {
+  return new DatabaseError(undefined, undefined, description);
+}
 
 const sqlState = /^[0-9A-Z]{5}$/;
 // What Node names a failed connection, such as ECONNREFUSED or ETIMEDOUT.
