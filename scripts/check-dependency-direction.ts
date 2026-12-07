@@ -374,24 +374,33 @@ function problemWith(
 ): string | null {
   const named = packageNamed(reference.specifier);
   if (named === own.row.name) return `${own.row.name} imports itself by name`;
-  if (reference.kind === "unresolved") {
+  // The compiler does not resolve a stylesheet or an image, and a bundler
+  // loads it all the same. A path says where it leads without the compiler.
+  const led =
+    reference.kind === "reached"
+      ? reference.file
+      : PATH_SPECIFIER.test(reference.specifier)
+        ? resolve(dirname(reference.importer), reference.specifier)
+        : null;
+  if (led === null) {
     // An unresolved import of anything else is the typecheck's to report.
     const forbidden = named !== null && !own.row.mayDependOn.includes(named);
     return forbidden ? `imports ${mayNot(own.row, named)}` : null;
   }
-  if (isWithin(own.path, reference.file)) return null;
-  const target = packages.find((other) => isWithin(other.path, reference.file));
+  if (isWithin(own.path, led)) return null;
+  const target = packages.find((other) => isWithin(other.path, led));
   if (target !== undefined && !own.row.mayDependOn.includes(target.row.name)) {
     return `imports ${mayNot(own.row, target.row.name)}`;
   }
-  if (reference.via === "path" || PATH_SPECIFIER.test(reference.specifier)) {
+  const byPath = reference.kind === "reached" && reference.via === "path";
+  if (byPath || PATH_SPECIFIER.test(reference.specifier)) {
     return `a path that leaves ${own.row.name}, and a package uses another only by its name`;
   }
   if (target !== undefined) {
     if (named === target.row.name) return null;
     return `reaches ${target.row.name} under another name, and a package uses another only by its name`;
   }
-  return isInstalled(reference.file) ? null : "imports a file that is outside every package";
+  return isInstalled(led) ? null : "imports a file that is outside every package";
 }
 
 function importViolations(
@@ -455,12 +464,15 @@ function unreadFileViolations(facts: Facts, own: Package): Violation[] {
       ];
     }
     if (facts.program.has(file)) return [];
+    // A JavaScript file is read only when the tsconfig also sets allowJs.
+    const javascript = /\.(?:js|jsx|mjs)$/.test(file);
+    const how = javascript ? `set "allowJs" and add it to "include"` : `add it to "include"`;
     return [
       {
         file,
         line: null,
         problem: "the compiler does not read this file, so its imports cannot be checked",
-        text: `add it to "include" in ${own.folder}/tsconfig.json, or remove it`,
+        text: `${how} in ${own.folder}/tsconfig.json, or remove it`,
       },
     ];
   });
