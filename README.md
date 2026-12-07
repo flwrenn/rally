@@ -6,7 +6,7 @@ You bring your own plan. The app never generates one. When you ask, a model prop
 
 ## Status
 
-Early. The Apple Health bridge of milestone 1 is built and in trial. The data layer of milestone 2 is being built. Nothing a user can run a training week on exists yet. The milestones are in [docs/ROADMAP.md](docs/ROADMAP.md).
+Early. The Apple Health bridge of milestone 1 is built and in trial. The data layer of milestone 2 is built: the record's types, the tables for planned and logged sessions, the current user, and one endpoint that reads them. Nothing a user can run a training week on exists yet. The milestones are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What the rules rest on
 
