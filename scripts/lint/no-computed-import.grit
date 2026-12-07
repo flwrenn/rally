@@ -1,0 +1,9 @@
+language js
+
+`import($target)` where {
+    ! $target <: r"^[\"'][^\"']*[\"']$",
+    register_diagnostic(
+        span = $target,
+        message = "The target of this import is computed, so neither the compiler nor the direction gate can follow it (docs/ARCHITECTURE.md boundary 12). Name the module in a plain string."
+    )
+}
