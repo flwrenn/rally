@@ -9,9 +9,9 @@
 //
 // The compiler follows neither a `require` nor an import whose target is
 // computed. Both are banned by two lint plugins, scripts/lint/*.grit, which
-// match syntax and not names in scope. What stays unseen is a module loaded
-// with no import and no call those plugins know, such as `require` passed
-// around under another name.
+// match syntax: any use of the names `require` and `createRequire`, and a
+// computed import. What stays unseen is a module loaded with no import and
+// none of those names, as through `globalThis` or `new Function`.
 //
 // usage: node scripts/check-dependency-direction.ts [ROOT]   (default: the repo root)
 // exit:  0 clean, 1 violations found, 2 bad invocation or a compiler run that proves nothing.
@@ -89,6 +89,13 @@ const UNRESOLVED_DIAGNOSTIC = /^(.+)\((\d+),\d+\): error TS(?:2307|2882|2688): (
 // it does not know, a file "extends" does not find, no input at all. It then
 // carries on with what is left, and what it prints proves nothing.
 const CONFIG_DIAGNOSTIC = /^(?:.+[(][0-9]+,[0-9]+[)]: )?error TS(?:5[0-9]{3}|18003): (.*)$/;
+// Any complaint about the tsconfig file itself, such as a missing comma.
+const TSCONFIG_DIAGNOSTIC =
+  /^(?:.*[/])?tsconfig[^/]*[.]json[(][0-9]+,[0-9]+[)]: error TS[0-9]+: (.*)$/;
+// Where the compiler looks for a module it then may not resolve. For an alias
+// in tsconfig "paths" this is the file the alias stands for.
+const CANDIDATE =
+  /^Loading module as file [/] folder, candidate module location '(.*)', target file types: /;
 // The compiler's name for "the `types` option of the tsconfig in this folder".
 const TYPES_OPTION_FILE = "__inferred type names__.ts";
 
@@ -113,6 +120,9 @@ type Unresolved = {
   readonly kind: "unresolved";
   readonly importer: string;
   readonly specifier: string;
+  // Where the compiler looked for it. A bundler loads a stylesheet or an
+  // image from there, though the compiler resolves neither.
+  readonly candidates: readonly string[];
   // The alias the source wrote, when the specifier is what the alias maps to.
   readonly writtenAs?: string;
 };
@@ -146,6 +156,10 @@ function provesNothing(message: string): never {
 
 function isFolder(path: string): boolean {
   return existsSync(path) && statSync(path).isDirectory();
+}
+
+function isFile(path: string): boolean {
+  return existsSync(path) && statSync(path).isFile();
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -296,7 +310,8 @@ function factsFrom(output: string, folder: string): Facts {
   // "imports" resolves its target before the alias itself ends. The inner one
   // may print no end of its own, so an end closes the start it names and
   // drops the starts opened after it.
-  const resolving: { start: string; specifier: string; importer: string }[] = [];
+  const resolving: { start: string; specifier: string; importer: string; candidates: string[] }[] =
+    [];
   let listed: string | null = null;
 
   for (const [index, line] of lines.entries()) {
@@ -314,6 +329,7 @@ function factsFrom(output: string, folder: string): Facts {
           start: `======== ${label} '${specifier}' was `,
           specifier,
           importer: inTypesOption ? join(dirname(importer), "tsconfig.json") : importer,
+          candidates: [],
         });
         continue;
       }
@@ -329,17 +345,23 @@ function factsFrom(output: string, folder: string): Facts {
           importer: ended.importer,
           specifier: inner.specifier,
           writtenAs: ended.specifier,
+          candidates: [],
         });
       }
       resolving.length = opened;
       const result = line.slice(ended.start.length);
-      const { specifier, importer } = ended;
+      const { specifier, importer, candidates } = ended;
       const file = RESOLVED_TO.exec(result)?.[1];
       if (file !== undefined)
         references.push({ kind: "reached", importer, specifier, via: "module", file: real(file) });
       else if (result === "not resolved. ========")
-        references.push({ kind: "unresolved", importer, specifier });
+        references.push({ kind: "unresolved", importer, specifier, candidates });
       else throw unreadable(line);
+      continue;
+    }
+    const candidate = CANDIDATE.exec(line)?.[1];
+    if (candidate !== undefined) {
+      resolving.at(-1)?.candidates.push(resolve(folder, candidate));
       continue;
     }
     // --explainFiles prints a file on a line of its own and the reasons it is
@@ -360,12 +382,12 @@ function factsFrom(output: string, folder: string): Facts {
           importer: resolve(folder, importer),
           specifier,
           via: "path",
-          file: listed,
+          file: real(listed),
         });
       }
       continue;
     }
-    const config = CONFIG_DIAGNOSTIC.exec(line)?.[1];
+    const config = (CONFIG_DIAGNOSTIC.exec(line) ?? TSCONFIG_DIAGNOSTIC.exec(line))?.[1];
     if (config !== undefined) {
       throw new Error(`the compiler could not use tsconfig.json: ${config.slice(0, 200)}`);
     }
@@ -400,7 +422,7 @@ function problemWith(
       ? reference.file
       : PATH_SPECIFIER.test(reference.specifier)
         ? resolve(dirname(reference.importer), reference.specifier)
-        : null;
+        : (reference.candidates.find((candidate) => isFile(candidate)) ?? null);
   // An unresolved import of anything else is the typecheck's to report.
   if (led === null) return null;
   if (isWithin(own.path, led)) return null;

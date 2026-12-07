@@ -11,7 +11,7 @@ A fixture has no installed `node_modules`, so the compiler resolves no package b
 | A manifest that breaks the table | `unknown-package`, `name-mismatch`, `sibling-declared`, `sibling-declared-by-alias`, `engine-declares-adapter`, `local-path-dependency`, `bare-path-dependency` |
 | The name of a package the row forbids | `sibling-imported`, `sibling-reexported`, `side-effect-import`, `type-only-import`, `dynamic-import`, `type-reference-to-sibling`, `types-option-names-sibling`, `imports-alias-to-sibling`, `forbidden-name-installed` |
 | The same, in a spelling the text gate once misread | `escaped-specifier`, `import-in-template-expression`, `import-after-keyword-in-string`, `comment-before-specifier` |
-| A file of a package the row forbids | `relative-escape`, `alias-to-sibling`, `reference-path-to-sibling`, `link-kept-as-written`, `asset-path-to-sibling` |
+| A file of a package the row forbids | `relative-escape`, `alias-to-sibling`, `reference-path-to-sibling`, `link-kept-as-written`, `asset-path-to-sibling`, `asset-alias-to-sibling`, `reference-path-to-link` |
 | An allowed package under another name | `alias-to-allowed` |
 | A path that leaves the package, also into an allowed one | `relative-into-allowed`, `reference-path-without-dots` |
 | An import the compiler resolves to a file it does not read | `untyped-javascript-import`, which two rules reject: the path that leaves, and the file outside every package |
