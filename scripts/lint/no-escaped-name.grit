@@ -1,0 +1,18 @@
+language js
+
+// An escape in a module's name or in an identifier spells a name the other
+// plugins match as plain text, and ordinary code has no use for one.
+or {
+    JsModuleSource() as $name where { $name <: r".*\\.*" },
+    `import($name, $...)` where { $name <: r"^[\"'`].*\\.*" },
+    JsReferenceIdentifier() as $name where { $name <: r".*\\u.*" },
+    JsIdentifierBinding() as $name where { $name <: r".*\\u.*" },
+    JsName() as $name where { $name <: r".*\\u.*" },
+    JsLiteralMemberName() as $name where { $name <: r"^[^\"'].*\\u.*" },
+    JsLiteralExportName() as $name where { $name <: r".*\\.*" }
+} where {
+    register_diagnostic(
+        span = $name,
+        message = "This name is written with an escape, which hides what it names from the loader lint (docs/ARCHITECTURE.md boundary 12). Write it plainly."
+    )
+}

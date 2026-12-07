@@ -8,10 +8,11 @@
 // not this file's problem.
 //
 // The compiler does not follow a `require` in a TypeScript file, nor an
-// import whose target is computed. Both are banned by two lint plugins,
+// import whose target is computed. Both are banned by the lint plugins,
 // scripts/lint/*.grit, which match syntax: the names `require`,
 // `createRequire` and `getBuiltinModule`, an import of the module that holds
-// `createRequire`, and a computed import. What stays unseen is a module
+// `createRequire`, a computed import, and a name written with an escape.
+// What stays unseen is a module
 // loaded with no import and none of those names, as through `globalThis` or
 // `new Function`, one of those names written only as text, a path handed to a
 // test tool such as `vi.importActual`, and an alias that only a bundler
@@ -62,6 +63,8 @@ const LOCAL_PATH_RANGE = /^(?:link|file|portal):|^(?:workspace:)?(?:\.{0,2}|~)\/
 // A specifier that names a file by where it is instead of a package: "./a",
 // "../a", ".", "..", or a path from the root of the disk.
 const PATH_SPECIFIER = /^(?:\.{1,2}(?:\/|$)|\/)/;
+// A module named by URL. Node loads one, and the compiler follows none.
+const URL_SPECIFIER = /^(?:file|data|https?|blob):/i;
 
 // --traceResolution says where every import of every file leads, with the
 // specifier as the language reads it. --explainFiles lists the files the
@@ -536,13 +539,16 @@ function problemWith(
   if (named !== null && !own.row.mayDependOn.includes(named)) {
     return `imports ${mayNot(own.row, named)}`;
   }
+  if (URL_SPECIFIER.test(reference.specifier)) {
+    return "names a module by URL, which the compiler does not follow. Write a relative import";
+  }
   // The compiler does not resolve a stylesheet or an image, and a bundler
   // loads it all the same. A path says where it leads without the compiler.
   const led =
     reference.kind === "reached"
       ? reference.file
       : PATH_SPECIFIER.test(reference.specifier)
-        ? real(resolve(dirname(reference.importer), reference.specifier))
+        ? real(resolve(dirname(reference.importer), withoutQuery(reference.specifier)))
         : (reference.candidates.map(withoutQuery).map(real).find(isFile) ?? null);
   // An unresolved import of anything else is the typecheck's to report.
   if (led === null) return null;

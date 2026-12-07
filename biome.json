@@ -1,6 +1,10 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
-  "plugins": ["./scripts/lint/no-require.grit", "./scripts/lint/no-computed-import.grit"],
+  "plugins": [
+    "./scripts/lint/no-require.grit",
+    "./scripts/lint/no-computed-import.grit",
+    "./scripts/lint/no-escaped-name.grit"
+  ],
   "vcs": {
     "enabled": true,
     "clientKind": "git",
