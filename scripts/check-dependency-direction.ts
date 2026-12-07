@@ -238,7 +238,12 @@ function importsTargetProblem(
   if (/^(?:node:)?module$/.test(target)) {
     return "maps a name onto the module that holds createRequire, which the lint bans";
   }
-  if (!PATH_SPECIFIER.test(target)) return null;
+  if (!PATH_SPECIFIER.test(target)) {
+    // A dependency's name followed by ".." climbs out of the dependency.
+    return target.split("/").includes("..")
+      ? "maps a name onto a path that climbs out of a dependency"
+      : null;
+  }
   // A pattern such as "./src/*" is judged by the folder before the star.
   const led = real(resolve(folder, target.split("*")[0] ?? target));
   return led === packageFolder || isWithin(packageFolder, led)

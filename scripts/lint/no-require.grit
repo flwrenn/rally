@@ -4,6 +4,8 @@ or {
     JsReferenceIdentifier() as $loader where {
         $loader <: r"^(?:require|createRequire|getBuiltinModule)$"
     },
+    // The same names as a key, as in `{ createRequire: makeLoader } = builtin`.
+    JsLiteralMemberName() as $loader where { $loader <: r"^(?:createRequire|getBuiltinModule)$" },
     `module.require` as $loader,
     `module?.require` as $loader,
     `module!.require` as $loader,

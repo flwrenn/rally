@@ -1,3 +1,3 @@
-declare const process: { getBuiltinModule: (id: string) => Record<string, unknown> };
+declare const process: Record<string, (id: string) => unknown>;
 
-export const { createRequire: makeLoader } = process.getBuiltinModule("module");
+export const loaderModule = process.getBuiltinModule("module");

@@ -9,7 +9,7 @@ A fixture has no installed `node_modules`, so the compiler resolves no package b
 | What the gate rejects | Cases |
 |---|---|
 | A manifest that breaks the table | `unknown-package`, `name-mismatch`, `sibling-declared`, `sibling-declared-by-alias`, `engine-declares-adapter`, `local-path-dependency`, `bare-path-dependency` |
-| A package.json `imports` entry that names another package, the loader's module, or a path outside the package | `imports-alias-to-sibling`, `imports-alias-to-allowed`, `imports-condition-to-allowed`, `imports-alias-to-loader`, `imports-alias-leaves-package`, and `nested-imports-to-sibling` for a package.json deeper in the package |
+| A package.json `imports` entry that names another package, the loader's module, or a path outside the package | `imports-alias-to-sibling`, `imports-alias-to-allowed`, `imports-condition-to-allowed`, `imports-alias-to-loader`, `imports-alias-leaves-package`, `imports-climbs-out-of-a-dependency`, and `nested-imports-to-sibling` for a package.json deeper in the package |
 | The name of a package the row forbids | `sibling-imported`, `sibling-reexported`, `side-effect-import`, `type-only-import`, `dynamic-import`, `type-reference-to-sibling`, `types-option-names-sibling`, `forbidden-name-installed` |
 | The same, in a spelling the text gate once misread | `escaped-specifier`, `import-in-template-expression`, `import-after-keyword-in-string`, `comment-before-specifier` |
 | A file of a package the row forbids | `relative-escape`, `alias-to-sibling`, `reference-path-to-sibling`, `link-kept-as-written`, `asset-path-to-sibling`, `asset-alias-to-sibling`, `reference-path-to-link`, `asset-path-through-link` |
