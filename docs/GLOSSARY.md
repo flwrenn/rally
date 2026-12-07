@@ -21,7 +21,7 @@ The overall rating of how hard a session was, a whole number from 0 to 10. Requi
 _Avoid_: RPE in interface copy, intensity
 
 **Body-area rating**:
-An optional rating of one session for one body area: breathing, legs, upper body, or fingers. Fingers applies to climbing only. Stored as a whole number from 0 to 10. The wording is the user's to set.
+An optional rating of one session for one body area: breathing, legs, or upper body. Every sport takes the same three. Stored as a whole number from 0 to 10. The wording is the user's to set.
 _Avoid_: stress level, body-system score
 
 **Expected profile**:
