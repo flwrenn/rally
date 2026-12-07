@@ -1,21 +1,10 @@
 import { expect, test } from "vitest";
-import {
-  isClimbingSport,
-  isSessionType,
-  isSport,
-  isSportName,
-  type SessionSport,
-  SPORTS,
-} from "./sport.ts";
+import { isSessionType, isSport, isSportName, type SessionSport, SPORTS } from "./sport.ts";
 
 test("the sports are trail running, gym, bouldering, and any other sport", () => {
   expect([...SPORTS].sort()).toEqual(["bouldering", "gym", "other", "trail-running"]);
   for (const sport of SPORTS) expect(isSport(sport)).toBe(true);
   for (const sport of ["Gym", "running", "climbing", ""]) expect(isSport(sport)).toBe(false);
-});
-
-test("bouldering is the only climbing sport", () => {
-  expect(SPORTS.filter(isClimbingSport)).toEqual(["bouldering"]);
 });
 
 test("a session type is a one-line label with single spaces", () => {

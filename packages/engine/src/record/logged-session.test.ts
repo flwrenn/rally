@@ -10,7 +10,7 @@ const bouldering = {
   sessionType: "limit bouldering",
   minutes: 90,
   effort: 8,
-  ratings: { breathing: 3, upperBody: 7, fingers: 9 },
+  ratings: { breathing: 3, upperBody: 7 },
   plannedSessionId: "ps-1",
 } satisfies LoggedSessionInput;
 
@@ -45,7 +45,7 @@ test("a logged session keeps its effort, minutes, ratings, and the planned sessi
       sessionType: "limit bouldering",
       minutes: 90,
       effort: 8,
-      ratings: { breathing: 3, upperBody: 7, fingers: 9 },
+      ratings: { breathing: 3, upperBody: 7 },
       plannedSessionId: "ps-1",
     },
   });
@@ -76,16 +76,24 @@ test("each body-area rating is optional on its own", () => {
   });
 });
 
-test("fingers are rated for climbing only", () => {
+test("the body areas are breathing, legs, and upper body, for every sport", () => {
+  const ratings = { breathing: 2, legs: 5, upperBody: 6 };
   for (const sport of [
+    { sport: "bouldering" },
     { sport: "gym" },
     { sport: "trail-running" },
     { sport: "other", sportName: "Padel" },
   ]) {
-    const result = toLoggedSession({ ...run, ...sport, ratings: { legs: 5, fingers: 4 } });
-    expect(fieldsOf(result)).toEqual(["ratings.fingers"]);
+    expect(parsedValue(toLoggedSession({ ...run, ...sport, ratings })).ratings).toStrictEqual(
+      ratings,
+    );
   }
-  expect(parsedValue(toLoggedSession(bouldering)).ratings).toMatchObject({ fingers: 9 });
+});
+
+test("a rating for an area the record does not have is not kept", () => {
+  // @ts-expect-error fingers is not a body area of the record (D42)
+  const result = toLoggedSession({ ...bouldering, ratings: { legs: 5, fingers: 4 } });
+  expect(parsedValue(result).ratings).toStrictEqual({ legs: 5 });
 });
 
 test("effort is required, as a whole number from 0 to 10", () => {
@@ -106,7 +114,7 @@ test("every invalid field is reported at once, by field", () => {
     sessionType: "",
     minutes: 12.5,
     effort: 12,
-    ratings: { breathing: 11, legs: -2, upperBody: 0.5, fingers: 100 },
+    ratings: { breathing: 11, legs: -2, upperBody: 0.5 },
     plannedSessionId: "ps 1",
   });
   expect(fieldsOf(result)).toEqual([
@@ -116,7 +124,6 @@ test("every invalid field is reported at once, by field", () => {
     "minutes",
     "plannedSessionId",
     "ratings.breathing",
-    "ratings.fingers",
     "ratings.legs",
     "ratings.upperBody",
     "sessionType",
@@ -146,23 +153,21 @@ test("a logged session comes back unchanged from JSON and from its own construct
   }
 });
 
-test("the type itself refuses fingers outside climbing and another sport without a name", () => {
+test("the type itself refuses a name on a sport rally has and another sport without one", () => {
   const climbing = parsedValue(toLoggedSession(bouldering));
   const padel = parsedValue(toLoggedSession({ ...run, sport: "other", sportName: "Padel" }));
   if (climbing.sport !== "bouldering" || padel.sport !== "other") throw new Error("wrong fixtures");
-  // @ts-expect-error a gym session cannot hold a fingers rating
-  const gym: LoggedSession = { ...climbing, sport: "gym" };
   // @ts-expect-error a sport rally has does not keep another sport's name
   const renamed: LoggedSession = { ...padel, sport: "trail-running" };
   // @ts-expect-error another sport needs its name
-  const nameless: LoggedSession = { ...climbing, sport: "other", ratings: {} };
-  expect([gym, renamed, nameless]).toHaveLength(3);
+  const nameless: LoggedSession = { ...climbing, sport: "other" };
+  expect([renamed, nameless]).toHaveLength(2);
 });
 
-test("a logged session's sport cannot be changed apart from its ratings", () => {
+test("a logged session's fields cannot be changed in place", () => {
   const session: LoggedSession = parsedValue(toLoggedSession(bouldering));
   const change = () => {
-    // @ts-expect-error the sport decides which ratings a session may hold
+    // @ts-expect-error a new sport makes a new session, so that no reader sees one change
     session.sport = "gym";
   };
   expect(change).toBeTypeOf("function");
