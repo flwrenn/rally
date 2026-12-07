@@ -141,7 +141,6 @@ function loggedRow(userId: string, overrides: Planted = {}): Planted {
     breathing: null,
     legs: null,
     upper_body: null,
-    fingers: null,
     planned_session_id: null,
     ...overrides,
   };
@@ -239,7 +238,7 @@ describe("logged sessions", () => {
   test.each([
     { sport: "trail-running", ratings: { breathing: 7, legs: 6, upperBody: 1 } },
     { sport: "gym", ratings: { breathing: 3, legs: 8, upperBody: 9 } },
-    { sport: "bouldering", ratings: { breathing: 2, legs: 3, upperBody: 8, fingers: 10 } },
+    { sport: "bouldering", ratings: { breathing: 2, legs: 3, upperBody: 8 } },
     { sport: "other", sportName: "padel", ratings: { breathing: 5, legs: 5, upperBody: 4 } },
   ])("a saved $sport session comes back equal", async (variant) => {
     const userId = newUser();
@@ -353,6 +352,25 @@ describe("logged sessions", () => {
     expect(await listLoggedSessions(database.db, userId, week)).toStrictEqual([]);
   });
 
+  test("a planned session takes one logged session, and a second one is refused", async () => {
+    const userId = newUser();
+    const plan = planned({ userId });
+    await savePlannedSession(database.db, plan);
+    const first = logged({ userId, plannedSessionId: plan.id });
+    expect(await saveLoggedSession(database.db, first)).toStrictEqual({ kind: "saved" });
+
+    // The second half of a split long run: it happened, and it is not the planned session.
+    const second = logged({ userId, plannedSessionId: plan.id, minutes: 50 });
+    const result = await saveLoggedSession(database.db, second);
+
+    expect(result).toStrictEqual({ kind: "planned-session-already-logged" });
+    expect(await listLoggedSessions(database.db, userId, week)).toStrictEqual([first]);
+
+    const { plannedSessionId: _, ...unplanned } = second;
+    expect(await saveLoggedSession(database.db, unplanned)).toStrictEqual({ kind: "saved" });
+    expect(await listLoggedSessions(database.db, userId, week)).toHaveLength(2);
+  });
+
   test.each([
     { name: "that was never saved", plannedSessionId: newPlannedSessionId() },
     { name: "whose id this package did not mint", plannedSessionId: "not-a-uuid" },
@@ -375,7 +393,7 @@ describe("what the database itself refuses", () => {
 
     await plant("planned_sessions", plannedRow(userId, { id: plannedSessionId }));
     await plant("logged_sessions", loggedRow(userId, { planned_session_id: plannedSessionId }));
-    await plant("logged_sessions", loggedRow(userId, { sport: "bouldering", fingers: 10 }));
+    await plant("logged_sessions", loggedRow(userId, { sport: "bouldering" }));
     await plant("logged_sessions", loggedRow(userId, { sport: "other", sport_name: "padel" }));
     await plant(
       "planned_sessions",
@@ -414,15 +432,6 @@ describe("what the database itself refuses", () => {
     ...refusedBy("logged_sessions", "breathing_0_to_10", [{ breathing: 11 }, { breathing: -1 }]),
     ...refusedBy("logged_sessions", "legs_0_to_10", [{ legs: 11 }, { legs: -1 }]),
     ...refusedBy("logged_sessions", "upper_body_0_to_10", [{ upper_body: 11 }, { upper_body: -1 }]),
-    ...refusedBy("logged_sessions", "fingers_0_to_10", [
-      { sport: "bouldering", fingers: 11 },
-      { sport: "bouldering", fingers: -1 },
-    ]),
-    ...refusedBy("logged_sessions", "fingers_only_for_climbing", [
-      { fingers: 3 },
-      { sport: "gym", fingers: 3 },
-      { sport: "other", sport_name: "padel", fingers: 3 },
-    ]),
   ])("$constraint refuses $change", async ({ table, constraint, change }) => {
     const refusal: unknown = await plant(table, rows[table](newUser(), change)).catch(
       (error: unknown) => error,
@@ -431,6 +440,35 @@ describe("what the database itself refuses", () => {
     expect(refusal).toBeInstanceOf(DatabaseError);
     expect(refusal).toMatchObject({ sqlState: "23514", constraint });
     expect(inspect(refusal, { depth: null, showHidden: true })).not.toContain(plantedSessionType);
+  });
+
+  test("a second logged row cannot point at the same planned session", async () => {
+    const userId = newUser();
+    const plannedSessionId = newPlannedSessionId();
+    await plant("planned_sessions", plannedRow(userId, { id: plannedSessionId }));
+    await plant("logged_sessions", loggedRow(userId, { planned_session_id: plannedSessionId }));
+
+    const refusal: unknown = await plant(
+      "logged_sessions",
+      loggedRow(userId, { planned_session_id: plannedSessionId }),
+    ).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(DatabaseError);
+    expect(refusal).toMatchObject({
+      sqlState: "23505",
+      constraint: "logged_sessions_planned_session_id_unique",
+    });
+    expect(inspect(refusal, { depth: null, showHidden: true })).not.toContain(plantedSessionType);
+  });
+
+  test("the table of logged sessions has no column for a fingers rating", async () => {
+    const refusal: unknown = await plant("logged_sessions", {
+      ...loggedRow(newUser(), { sport: "bouldering" }),
+      fingers: 3,
+    }).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(DatabaseError);
+    expect(refusal).toMatchObject({ sqlState: "42703" });
   });
 
   test("a logged row cannot point at another user's planned session", async () => {
