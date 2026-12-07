@@ -42,6 +42,8 @@ A settled entry stays settled. Reopen it only with new evidence, such as a faile
 
 **D42. Version 1 has no fingers rating.** The body-area ratings are breathing, legs, and upper body, for every sport. D13 had added a fingers rating for climbing. It was rally's own extension. `docs/EVIDENCE.md` records no published method for rating finger load, and its search found no verified study that validates effort ratings for climbing. The published body-area ratings cover breathlessness, legs, upper body, and technical demand, in team sports [23], [24]. The overall effort of a session stands for climbing until a source supports more. Adding the rating back later is one optional field, with no history for it. D42 supersedes that part of D13, and it settles O12, which asked whether a sport outside rally's list needs the rating. (The user chose this in the milestone 2 data-layer thread on 2026-12-07.)
 
+**D43. One logged session carries out a planned session, at most.** The database refuses a second logged session that names the same planned session, and `saveLoggedSession` answers that the planned session is already logged. A split does not count as the planned session: 70 minutes in the morning and 50 in the evening are not a 120-minute long run. At most one of the two links to the plan, and the other is logged as unplanned. Load is the same either way, because load adds up logged sessions. A run that is logged by hand and then arrives again by import cannot link twice. The logging card needs a way to move the link from an aborted attempt to its redo. D43 settles O9. (The user chose this in the milestone 2 data-layer thread on 2026-12-07.)
+
 ## Measures
 
 **D12. Load, value, and progress are three separate measures.** There is no single score. A session can be high value and low load, or the reverse. (Q16)
@@ -147,6 +149,5 @@ No one has decided these. Each needs an answer before the milestone that depends
 | O6 | Are the evidence grade definitions in `docs/RULES.md` right? They were written at setup. The thread used the three names without defining them. | Milestone 3 |
 | O7 | Which licence does the open-source release use? The repo has no licence file while it is private. | Opening the repo |
 | O8 | Does `main` get a ruleset that requires the `check` job and blocks direct pushes? None was set at setup. | Milestone 1 |
-| O9 | Can two logged sessions carry out the same planned session? The types allow it. | The week view, milestone 2 |
 | O10 | Does the lookup of a session type ignore letter case? A session type is stored as typed, with its spaces collapsed, so "Easy run" and "easy run" are two types today (D14). | Milestone 3 |
 | O11 | Which time zone places an imported workout on a calendar date? A calendar date in the record has no zone, and no doc records the user's. | Workout import (T3), milestone 2 |
