@@ -91,7 +91,7 @@ const UNRESOLVED_DIAGNOSTIC = /^(.+)\((\d+),\d+\): error TS(?:2307|2882|2688): (
 const CONFIG_DIAGNOSTIC = /^(?:.+[(][0-9]+,[0-9]+[)]: )?error TS(?:5[0-9]{3}|18003): (.*)$/;
 // Any complaint about a JSON file, such as a missing comma: the tsconfig
 // itself, or a config it extends under any name.
-const TSCONFIG_DIAGNOSTIC = /^.+[.]json[(][0-9]+,[0-9]+[)]: error TS[0-9]+: (.*)$/;
+const TSCONFIG_DIAGNOSTIC = /^.+[.]jsonc?[(][0-9]+,[0-9]+[)]: error TS[0-9]+: (.*)$/;
 // Where the compiler looks for a module it then may not resolve. For an alias
 // in tsconfig "paths" this is the file the alias stands for.
 const CANDIDATE =
