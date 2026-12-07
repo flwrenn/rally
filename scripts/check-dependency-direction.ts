@@ -125,8 +125,6 @@ type Unresolved = {
   // Where the compiler looked for it. A bundler loads a stylesheet or an
   // image from there, though the compiler resolves neither.
   readonly candidates: readonly string[];
-  // The alias the source wrote, when the specifier is what the alias maps to.
-  readonly writtenAs?: string;
 };
 type Reference = Reached | Unresolved;
 
@@ -219,6 +217,30 @@ function mayNot(row: Row, target: string): string {
   return `${target}, which ${row.name} may not depend on (it may depend on: ${allowed})`;
 }
 
+function stringsIn(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(stringsIn);
+  return isRecord(value) ? Object.values(value).flatMap(stringsIn) : [];
+}
+
+function importsTargetProblem(target: string, folder: string, row: Row): string | null {
+  const named = packageNamed(target);
+  if (named !== null) {
+    return row.mayDependOn.includes(named)
+      ? `gives ${named} another name, and a package uses another only by its name`
+      : `maps a name onto ${mayNot(row, named)}`;
+  }
+  if (/^(?:node:)?module$/.test(target)) {
+    return "maps a name onto the module that holds createRequire, which the lint bans";
+  }
+  if (!PATH_SPECIFIER.test(target)) return null;
+  // A pattern such as "./src/*" is judged by the folder before the star.
+  const led = real(resolve(folder, target.split("*")[0] ?? target));
+  return led === folder || isWithin(folder, led)
+    ? null
+    : "maps a name onto a path that leaves the package";
+}
+
 function manifestViolations(file: string, row: Row): Violation[] {
   const text = readFileSync(file, "utf8");
   const manifest: unknown = JSON.parse(text);
@@ -233,6 +255,22 @@ function manifestViolations(file: string, row: Row): Violation[] {
       line: line === -1 ? null : line + 1,
       problem: `the package in this folder must be named ${row.name}`,
       text: `"name": ${JSON.stringify(manifest.name)}`,
+    });
+  }
+
+  // "imports" gives a package private names for modules. The compiler may take
+  // one branch of an entry and the run time another, so every target is read
+  // here: it may name a file of this package or an installed dependency, and
+  // nothing else.
+  for (const target of new Set(stringsIn(manifest.imports))) {
+    const problem = importsTargetProblem(target, dirname(file), row);
+    if (problem === null) continue;
+    const line = lines.findIndex((candidate) => candidate.includes(JSON.stringify(target)));
+    violations.push({
+      file,
+      line: line === -1 ? null : line + 1,
+      problem: `"imports" ${problem}`,
+      text: JSON.stringify(target),
     });
   }
 
@@ -338,18 +376,8 @@ function factsFrom(output: string, folder: string): Facts {
       const opened = resolving.findLastIndex((candidate) => line.startsWith(candidate.start));
       const ended = resolving[opened];
       if (ended === undefined) throw unreadable(line);
-      // A start with no end of its own is the target of an alias. Its name
-      // is kept, so a forbidden package behind an alias is still seen when
-      // the alias does not resolve.
-      for (const inner of resolving.slice(opened + 1)) {
-        references.push({
-          kind: "unresolved",
-          importer: ended.importer,
-          specifier: inner.specifier,
-          writtenAs: ended.specifier,
-          candidates: inner.candidates,
-        });
-      }
+      // A start with no end of its own is the target of an alias in
+      // package.json "imports". The manifest check reads those targets.
       resolving.length = opened;
       const result = line.slice(ended.start.length);
       const { specifier, importer, candidates } = ended;
@@ -425,15 +453,8 @@ function problemWith(
       : PATH_SPECIFIER.test(reference.specifier)
         ? real(resolve(dirname(reference.importer), reference.specifier))
         : (reference.candidates.map(real).find((candidate) => isFile(candidate)) ?? null);
-  if (led === null) {
-    // What an alias in package.json "imports" maps to is not what the source
-    // wrote, so an allowed package behind one is reached under another name.
-    if (reference.kind === "unresolved" && reference.writtenAs !== undefined && named !== null) {
-      return `reaches ${named} under another name, and a package uses another only by its name`;
-    }
-    // An unresolved import of anything else is the typecheck's to report.
-    return null;
-  }
+  // An unresolved import of anything else is the typecheck's to report.
+  if (led === null) return null;
   if (isWithin(own.path, led)) return null;
   const target = packages.find((other) => isWithin(other.path, led));
   if (target !== undefined && !own.row.mayDependOn.includes(target.row.name)) {
@@ -469,11 +490,7 @@ function importViolations(
     if (problem === null) return [];
 
     // From here on it is the report: which line to show for it.
-    const { importer } = reference;
-    const specifier =
-      reference.kind === "unresolved"
-        ? (reference.writtenAs ?? reference.specifier)
-        : reference.specifier;
+    const { importer, specifier } = reference;
     const source = existsSync(importer) ? readFileSync(importer, "utf8").split("\n") : [];
     const reported = facts.located.find(
       (candidate) =>
