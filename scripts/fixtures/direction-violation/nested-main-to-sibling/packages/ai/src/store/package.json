@@ -1,0 +1,4 @@
+{
+  "types": "./index.d.ts",
+  "main": "../../../db/src/index.ts"
+}

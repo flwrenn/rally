@@ -14,6 +14,8 @@ A fixture has no installed `node_modules`, so the compiler resolves no package b
 | The same, in a spelling the text gate once misread | `escaped-specifier`, `import-in-template-expression`, `import-after-keyword-in-string`, `comment-before-specifier` |
 | A file of a package the row forbids | `relative-escape`, `alias-to-sibling`, `reference-path-to-sibling`, `link-kept-as-written`, `asset-path-to-sibling`, `asset-alias-to-sibling`, `asset-alias-with-a-query`, `reference-path-to-link`, `asset-path-through-link`, `asset-link-with-a-query` |
 | A module named by URL, which the compiler does not follow and Node loads | `file-url-import` |
+| A path that names one file where the compiler reads another | `declaration-beside-a-file-without-extension` |
+| An entry field of a package.json that leaves the package or names another | `main-leaves-package`, `browser-field-names-sibling`, and `nested-main-to-sibling` for a package.json deeper in the package |
 | An allowed package under another name | `alias-to-allowed`, `allowed-declared-by-alias` |
 | A path that leaves the package, also into an allowed one | `relative-into-allowed`, `reference-path-without-dots` |
 | An import the compiler resolves to a file it does not read | `untyped-javascript-import`, an alias onto a JavaScript file outside every package. Only the file name the compiler resolved rejects it, so the case fails when the gate stops reading that name |
