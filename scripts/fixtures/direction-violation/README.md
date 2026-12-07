@@ -4,7 +4,7 @@ Each folder is a small workspace root that holds exactly one violation of bounda
 
 The gate asks the compiler what each package imports. So every package here has a `tsconfig.json` that extends the repo's base config, and the gate runs the repo's compiler on it. Nothing else reads these files. They are not workspace members, and Biome, `pnpm typecheck`, and Vitest skip them.
 
-A fixture has no installed `node_modules`, so the compiler resolves no package by name here. Two cases hold a `node_modules` folder of their own, added to git by force because the repo ignores that name. `link-kept-as-written` holds a link under a neutral name, and the gate rejects it by where the link really leads. `forbidden-name-installed` holds a copy of a forbidden package, and the gate rejects it by the name. The gate rejects such an import from the name alone. A case that needs the compiler to reach a sibling's file holds the sibling too, and reaches it by a path or by an alias in tsconfig `paths`.
+A fixture has no installed `node_modules`, so the compiler resolves no package by name here. Two cases hold a `node_modules` folder of their own, added to git by force because the repo ignores that name. `link-kept-as-written` holds a link under a neutral name, and the gate rejects it by where the link really leads. `forbidden-name-installed` holds a copy of a forbidden package, and the gate rejects it by the name. A case that needs the compiler to reach a sibling's file holds the sibling too, and reaches it by a path or by an alias in tsconfig `paths`.
 
 | What the gate rejects | Cases |
 |---|---|
