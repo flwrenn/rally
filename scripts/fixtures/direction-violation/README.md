@@ -11,7 +11,8 @@ A fixture has no `node_modules`, so the compiler resolves no package by name her
 | A manifest that breaks the table | `unknown-package`, `name-mismatch`, `sibling-declared`, `sibling-declared-by-alias`, `engine-declares-adapter`, `local-path-dependency`, `bare-path-dependency` |
 | The name of a package the row forbids | `sibling-imported`, `sibling-reexported`, `side-effect-import`, `type-only-import`, `dynamic-import`, `type-reference-to-sibling`, `types-option-names-sibling` |
 | The same, in a spelling the text gate once misread | `escaped-specifier`, `import-in-template-expression`, `import-after-keyword-in-string`, `comment-before-specifier` |
-| A file of a package the row forbids | `relative-escape`, `alias-to-sibling`, `reference-path-to-sibling` |
+| A file of a package the row forbids | `relative-escape`, `alias-to-sibling`, `reference-path-to-sibling`, `link-kept-as-written` |
+| An allowed package under another name | `alias-to-allowed` |
 | A path that leaves the package, also into an allowed one | `relative-into-allowed`, `reference-path-without-dots`, `untyped-javascript-import` |
 | The package's own name | `self-import` |
 | A file outside every package | `alias-outside-every-package` |

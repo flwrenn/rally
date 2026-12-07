@@ -84,6 +84,10 @@ const REFERENCED_BY_PATH = /^ {3}Referenced via '(.*)' from file '(.*)'$/;
 const NAMED_BY_TSCONFIG =
   /^ {3}(?:Matched by include pattern|Part of 'files' list|Root file specified)/;
 const UNRESOLVED_DIAGNOSTIC = /^(.+)\((\d+),\d+\): error TS(?:2307|2882|2688): (.*)$/;
+// What the compiler says when it cannot use a tsconfig as written: an option
+// it does not know, a file "extends" does not find, no input at all. It then
+// carries on with what is left, and what it prints proves nothing.
+const CONFIG_DIAGNOSTIC = /^(?:.+[(][0-9]+,[0-9]+[)]: )?error TS(?:5[0-9]{3}|18003): (.*)$/;
 // The compiler's name for "the `types` option of the tsconfig in this folder".
 const TYPES_OPTION_FILE = "__inferred type names__.ts";
 
@@ -154,6 +158,12 @@ function shown(path: string): string {
 
 function isWithin(folder: string, file: string): boolean {
   return file.startsWith(folder + sep);
+}
+
+// With preserveSymlinks the compiler prints a linked file where the link is,
+// under node_modules. Where the file really is decides whose it is.
+function real(file: string): string {
+  return existsSync(file) ? realpathSync(file) : file;
 }
 
 function isInstalled(file: string): boolean {
@@ -279,37 +289,40 @@ function factsFrom(output: string, folder: string): Facts {
   const roots = new Set<string>();
   const references: Reference[] = [];
   const located: Located[] = [];
-  let resolving: { label: string; specifier: string; importer: string } | null = null;
+  // A resolution can start inside another one: an alias in package.json
+  // "imports" resolves its target before the alias itself ends. The inner one
+  // may print no end of its own, so an end closes the start it names and
+  // drops the starts opened after it.
+  const resolving: { start: string; specifier: string; importer: string }[] = [];
   let listed: string | null = null;
 
   for (const [index, line] of lines.entries()) {
     if (line.startsWith("======== ")) {
-      if (resolving === null) {
-        const module = RESOLVING_MODULE.exec(line);
-        const types = RESOLVING_TYPES.exec(line);
-        const [label, match] = module
-          ? ["Module name", module]
-          : ["Type reference directive", types];
-        const [, specifier, importer] = match ?? [];
+      const module = RESOLVING_MODULE.exec(line);
+      const types = RESOLVING_TYPES.exec(line);
+      const [label, match] = module ? ["Module name", module] : ["Type reference directive", types];
+      if (match !== null) {
+        const [, specifier, importer] = match;
         if (specifier === undefined || importer === undefined) throw unreadable(line);
         const inTypesOption = basename(importer) === TYPES_OPTION_FILE;
-        resolving = {
-          label,
+        resolving.push({
+          // The end of a resolution repeats the specifier of its start, so the
+          // two are matched as whole text and a quote in a specifier splits nothing.
+          start: `======== ${label} '${specifier}' was `,
           specifier,
           importer: inTypesOption ? join(dirname(importer), "tsconfig.json") : importer,
-        };
+        });
         continue;
       }
-      // The end of a resolution repeats the specifier of its start, so the
-      // two are matched as whole text and a quote in a specifier splits nothing.
-      const start = `======== ${resolving.label} '${resolving.specifier}' was `;
-      if (!line.startsWith(start)) throw unreadable(line);
-      const result = line.slice(start.length);
-      const { specifier, importer } = resolving;
-      resolving = null;
+      const opened = resolving.findLastIndex((candidate) => line.startsWith(candidate.start));
+      const ended = resolving[opened];
+      if (ended === undefined) throw unreadable(line);
+      resolving.length = opened;
+      const result = line.slice(ended.start.length);
+      const { specifier, importer } = ended;
       const file = RESOLVED_TO.exec(result)?.[1];
       if (file !== undefined)
-        references.push({ kind: "reached", importer, specifier, via: "module", file });
+        references.push({ kind: "reached", importer, specifier, via: "module", file: real(file) });
       else if (result === "not resolved. ========")
         references.push({ kind: "unresolved", importer, specifier });
       else throw unreadable(line);
@@ -338,12 +351,16 @@ function factsFrom(output: string, folder: string): Facts {
       }
       continue;
     }
+    const config = CONFIG_DIAGNOSTIC.exec(line)?.[1];
+    if (config !== undefined) {
+      throw new Error(`the compiler could not use tsconfig.json: ${config.slice(0, 200)}`);
+    }
     const [, importer, at, message] = UNRESOLVED_DIAGNOSTIC.exec(line) ?? [];
     if (importer !== undefined && at !== undefined && message !== undefined) {
       located.push({ importer: resolve(folder, importer), line: Number(at), message });
     }
   }
-  if (resolving !== null) throw new Error(`the compiler's output stops inside a resolution`);
+  if (resolving.length > 0) throw new Error(`the compiler's output stops inside a resolution`);
   return { program, roots, references, located };
 }
 
@@ -370,8 +387,11 @@ function problemWith(
   if (reference.via === "path" || PATH_SPECIFIER.test(reference.specifier)) {
     return `a path that leaves ${own.row.name}, and a package uses another only by its name`;
   }
-  if (target !== undefined || isInstalled(reference.file)) return null;
-  return "imports a file that is outside every package";
+  if (target !== undefined) {
+    if (named === target.row.name) return null;
+    return `reaches ${target.row.name} under another name, and a package uses another only by its name`;
+  }
+  return isInstalled(reference.file) ? null : "imports a file that is outside every package";
 }
 
 function importViolations(
