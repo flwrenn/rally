@@ -1,0 +1,7 @@
+# Planted lint violations
+
+Each file holds one thing that the direction gate cannot follow and that a lint plugin in `scripts/lint` therefore bans: a call to `require`, `module.require` or `createRequire`, or an `import()` whose target is not one plain string.
+
+Biome skips `scripts/fixtures`. So `scripts/check.sh` copies each file to a path Biome reads, lints it with the repo's own `biome.json`, and fails unless a plugin rejects it. `scripts/fixtures/lint-clean` is the opposite case: ordinary code that names the same words, which must pass.
+
+When you add a pattern to a plugin, add a file here that only that pattern rejects.

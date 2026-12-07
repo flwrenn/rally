@@ -7,12 +7,11 @@
 // ordinary line it failed. The compiler reads the language, so spelling is
 // not this file's problem.
 //
-// What stays unseen, on purpose: code that loads a module without an import
-// the compiler resolves. That is an `import(expression)` whose target is
-// computed, and a `require` reached under another name, such as
-// `module.require` or `createRequire`. A plain `require(...)` is banned by
-// Biome (style/noCommonJs). A computed import of a package by name still
-// needs the package declared, and the manifest check refuses that.
+// The compiler follows neither a `require` nor an import whose target is
+// computed. Both are banned by two lint plugins, scripts/lint/*.grit, which
+// match syntax and not names in scope. What stays unseen is a module loaded
+// with no import and no call those plugins know, such as `require` passed
+// around under another name.
 //
 // usage: node scripts/check-dependency-direction.ts [ROOT]   (default: the repo root)
 // exit:  0 clean, 1 violations found, 2 bad invocation or a compiler run that proves nothing.
@@ -44,8 +43,8 @@ const DEPENDENCY_FIELDS = [
   "optionalDependencies",
 ];
 const SOURCE_FILE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
-// Biome turns its ban on `require` off in these, and the compiler does not
-// follow a `require` call in any file.
+// CommonJS files. The compiler does not follow a `require` call in any file,
+// and the lint ban on `require` should never have to argue with a file type.
 const COMMONJS_FILE = /\.(?:cjs|cts)$/;
 // The folders .gitignore keeps out of the repo. Nothing else is skipped, so a
 // source folder cannot hide behind a name that only looks like build output.
