@@ -13,9 +13,9 @@
 // `createRequire` and `getBuiltinModule`, an import of the module that holds
 // `createRequire`, and a computed import. What stays unseen is a module
 // loaded with no import and none of those names, as through `globalThis` or
-// `new Function`, a path handed to a test tool such as `vi.importActual`, and
-// an alias that only a bundler knows, which the compiler reports as
-// unresolved.
+// `new Function`, one of those names written only as text, a path handed to a
+// test tool such as `vi.importActual`, and an alias that only a bundler
+// knows, which the compiler reports as unresolved.
 //
 // usage: node scripts/check-dependency-direction.ts [ROOT]   (default: the repo root)
 // exit:  0 clean, 1 violations found, 2 bad invocation or a compiler run that proves nothing.
@@ -263,6 +263,11 @@ function importsTargetProblem(
     return "maps a name onto the module that holds createRequire, which the lint bans";
   }
   if (!PATH_SPECIFIER.test(target)) {
+    // A star in the package's own name lets the import choose the package.
+    const packageName = target.split("/").slice(0, target.startsWith("@") ? 2 : 1);
+    if (packageName.join("/").includes("*")) {
+      return "maps a name onto whatever package the import names";
+    }
     // A dependency's name followed by ".." climbs out of the dependency.
     return target.split(/[\\/]/).includes("..")
       ? "maps a name onto a path that climbs out of a dependency"
@@ -313,13 +318,16 @@ function nestedManifestViolations(own: Package): Violation[] {
   });
 }
 
-function manifestsUnder(folder: string, isRoot = true): string[] {
+// Node reads a package.json that is a link, so links are followed here too.
+function manifestsUnder(folder: string, seen: Set<string> = new Set()): string[] {
+  const isRoot = seen.size === 0;
+  const here = realpathSync(folder);
+  if (seen.has(here)) return [];
+  seen.add(here);
   return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
     const path = join(folder, entry.name);
-    if (entry.isDirectory()) {
-      return SKIPPED_FOLDERS.has(entry.name) ? [] : manifestsUnder(path, false);
-    }
-    return !isRoot && entry.isFile() && entry.name === "package.json" ? [path] : [];
+    if (isFolder(path)) return SKIPPED_FOLDERS.has(entry.name) ? [] : manifestsUnder(path, seen);
+    return !isRoot && isFile(path) && entry.name === "package.json" ? [path] : [];
   });
 }
 
