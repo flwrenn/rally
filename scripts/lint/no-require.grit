@@ -12,21 +12,20 @@ or {
     `$object.createRequire` as $loader,
     `$object?.createRequire` as $loader,
     `$object!.createRequire` as $loader,
-    `module[$loader]` where { $loader <: r"^[\"']require[\"']$" },
-    `module?.[$loader]` where { $loader <: r"^[\"']require[\"']$" },
-    `$object[$loader]` where { $loader <: r"^[\"']createRequire[\"']$" },
-    `$object?.[$loader]` where { $loader <: r"^[\"']createRequire[\"']$" },
+    `module[$loader]` where { $loader <: r"^[\"'`]require[\"'`]$" },
+    `module?.[$loader]` where { $loader <: r"^[\"'`]require[\"'`]$" },
+    `$object[$loader]` where { $loader <: r"^[\"'`]createRequire[\"'`]$" },
+    `$object?.[$loader]` where { $loader <: r"^[\"'`]createRequire[\"'`]$" },
     // The call that hands out a built-in module by name, the loader's included.
     `$object.getBuiltinModule` as $loader,
     `$object?.getBuiltinModule` as $loader,
-    `$object[$loader]` where { $loader <: r"^[\"']getBuiltinModule[\"']$" },
-    `$object?.[$loader]` where { $loader <: r"^[\"']getBuiltinModule[\"']$" },
+    `$object[$loader]` where { $loader <: r"^[\"'`]getBuiltinModule[\"'`]$" },
+    `$object?.[$loader]` where { $loader <: r"^[\"'`]getBuiltinModule[\"'`]$" },
     // The module that holds createRequire, however it is reached or renamed.
     JsModuleSource() as $loader where { $loader <: r"^[\"'](?:node:)?module[\"']$" },
-    // A plain string "module" is an ordinary word. It names the loader's
-    // module only with its prefix, or as the target of an import.
-    JsStringLiteralExpression() as $loader where { $loader <: r"^[\"']node:module[\"']$" },
-    `import($loader, $...)` where { $loader <: r"^[\"']module[\"']$" }
+    // As plain text, the module's name is an ordinary string. It names the
+    // loader's module only as the target of an import.
+    `import($loader, $...)` where { $loader <: r"^[\"'](?:node:)?module[\"']$" }
 } where {
     register_diagnostic(
         span = $loader,

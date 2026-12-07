@@ -193,6 +193,11 @@ function real(file: string): string {
   return join(realpathSync(existing), ...missing);
 }
 
+// A bundler reads "./a.txt?raw" as the file "./a.txt", loaded another way.
+function withoutQuery(path: string): string {
+  return path.replace(/[?#].*$/, "");
+}
+
 function isInstalled(file: string): boolean {
   return file.split(sep).includes("node_modules");
 }
@@ -527,7 +532,7 @@ function problemWith(
       ? reference.file
       : PATH_SPECIFIER.test(reference.specifier)
         ? real(resolve(dirname(reference.importer), reference.specifier))
-        : (reference.candidates.map(real).find((candidate) => isFile(candidate)) ?? null);
+        : (reference.candidates.map(withoutQuery).map(real).find(isFile) ?? null);
   // An unresolved import of anything else is the typecheck's to report.
   if (led === null) return null;
   if (isWithin(own.path, led)) return null;
