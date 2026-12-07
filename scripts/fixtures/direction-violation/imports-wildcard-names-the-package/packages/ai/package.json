@@ -1,0 +1,11 @@
+{
+  "name": "@rally/ai",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#any/*": {
+      "types": "./src/index.ts",
+      "default": "*"
+    }
+  }
+}

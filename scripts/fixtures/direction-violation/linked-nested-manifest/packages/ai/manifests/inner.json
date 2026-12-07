@@ -1,0 +1,9 @@
+{
+  "type": "module",
+  "imports": {
+    "#store": {
+      "types": "./store.d.ts",
+      "default": "@rally/db"
+    }
+  }
+}
