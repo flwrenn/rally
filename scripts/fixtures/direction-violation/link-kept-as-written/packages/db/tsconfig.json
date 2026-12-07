@@ -1,0 +1,7 @@
+{
+  "extends": "../../../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "preserveSymlinks": true
+  },
+  "include": ["src"]
+}
