@@ -55,6 +55,32 @@ for case_dir in scripts/fixtures/direction-violation/*/; do
 	echo "rejected: $case_dir"
 done
 
+# The linter bans what the direction gate cannot follow: a require call and an
+# import whose target is computed. Biome skips scripts/fixtures, so each planted
+# file is copied to a path it reads, and linted with the repo's own config.
+step "Lint plugins reject planted violations"
+planted=scripts/lint/planted-for-check.ts
+trap 'rm -f "$planted"' EXIT
+for case_file in scripts/fixtures/lint-violation/*.ts; do
+	cp "$case_file" "$planted"
+	if report=$(pnpm exec biome lint "$planted" 2>&1); then
+		echo "Biome passed $case_file, which holds a planted violation." >&2
+		exit 1
+	fi
+	# A failure for any other reason proves nothing about the plugins.
+	if ! printf '%s' "$report" | grep -q ' plugin '; then
+		echo "Biome failed $case_file, and not through a plugin:" >&2
+		printf '%s\n' "$report" >&2
+		exit 1
+	fi
+	echo "rejected: $case_file"
+done
+
+step "Lint plugins accept ordinary code"
+cp scripts/fixtures/lint-clean/index.ts "$planted"
+pnpm exec biome lint "$planted"
+rm -f "$planted"
+
 step "Build"
 pnpm build
 
