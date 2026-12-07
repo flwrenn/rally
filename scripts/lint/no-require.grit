@@ -5,7 +5,16 @@ or {
         $loader <: r"^(?:require|createRequire|getBuiltinModule)$"
     },
     // The same names as a key, as in `{ createRequire: makeLoader } = builtin`.
-    JsLiteralMemberName() as $loader where { $loader <: r"^(?:createRequire|getBuiltinModule)$" },
+    JsLiteralMemberName() as $loader where {
+        $loader <: r"^[\"']?(?:createRequire|getBuiltinModule)[\"']?$"
+    },
+    JsComputedMemberName() as $loader where {
+        $loader <: r"^\[[\"'`](?:createRequire|getBuiltinModule)[\"'`]\]$"
+    },
+    // `getBuiltinModule` can be imported under another name, and bound by a
+    // shorthand. `createRequire` needs neither: its module is banned below.
+    JsLiteralExportName() as $loader where { $loader <: r"^[\"']?getBuiltinModule[\"']?$" },
+    JsIdentifierBinding() as $loader where { $loader <: r"^getBuiltinModule$" },
     `module.require` as $loader,
     `module?.require` as $loader,
     `module!.require` as $loader,

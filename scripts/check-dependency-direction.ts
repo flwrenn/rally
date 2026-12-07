@@ -7,13 +7,15 @@
 // ordinary line it failed. The compiler reads the language, so spelling is
 // not this file's problem.
 //
-// The compiler follows neither a `require` nor an import whose target is
-// computed. Both are banned by two lint plugins, scripts/lint/*.grit, which
-// match syntax: any use of the names `require` and `createRequire`, the
-// module that holds `createRequire`, and a computed import. What stays unseen
-// is a module loaded with no import and none of those names, as through
-// `globalThis` or `new Function`, and an alias that only a bundler knows,
-// which the compiler reports as unresolved.
+// The compiler does not follow a `require` in a TypeScript file, nor an
+// import whose target is computed. Both are banned by two lint plugins,
+// scripts/lint/*.grit, which match syntax: the names `require`,
+// `createRequire` and `getBuiltinModule`, an import of the module that holds
+// `createRequire`, and a computed import. What stays unseen is a module
+// loaded with no import and none of those names, as through `globalThis` or
+// `new Function`, a path handed to a test tool such as `vi.importActual`, and
+// an alias that only a bundler knows, which the compiler reports as
+// unresolved.
 //
 // usage: node scripts/check-dependency-direction.ts [ROOT]   (default: the repo root)
 // exit:  0 clean, 1 violations found, 2 bad invocation or a compiler run that proves nothing.
@@ -45,8 +47,9 @@ const DEPENDENCY_FIELDS = [
   "optionalDependencies",
 ];
 const SOURCE_FILE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
-// CommonJS files. The compiler does not follow a `require` call in any file,
-// and the lint ban on `require` should never have to argue with a file type.
+// CommonJS files. The compiler does not follow a `require` call in a
+// TypeScript file, and the lint ban on `require` should never have to argue
+// with a file type.
 const COMMONJS_FILE = /\.(?:cjs|cts)$/;
 // The folders .gitignore keeps out of the repo. Nothing else is skipped, so a
 // source folder cannot hide behind a name that only looks like build output.
@@ -261,7 +264,7 @@ function importsTargetProblem(
   }
   if (!PATH_SPECIFIER.test(target)) {
     // A dependency's name followed by ".." climbs out of the dependency.
-    return target.split("/").includes("..")
+    return target.split(/[\\/]/).includes("..")
       ? "maps a name onto a path that climbs out of a dependency"
       : null;
   }
