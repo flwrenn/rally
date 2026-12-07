@@ -8,27 +8,41 @@ or {
     JsLiteralMemberName() as $loader where {
         $loader <: r"^[\"']?(?:createRequire|getBuiltinModule)[\"']?$"
     },
-    JsComputedMemberName() as $loader where {
-        $loader <: r"^\[[\"'`](?:createRequire|getBuiltinModule)[\"'`]\]$"
+    // A key in brackets is read through whatever wraps its text: a comment,
+    // `as const`, a pair of parentheses.
+    JsComputedMemberName(expression = $key) where {
+        $key <: contains or {
+            JsStringLiteralExpression() as $loader where { $loader <: r"^[\"'`](?:createRequire|getBuiltinModule)[\"'`]$" },
+            JsTemplateExpression() as $loader where { $loader <: r"^[\"'`](?:createRequire|getBuiltinModule)[\"'`]$" }
+        }
     },
-    // `getBuiltinModule` can be imported under another name, and bound by a
-    // shorthand. `createRequire` needs neither: its module is banned below.
-    JsLiteralExportName() as $loader where { $loader <: r"^[\"']?getBuiltinModule[\"']?$" },
-    JsIdentifierBinding() as $loader where { $loader <: r"^getBuiltinModule$" },
+    JsComputedMemberExpression(member = $key) where {
+        $key <: contains or {
+            JsStringLiteralExpression() as $loader where { $loader <: r"^[\"'`](?:createRequire|getBuiltinModule)[\"'`]$" },
+            JsTemplateExpression() as $loader where { $loader <: r"^[\"'`](?:createRequire|getBuiltinModule)[\"'`]$" }
+        }
+    },
+    JsComputedMemberExpression(object = $object, member = $key) where {
+        $object <: r"^module!?$",
+        $key <: contains or {
+            JsStringLiteralExpression() as $loader where { $loader <: r"^[\"'`](?:require)[\"'`]$" },
+            JsTemplateExpression() as $loader where { $loader <: r"^[\"'`](?:require)[\"'`]$" }
+        }
+    },
+    // Either name can be imported under another name, and bound by a
+    // shorthand, as in `export const { createRequire } = builtin`.
+    JsLiteralExportName() as $loader where {
+        $loader <: r"^[\"']?(?:createRequire|getBuiltinModule)[\"']?$"
+    },
+    JsIdentifierBinding() as $loader where { $loader <: r"^(?:createRequire|getBuiltinModule)$" },
     `module.require` as $loader,
     `module?.require` as $loader,
     `module!.require` as $loader,
     `$object.createRequire` as $loader,
     `$object?.createRequire` as $loader,
-    `module[$loader]` where { $loader <: r"^[\"'`]require[\"'`]$" },
-    `module?.[$loader]` where { $loader <: r"^[\"'`]require[\"'`]$" },
-    `$object[$loader]` where { $loader <: r"^[\"'`]createRequire[\"'`]$" },
-    `$object?.[$loader]` where { $loader <: r"^[\"'`]createRequire[\"'`]$" },
     // The call that hands out a built-in module by name, the loader's included.
     `$object.getBuiltinModule` as $loader,
     `$object?.getBuiltinModule` as $loader,
-    `$object[$loader]` where { $loader <: r"^[\"'`]getBuiltinModule[\"'`]$" },
-    `$object?.[$loader]` where { $loader <: r"^[\"'`]getBuiltinModule[\"'`]$" },
     // The module that holds createRequire, however it is reached or renamed.
     // An import of types alone is erased, and hands out no loader.
     JsModuleSource() as $loader where {

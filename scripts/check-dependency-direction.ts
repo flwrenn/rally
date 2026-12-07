@@ -174,7 +174,45 @@ function hasNoExtension(path: string): boolean {
   return extname(path) === "" && isFile(path);
 }
 const NO_EXTENSION =
-  "names a file with no extension, which Node loads as a module and the compiler does not read";
+  "a file with no extension, which Node loads as a module and the compiler does not read";
+
+// A target with a star stands for every file under a folder, and Node takes
+// whichever one an import names. A link there that leads out of the package
+// is another package's file under a name of this one.
+function linkOutOf(folder: string, packageFolder: string, seen = new Set<string>()): string | null {
+  if (!isFolder(folder)) return null;
+  const here = realpathSync(folder);
+  if (seen.has(here)) return null;
+  seen.add(here);
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    const path = join(folder, entry.name);
+    if (SKIPPED_FOLDERS.has(entry.name)) continue;
+    if (entry.isSymbolicLink()) {
+      const led = real(path);
+      if (led !== packageFolder && !isWithin(packageFolder, led)) return path;
+    } else if (entry.isDirectory()) {
+      const found = linkOutOf(path, packageFolder, seen);
+      if (found !== null) return found;
+    }
+  }
+  return null;
+}
+
+// What is wrong with a path that a package.json names, or null.
+function pathTargetProblem(target: string, folder: string, packageFolder: string): string | null {
+  // A pattern such as "./src/*" is judged by the folder before the star.
+  const before = target.split("*")[0] ?? target;
+  const led = real(resolve(folder, before));
+  if (led !== packageFolder && !isWithin(packageFolder, led)) {
+    return "a path that leaves the package";
+  }
+  if (hasNoExtension(led)) return NO_EXTENSION;
+  if (!target.includes("*")) return null;
+  const link = linkOutOf(before.endsWith("/") ? led : dirname(led), packageFolder);
+  return link === null
+    ? null
+    : `a folder that holds a link out of the package, ${relative(packageFolder, link)}`;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -284,12 +322,8 @@ function importsTargetProblem(
       ? "maps a name onto a path that climbs out of a dependency"
       : null;
   }
-  // A pattern such as "./src/*" is judged by the folder before the star.
-  const led = real(resolve(folder, target.split("*")[0] ?? target));
-  if (led !== packageFolder && !isWithin(packageFolder, led)) {
-    return "maps a name onto a path that leaves the package";
-  }
-  return hasNoExtension(led) ? NO_EXTENSION : null;
+  const problem = pathTargetProblem(target, folder, packageFolder);
+  return problem === null ? null : `maps a name onto ${problem}`;
 }
 
 // "imports" gives a folder private names for modules. The compiler may take
@@ -336,17 +370,15 @@ function entryViolations(
     return [...new Set(stringsIn(value))].flatMap((target) => {
       // A "browser" map stands one module in for another, by path or by name,
       // as "imports" does. Anywhere else a target is a path from this folder.
-      const led = real(resolve(dirname(file), target.split("*")[0] ?? target));
+      const path = pathTargetProblem(target, dirname(file), packageFolder);
       const problem =
         field === "browser" && isRecord(value)
           ? importsTargetProblem(target, dirname(file), packageFolder, row)
           : packageNamed(target) !== null
             ? `names ${packageNamed(target)}, and a package uses another only by its name`
-            : led !== packageFolder && !isWithin(packageFolder, led)
-              ? "names a path that leaves the package"
-              : hasNoExtension(led)
-                ? NO_EXTENSION
-                : null;
+            : path === null
+              ? null
+              : `names ${path}`;
       if (problem === null) return [];
       const line = lines.findIndex((candidate) => candidate.includes(JSON.stringify(target)));
       return [
@@ -605,16 +637,25 @@ function problemWith(
     PATH_SPECIFIER.test(reference.specifier) &&
     hasNoExtension(resolve(dirname(reference.importer), withoutQuery(reference.specifier)))
   ) {
-    return NO_EXTENSION;
+    return `names ${NO_EXTENSION}`;
   }
   // The compiler does not resolve a stylesheet or an image, and a bundler
   // loads it all the same. A path says where it leads without the compiler.
+  // An alias with a query, as "@db/marker?raw", names a source file without
+  // its extension. No candidate is a file then, and one inside another
+  // package still says where the alias leads.
+  const candidates =
+    reference.kind === "reached" ? [] : reference.candidates.map(withoutQuery).map(real);
   const led =
     reference.kind === "reached"
       ? reference.file
       : PATH_SPECIFIER.test(reference.specifier)
         ? real(resolve(dirname(reference.importer), withoutQuery(reference.specifier)))
-        : (reference.candidates.map(withoutQuery).map(real).find(isFile) ?? null);
+        : (candidates.find(isFile) ??
+          candidates.find((candidate) =>
+            packages.some((other) => other !== own && isWithin(other.path, candidate)),
+          ) ??
+          null);
   // An unresolved import of anything else is the typecheck's to report.
   if (led === null) return null;
   if (isWithin(own.path, led)) return null;
@@ -688,7 +729,7 @@ function unreadFileViolations(facts: Facts, own: Package): Violation[] {
         {
           file,
           line: null,
-          problem: "a CommonJS file, where neither the compiler nor the linter sees a require",
+          problem: "a CommonJS file, where the compiler does not follow a require",
           text: "write it as an ES module in a .ts file",
         },
       ];

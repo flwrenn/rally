@@ -9,6 +9,13 @@ or {
     JsIdentifierBinding() as $name where { $name <: r".*\\u.*" },
     JsName() as $name where { $name <: r".*\\u.*" },
     JsLiteralMemberName() as $name where { $name <: r"^[^\"'].*\\u.*" },
+    // A key in brackets, where an escape spells a name as well as a letter does.
+    JsComputedMemberExpression(member = $key) where {
+        $key <: contains JsStringLiteralExpression() as $name where { $name <: r".*\\[ux].*" }
+    },
+    JsComputedMemberName(expression = $key) where {
+        $key <: contains JsStringLiteralExpression() as $name where { $name <: r".*\\[ux].*" }
+    },
     JsLiteralExportName() as $name where { $name <: r".*\\.*" }
 } where {
     register_diagnostic(
