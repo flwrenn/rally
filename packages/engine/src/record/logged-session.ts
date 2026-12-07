@@ -14,14 +14,7 @@ import {
   isEffort,
 } from "./ratings.ts";
 import { checkMinutes, idProblem, parseSessionFields, type SessionInput } from "./session.ts";
-import {
-  type ClimbingSport,
-  isClimbingSport,
-  isSport,
-  type KnownSport,
-  type SessionType,
-  type SportName,
-} from "./sport.ts";
+import type { SessionSport, SessionType } from "./sport.ts";
 import type { CalendarDate, Minutes } from "./time.ts";
 
 type LoggedSessionFields = {
@@ -35,30 +28,12 @@ type LoggedSessionFields = {
   readonly plannedSessionId?: PlannedSessionId;
 };
 
-type RatingsWithoutFingers = BodyAreaRatings & { readonly fingers?: never };
-
 /**
- * A session that happened. Its sport decides which body-area ratings it may
- * hold. Sport-specific detail (D10, D11) belongs in the same variants.
+ * A session that happened. Sport-specific detail (D10, D11) will hang on the
+ * sport, which is why the sport stays a tag at the top of the session.
  */
 export type LoggedSession = LoggedSessionFields &
-  (
-    | {
-        readonly sport: ClimbingSport;
-        readonly sportName?: never;
-        readonly ratings: BodyAreaRatings;
-      }
-    | {
-        readonly sport: Exclude<KnownSport, ClimbingSport>;
-        readonly sportName?: never;
-        readonly ratings: RatingsWithoutFingers;
-      }
-    | {
-        readonly sport: "other";
-        readonly sportName: SportName;
-        readonly ratings: RatingsWithoutFingers;
-      }
-  );
+  SessionSport & { readonly ratings: BodyAreaRatings };
 
 type RatingInput = number | undefined;
 
@@ -71,7 +46,6 @@ export type LoggedSessionInput = SessionInput & {
         breathing?: RatingInput;
         legs?: RatingInput;
         upperBody?: RatingInput;
-        fingers?: RatingInput;
       }
     | undefined;
   plannedSessionId?: string | undefined;
@@ -120,38 +94,24 @@ export function toLoggedSession(input: LoggedSessionInput): Parsed<LoggedSession
   const breathing = checkRating(issues, "breathing", input.ratings?.breathing);
   const legs = checkRating(issues, "legs", input.ratings?.legs);
   const upperBody = checkRating(issues, "upperBody", input.ratings?.upperBody);
-  const fingers = checkRating(issues, "fingers", input.ratings?.fingers);
-  if (fingers !== undefined && isSport(input.sport) && !isClimbingSport(input.sport)) {
-    issues.push({ field: "ratings.fingers", problem: "is rated for climbing only" });
-  }
 
   if (issues.length > 0 || id === undefined || fields === undefined) return { ok: false, issues };
   if (minutes === undefined || effort === undefined) return { ok: false, issues };
 
-  const session = {
-    id,
-    userId: fields.userId,
-    date: fields.date,
-    sessionType: fields.sessionType,
-    minutes,
-    effort,
-    ...(plannedSessionId === undefined ? {} : { plannedSessionId }),
-  };
   const ratings = {
     ...(breathing === undefined ? {} : { breathing }),
     ...(legs === undefined ? {} : { legs }),
     ...(upperBody === undefined ? {} : { upperBody }),
   };
-  if (fields.sport === "other") {
-    return {
-      ok: true,
-      value: { ...session, sport: "other", sportName: fields.sportName, ratings },
-    };
-  }
-  const sport = fields.sport;
-  if (isClimbingSport(sport)) {
-    const climbing = { ...ratings, ...(fingers === undefined ? {} : { fingers }) };
-    return { ok: true, value: { ...session, sport, ratings: climbing } };
-  }
-  return { ok: true, value: { ...session, sport, ratings } };
+  return {
+    ok: true,
+    value: {
+      ...fields,
+      id,
+      minutes,
+      effort,
+      ...(plannedSessionId === undefined ? {} : { plannedSessionId }),
+      ratings,
+    },
+  };
 }
