@@ -22,7 +22,7 @@
 // exit:  0 clean, 1 violations found, 2 bad invocation or a compiler run that proves nothing.
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 
 type Row = { readonly name: string; readonly mayDependOn: readonly string[] };
 
@@ -168,6 +168,14 @@ function isFile(path: string): boolean {
   return existsSync(path) && statSync(path).isFile();
 }
 
+// Node loads a file with no extension as a module. The compiler reads none,
+// so nothing checks what such a file imports.
+function hasNoExtension(path: string): boolean {
+  return extname(path) === "" && isFile(path);
+}
+const NO_EXTENSION =
+  "names a file with no extension, which Node loads as a module and the compiler does not read";
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -278,9 +286,10 @@ function importsTargetProblem(
   }
   // A pattern such as "./src/*" is judged by the folder before the star.
   const led = real(resolve(folder, target.split("*")[0] ?? target));
-  return led === packageFolder || isWithin(packageFolder, led)
-    ? null
-    : "maps a name onto a path that leaves the package";
+  if (led !== packageFolder && !isWithin(packageFolder, led)) {
+    return "maps a name onto a path that leaves the package";
+  }
+  return hasNoExtension(led) ? NO_EXTENSION : null;
 }
 
 // "imports" gives a folder private names for modules. The compiler may take
@@ -309,15 +318,62 @@ function importsViolations(
   });
 }
 
-// A package.json deeper in the package can hold "imports" too, and Node and
-// the compiler both read the nearest one.
+// The entry fields say which file stands for a folder. The compiler reads
+// "types" and "exports", and a bundler or a test runner reads "main",
+// "module" and "browser", so each may lead to a different file. Every one of
+// them must stay inside the package.
+const ENTRY_FIELDS = ["main", "module", "browser", "types", "typings", "exports"] as const;
+
+function entryViolations(
+  file: string,
+  manifest: Record<string, unknown>,
+  lines: readonly string[],
+  packageFolder: string,
+  row: Row,
+): Violation[] {
+  return ENTRY_FIELDS.flatMap((field) => {
+    const value = manifest[field];
+    return [...new Set(stringsIn(value))].flatMap((target) => {
+      // A "browser" map stands one module in for another, by path or by name,
+      // as "imports" does. Anywhere else a target is a path from this folder.
+      const led = real(resolve(dirname(file), target.split("*")[0] ?? target));
+      const problem =
+        field === "browser" && isRecord(value)
+          ? importsTargetProblem(target, dirname(file), packageFolder, row)
+          : packageNamed(target) !== null
+            ? `names ${packageNamed(target)}, and a package uses another only by its name`
+            : led !== packageFolder && !isWithin(packageFolder, led)
+              ? "names a path that leaves the package"
+              : hasNoExtension(led)
+                ? NO_EXTENSION
+                : null;
+      if (problem === null) return [];
+      const line = lines.findIndex((candidate) => candidate.includes(JSON.stringify(target)));
+      return [
+        {
+          file,
+          line: line === -1 ? null : line + 1,
+          problem: `"${field}" ${problem}`,
+          text: JSON.stringify(target),
+        },
+      ];
+    });
+  });
+}
+
+// A package.json deeper in the package can hold "imports" and entry fields
+// too. Node and the compiler read the nearest one, and a bundler reads the
+// one in a folder that an import names.
 function nestedManifestViolations(own: Package): Violation[] {
   return manifestsUnder(own.path).flatMap((file) => {
     const text = readFileSync(file, "utf8");
     const manifest: unknown = JSON.parse(text);
-    return isRecord(manifest)
-      ? importsViolations(file, manifest, text.split("\n"), own.path, own.row)
-      : [];
+    if (!isRecord(manifest)) return [];
+    const lines = text.split("\n");
+    return [
+      ...importsViolations(file, manifest, lines, own.path, own.row),
+      ...entryViolations(file, manifest, lines, own.path, own.row),
+    ];
   });
 }
 
@@ -352,6 +408,7 @@ function manifestViolations(file: string, row: Row): Violation[] {
   }
 
   violations.push(...importsViolations(file, manifest, lines, dirname(file), row));
+  violations.push(...entryViolations(file, manifest, lines, dirname(file), row));
 
   for (const field of DEPENDENCY_FIELDS) {
     const declared = manifest[field];
@@ -541,6 +598,14 @@ function problemWith(
   }
   if (URL_SPECIFIER.test(reference.specifier)) {
     return "names a module by URL, which the compiler does not follow. Write a relative import";
+  }
+  // The compiler may read a declaration file of the same name in its place,
+  // or nothing at all.
+  if (
+    PATH_SPECIFIER.test(reference.specifier) &&
+    hasNoExtension(resolve(dirname(reference.importer), withoutQuery(reference.specifier)))
+  ) {
+    return NO_EXTENSION;
   }
   // The compiler does not resolve a stylesheet or an image, and a bundler
   // loads it all the same. A path says where it leads without the compiler.

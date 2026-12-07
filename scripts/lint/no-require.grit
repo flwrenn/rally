@@ -20,7 +20,6 @@ or {
     `module!.require` as $loader,
     `$object.createRequire` as $loader,
     `$object?.createRequire` as $loader,
-    `$object!.createRequire` as $loader,
     `module[$loader]` where { $loader <: r"^[\"'`]require[\"'`]$" },
     `module?.[$loader]` where { $loader <: r"^[\"'`]require[\"'`]$" },
     `$object[$loader]` where { $loader <: r"^[\"'`]createRequire[\"'`]$" },
