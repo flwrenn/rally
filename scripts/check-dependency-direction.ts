@@ -79,6 +79,10 @@ const RESOLVING_TYPES =
 const RESOLVED_TO =
   /^successfully resolved to '(.*?)'(?: with Package ID '.*')?(?:, primary: (?:true|false))?\. ========$/;
 const REFERENCED_BY_PATH = /^ {3}Referenced via '(.*)' from file '(.*)'$/;
+// Why --explainFiles says a file is read when the tsconfig names it and no
+// import leads to it.
+const NAMED_BY_TSCONFIG =
+  /^ {3}(?:Matched by include pattern|Part of 'files' list|Root file specified)/;
 const UNRESOLVED_DIAGNOSTIC = /^(.+)\((\d+),\d+\): error TS(?:2307|2882|2688): (.*)$/;
 // The compiler's name for "the `types` option of the tsconfig in this folder".
 const TYPES_OPTION_FILE = "__inferred type names__.ts";
@@ -113,6 +117,8 @@ type Located = { readonly importer: string; readonly line: number; readonly mess
 
 type Facts = {
   readonly program: ReadonlySet<string>;
+  // The files the tsconfig names itself, through "include" or "files".
+  readonly roots: ReadonlySet<string>;
   readonly references: readonly Reference[];
   readonly located: readonly Located[];
 };
@@ -270,6 +276,7 @@ function factsFrom(output: string, folder: string): Facts {
     new Error(`cannot read this line of the compiler's output: ${line.slice(0, 200)}`);
   const lines = output.split(/\r?\n/);
   const program = new Set<string>();
+  const roots = new Set<string>();
   const references: Reference[] = [];
   const located: Located[] = [];
   let resolving: { label: string; specifier: string; importer: string } | null = null;
@@ -318,6 +325,7 @@ function factsFrom(output: string, folder: string): Facts {
         program.add(listed);
       }
       if (listed === null) throw unreadable(line);
+      if (NAMED_BY_TSCONFIG.test(line)) roots.add(listed);
       const [, specifier, importer] = REFERENCED_BY_PATH.exec(line) ?? [];
       if (specifier !== undefined && importer !== undefined) {
         references.push({
@@ -336,7 +344,7 @@ function factsFrom(output: string, folder: string): Facts {
     }
   }
   if (resolving !== null) throw new Error(`the compiler's output stops inside a resolution`);
-  return { program, references, located };
+  return { program, roots, references, located };
 }
 
 // Applies the table to one reference from one of the package's own files.
@@ -401,6 +409,19 @@ function importViolations(
   });
 }
 
+// A tsconfig can name a file of another package, and the compiler then reads
+// it with no import: its global declarations leak in.
+function tsconfigViolations(facts: Facts, own: Package, root: string): Violation[] {
+  return [...facts.roots]
+    .filter((file) => !isWithin(own.path, file) && !isInstalled(file))
+    .map((file) => ({
+      file: join(own.path, "tsconfig.json"),
+      line: null,
+      problem: `reads a file outside ${own.row.name}, and a package uses another only by its name`,
+      text: relative(root, file),
+    }));
+}
+
 function unreadFileViolations(facts: Facts, own: Package): Violation[] {
   return sourceFiles(own.path).flatMap((file) => {
     if (COMMONJS_FILE.test(file)) {
@@ -459,6 +480,7 @@ async function packageViolations(
   return [
     ...declared,
     ...importViolations(facts, own, packages, root),
+    ...tsconfigViolations(facts, own, root),
     ...unreadFileViolations(facts, own),
   ];
 }

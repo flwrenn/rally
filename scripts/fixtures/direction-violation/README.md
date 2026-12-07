@@ -17,6 +17,7 @@ A fixture has no `node_modules`, so the compiler resolves no package by name her
 | A file outside every package | `alias-outside-every-package` |
 | A source file the compiler does not read | `unread-file`, `javascript-file` |
 | A CommonJS file | `commonjs-file`, `commonjs-typescript-file` |
+| A tsconfig that names a file outside its package | `tsconfig-includes-sibling` |
 | A package with no tsconfig | `no-tsconfig` |
 
 `scripts/fixtures/direction-clean` is the opposite case. It is a root that uses every import the table allows, beside comments that quote the imports it forbids and ordinary lines that the text gate once reported as imports. Its tsconfig `paths` stand in for the links an install makes, so the compiler resolves its imports. `scripts/check.sh` fails if the gate rejects it.
