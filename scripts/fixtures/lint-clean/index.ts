@@ -8,3 +8,5 @@ export const loader = {
 export const copy = "Plan import (paste or photo), or require(it)";
 export const fs = () => import("node:fs");
 export const path = () => import('node:path');
+export const json = () => import("./data.json", { with: { type: "json" } });
+export const quoted = () => import("./it's-fine.ts");
