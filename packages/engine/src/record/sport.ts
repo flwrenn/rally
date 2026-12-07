@@ -8,9 +8,6 @@ export const SPORTS = ["trail-running", "gym", "bouldering", "other"] as const;
 export type Sport = (typeof SPORTS)[number];
 export type KnownSport = Exclude<Sport, "other">;
 
-/** The sports whose sessions may rate fingers. */
-export type ClimbingSport = "bouldering";
-
 /** The name the user gives a sport that is not in `SPORTS`, such as "padel". */
 export type SportName = string & { readonly __brand: "SportName" };
 
@@ -32,10 +29,6 @@ const label = /^[^\s\p{Cc}\p{Cs}]+( [^\s\p{Cc}\p{Cs}]+)*$/u;
 
 export function isSport(value: unknown): value is Sport {
   return SPORTS.some((sport) => sport === value);
-}
-
-export function isClimbingSport(sport: Sport): sport is ClimbingSport {
-  return sport === "bouldering";
 }
 
 export function isSessionType(value: unknown): value is SessionType {

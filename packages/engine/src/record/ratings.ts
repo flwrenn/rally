@@ -8,12 +8,11 @@ export type Effort = number & { readonly __brand: "Effort" };
 /** How hard a session was for one body area, a whole number from 0 to 10 (D13). */
 export type BodyAreaRating = number & { readonly __brand: "BodyAreaRating" };
 
-/** Each rating is optional on its own. Only a climbing session may rate fingers. */
+/** Each rating is optional on its own, and every sport takes the same three. */
 export type BodyAreaRatings = {
   readonly breathing?: BodyAreaRating;
   readonly legs?: BodyAreaRating;
   readonly upperBody?: BodyAreaRating;
-  readonly fingers?: BodyAreaRating;
 };
 
 // JSON.parse("-0") yields -0, which JSON.stringify writes back as 0, so -0

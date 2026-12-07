@@ -31,8 +31,6 @@ export {
   isEffort,
 } from "./record/ratings.ts";
 export {
-  type ClimbingSport,
-  isClimbingSport,
   isSessionType,
   isSport,
   isSportName,
