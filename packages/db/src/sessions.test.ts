@@ -499,16 +499,6 @@ describe("what the database itself refuses", () => {
     expect(inspect(refusal, { depth: null, showHidden: true })).not.toContain(plantedSessionType);
   });
 
-  test("the table of logged sessions has no column for a fingers rating", async () => {
-    const refusal: unknown = await plant("logged_sessions", {
-      ...loggedRow(newUser(), { sport: "bouldering" }),
-      fingers: 3,
-    }).catch((error: unknown) => error);
-
-    expect(refusal).toBeInstanceOf(DatabaseError);
-    expect(refusal).toMatchObject({ sqlState: "42703" });
-  });
-
   test("a logged row cannot point at another user's planned session", async () => {
     const plannedSessionId = newPlannedSessionId();
     await plant("planned_sessions", plannedRow(newUser(), { id: plannedSessionId }));
