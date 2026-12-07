@@ -387,22 +387,21 @@ describe("logged sessions", () => {
 describe("what the functions refuse before the database is asked", () => {
   // The engine takes any text without whitespace as an id. The column is a
   // uuid, which refuses "plan-1" and rewrites an upper-case uuid to lower case.
-  test.each(["plan-1", "E125F0FE-C44F-4F17-BDFB-FF38E08DEED4"])(
-    "a session is not saved under %s, an id this package did not mint",
-    async (id) => {
-      const userId = newUser();
+  test.each([
+    "plan-1",
+    "E125F0FE-C44F-4F17-BDFB-FF38E08DEED4",
+    "00000000-0000-0000-0000-000000000000",
+  ])("a session is not saved under %s, an id this package did not mint", async (id) => {
+    const userId = newUser();
 
-      await expect(savePlannedSession(database.db, planned({ userId, id }))).rejects.toThrow(
-        /minted/,
-      );
-      await expect(saveLoggedSession(database.db, logged({ userId, id }))).rejects.toThrow(
-        /minted/,
-      );
+    await expect(savePlannedSession(database.db, planned({ userId, id }))).rejects.toThrow(
+      /minted/,
+    );
+    await expect(saveLoggedSession(database.db, logged({ userId, id }))).rejects.toThrow(/minted/);
 
-      expect(await listPlannedSessions(database.db, userId, week)).toStrictEqual([]);
-      expect(await listLoggedSessions(database.db, userId, week)).toStrictEqual([]);
-    },
-  );
+    expect(await listPlannedSessions(database.db, userId, week)).toStrictEqual([]);
+    expect(await listLoggedSessions(database.db, userId, week)).toStrictEqual([]);
+  });
 });
 
 describe("a stored row that the record cannot hold", () => {
