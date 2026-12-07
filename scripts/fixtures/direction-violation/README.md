@@ -1,9 +1,24 @@
 # Planted direction violations
 
-Each folder is a small workspace root that holds one kind of violation of boundary 12 in `docs/ARCHITECTURE.md`. `scripts/check.sh` runs `scripts/check-dependency-direction.ts` on every folder here and fails if the gate passes any of them.
+Each folder is a small workspace root that holds exactly one violation of boundary 12 in `docs/ARCHITECTURE.md`. `scripts/check.sh` runs `scripts/check-dependency-direction.ts` on every folder here and fails if the gate passes any of them.
 
-`scripts/fixtures/direction-clean` is the opposite case. It is a root that uses every import the table allows, beside comments that quote the imports it forbids. `scripts/check.sh` fails if the gate rejects it.
+The gate asks the compiler what each package imports. So every package here has a `tsconfig.json` that extends the repo's base config, and the gate runs the repo's compiler on it. Nothing else reads these files. They are not workspace members, and Biome, `pnpm typecheck`, and Vitest skip them.
 
-These files are not workspace members. Biome, `tsc`, and Vitest never read them.
+A fixture has no `node_modules`, so the compiler resolves no package by name here. The gate rejects such an import from the name alone. A case that needs the compiler to reach a sibling's file holds the sibling too, and reaches it by a path or by an alias in tsconfig `paths`.
 
-When you add a rule to the gate, add a folder here with one package that breaks only that rule.
+| What the gate rejects | Cases |
+|---|---|
+| A manifest that breaks the table | `unknown-package`, `name-mismatch`, `sibling-declared`, `sibling-declared-by-alias`, `engine-declares-adapter`, `local-path-dependency`, `bare-path-dependency` |
+| The name of a package the row forbids | `sibling-imported`, `sibling-reexported`, `side-effect-import`, `type-only-import`, `dynamic-import`, `type-reference-to-sibling`, `types-option-names-sibling` |
+| The same, in a spelling the text gate once misread | `escaped-specifier`, `import-in-template-expression`, `import-after-keyword-in-string`, `comment-before-specifier` |
+| A file of a package the row forbids | `relative-escape`, `alias-to-sibling`, `reference-path-to-sibling` |
+| A path that leaves the package, also into an allowed one | `relative-into-allowed`, `reference-path-without-dots`, `untyped-javascript-import` |
+| The package's own name | `self-import` |
+| A file outside every package | `alias-outside-every-package` |
+| A source file the compiler does not read | `unread-file`, `javascript-file` |
+| A CommonJS file | `commonjs-file`, `commonjs-typescript-file` |
+| A package with no tsconfig | `no-tsconfig` |
+
+`scripts/fixtures/direction-clean` is the opposite case. It is a root that uses every import the table allows, beside comments that quote the imports it forbids and ordinary lines that the text gate once reported as imports. Its tsconfig `paths` stand in for the links an install makes, so the compiler resolves its imports. `scripts/check.sh` fails if the gate rejects it.
+
+When you add a rule to the gate, add a folder here with one package that breaks only that rule. Then turn the rule off and see that the gate passes the folder.
