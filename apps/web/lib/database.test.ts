@@ -28,15 +28,15 @@ test.each([
   expect(result.ok ? [] : result.problems).toEqual([problem]);
 });
 
-test("an environment without a usable URL gives no database", () => {
+// One test, in this order: the module keeps the database it opened, so a call
+// without a usable URL gives none only before the first call that has one.
+test("no usable URL gives no database, and the first call that has one opens the only one", () => {
   expect(database({})).toMatchObject({ ok: false });
   expect(database({ DATABASE_URL: "mysql://db.rally.test/rally" })).toEqual({
     ok: false,
     problems: [problem],
   });
-});
 
-test("the process holds one database, opened by the first call that has a URL", () => {
   const first = database({ DATABASE_URL: url });
   const second = database({ DATABASE_URL: url });
 
