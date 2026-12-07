@@ -38,7 +38,7 @@ Log by hand with ratings, import workouts and daily nutrition totals, and see th
 
 *Decide here:* T3 (Apple Health export in the browser), T4 (the Hevy export and the gym route), T5 (Drizzle).
 
-*Ask the user first:* U1 (wording and scales of the body-area ratings) and U2 (how tiers are assigned and corrected). Both shape the logging card and the plan form.
+*Ask the user first:* U1 (wording of the body-area ratings and what the logging card shows; D38 settled the stored steps) and U2 (how tiers are assigned and corrected). Both shape the logging card and the plan form.
 
 *Notes:*
 
