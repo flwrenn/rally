@@ -1,3 +1,3 @@
-import * as nodeModule from "node:module";
+declare const nodeModule: { createRequire: (url: string) => (id: string) => unknown };
 
-export const load = nodeModule.createRequire(import.meta.url);
+export const load = nodeModule.createRequire("file:///");
