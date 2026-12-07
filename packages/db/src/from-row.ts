@@ -91,7 +91,6 @@ export function loggedSessionFromRow(row: LoggedSessionRow): LoggedSession {
         breathing: row.breathing ?? undefined,
         legs: row.legs ?? undefined,
         upperBody: row.upperBody ?? undefined,
-        fingers: row.fingers ?? undefined,
       },
       plannedSessionId: row.plannedSessionId ?? undefined,
     }),

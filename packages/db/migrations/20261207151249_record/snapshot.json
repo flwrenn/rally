@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "decf508a-060e-4c12-bb4c-d7d1714d50a1",
+  "id": "23951e21-a409-4bf2-ad08-ff2cdc63d162",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -261,19 +261,6 @@
       "schema": "public",
       "table": "logged_sessions",
       "name": "upper_body",
-      "type": "smallint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "logged_sessions",
-      "name": "fingers",
       "type": "smallint",
       "typeSchema": null,
       "notNull": false,
@@ -604,20 +591,6 @@
       "table": "logged_sessions",
       "name": "logged_sessions_upper_body_0_to_10",
       "value": "\"upper_body\" between 0 and 10",
-      "entityType": "checks"
-    },
-    {
-      "schema": "public",
-      "table": "logged_sessions",
-      "name": "logged_sessions_fingers_0_to_10",
-      "value": "\"fingers\" between 0 and 10",
-      "entityType": "checks"
-    },
-    {
-      "schema": "public",
-      "table": "logged_sessions",
-      "name": "logged_sessions_fingers_only_for_climbing",
-      "value": "\"fingers\" is null or \"sport\" in ('bouldering')",
       "entityType": "checks"
     },
     {
