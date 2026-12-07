@@ -21,9 +21,10 @@ export function newLoggedSessionId(): LoggedSessionId {
   return id;
 }
 
-// The one form PostgreSQL writes a uuid in. It reads others, such as upper
-// case, and would hand back a different text than the id it was given.
-const mintedId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// The form `randomUUID` writes: a version 4 uuid in lower case, which is also
+// the one form PostgreSQL writes a uuid in. PostgreSQL reads others, such as
+// upper case, and would hand back a different text than the id it was given.
+const mintedId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /** Whether an id can be one this package minted. Any other id names no stored session. */
 export function isMintedId(id: string): boolean {
