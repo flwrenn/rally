@@ -135,22 +135,51 @@ function asWritten(source: string): string {
     });
 }
 
+// Whether a column of a line sits inside a quoted string that opens on that
+// line. A keyword there is text, not code. The answer is "no" wherever it is
+// unsure, so that a keyword is read as code: after a line comment starts, in a
+// block comment that does not close before the column, and after a template
+// has opened an expression, which is code again.
+function insideString(line: string, column: number): boolean {
+  let quote: string | null = null;
+  for (let i = 0; i < column; i++) {
+    const char = line[i];
+    if (quote !== null) {
+      if (char === "\\") i++;
+      else if (char === quote) quote = null;
+      else if (quote === "`" && char === "$" && line[i + 1] === "{") return false;
+    } else if (char === '"' || char === "'" || char === "`") {
+      quote = char;
+    } else if (char === "/" && line[i + 1] === "/") {
+      return false;
+    } else if (char === "/" && line[i + 1] === "*") {
+      const end = line.indexOf("*/", i + 2);
+      if (end === -1 || end >= column) return false;
+      i = end + 1;
+    }
+  }
+  return quote !== null;
+}
+
 function specifiersIn(source: string): Specifier[] {
   const text = asWritten(source);
   const code = blankWholeLineComments(text);
   const lines = text.split("\n");
+  const codeLines = code.split("\n");
   const at = (pattern: RegExp, index: number) => {
     pattern.lastIndex = index;
     return pattern.exec(code);
   };
   return [...code.matchAll(KEYWORD)].flatMap(({ index }) => {
+    const lineStart = code.lastIndexOf("\n", index - 1) + 1;
+    const line = code.slice(0, lineStart).split("\n").length;
+    if (insideString(codeLines[line - 1] ?? "", index - lineStart)) return [];
     const match = at(STATIC, index) ?? at(CALL, index);
     if (match === null) return [];
     const target = match[2];
     // An escape or a percent-encoding can spell a path the text does not show,
     // and a template can compute one.
     const plain = target !== undefined && !/[\\%]|\$\{/.test(target);
-    const line = code.slice(0, index).split("\n").length;
     return [{ line, value: plain ? target : null, text: lines[line - 1]?.trim() ?? match[0] }];
   });
 }
