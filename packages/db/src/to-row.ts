@@ -33,7 +33,6 @@ export function loggedSessionToRow(session: LoggedSession): typeof loggedSession
     breathing: session.ratings.breathing ?? null,
     legs: session.ratings.legs ?? null,
     upperBody: session.ratings.upperBody ?? null,
-    fingers: session.ratings.fingers ?? null,
     plannedSessionId: session.plannedSessionId ?? null,
   };
 }

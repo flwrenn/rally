@@ -10,7 +10,6 @@ CREATE TABLE "logged_sessions" (
 	"breathing" smallint,
 	"legs" smallint,
 	"upper_body" smallint,
-	"fingers" smallint,
 	"planned_session_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "logged_sessions_sport_listed" CHECK ("sport" in ('trail-running', 'gym', 'bouldering', 'other')),
@@ -19,9 +18,7 @@ CREATE TABLE "logged_sessions" (
 	CONSTRAINT "logged_sessions_effort_0_to_10" CHECK ("effort" between 0 and 10),
 	CONSTRAINT "logged_sessions_breathing_0_to_10" CHECK ("breathing" between 0 and 10),
 	CONSTRAINT "logged_sessions_legs_0_to_10" CHECK ("legs" between 0 and 10),
-	CONSTRAINT "logged_sessions_upper_body_0_to_10" CHECK ("upper_body" between 0 and 10),
-	CONSTRAINT "logged_sessions_fingers_0_to_10" CHECK ("fingers" between 0 and 10),
-	CONSTRAINT "logged_sessions_fingers_only_for_climbing" CHECK ("fingers" is null or "sport" in ('bouldering'))
+	CONSTRAINT "logged_sessions_upper_body_0_to_10" CHECK ("upper_body" between 0 and 10)
 );
 --> statement-breakpoint
 CREATE TABLE "planned_sessions" (

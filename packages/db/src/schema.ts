@@ -1,4 +1,4 @@
-import { type Confirmation, isClimbingSport, SPORTS, type Sport, TIERS } from "@rally/engine";
+import { type Confirmation, SPORTS, type Sport, TIERS } from "@rally/engine";
 import { type SQL, sql } from "drizzle-orm";
 import {
   check,
@@ -98,7 +98,6 @@ export const loggedSessions = pgTable(
     breathing: smallint("breathing"),
     legs: smallint("legs"),
     upperBody: smallint("upper_body"),
-    fingers: smallint("fingers"),
     plannedSessionId: uuid("planned_session_id"),
     createdAt: createdAt(),
   },
@@ -108,11 +107,6 @@ export const loggedSessions = pgTable(
     ratingCheck("logged_sessions_breathing_0_to_10", t.breathing),
     ratingCheck("logged_sessions_legs_0_to_10", t.legs),
     ratingCheck("logged_sessions_upper_body_0_to_10", t.upperBody),
-    ratingCheck("logged_sessions_fingers_0_to_10", t.fingers),
-    check(
-      "logged_sessions_fingers_only_for_climbing",
-      sql`${t.fingers} is null or ${t.sport} in (${literals(SPORTS.filter(isClimbingSport))})`,
-    ),
     foreignKey({
       name: "logged_sessions_planned_session_of_same_user_fkey",
       columns: [t.plannedSessionId, t.userId],
