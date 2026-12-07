@@ -123,33 +123,57 @@ function blankWholeLineComments(source: string): string {
     .join("\n");
 }
 
-// JavaScript ends a line at more than "\n", and reads a Unicode escape in a
-// name as the character it spells. Both are undone first, so that a comment
-// ends where the language ends it and `requ\\u0069re` is read as `require`.
+// JavaScript ends a line at more than a line feed, and reads a Unicode escape
+// in a name as the letter it spells. Both are undone first, so that a comment
+// ends where the language ends it and an escaped letter inside `require` is
+// read as that letter. Only an escape that spells a letter, a digit, "_" or "$"
+// is undone. Any other one, such as an escaped quote, stays as written, so it
+// cannot open or close a string that the source does not open or close.
 function asWritten(source: string): string {
   return source
     .replace(/\r\n?|[\u2028\u2029]/g, "\n")
     .replace(/\\u(?:\{([0-9a-fA-F]{1,6})\}|([0-9a-fA-F]{4}))/g, (written, braced, plain) => {
       const point = Number.parseInt(braced ?? plain, 16);
-      return point <= 0x10ffff ? String.fromCodePoint(point) : written;
+      if (point > 0x10ffff) return written;
+      const spelled = String.fromCodePoint(point);
+      return /[A-Za-z0-9_$]/.test(spelled) ? spelled : written;
     });
 }
 
-// Whether a column of a line sits inside a quoted string that opens on that
-// line. A keyword there is text, not code. The answer is "no" wherever it is
-// unsure, so that a keyword is read as code: after a line comment starts, in a
-// block comment that does not close before the column, and after a template
-// has opened an expression, which is code again.
+const ESCAPE = "\\";
+
+// Whether a column of a line sits inside a string that opens on that line: a
+// quoted string, or the text of a template. A keyword there is text, not code.
+// The expression of a template, between its opening brace and the matching
+// closing brace, is code again. The answer is "no" wherever it is unsure, so
+// that a keyword is read as code: after a line comment starts, and in a block
+// comment that does not close before the column.
 function insideString(line: string, column: number): boolean {
   let quote: string | null = null;
+  // One entry per open template: -1 in its text, else the depth of braces
+  // opened inside its expression.
+  const templates: number[] = [];
   for (let i = 0; i < column; i++) {
     const char = line[i];
+    const depth = templates.at(-1);
     if (quote !== null) {
-      if (char === "\\") i++;
+      if (char === ESCAPE) i++;
       else if (char === quote) quote = null;
-      else if (quote === "`" && char === "$" && line[i + 1] === "{") return false;
-    } else if (char === '"' || char === "'" || char === "`") {
+    } else if (depth === -1) {
+      if (char === ESCAPE) i++;
+      else if (char === "`") templates.pop();
+      else if (char === "$" && line[i + 1] === "{") {
+        templates[templates.length - 1] = 0;
+        i++;
+      }
+    } else if (char === '"' || char === "'") {
       quote = char;
+    } else if (char === "`") {
+      templates.push(-1);
+    } else if (char === "{" && depth !== undefined) {
+      templates[templates.length - 1] = depth + 1;
+    } else if (char === "}" && depth !== undefined) {
+      templates[templates.length - 1] = depth - 1;
     } else if (char === "/" && line[i + 1] === "/") {
       return false;
     } else if (char === "/" && line[i + 1] === "*") {
@@ -158,7 +182,7 @@ function insideString(line: string, column: number): boolean {
       i = end + 1;
     }
   }
-  return quote !== null;
+  return quote !== null || templates.at(-1) === -1;
 }
 
 function specifiersIn(source: string): Specifier[] {
