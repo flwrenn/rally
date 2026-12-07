@@ -345,7 +345,7 @@ function factsFrom(output: string, folder: string): Facts {
           importer: ended.importer,
           specifier: inner.specifier,
           writtenAs: ended.specifier,
-          candidates: [],
+          candidates: inner.candidates,
         });
       }
       resolving.length = opened;

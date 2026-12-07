@@ -8,6 +8,8 @@ or {
     `$object.createRequire` as $loader,
     `$object?.createRequire` as $loader,
     `$object!.createRequire` as $loader,
+    `module[$loader]` where { $loader <: r"^[\"']require[\"']$" },
+    `$object[$loader]` where { $loader <: r"^[\"']createRequire[\"']$" },
     // The module that holds createRequire, however it is reached or renamed.
     JsModuleSource() as $loader where { $loader <: r"^[\"'](?:node:)?module[\"']$" },
     // A plain string "module" is an ordinary word. It names the loader's
