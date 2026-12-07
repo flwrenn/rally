@@ -7,7 +7,7 @@ import type {
   UserId,
 } from "@rally/engine";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
-import { type Database, run } from "./database.ts";
+import { type Database, DatabaseError, run } from "./database.ts";
 import {
   loggedSessionColumns,
   loggedSessionFromRow,
@@ -24,7 +24,12 @@ export type DateRange = { readonly from: CalendarDate; readonly to: CalendarDate
 export type SaveLoggedSessionResult =
   | { readonly kind: "saved" }
   /** The planned session it names is not one of this user's usable planned sessions. */
-  | { readonly kind: "planned-session-not-usable" };
+  | { readonly kind: "planned-session-not-usable" }
+  /** Another logged session already carried out the planned session it names (D43). */
+  | { readonly kind: "planned-session-already-logged" };
+
+// The name of the unique constraint in schema.ts.
+const ONE_LOG_PER_PLANNED_SESSION = "logged_sessions_planned_session_id_unique";
 
 // An unconfirmed row is never read (boundary 9). The usable states are listed,
 // not the unusable one, so a state added later is unusable until it is added here.
@@ -55,7 +60,15 @@ export async function saveLoggedSession(
   if (plannedSessionId !== undefined && !(await isUsable(db, userId, plannedSessionId))) {
     return { kind: "planned-session-not-usable" };
   }
-  await run(db, (driver) => driver.insert(loggedSessions).values(row));
+  try {
+    await run(db, (driver) => driver.insert(loggedSessions).values(row));
+  } catch (error) {
+    // The constraint decides, not a lookup, so two saves at once cannot both win.
+    if (error instanceof DatabaseError && error.constraint === ONE_LOG_PER_PLANNED_SESSION) {
+      return { kind: "planned-session-already-logged" };
+    }
+    throw error;
+  }
   return { kind: "saved" };
 }
 

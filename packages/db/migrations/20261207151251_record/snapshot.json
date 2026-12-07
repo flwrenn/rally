@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "23951e21-a409-4bf2-ad08-ff2cdc63d162",
+  "id": "ece2a715-13d0-4f6f-bb16-a9b79cb010d2",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -20,7 +20,8 @@
         "e|tbl|public.logged_sessions",
         "n|rel|public.logged_sessions",
         "n|type|public.logged_sessions",
-        "n|rel|public.logged_sessions_pkey"
+        "n|rel|public.logged_sessions_pkey",
+        "n|rel|public.logged_sessions_planned_session_id_unique"
       ],
       "reads": [
         "n|sch|public"
@@ -531,6 +532,17 @@
       ],
       "nameExplicit": false,
       "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "logged_sessions",
+      "name": "logged_sessions_planned_session_id_unique",
+      "nameExplicit": true,
+      "columns": [
+        "planned_session_id"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
     },
     {
       "schema": "public",
