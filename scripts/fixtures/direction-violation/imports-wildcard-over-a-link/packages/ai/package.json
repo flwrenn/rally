@@ -1,0 +1,11 @@
+{
+  "name": "@rally/ai",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#data/*": {
+      "types": "./src/data/stub.json",
+      "default": "./src/data/*"
+    }
+  }
+}

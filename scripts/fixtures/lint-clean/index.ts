@@ -16,3 +16,6 @@ export const quoted = () => import("./it's-fine.ts");
 export const via = { kind: "module", from: "./module" };
 export const named = new Error("node:module").message === "node:module";
 export const accented = "caf\u00e9, and a tab\t";
+export const label = { name: "getBuiltinModule", ["normal"]: 1 };
+export const picked = label["normal"];
+export const word = ["createRequire", "require"].length;

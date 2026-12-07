@@ -1,3 +1,3 @@
-import { createRequire as makeLoader } from "node:\u006dodule";
+import * as loaders from "node:\u006dodule";
 
-export const load = makeLoader(import.meta.url);
+export const held = loaders;
