@@ -62,7 +62,7 @@ for case_dir in scripts/fixtures/direction-violation/*/; do
 done
 
 # The linter bans what the direction gate cannot follow: any reference to
-# require or createRequire, and an import whose target is not a quoted string. Biome skips scripts/fixtures, so each planted
+# require or createRequire, and an import whose target is computed. Biome skips scripts/fixtures, so each planted
 # file is copied to a path it reads, and linted with the repo's own config.
 step "Lint plugins reject planted violations"
 planted=scripts/lint/planted-for-check.ts

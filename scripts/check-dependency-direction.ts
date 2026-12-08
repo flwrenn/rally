@@ -345,13 +345,13 @@ function entryViolations(
     return [...new Set(stringsIn(value))].flatMap((target) => {
       // A "browser" map stands one module in for another, by path or by name,
       // as "imports" does. Anywhere else a target is a path from this folder.
-      const path = pathTargetProblem(target, dirname(file), packageFolder);
-      const problem =
-        field === "browser" && isRecord(value)
-          ? importsTargetProblem(target, dirname(file), packageFolder, row)
-          : path === null
-            ? null
-            : `names ${path}`;
+      const mapsModules = field === "browser" && isRecord(value);
+      const path = mapsModules ? null : pathTargetProblem(target, dirname(file), packageFolder);
+      const problem = mapsModules
+        ? importsTargetProblem(target, dirname(file), packageFolder, row)
+        : path === null
+          ? null
+          : `names ${path}`;
       if (problem === null) return [];
       const line = lineOf(lines, (candidate) => candidate.includes(JSON.stringify(target)));
       return [
