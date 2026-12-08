@@ -643,14 +643,16 @@ function problemWith(
   const byPath = reference.kind === "reached" && reference.via === "path";
   if (byPath || PATH_SPECIFIER.test(reference.specifier)) {
     return target === undefined
-      ? `a path that leaves ${own.row.name} for a file outside every package. Move the file into the package, or give its folder a row in the table`
+      ? `a path that leaves ${own.row.name} for a file outside every package. Move the file into the package, or make its folder a package with a row in the table`
       : `a path that leaves ${own.row.name}, and a package uses another only by its name`;
   }
   if (target !== undefined) {
     if (named === target.row.name) return null;
     return `reaches ${target.row.name} under another name, and a package uses another only by its name`;
   }
-  return isInstalled(led) ? null : "imports a file that is outside every package";
+  return isInstalled(led)
+    ? null
+    : "imports a file that is outside every package. Move the file into the package, or make its folder a package with a row in the table";
 }
 
 function importViolations(
@@ -725,7 +727,9 @@ function unreadFileViolations(facts: Facts, own: Package): Violation[] {
     if (facts.program.has(file)) return [];
     // A JavaScript file is read only when the tsconfig also sets allowJs.
     const javascript = /\.(?:js|jsx|mjs)$/.test(file);
-    const how = javascript ? `set "allowJs" and add it to "include"` : `add it to "include"`;
+    const how = javascript
+      ? `set "allowJs" and have "include" name it and "exclude" not`
+      : `have "include" name it and "exclude" not`;
     return [
       {
         file,
