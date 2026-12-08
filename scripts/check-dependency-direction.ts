@@ -701,13 +701,20 @@ function importViolations(
 
 // A tsconfig can name a file of another package, and the compiler then reads
 // it with no import: its global declarations leak in.
-function tsconfigViolations(facts: Facts, own: Package, root: string): Violation[] {
+function tsconfigViolations(
+  facts: Facts,
+  own: Package,
+  packages: readonly Package[],
+  root: string,
+): Violation[] {
   return [...facts.roots]
     .filter((file) => !isWithin(own.path, file) && !isInstalled(file))
     .map((file) => ({
       file: join(own.path, "tsconfig.json"),
       line: null,
-      problem: `reads a file outside ${own.row.name}, and a package uses another only by its name`,
+      problem: packages.some((other) => isWithin(other.path, file))
+        ? `reads a file outside ${own.row.name}, and a package uses another only by its name`
+        : `reads a file outside every package. Move the file into ${own.row.name}, or make its folder a package with a row in the table`,
       text: relative(root, file),
     }));
 }
@@ -775,7 +782,7 @@ async function packageViolations(
   return [
     ...declared,
     ...importViolations(facts, own, packages, root),
-    ...tsconfigViolations(facts, own, root),
+    ...tsconfigViolations(facts, own, packages, root),
     ...unreadFileViolations(facts, own),
   ];
 }
