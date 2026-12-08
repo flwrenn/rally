@@ -4,8 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./*": "./src/*.ts",
-    "./LICENSE": "./LICENSE"
+    "./*": "./src/*.ts"
   },
   "dependencies": {
     "@rally/engine": "workspace:*"

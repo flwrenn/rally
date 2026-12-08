@@ -230,10 +230,14 @@ function workspaceFolders(root: string): string[] {
   );
 }
 
-// A link is followed, so that a linked file or folder is scanned like any
-// other. `seen` holds the real folders already walked, against a link that
-// leads back up.
-function sourceFiles(folder: string, seen: Set<string> = new Set()): string[] {
+// The files under a folder whose names match. A link is followed, so that a
+// linked file or folder is found like any other, as Node finds it. `seen`
+// holds the real folders already walked, against a link that leads back up.
+function filesUnder(
+  folder: string,
+  matches: (name: string) => boolean,
+  seen: Set<string> = new Set(),
+): string[] {
   const here = realpathSync(folder);
   if (seen.has(here)) return [];
   seen.add(here);
@@ -241,9 +245,15 @@ function sourceFiles(folder: string, seen: Set<string> = new Set()): string[] {
     .sort((a, b) => a.name.localeCompare(b.name))
     .flatMap((entry) => {
       const path = join(folder, entry.name);
-      if (isFolder(path)) return SKIPPED_FOLDERS.has(entry.name) ? [] : sourceFiles(path, seen);
-      return isFile(path) && SOURCE_FILE.test(entry.name) ? [path] : [];
+      if (isFolder(path)) {
+        return SKIPPED_FOLDERS.has(entry.name) ? [] : filesUnder(path, matches, seen);
+      }
+      return isFile(path) && matches(entry.name) ? [path] : [];
     });
+}
+
+function sourceFiles(folder: string): string[] {
+  return filesUnder(folder, (name) => SOURCE_FILE.test(name));
 }
 
 // "@rally/engine?raw" names @rally/engine, loaded another way.
@@ -372,17 +382,10 @@ function nestedManifestViolations(own: Package): Violation[] {
   });
 }
 
-// Node reads a package.json that is a link, so links are followed here too.
-function manifestsUnder(folder: string, seen: Set<string> = new Set()): string[] {
-  const isRoot = seen.size === 0;
-  const here = realpathSync(folder);
-  if (seen.has(here)) return [];
-  seen.add(here);
-  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(folder, entry.name);
-    if (isFolder(path)) return SKIPPED_FOLDERS.has(entry.name) ? [] : manifestsUnder(path, seen);
-    return !isRoot && isFile(path) && entry.name === "package.json" ? [path] : [];
-  });
+// Every package.json below the package's own.
+function manifestsUnder(folder: string): string[] {
+  const own = join(folder, "package.json");
+  return filesUnder(folder, (name) => name === "package.json").filter((file) => file !== own);
 }
 
 function manifestViolations(file: string, row: Row): Violation[] {
@@ -666,8 +669,9 @@ function importViolations(
     const line = reported?.line ?? (found === -1 ? null : found + 1);
     const written =
       (line === null ? undefined : source[line - 1]?.trim()) ?? JSON.stringify(specifier);
-    const leadsTo = reference.kind === "reached" ? `  -> ${relative(root, reference.file)}` : "";
-    return [{ file: importer, line, problem, text: written + leadsTo }];
+    const led = leadsTo(reference, own, packages);
+    const arrow = led === null ? "" : `  -> ${relative(root, led)}`;
+    return [{ file: importer, line, problem, text: written + arrow }];
   });
 }
 
