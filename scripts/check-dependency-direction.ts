@@ -573,6 +573,19 @@ function factsFrom(output: string, folder: string): Facts {
   return { program, roots, references, located };
 }
 
+// What a bundler adds to a path with no extension to find a module there.
+const MODULE_ENDINGS = [
+  "",
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".js",
+  ".jsx",
+  ".mjs",
+  "/index.ts",
+  "/index.tsx",
+];
+
 // The file a reference leads to, or null when nothing says.
 function leadsTo(reference: Reference, own: Package): string | null {
   const written = PATH_SPECIFIER.test(reference.specifier)
@@ -593,14 +606,13 @@ function leadsTo(reference: Reference, own: Package): string | null {
   // loads it all the same. A path says where it leads without the compiler.
   if (written !== null) return written;
   // An alias with a query, as "@db/marker?raw", names a source file without
-  // its extension. No candidate is a file then, and one outside the package
-  // still says that the alias leads out of it.
-  const candidates = reference.candidates.map(withoutQuery).map(real);
-  return (
-    candidates.find(isFile) ??
-    candidates.find((candidate) => !isWithin(own.path, candidate) && !isInstalled(candidate)) ??
-    null
-  );
+  // its extension. A bundler looks in each place the alias names, in order,
+  // and takes the first file there, as the compiler does without the query.
+  for (const candidate of reference.candidates.map(withoutQuery)) {
+    const file = MODULE_ENDINGS.map((ending) => candidate + ending).find(isFile);
+    if (file !== undefined) return real(file);
+  }
+  return null;
 }
 
 // Applies the table to one reference from one of the package's own files.
@@ -668,10 +680,15 @@ function importViolations(
         candidate.importer === importer && candidate.message.includes(`'${specifier}'`),
     );
     const quoted = ['"', "'", "`"].map((quote) => quote + specifier + quote);
-    // A comment may quote the same specifier, and is not the import.
-    const found = source.findIndex(
-      (line) => !/^\s*(?:\/\/|\/\*|\*)/.test(line) && quoted.some((text) => line.includes(text)),
+    // A comment or a string may quote the same specifier, so a line that
+    // imports is preferred to one that only holds the text.
+    const quotes = (line: string) => quoted.some((text) => line.includes(text));
+    const importing = source.findIndex(
+      (line) =>
+        quotes(line) &&
+        /^\s*(?:import|export)\b|\b(?:import|require)\s*\(|\bfrom\s*["'`]/.test(line),
     );
+    const found = importing === -1 ? source.findIndex(quotes) : importing;
     const line = reported?.line ?? (found === -1 ? null : found + 1);
     const written =
       (line === null ? undefined : source[line - 1]?.trim()) ?? JSON.stringify(specifier);

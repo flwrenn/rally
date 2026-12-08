@@ -62,11 +62,14 @@ for case_dir in scripts/fixtures/direction-violation/*/; do
 done
 
 # The linter bans what the direction gate cannot follow: any reference to
-# require or createRequire, and an import whose target is computed. Biome skips scripts/fixtures, so each planted
-# file is copied to a path it reads, and linted with the repo's own config.
+# require or createRequire, and an import whose target is computed. Biome skips
+# scripts/fixtures, so each planted file is copied to a folder it reads, and
+# linted with the repo's own config. The folder is new each run, so that
+# nothing of the user's is overwritten.
 step "Lint plugins reject planted violations"
-planted=scripts/lint/planted-for-check.ts
-trap 'rm -f "$planted"' EXIT
+planted_folder=$(mktemp -d scripts/lint/planted.XXXXXX)
+trap 'rm -rf "$planted_folder"' EXIT
+planted=$planted_folder/planted.ts
 for case_file in scripts/fixtures/lint-violation/*.ts; do
 	cp "$case_file" "$planted"
 	if report=$(pnpm exec biome lint "$planted" 2>&1); then
@@ -85,7 +88,7 @@ done
 step "Lint plugins accept ordinary code"
 cp scripts/fixtures/lint-clean/index.ts "$planted"
 pnpm exec biome lint "$planted"
-rm -f "$planted"
+rm -rf "$planted_folder"
 
 step "Build"
 pnpm build
