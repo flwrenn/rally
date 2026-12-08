@@ -2,5 +2,4 @@
 
 .title {
   color: var(--brand);
-  content: '@import "@rally/db/theme.css"';
 }

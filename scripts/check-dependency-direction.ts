@@ -10,7 +10,7 @@
 // The compiler does not follow a `require` in a TypeScript file, nor an
 // import whose target is computed. Both are banned by the lint plugins,
 // scripts/lint/*.grit, which match syntax: the names `require` and
-// `createRequire`, and an import whose target is not a quoted string.
+// `createRequire`, and a computed import.
 //
 // The gate stops a mistake and a shortcut. It does not withstand an author
 // who sets out to hide an import (D36), and boundary 12 lists what stays
@@ -409,13 +409,15 @@ function manifestViolations(file: string, row: Row): Violation[] {
     const declared = manifest[field];
     if (!isRecord(declared)) continue;
     for (const [key, range] of Object.entries(declared)) {
+      const at = {
+        file,
+        line: lineOf(lines, (candidate) => candidate.includes(`${JSON.stringify(key)}:`)),
+        text: `${JSON.stringify(key)}: ${JSON.stringify(range)}`,
+      };
       if (LOCAL_PATH_RANGE.test(String(range))) {
-        const line = lineOf(lines, (candidate) => candidate.includes(`${JSON.stringify(key)}:`));
         violations.push({
-          file,
-          line,
+          ...at,
           problem: `${field} declares a folder, which cannot be checked against the table`,
-          text: `${JSON.stringify(key)}: ${JSON.stringify(range)}`,
         });
         continue;
       }
@@ -425,22 +427,13 @@ function manifestViolations(file: string, row: Row): Violation[] {
       for (const target of new Set(targets)) {
         if (row.mayDependOn.includes(target)) {
           if (key === target) continue;
-          const line = lineOf(lines, (candidate) => candidate.includes(`${JSON.stringify(key)}:`));
           violations.push({
-            file,
-            line,
+            ...at,
             problem: `${field} declares ${target} under another name, and a package uses another only by its name`,
-            text: `${JSON.stringify(key)}: ${JSON.stringify(range)}`,
           });
           continue;
         }
-        const line = lineOf(lines, (candidate) => candidate.includes(`${JSON.stringify(key)}:`));
-        violations.push({
-          file,
-          line,
-          problem: `${field} declares ${mayNot(row, target)}`,
-          text: `${JSON.stringify(key)}: ${JSON.stringify(range)}`,
-        });
+        violations.push({ ...at, problem: `${field} declares ${mayNot(row, target)}` });
       }
     }
   }
@@ -577,6 +570,38 @@ function factsFrom(output: string, folder: string): Facts {
   return { program, roots, references, located };
 }
 
+// The file a reference leads to, or null when nothing says.
+function leadsTo(reference: Reference, own: Package, packages: readonly Package[]): string | null {
+  const written = PATH_SPECIFIER.test(reference.specifier)
+    ? real(resolve(dirname(reference.importer), withoutQuery(reference.specifier)))
+    : null;
+  if (reference.kind === "reached") {
+    // A bundler loads the file a path names, also when the compiler reads a
+    // declaration file beside it, as for a typed stylesheet. A source file
+    // the compiler does not read has a rule of its own.
+    const leavesByPath =
+      written !== null &&
+      isFile(written) &&
+      !SOURCE_FILE.test(written) &&
+      !isWithin(own.path, written);
+    return leavesByPath ? written : reference.file;
+  }
+  // The compiler does not resolve a stylesheet or an image, and a bundler
+  // loads it all the same. A path says where it leads without the compiler.
+  if (written !== null) return written;
+  // An alias with a query, as "@db/marker?raw", names a source file without
+  // its extension. No candidate is a file then, and one inside another
+  // package still says where the alias leads.
+  const candidates = reference.candidates.map(withoutQuery).map(real);
+  return (
+    candidates.find(isFile) ??
+    candidates.find((candidate) =>
+      packages.some((other) => other !== own && isWithin(other.path, candidate)),
+    ) ??
+    null
+  );
+}
+
 // Applies the table to one reference from one of the package's own files.
 // Every decision is made from what the compiler resolved, never from how the
 // source spells it. The order is the order of what is worth saying first.
@@ -592,35 +617,7 @@ function problemWith(
   if (named !== null && !own.row.mayDependOn.includes(named)) {
     return `imports ${mayNot(own.row, named)}`;
   }
-  // The compiler does not resolve a stylesheet or an image, and a bundler
-  // loads it all the same. A path says where it leads without the compiler.
-  // An alias with a query, as "@db/marker?raw", names a source file without
-  // its extension. No candidate is a file then, and one inside another
-  // package still says where the alias leads.
-  const candidates =
-    reference.kind === "reached" ? [] : reference.candidates.map(withoutQuery).map(real);
-  const written = PATH_SPECIFIER.test(reference.specifier)
-    ? real(resolve(dirname(reference.importer), withoutQuery(reference.specifier)))
-    : null;
-  // A bundler loads the file a path names, also when the compiler reads a
-  // declaration file beside it, as for a typed stylesheet. A source file the
-  // compiler does not read has a rule of its own.
-  const leavesByPath =
-    written !== null &&
-    isFile(written) &&
-    !SOURCE_FILE.test(written) &&
-    !isWithin(own.path, written);
-  const led =
-    reference.kind === "reached"
-      ? leavesByPath
-        ? written
-        : reference.file
-      : (written ??
-        candidates.find(isFile) ??
-        candidates.find((candidate) =>
-          packages.some((other) => other !== own && isWithin(other.path, candidate)),
-        ) ??
-        null);
+  const led = leadsTo(reference, own, packages);
   // An unresolved import of anything else is the typecheck's to report.
   if (led === null) return null;
   if (isWithin(own.path, led)) return null;
@@ -695,7 +692,7 @@ function unreadFileViolations(facts: Facts, own: Package): Violation[] {
           file,
           line: null,
           problem: "a CommonJS file, where the compiler does not follow a require",
-          text: "write it as an ES module in a .ts file",
+          text: 'write it as an ES module: a .ts file, or a .mjs file that "include" names with "allowJs" set',
         },
       ];
     }

@@ -17,6 +17,6 @@ or {
 } where {
     register_diagnostic(
         span = $loader,
-        message = "This names a loader that neither the compiler nor the direction gate follows (docs/ARCHITECTURE.md boundary 12). Write an import."
+        message = "This names a loader that neither the compiler nor the direction gate follows (docs/ARCHITECTURE.md boundary 12). Write an import. If it is a variable of your own and not Node's loader, rename it."
     )
 }
