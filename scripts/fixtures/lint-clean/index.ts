@@ -26,3 +26,4 @@ export const word = ["createRequire", "require"].length;
 export const caption = (captions: Record<string, string>, value: string) =>
   captions[value.replaceAll("\u00a0", "")];
 export const typography = (marks: Record<string, string>) => marks["\u2019"];
+export const folder = (sizes: Record<string, number>) => sizes["C:\\users"];
