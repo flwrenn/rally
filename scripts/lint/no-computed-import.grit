@@ -4,6 +4,6 @@ language js
     ! $target <: JsStringLiteralExpression(),
     register_diagnostic(
         span = $target,
-        message = "The target of this import is computed, so neither the compiler nor the direction gate can follow it (docs/ARCHITECTURE.md boundary 12). Name the module in a plain string."
+        message = "The target of this import is not a quoted string. The direction gate vouches only for a target it can read off the page (docs/ARCHITECTURE.md boundary 12). Name the module in a quoted string."
     )
 }

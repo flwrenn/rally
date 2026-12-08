@@ -10,7 +10,7 @@
 // The compiler does not follow a `require` in a TypeScript file, nor an
 // import whose target is computed. Both are banned by the lint plugins,
 // scripts/lint/*.grit, which match syntax: the names `require` and
-// `createRequire`, and a computed import.
+// `createRequire`, and an import whose target is not a quoted string.
 //
 // The gate stops a mistake and a shortcut. It does not withstand an author
 // who sets out to hide an import (D36), and boundary 12 lists what stays
@@ -246,8 +246,11 @@ function sourceFiles(folder: string, seen: Set<string> = new Set()): string[] {
     });
 }
 
+// "@rally/engine?raw" names @rally/engine, loaded another way.
 function packageNamed(specifier: string): string | null {
-  return specifier.startsWith("@rally/") ? specifier.split("/").slice(0, 2).join("/") : null;
+  return specifier.startsWith("@rally/")
+    ? withoutQuery(specifier).split("/").slice(0, 2).join("/")
+    : null;
 }
 
 function mayNot(row: Row, target: string): string {

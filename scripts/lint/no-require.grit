@@ -3,7 +3,8 @@ language js
 // The two names that load a module where neither the compiler nor the
 // direction gate follows: `require` and `createRequire`.
 or {
-    // Called, passed on, or held under another name.
+    // Called, passed on, or held under another name. As a member, `require`
+    // is an ordinary name for a method or a field, and is left alone.
     JsReferenceIdentifier() as $loader where { $loader <: r"^(?:require|createRequire)$" },
     // `createRequire` bound or imported, as in `import { createRequire as a }`.
     JsIdentifierBinding() as $loader where { $loader <: r"^createRequire$" },
@@ -12,21 +13,7 @@ or {
     // `{ createRequire: a } = builtin`, `builtin["createRequire"]`.
     JsName() as $loader where { $loader <: r"^createRequire$" },
     JsLiteralMemberName() as $loader where { $loader <: r"^[\"']?createRequire[\"']?$" },
-    or {
-        JsComputedMemberName(expression = $loader),
-        JsComputedMemberExpression(member = $loader)
-    } where {
-        $loader <: r"^[\"'`]createRequire[\"'`]$"
-    },
-    // `require` as a member of `module`. Elsewhere `require` is an ordinary
-    // name for a method or a field.
-    `module.require` as $loader,
-    `module?.require` as $loader,
-    `module!.require` as $loader,
-    JsComputedMemberExpression(object = $object, member = $loader) where {
-        $object <: r"^module!?$",
-        $loader <: r"^[\"'`]require[\"'`]$"
-    }
+    JsComputedMemberExpression(member = $loader) where { $loader <: r"^[\"'`]createRequire[\"'`]$" }
 } where {
     register_diagnostic(
         span = $loader,
