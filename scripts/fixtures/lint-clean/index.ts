@@ -1,5 +1,9 @@
 // Ordinary code that the plugins must leave alone.
+import type Module from "node:module";
 import type { SourceMap } from "node:module";
+
+export type { SourceMapping } from "node:module";
+export type Loaded = Module;
 
 export type Mapping = SourceMap;
 export const loader = {
@@ -19,3 +23,5 @@ export const accented = "caf\u00e9, and a tab\t";
 export const label = { name: "getBuiltinModule", ["normal"]: 1 };
 export const picked = label["normal"];
 export const word = ["createRequire", "require"].length;
+export const caption = (captions: Record<string, string>, value: string) =>
+  captions[value.replaceAll("\u00a0", "")];

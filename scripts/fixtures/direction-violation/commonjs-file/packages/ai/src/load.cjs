@@ -1,1 +1,1 @@
-module.exports = module["require"]("../../db/src/index.cjs");
+module.exports = 1;

@@ -1,0 +1,7 @@
+@import "./tokens.css";
+@import url("https://fonts.example/inter.css");
+/* @import "../../db/assets/brand.css"; */
+
+.title {
+  color: var(--brand);
+}
