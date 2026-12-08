@@ -608,17 +608,19 @@ function leadsTo(reference: Reference, own: Package): string | null {
 // source spells it. The order is the order of what is worth saying first.
 function problemWith(
   reference: Reference,
+  led: string | null,
   own: Package,
   packages: readonly Package[],
 ): string | null {
   const named = packageNamed(reference.specifier);
-  if (named === own.row.name) return `${own.row.name} imports itself by name`;
+  if (named === own.row.name) {
+    return `${own.row.name} imports itself by name. Import its own files by a relative path`;
+  }
   // The name alone decides, wherever it resolves: a copy under node_modules
   // is the forbidden package all the same.
   if (named !== null && !own.row.mayDependOn.includes(named)) {
     return `imports ${mayNot(own.row, named)}`;
   }
-  const led = leadsTo(reference, own);
   // An unresolved import of anything else is the typecheck's to report.
   if (led === null) return null;
   if (isWithin(own.path, led)) return null;
@@ -628,7 +630,9 @@ function problemWith(
   }
   const byPath = reference.kind === "reached" && reference.via === "path";
   if (byPath || PATH_SPECIFIER.test(reference.specifier)) {
-    return `a path that leaves ${own.row.name}, and a package uses another only by its name`;
+    return target === undefined
+      ? `a path that leaves ${own.row.name} for a file outside every package. Move the file into the package, or give its folder a row in the table`
+      : `a path that leaves ${own.row.name}, and a package uses another only by its name`;
   }
   if (target !== undefined) {
     if (named === target.row.name) return null;
@@ -652,7 +656,8 @@ function importViolations(
     const key = JSON.stringify(reference);
     if (seen.has(key)) return [];
     seen.add(key);
-    const problem = problemWith(reference, own, packages);
+    const led = leadsTo(reference, own);
+    const problem = problemWith(reference, led, own, packages);
     if (problem === null) return [];
 
     // From here on it is the report: which line to show for it.
@@ -670,7 +675,6 @@ function importViolations(
     const line = reported?.line ?? (found === -1 ? null : found + 1);
     const written =
       (line === null ? undefined : source[line - 1]?.trim()) ?? JSON.stringify(specifier);
-    const led = leadsTo(reference, own);
     const arrow = led === null ? "" : `  -> ${relative(root, led)}`;
     return [{ file: importer, line, problem, text: written + arrow }];
   });

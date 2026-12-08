@@ -15,7 +15,7 @@ A fixture has no installed `node_modules`, so the compiler resolves no package b
 | A file of a package the row forbids | `relative-escape`, `alias-to-sibling`, `reference-path-to-sibling`, `link-kept-as-written`, `asset-path-to-sibling`, `asset-alias-to-sibling`, `asset-alias-with-a-query`, `alias-with-a-query-to-a-source-file`, `reference-path-to-link`, `asset-path-through-link`, `asset-link-with-a-query`, `typed-stylesheet-through-a-link` for a stylesheet that the compiler reads through a declaration file beside it |
 | An entry field of a package.json that leaves the package or names another | `main-leaves-package`, `browser-field-names-sibling`, and `nested-main-to-sibling` for a package.json deeper in the package |
 | An allowed package under another name | `alias-to-allowed`, `allowed-declared-by-alias` |
-| A path that leaves the package, also into an allowed one | `relative-into-allowed`, `reference-path-without-dots` |
+| A path that leaves the package, also into an allowed one, and to a file in no package | `relative-into-allowed`, `reference-path-without-dots`, `relative-path-outside-every-package` |
 | An import the compiler resolves to a file it does not read | `untyped-javascript-import`, an alias onto a JavaScript file outside every package. Only the file name the compiler resolved rejects it, so the case fails when the gate stops reading that name |
 | The package's own name | `self-import` |
 | A file outside every package | `alias-outside-every-package`, and `alias-with-a-query-outside-every-package`, where the alias names a source file without its extension |

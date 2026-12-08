@@ -47,16 +47,22 @@ node scripts/check-dependency-direction.ts scripts/fixtures/direction-clean
 step "Dependency direction gate rejects planted violations"
 for case_dir in scripts/fixtures/direction-violation/*/; do
 	code=0
-	node scripts/check-dependency-direction.ts "$case_dir" >/dev/null 2>&1 || code=$?
+	report=$(node scripts/check-dependency-direction.ts "$case_dir" 2>&1) || code=$?
 	if [ "$code" -ne 1 ]; then
 		echo "The direction gate exited $code for $case_dir, which holds a planted violation. It must exit 1." >&2
+		exit 1
+	fi
+	# A crash exits 1 too, and proves nothing about the rule.
+	if ! printf '%s' "$report" | grep -q '^dependency-direction: FAILED'; then
+		echo "The direction gate exited 1 for $case_dir without reporting a violation:" >&2
+		printf '%s\n' "$report" >&2
 		exit 1
 	fi
 	echo "rejected: $case_dir"
 done
 
-# The linter bans what the direction gate cannot follow: a require call and an
-# import whose target is computed. Biome skips scripts/fixtures, so each planted
+# The linter bans what the direction gate cannot follow: any reference to
+# require or createRequire, and an import whose target is not a quoted string. Biome skips scripts/fixtures, so each planted
 # file is copied to a path it reads, and linted with the repo's own config.
 step "Lint plugins reject planted violations"
 planted=scripts/lint/planted-for-check.ts
