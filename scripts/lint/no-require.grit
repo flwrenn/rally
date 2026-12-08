@@ -33,11 +33,9 @@ or {
     `module.require` as $loader,
     `module?.require` as $loader,
     `module!.require` as $loader,
-    `$object.createRequire` as $loader,
-    `$object?.createRequire` as $loader,
-    // The call that hands out a built-in module by name, the loader's included.
-    `$object.getBuiltinModule` as $loader,
-    `$object?.getBuiltinModule` as $loader,
+    // Either name as a member, as in `builtin.createRequire`, and the call
+    // that hands out a built-in module by name, the loader's included.
+    JsName() as $loader where { $loader <: r"^(?:createRequire|getBuiltinModule)$" },
     // The module that holds createRequire, however it is reached or renamed.
     // An import or a re-export of types alone is erased, and hands out no
     // loader: `import type { A }`, `import type * as a`, `import type A`,

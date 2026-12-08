@@ -3,7 +3,7 @@
 //
 // The gate asks the TypeScript compiler which file each import reaches, and
 // applies the table to the answer. It used to find imports by matching text,
-// and eight review rounds each proved another spelling it missed or another
+// and each review round proved another spelling it missed or another
 // ordinary line it failed. The compiler reads the language, so spelling is
 // not this file's problem.
 //
@@ -219,7 +219,6 @@ function pathTargetProblem(target: string, folder: string, packageFolder: string
   if (led !== packageFolder && !isWithin(packageFolder, led)) {
     return "a path that leaves the package";
   }
-  if (hasNoExtension(led)) return NO_EXTENSION;
   if (!target.includes("*")) return null;
   const ending = target.slice(target.lastIndexOf("*") + 1);
   const link = linkOutOf(before.endsWith("/") ? led : dirname(led), packageFolder, ending);
@@ -349,7 +348,9 @@ function importsTargetProblem(
       : null;
   }
   const problem = pathTargetProblem(target, folder, packageFolder);
-  return problem === null ? null : `maps a name onto ${problem}`;
+  if (problem !== null) return `maps a name onto ${problem}`;
+  // Node takes this branch of an entry where the compiler may take another.
+  return hasNoExtension(real(resolve(folder, target))) ? `maps a name onto ${NO_EXTENSION}` : null;
 }
 
 // "imports" gives a folder private names for modules. The compiler may take
@@ -400,11 +401,9 @@ function entryViolations(
       const problem =
         field === "browser" && isRecord(value)
           ? importsTargetProblem(target, dirname(file), packageFolder, row)
-          : packageNamed(target) !== null
-            ? `names ${packageNamed(target)}, and a package uses another only by its name`
-            : path === null
-              ? null
-              : `names ${path}`;
+          : path === null
+            ? null
+            : `names ${path}`;
       if (problem === null) return [];
       const line = lineOf(lines, (candidate) => candidate.includes(JSON.stringify(target)));
       return [
@@ -622,11 +621,14 @@ function factsFrom(output: string, folder: string): Facts {
       continue;
     }
     const [, diagnosed, complaint] = LOCATED_DIAGNOSTIC.exec(line) ?? [];
-    const config =
-      CONFIG_DIAGNOSTIC.exec(line)?.[1] ??
-      (diagnosed !== undefined && !SOURCE_FILE.test(diagnosed) ? complaint : undefined);
+    const config = CONFIG_DIAGNOSTIC.exec(line)?.[1];
     if (config !== undefined) {
       throw new Error(`the compiler could not use tsconfig.json: ${config.slice(0, 200)}`);
+    }
+    // An error in a file that is not source is one in a tsconfig, under any
+    // name, or in a data file. Either way the compiler's answer is partial.
+    if (diagnosed !== undefined && complaint !== undefined && !SOURCE_FILE.test(diagnosed)) {
+      throw new Error(`the compiler could not use ${diagnosed}: ${complaint.slice(0, 200)}`);
     }
     const [, importer, at, message] = UNRESOLVED_DIAGNOSTIC.exec(line) ?? [];
     if (importer !== undefined && at !== undefined && message !== undefined) {
