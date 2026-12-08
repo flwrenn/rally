@@ -574,7 +574,7 @@ function factsFrom(output: string, folder: string): Facts {
 }
 
 // The file a reference leads to, or null when nothing says.
-function leadsTo(reference: Reference, own: Package, packages: readonly Package[]): string | null {
+function leadsTo(reference: Reference, own: Package): string | null {
   const written = PATH_SPECIFIER.test(reference.specifier)
     ? real(resolve(dirname(reference.importer), withoutQuery(reference.specifier)))
     : null;
@@ -593,14 +593,12 @@ function leadsTo(reference: Reference, own: Package, packages: readonly Package[
   // loads it all the same. A path says where it leads without the compiler.
   if (written !== null) return written;
   // An alias with a query, as "@db/marker?raw", names a source file without
-  // its extension. No candidate is a file then, and one inside another
-  // package still says where the alias leads.
+  // its extension. No candidate is a file then, and one outside the package
+  // still says that the alias leads out of it.
   const candidates = reference.candidates.map(withoutQuery).map(real);
   return (
     candidates.find(isFile) ??
-    candidates.find((candidate) =>
-      packages.some((other) => other !== own && isWithin(other.path, candidate)),
-    ) ??
+    candidates.find((candidate) => !isWithin(own.path, candidate) && !isInstalled(candidate)) ??
     null
   );
 }
@@ -620,7 +618,7 @@ function problemWith(
   if (named !== null && !own.row.mayDependOn.includes(named)) {
     return `imports ${mayNot(own.row, named)}`;
   }
-  const led = leadsTo(reference, own, packages);
+  const led = leadsTo(reference, own);
   // An unresolved import of anything else is the typecheck's to report.
   if (led === null) return null;
   if (isWithin(own.path, led)) return null;
@@ -665,11 +663,14 @@ function importViolations(
         candidate.importer === importer && candidate.message.includes(`'${specifier}'`),
     );
     const quoted = ['"', "'", "`"].map((quote) => quote + specifier + quote);
-    const found = source.findIndex((line) => quoted.some((text) => line.includes(text)));
+    // A comment may quote the same specifier, and is not the import.
+    const found = source.findIndex(
+      (line) => !/^\s*(?:\/\/|\/\*|\*)/.test(line) && quoted.some((text) => line.includes(text)),
+    );
     const line = reported?.line ?? (found === -1 ? null : found + 1);
     const written =
       (line === null ? undefined : source[line - 1]?.trim()) ?? JSON.stringify(specifier);
-    const led = leadsTo(reference, own, packages);
+    const led = leadsTo(reference, own);
     const arrow = led === null ? "" : `  -> ${relative(root, led)}`;
     return [{ file: importer, line, problem, text: written + arrow }];
   });
