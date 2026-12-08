@@ -3,7 +3,8 @@
   "compilerOptions": {
     "paths": {
       "@rally/engine": ["../engine/src/index.ts"],
-      "@rally/engine/*": ["../engine/src/*"]
+      "@rally/engine/*": ["../engine/src/*"],
+      "@sample/*": ["./src/*", "../../shared/*"]
     }
   },
   "include": ["src"]
