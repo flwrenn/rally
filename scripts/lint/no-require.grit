@@ -10,23 +10,18 @@ or {
     },
     // A key in brackets is read through whatever wraps its text: a comment,
     // `as const`, a pair of parentheses.
-    JsComputedMemberName(expression = $key) where {
-        $key <: contains or {
-            JsStringLiteralExpression() as $loader where { $loader <: r"^[\"'`](?:createRequire|getBuiltinModule)[\"'`]$" },
-            JsTemplateExpression() as $loader where { $loader <: r"^[\"'`](?:createRequire|getBuiltinModule)[\"'`]$" }
-        }
-    },
-    JsComputedMemberExpression(member = $key) where {
-        $key <: contains or {
-            JsStringLiteralExpression() as $loader where { $loader <: r"^[\"'`](?:createRequire|getBuiltinModule)[\"'`]$" },
-            JsTemplateExpression() as $loader where { $loader <: r"^[\"'`](?:createRequire|getBuiltinModule)[\"'`]$" }
+    or {
+        JsComputedMemberName(expression = $key),
+        JsComputedMemberExpression(member = $key)
+    } where {
+        $key <: contains or { JsStringLiteralExpression(), JsTemplateExpression() } as $loader where {
+            $loader <: r"^[\"'`](?:createRequire|getBuiltinModule)[\"'`]$"
         }
     },
     JsComputedMemberExpression(object = $object, member = $key) where {
         $object <: r"^module!?$",
-        $key <: contains or {
-            JsStringLiteralExpression() as $loader where { $loader <: r"^[\"'`](?:require)[\"'`]$" },
-            JsTemplateExpression() as $loader where { $loader <: r"^[\"'`](?:require)[\"'`]$" }
+        $key <: contains or { JsStringLiteralExpression(), JsTemplateExpression() } as $loader where {
+            $loader <: r"^[\"'`]require[\"'`]$"
         }
     },
     // Either name can be imported under another name, and bound by a

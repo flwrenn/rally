@@ -228,6 +228,12 @@ function pathTargetProblem(target: string, folder: string, packageFolder: string
     : `a folder that holds a link out of the package, ${relative(packageFolder, link)}`;
 }
 
+// The line of a package.json that a violation shows, counted from 1.
+function lineOf(lines: readonly string[], holds: (line: string) => boolean): number | null {
+  const found = lines.findIndex(holds);
+  return found === -1 ? null : found + 1;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -360,11 +366,11 @@ function importsViolations(
   return [...new Set(stringsIn(manifest.imports))].flatMap((target) => {
     const problem = importsTargetProblem(target, dirname(file), packageFolder, row);
     if (problem === null) return [];
-    const line = lines.findIndex((candidate) => candidate.includes(JSON.stringify(target)));
+    const line = lineOf(lines, (candidate) => candidate.includes(JSON.stringify(target)));
     return [
       {
         file,
-        line: line === -1 ? null : line + 1,
+        line,
         problem: `"imports" ${problem}`,
         text: JSON.stringify(target),
       },
@@ -400,11 +406,11 @@ function entryViolations(
               ? null
               : `names ${path}`;
       if (problem === null) return [];
-      const line = lines.findIndex((candidate) => candidate.includes(JSON.stringify(target)));
+      const line = lineOf(lines, (candidate) => candidate.includes(JSON.stringify(target)));
       return [
         {
           file,
-          line: line === -1 ? null : line + 1,
+          line,
           problem: `"${field}" ${problem}`,
           text: JSON.stringify(target),
         },
@@ -450,10 +456,10 @@ function manifestViolations(file: string, row: Row): Violation[] {
   const violations: Violation[] = [];
 
   if (manifest.name !== row.name) {
-    const line = lines.findIndex((candidate) => /^\s*"name"\s*:/.test(candidate));
+    const line = lineOf(lines, (candidate) => /^\s*"name"\s*:/.test(candidate));
     violations.push({
       file,
-      line: line === -1 ? null : line + 1,
+      line,
       problem: `the package in this folder must be named ${row.name}`,
       text: `"name": ${JSON.stringify(manifest.name)}`,
     });
@@ -467,10 +473,10 @@ function manifestViolations(file: string, row: Row): Violation[] {
     if (!isRecord(declared)) continue;
     for (const [key, range] of Object.entries(declared)) {
       if (LOCAL_PATH_RANGE.test(String(range))) {
-        const line = lines.findIndex((candidate) => candidate.includes(`${JSON.stringify(key)}:`));
+        const line = lineOf(lines, (candidate) => candidate.includes(`${JSON.stringify(key)}:`));
         violations.push({
           file,
-          line: line === -1 ? null : line + 1,
+          line,
           problem: `${field} declares a folder, which cannot be checked against the table`,
           text: `${JSON.stringify(key)}: ${JSON.stringify(range)}`,
         });
@@ -482,21 +488,19 @@ function manifestViolations(file: string, row: Row): Violation[] {
       for (const target of new Set(targets)) {
         if (row.mayDependOn.includes(target)) {
           if (key === target) continue;
-          const line = lines.findIndex((candidate) =>
-            candidate.includes(`${JSON.stringify(key)}:`),
-          );
+          const line = lineOf(lines, (candidate) => candidate.includes(`${JSON.stringify(key)}:`));
           violations.push({
             file,
-            line: line === -1 ? null : line + 1,
+            line,
             problem: `${field} declares ${target} under another name, and a package uses another only by its name`,
             text: `${JSON.stringify(key)}: ${JSON.stringify(range)}`,
           });
           continue;
         }
-        const line = lines.findIndex((candidate) => candidate.includes(`${JSON.stringify(key)}:`));
+        const line = lineOf(lines, (candidate) => candidate.includes(`${JSON.stringify(key)}:`));
         violations.push({
           file,
-          line: line === -1 ? null : line + 1,
+          line,
           problem: `${field} declares ${mayNot(row, target)}`,
           text: `${JSON.stringify(key)}: ${JSON.stringify(range)}`,
         });
@@ -889,7 +893,9 @@ if (violations.length > 0) {
   console.error(
     "This is boundary 12 in docs/ARCHITECTURE.md, decided in D36 in docs/DECISIONS.md. Do not add an exception here.",
   );
-  console.error("Move the code to the package that may import what it needs, or pass it in.");
+  console.error(
+    "Fix each line above as it says. Where one names a package, move the code to the package that may import what it needs, or pass it in.",
+  );
   process.exit(1);
 }
 console.log(`dependency-direction: clean (${shown(root)}, ${folders.length} packages)`);

@@ -9,14 +9,15 @@ or {
     JsIdentifierBinding() as $name where { $name <: r".*\\u.*" },
     JsName() as $name where { $name <: r".*\\u.*" },
     JsLiteralMemberName() as $name where { $name <: r"^[^\"'].*\\u.*" },
-    // A key in brackets that is itself a string, where an escape spells a
-    // name as well as a letter does. A string deeper in the key is ordinary:
-    // `captions[value.replaceAll("\u00a0", "")]`.
-    JsComputedMemberExpression(member = JsStringLiteralExpression() as $name) where {
-        $name <: r".*\\[ux].*"
-    },
-    JsComputedMemberName(expression = JsStringLiteralExpression() as $name) where {
-        $name <: r".*\\[ux].*"
+    // A key in brackets that is itself a string, with an escape that spells
+    // a letter, a digit or a sign of the keyboard: a loader's name is made of
+    // those. A key such as `marks["\u2019"]` is ordinary, and so is a string
+    // deeper in the key: `captions[value.replaceAll("\u00a0", "")]`.
+    or {
+        JsComputedMemberExpression(member = JsStringLiteralExpression() as $name),
+        JsComputedMemberName(expression = JsStringLiteralExpression() as $name)
+    } where {
+        $name <: r".*\\(?:x[2-7][0-9a-fA-F]|u00[2-7][0-9a-fA-F]|u\{0*[2-7][0-9a-fA-F]\}).*"
     },
     JsLiteralExportName() as $name where { $name <: r".*\\.*" }
 } where {
