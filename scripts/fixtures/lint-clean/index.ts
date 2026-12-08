@@ -27,3 +27,5 @@ export const caption = (captions: Record<string, string>, value: string) =>
   captions[value.replaceAll("\u00a0", "")];
 export const typography = (marks: Record<string, string>) => marks["\u2019"];
 export const folder = (sizes: Record<string, number>) => sizes["C:\\users"];
+// A package.json "exports" condition named require, read as data.
+export const commonJsEntry = (module: { require?: string }) => module.require;
