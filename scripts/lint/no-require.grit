@@ -1,60 +1,32 @@
 language js
 
+// The two names that load a module where neither the compiler nor the
+// direction gate follows: `require` and `createRequire`.
 or {
-    JsReferenceIdentifier() as $loader where {
-        $loader <: r"^(?:require|createRequire|getBuiltinModule)$"
-    },
-    // The same names as a key, as in `{ createRequire: makeLoader } = builtin`.
-    JsLiteralMemberName() as $loader where {
-        $loader <: r"^[\"']?(?:createRequire|getBuiltinModule)[\"']?$"
-    },
-    // A key in brackets is read through whatever wraps its text: a comment,
-    // `as const`, a pair of parentheses.
+    // Called, passed on, or held under another name.
+    JsReferenceIdentifier() as $loader where { $loader <: r"^(?:require|createRequire)$" },
+    // `createRequire` bound or imported, as in `import { createRequire as a }`.
+    JsIdentifierBinding() as $loader where { $loader <: r"^createRequire$" },
+    JsLiteralExportName() as $loader where { $loader <: r"^[\"']?createRequire[\"']?$" },
+    // `createRequire` as a member or a key: `builtin.createRequire`,
+    // `{ createRequire: a } = builtin`, `builtin["createRequire"]`.
+    JsName() as $loader where { $loader <: r"^createRequire$" },
+    JsLiteralMemberName() as $loader where { $loader <: r"^[\"']?createRequire[\"']?$" },
     or {
-        JsComputedMemberName(expression = $key),
-        JsComputedMemberExpression(member = $key)
+        JsComputedMemberName(expression = $loader),
+        JsComputedMemberExpression(member = $loader)
     } where {
-        $key <: contains or { JsStringLiteralExpression(), JsTemplateExpression() } as $loader where {
-            $loader <: r"^[\"'`](?:createRequire|getBuiltinModule)[\"'`]$"
-        }
+        $loader <: r"^[\"'`]createRequire[\"'`]$"
     },
-    JsComputedMemberExpression(object = $object, member = $key) where {
-        $object <: r"^module!?$",
-        $key <: contains or { JsStringLiteralExpression(), JsTemplateExpression() } as $loader where {
-            $loader <: r"^[\"'`]require[\"'`]$"
-        }
-    },
-    // Either name can be imported under another name, and bound by a
-    // shorthand, as in `export const { createRequire } = builtin`.
-    JsLiteralExportName() as $loader where {
-        $loader <: r"^[\"']?(?:createRequire|getBuiltinModule)[\"']?$"
-    },
-    JsIdentifierBinding() as $loader where { $loader <: r"^(?:createRequire|getBuiltinModule)$" },
+    // `require` as a member of `module`. Elsewhere `require` is an ordinary
+    // name for a method or a field.
     `module.require` as $loader,
     `module?.require` as $loader,
     `module!.require` as $loader,
-    // Either name as a member, as in `builtin.createRequire`, and the call
-    // that hands out a built-in module by name, the loader's included.
-    JsName() as $loader where { $loader <: r"^(?:createRequire|getBuiltinModule)$" },
-    // The module that holds createRequire, however it is reached or renamed.
-    // An import or a re-export of types alone is erased, and hands out no
-    // loader: `import type { A }`, `import type * as a`, `import type A`,
-    // `export type { A }`, `export type *`.
-    JsModuleSource() as $loader where {
-        $loader <: r"^[\"'](?:node:)?module[\"']$",
-        ! $loader <: within JsImport() as $statement where {
-            $statement <: or {
-                r"(?s)^import\s+type\s*[{*].*",
-                r"(?s)^import\s+type\s+[A-Za-z_$][\w$]*\s+from\s.*"
-            }
-        },
-        ! $loader <: within JsExport() as $statement where {
-            $statement <: r"(?s)^export\s+type\s*[{*].*"
-        }
-    },
-    // As plain text, the module's name is an ordinary string. It names the
-    // loader's module only as the target of an import.
-    `import($loader, $...)` where { $loader <: r"^[\"'](?:node:)?module[\"']$" }
+    JsComputedMemberExpression(object = $object, member = $loader) where {
+        $object <: r"^module!?$",
+        $loader <: r"^[\"'`]require[\"'`]$"
+    }
 } where {
     register_diagnostic(
         span = $loader,

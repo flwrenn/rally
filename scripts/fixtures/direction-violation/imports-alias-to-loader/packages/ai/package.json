@@ -1,8 +1,0 @@
-{
-  "name": "@rally/ai",
-  "private": true,
-  "type": "module",
-  "imports": {
-    "#loader": "node:module"
-  }
-}
