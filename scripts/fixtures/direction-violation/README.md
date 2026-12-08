@@ -18,7 +18,7 @@ A fixture has no installed `node_modules`, so the compiler resolves no package b
 | A path that leaves the package, also into an allowed one | `relative-into-allowed`, `reference-path-without-dots` |
 | An import the compiler resolves to a file it does not read | `untyped-javascript-import`, an alias onto a JavaScript file outside every package. Only the file name the compiler resolved rejects it, so the case fails when the gate stops reading that name |
 | The package's own name | `self-import` |
-| A file outside every package | `alias-outside-every-package` |
+| A file outside every package | `alias-outside-every-package`, and `alias-with-a-query-outside-every-package`, where the alias names a source file without its extension |
 | A source file the compiler does not read | `unread-file`, `javascript-file`, `linked-source-file` |
 | A CommonJS file | `commonjs-typescript-file`, and `commonjs-file`, which the compiler reads, so that only this rule rejects it |
 | A tsconfig that names a file outside its package | `tsconfig-includes-sibling`, `default-include-link` |
