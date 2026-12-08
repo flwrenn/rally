@@ -62,6 +62,10 @@ const WORKSPACE_NAME = /@rally\/[\w.-]+/g;
 const LOCAL_PATH_RANGE = /^(?:link|file|portal):|^(?:workspace:)?(?:\.{0,2}|~)\//;
 // A specifier that names a file by where it is instead of a package: "./a",
 // "../a", ".", "..", or a path from the root of the disk.
+// A stylesheet's own imports: `@import "a.css"`, `@import url(a.css)`. The
+// compiler reads no stylesheet, and a bundler follows these.
+const STYLESHEET = /\.css$/;
+const STYLE_IMPORT = /@import\s+(?:url\(\s*)?(?:"([^"]+)"|'([^']+)'|([^"'\s)]+))/g;
 const PATH_SPECIFIER = /^(?:\.{1,2}(?:\/|$)|\/)/;
 // A module named by URL. Node loads one, and the compiler follows none.
 const URL_SPECIFIER = /^(?:file|data|https?|blob):/i;
@@ -176,10 +180,16 @@ function hasNoExtension(path: string): boolean {
 const NO_EXTENSION =
   "a file with no extension, which Node loads as a module and the compiler does not read";
 
-// A target with a star stands for every file under a folder, and Node takes
-// whichever one an import names. A link there that leads out of the package
-// is another package's file under a name of this one.
-function linkOutOf(folder: string, packageFolder: string, seen = new Set<string>()): string | null {
+// A target with a star stands for the files under a folder that end as the
+// target does, and Node takes whichever one an import names. A link among
+// them that leads out of the package is another package's file under a name
+// of this one.
+function linkOutOf(
+  folder: string,
+  packageFolder: string,
+  ending: string,
+  seen = new Set<string>(),
+): string | null {
   if (!isFolder(folder)) return null;
   const here = realpathSync(folder);
   if (seen.has(here)) return null;
@@ -188,10 +198,13 @@ function linkOutOf(folder: string, packageFolder: string, seen = new Set<string>
     const path = join(folder, entry.name);
     if (SKIPPED_FOLDERS.has(entry.name)) continue;
     if (entry.isSymbolicLink()) {
+      // The star can stand for a linked folder's files, and for a linked file
+      // only when its name ends as the target does.
       const led = real(path);
-      if (led !== packageFolder && !isWithin(packageFolder, led)) return path;
+      const reachable = isFolder(path) || entry.name.endsWith(ending);
+      if (reachable && led !== packageFolder && !isWithin(packageFolder, led)) return path;
     } else if (entry.isDirectory()) {
-      const found = linkOutOf(path, packageFolder, seen);
+      const found = linkOutOf(path, packageFolder, ending, seen);
       if (found !== null) return found;
     }
   }
@@ -208,7 +221,8 @@ function pathTargetProblem(target: string, folder: string, packageFolder: string
   }
   if (hasNoExtension(led)) return NO_EXTENSION;
   if (!target.includes("*")) return null;
-  const link = linkOutOf(before.endsWith("/") ? led : dirname(led), packageFolder);
+  const ending = target.slice(target.lastIndexOf("*") + 1);
+  const link = linkOutOf(before.endsWith("/") ? led : dirname(led), packageFolder, ending);
   return link === null
     ? null
     : `a folder that holds a link out of the package, ${relative(packageFolder, link)}`;
@@ -268,7 +282,11 @@ function workspaceFolders(root: string): string[] {
 // A link is followed, so that a linked file or folder is scanned like any
 // other. `seen` holds the real folders already walked, against a link that
 // leads back up.
-function sourceFiles(folder: string, seen: Set<string> = new Set()): string[] {
+function sourceFiles(
+  folder: string,
+  seen: Set<string> = new Set(),
+  pattern: RegExp = SOURCE_FILE,
+): string[] {
   const here = realpathSync(folder);
   if (seen.has(here)) return [];
   seen.add(here);
@@ -276,8 +294,10 @@ function sourceFiles(folder: string, seen: Set<string> = new Set()): string[] {
     .sort((a, b) => a.name.localeCompare(b.name))
     .flatMap((entry) => {
       const path = join(folder, entry.name);
-      if (isFolder(path)) return SKIPPED_FOLDERS.has(entry.name) ? [] : sourceFiles(path, seen);
-      return isFile(path) && SOURCE_FILE.test(entry.name) ? [path] : [];
+      if (isFolder(path)) {
+        return SKIPPED_FOLDERS.has(entry.name) ? [] : sourceFiles(path, seen, pattern);
+      }
+      return isFile(path) && pattern.test(entry.name) ? [path] : [];
     });
 }
 
@@ -646,16 +666,28 @@ function problemWith(
   // package still says where the alias leads.
   const candidates =
     reference.kind === "reached" ? [] : reference.candidates.map(withoutQuery).map(real);
+  const written = PATH_SPECIFIER.test(reference.specifier)
+    ? real(resolve(dirname(reference.importer), withoutQuery(reference.specifier)))
+    : null;
+  // A bundler loads the file a path names, also when the compiler reads a
+  // declaration file beside it, as for a typed stylesheet. A source file the
+  // compiler does not read has a rule of its own.
+  const leavesByPath =
+    written !== null &&
+    isFile(written) &&
+    !SOURCE_FILE.test(written) &&
+    !isWithin(own.path, written);
   const led =
     reference.kind === "reached"
-      ? reference.file
-      : PATH_SPECIFIER.test(reference.specifier)
-        ? real(resolve(dirname(reference.importer), withoutQuery(reference.specifier)))
-        : (candidates.find(isFile) ??
-          candidates.find((candidate) =>
-            packages.some((other) => other !== own && isWithin(other.path, candidate)),
-          ) ??
-          null);
+      ? leavesByPath
+        ? written
+        : reference.file
+      : (written ??
+        candidates.find(isFile) ??
+        candidates.find((candidate) =>
+          packages.some((other) => other !== own && isWithin(other.path, candidate)),
+        ) ??
+        null);
   // An unresolved import of anything else is the typecheck's to report.
   if (led === null) return null;
   if (isWithin(own.path, led)) return null;
@@ -722,6 +754,36 @@ function tsconfigViolations(facts: Facts, own: Package, root: string): Violation
     }));
 }
 
+// A stylesheet may import a stylesheet of its own package, by path, and one
+// of a package its row allows, by name.
+function stylesheetViolations(own: Package, packages: readonly Package[]): Violation[] {
+  return sourceFiles(own.path, new Set(), STYLESHEET).flatMap((file) => {
+    // A comment keeps its line breaks, so that a line number still holds.
+    const text = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, (comment) =>
+      comment.replace(/[^\n]/g, " "),
+    );
+    return [...text.matchAll(STYLE_IMPORT)].flatMap((match) => {
+      const target = match[1] ?? match[2] ?? match[3] ?? "";
+      const named = packageNamed(target);
+      const led = /^\.{1,2}\//.test(target)
+        ? real(resolve(dirname(file), withoutQuery(target)))
+        : null;
+      const reached =
+        led === null ? undefined : packages.find((other) => isWithin(other.path, led));
+      const forbidden = named ?? (reached === own ? null : (reached?.row.name ?? null));
+      const problem =
+        forbidden !== null && forbidden !== own.row.name && !own.row.mayDependOn.includes(forbidden)
+          ? `imports ${mayNot(own.row, forbidden)}`
+          : led !== null && !isWithin(own.path, led)
+            ? `a path that leaves ${own.row.name}, and a package uses another only by its name`
+            : null;
+      if (problem === null) return [];
+      const line = text.slice(0, match.index).split("\n").length;
+      return [{ file, line, problem, text: match[0] }];
+    });
+  });
+}
+
 function unreadFileViolations(facts: Facts, own: Package): Violation[] {
   return sourceFiles(own.path).flatMap((file) => {
     if (COMMONJS_FILE.test(file)) {
@@ -785,6 +847,7 @@ async function packageViolations(
     ...importViolations(facts, own, packages, root),
     ...tsconfigViolations(facts, own, root),
     ...unreadFileViolations(facts, own),
+    ...stylesheetViolations(own, packages),
   ];
 }
 

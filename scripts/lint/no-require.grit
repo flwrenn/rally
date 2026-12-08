@@ -44,11 +44,19 @@ or {
     `$object.getBuiltinModule` as $loader,
     `$object?.getBuiltinModule` as $loader,
     // The module that holds createRequire, however it is reached or renamed.
-    // An import of types alone is erased, and hands out no loader.
+    // An import or a re-export of types alone is erased, and hands out no
+    // loader: `import type { A }`, `import type * as a`, `import type A`,
+    // `export type { A }`, `export type *`.
     JsModuleSource() as $loader where {
         $loader <: r"^[\"'](?:node:)?module[\"']$",
         ! $loader <: within JsImport() as $statement where {
-            $statement <: r"(?s)^import\s+type\s*[{*].*"
+            $statement <: or {
+                r"(?s)^import\s+type\s*[{*].*",
+                r"(?s)^import\s+type\s+[A-Za-z_$][\w$]*\s+from\s.*"
+            }
+        },
+        ! $loader <: within JsExport() as $statement where {
+            $statement <: r"(?s)^export\s+type\s*[{*].*"
         }
     },
     // As plain text, the module's name is an ordinary string. It names the
