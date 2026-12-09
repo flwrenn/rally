@@ -74,7 +74,7 @@ Sources: [API and data retention](https://platform.claude.com/docs/en/manage-cla
 
 Conditions for the laptop phase:
 
-- **Private access only.** The phone reaches the laptop over a private network. The laptop is not exposed to the internet. Milestone 1 chose Tailscale (T2, `docs/APPLE-HEALTH-BRIDGE.md`).
+- **Private access only.** The phone reaches the laptop over a private network. The laptop is not exposed to the internet. The user chose Tailscale at milestone 1 (D44).
 - **Backups leave the machine.** One encrypted database backup each night, stored on another machine.
 - **A container.** The app and PostgreSQL run under Docker Compose.
 
