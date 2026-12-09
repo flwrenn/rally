@@ -170,7 +170,7 @@ Every sample carries `value`, `unit`, `start`, `end`, `duration`, `source`, and 
 | Saturated Fat, Dietary Sugar, Fiber, Sodium | Yazio | The same, on fewer entries. Not every entry carries them. |
 | Active Energy | Yazio | Spans of about ten minutes. Yazio writes activity energy as well as nutrition. |
 | Steps, Active Energy | Suunto | Spans of ten minutes through the day. |
-| Walking + Running Distance | Suunto | One sample per workout, spanning the workout. The user confirmed two samples as trail runs. The span of the first is about a minute longer than the duration the watch reports for that run, so the span is start to end, not the watch's own duration. |
+| Walking + Running Distance | Suunto | One sample per workout, spanning the workout. The user confirmed two samples as trail runs. The span of the first is a little longer than the duration the watch reports for that run, so the span is start to end, not the watch's own duration. |
 | Heart Rate | Suunto | One sample per ten minutes, each spanning exactly ten minutes and starting on the ten-minute mark, in `count/min`. First read on 2026-12-08. No other app wrote heart rate. |
 | Steps, Walking + Running Distance, Active Energy, Resting Energy, Flights Climbed | The iPhone, under its own device name | Spans of a few minutes. |
 
@@ -198,7 +198,7 @@ The user also logs through a client of their own that is not the Yazio app, and 
 
 **A locked phone: confirmed.** An automation set for 20:10 fired on time with the phone locked. Its start post arrived at 20:10:02, so the trigger and the network path worked. No Health data followed in eight minutes. In the unlocked run the first data arrived 1.5 seconds after the start. The phone showed a notification, and its text was not captured. Five later fixed-time runs ended the same way (see "Runs per version of the shortcut and trigger").
 
-**What the locked phone shows.** On 2026-12-08 the user sent the lock screen during a run: a banner titled "Find Health Samples Where" with the text "Tap to run "Find Health Samples Where"" and the buttons "Cancel" and "Continue". The user sees it often. So a locked phone does not fail the Health read. It holds the run at the first Health action until a person taps, and an unattended run ends there. This matches every run that sent a start and nothing else. The user reports that tapping "Continue" shows nothing further, so the phone gives no sign of whether the run went on.
+**What the locked phone shows.** On 2026-12-08 the user sent the lock screen during a run: a banner titled "Find Health Samples Where" with the text "Tap to run "Find Health Samples Where"" and the buttons "Cancel" and "Continue". The user sees it often. So a locked phone does not fail the Health read. It holds the run at the first Health action until a person taps, and an unattended run ends there. This matches every unattended run that sent a start and nothing else. The one hand-started run without data stopped at the sharing limit instead. The user reports that tapping "Continue" shows nothing further, so the phone gives no sign of whether the run went on.
 
 ### Runs per version of the shortcut and trigger
 
@@ -231,7 +231,7 @@ Each run sends the latest samples of each type, so most of a run repeats the one
 
 Over the whole trial, two findings rule out a single identity key:
 
-- **An edit in Yazio keeps the time and changes the value.** Four Yazio entries changed value between runs while their start and end stayed the same, for example one Dietary Energy entry that rose by about a third between two runs six minutes apart. The other nutrients of the same entries changed with them. A key that includes the value keeps the old and the new value and counts the entry twice. No other Yazio sample left a later run that still covered its time, so no deletion was observed.
+- **An edit in Yazio keeps the time and changes the value.** Four Yazio entries changed value between runs while their start and end stayed the same, for example one Dietary Energy entry between two runs minutes apart. The other nutrients of the same entries changed with them. A key that includes the value keeps the old and the new value and counts the entry twice. No other Yazio sample left a later run that still covered its time, so no deletion was observed.
 - **The iPhone writes Resting Energy samples with equal times and different values.** A key without the value merges samples that Apple Health keeps apart.
 
 **How far back a read reaches.** The reads take the newest samples by start date. In the last complete run, on 2026-12-09, Active Energy reached back 1.3 days, Steps 2.2, Resting Energy 2.7, distance 5.5, the nutrients 12 to 48, and Heart Rate 19. A gap between complete runs longer than a type's reach loses that span of the type for good.
@@ -250,14 +250,14 @@ Written on 2026-12-09 from the runs above. These recommendations close T1 and T2
 2. Keep nutrition first in the type list, and add new types after it. A run cut short by a lock still delivers what it reached.
 3. Treat every run as partial. Each type stands alone, and nothing waits for the end marker.
 4. Keep the server reachable. The laptop must be on mains power, where its sleep is off. A lost run shows on the phone as "The request timed out".
-5. Expect a lost day of the dense types when no complete run happens for more than about a day (see "How far back a read reaches").
+5. Expect a lost span of a dense type when no run reads that type for more than about a day (see "How far back a read reaches"). A partial run that reached the type counts.
 
 Lower limits did not make a run short enough to finish once the phone locks. A narrower search window for the dense types may, and it is untested.
 
 **Deduplication.** Store each type of each run as a snapshot of a window, not as new rows. For one type, a run holds every sample of every source from its oldest start onward, up to its limit. A sample can start after the run's own stamp, because the stamp is taken before the reads. So when a type's body arrives:
 
-1. Skip it if a body of the same type that reached the laptop later was already applied. Runs can overlap, and a stored file can be replayed late, so import stored files oldest first.
-2. If the run returned fewer samples than its limit, it holds the whole type over the ten-year window it reads. Replace every stored sample of that type.
+1. Skip it if a body of the same type that reached the laptop later was already applied. Runs can overlap, and a stored file can be replayed late, so import stored files oldest first. Arrival stands in for the time of the read, which no body carries. Two overlapping runs can break it: a body read first can arrive second and put back an older value, until the next run corrects it. A later build should stamp each body with the time of its read and order by that.
+2. If the run returned fewer samples than its limit, it holds the whole type over the ten-year window it reads. Replace every stored sample of that type inside that window. If the limit is unknown, skip this step.
 3. Otherwise delete the stored samples of that type with a later start than the run's oldest start, and insert the run's samples from after that start. Compare starts as instants, since they carry `+01:00` or `+02:00`.
 4. At exactly the oldest start, the limit may have cut through equal times. Keep the stored samples there, and add a sample of the run only where the run holds more copies of it than the store, matching on source, start, end, and value.
 
