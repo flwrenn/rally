@@ -22,7 +22,7 @@ An automation in the iOS Shortcuts app sends Apple Health data to the server, la
 - `docs/` lists the fields that arrived for Suunto workouts and for Yazio nutrition, each labelled by source app, and the fields that were expected and did not arrive.
 - `docs/` records a recommendation on reliability and deduplication, drawn from what was observed (T1), and the private-access tool that was used (T2).
 
-*What proved it (2026-12-09):* 65 runs from the user's iPhone reached the token-protected endpoint on the laptop over Tailscale, on five days from 2026-12-05 to 2026-12-09. 57 of them delivered Suunto and Yazio samples labelled by source app. `docs/APPLE-HEALTH-BRIDGE.md` lists the fields that arrived and the expected fields that did not, the outcome of each reported failure mode, and the recommendations for T1 and T2. `docs/DATA-SOURCES.md` carries the tested findings with their dates.
+*What proved it (2026-12-09):* 65 runs from the user's iPhone reached the token-protected endpoint on the laptop over Tailscale, on five days from 2026-12-05 to 2026-12-09. 57 of them delivered Health data. Across the trial that data held Suunto, Yazio, and iPhone samples, each labelled by source app. `docs/APPLE-HEALTH-BRIDGE.md` lists the fields that arrived and the expected fields that did not, the outcome of each reported failure mode, and the recommendations for T1 and T2. `docs/DATA-SOURCES.md` carries the tested findings with their dates.
 
 *Notes:*
 

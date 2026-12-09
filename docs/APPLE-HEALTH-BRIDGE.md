@@ -151,7 +151,7 @@ Each stored name was loaded into a "Find Health Samples" action on the simulator
 
 ## What arrived
 
-From the user's iPhone on 2026-12-05, over Tailscale. Three runs started by hand and one by an automation. Counts and names only. `scripts/bridge-report.ts` prints the tables.
+From the user's iPhone over Tailscale. The tables began as the snapshot of the first evening, 2026-12-05, from three runs started by hand and one by an automation. Rows added later say when. Counts and names only. `scripts/bridge-report.ts` prints the tables.
 
 ### Setting up, as it went on the iPhone
 
@@ -170,7 +170,7 @@ Every sample carries `value`, `unit`, `start`, `end`, `duration`, `source`, and 
 | Saturated Fat, Dietary Sugar, Fiber, Sodium | Yazio | The same, on fewer entries. Not every entry carries them. |
 | Active Energy | Yazio | Spans of about ten minutes. Yazio writes activity energy as well as nutrition. |
 | Steps, Active Energy | Suunto | Spans of ten minutes through the day. |
-| Walking + Running Distance | Suunto | One sample per workout, spanning the workout. The user confirmed two samples as trail runs on 2026-12-05 and 2026-12-06. The span of the first is about a minute longer than the duration the watch reports for that run, so the span is start to end, not the watch's own duration. |
+| Walking + Running Distance | Suunto | One sample per workout, spanning the workout. The user confirmed two samples as trail runs. The span of the first is about a minute longer than the duration the watch reports for that run, so the span is start to end, not the watch's own duration. |
 | Heart Rate | Suunto | One sample per ten minutes, each spanning exactly ten minutes and starting on the ten-minute mark, in `count/min`. First read on 2026-12-08. No other app wrote heart rate. |
 | Steps, Walking + Running Distance, Active Energy, Resting Energy, Flights Climbed | The iPhone, under its own device name | Spans of a few minutes. |
 
@@ -179,7 +179,7 @@ Every sample carries `value`, `unit`, `start`, `end`, `duration`, `source`, and 
 - `duration` arrives as text in several shapes, such as `0`, `9:59`, and `1:02:03`. Compute a duration from `start` and `end`.
 - `start` and `end` carry the offset of the sample's own date, `+01:00` or `+02:00`.
 
-**Yazio writes per logged entry, not per day.** A day held up to 13 entries with distinct times. Entries arrive seconds apart, for example three within 45 seconds, which fits one sample per added item and not one per meal. Eight of eleven entries stamped on 2026-12-06 and 2026-12-07 reached the laptop one to sixteen minutes after their stamp, so the stamp follows the moment of entry. Three entries stamped in the night of 2026-12-06 first arrived at the same clock time a day later, which fits the diary day combined with the clock time of entry. Both readings come from the pattern of times. On 2026-12-07 the user confirmed the habit behind the second one: they often log a day's food the day after. So a day's nutrition can arrive a day late, the date of a stamp is the diary day, and its time of day is not the meal time. The user logs mostly through a client of their own, described below, and keeps no record of the entries, so one item per sample rests on the times alone. An entry made in the Yazio app itself has not been observed with notes.
+**Yazio writes per logged entry, not per day.** A day held up to 13 entries with distinct times. Entries arrive seconds apart, for example three within 45 seconds, which fits one sample per added item and not one per meal. Eight of eleven entries stamped on 2026-12-06 and 2026-12-07 reached the laptop one to sixteen minutes after their stamp, so the stamp follows the moment of entry. Three entries first arrived at the same clock time as their stamp, a day later, which fits the diary day combined with the clock time of entry. Both readings come from the pattern of times. On 2026-12-07 the user confirmed the habit behind the second one: they often log a day's food the day after. So a day's nutrition can arrive a day late, the date of a stamp is likely the diary day, and its time of day is not the meal time. The user logs mostly through a client of their own, described below, and keeps no record of the entries, so one item per sample rests on the times alone. An entry made in the Yazio app itself has not been observed with notes.
 
 The user also logs through a client of their own that is not the Yazio app, and reports that such entries behave differently from the app's Quick Add. rally does not use that route (D7). The bridge sees only what the Yazio app writes to Apple Health.
 
@@ -189,24 +189,24 @@ The user also logs through a client of their own that is not the Yazio app, and 
 |---|---|---|
 | A workout: sport, total duration, the workout as one record | Did not arrive | The Shortcuts app has no action that reads workouts, on the simulator or on the iPhone. The Health app does show workouts, and on 2026-12-07 it showed that Suunto may write Workouts and Workout Routes, along with Heart Rate, Cardio Fitness, Active Energy, Steps, and three distance types. |
 | Heart-rate detail inside a workout | Did not arrive | Heart rate does arrive, at one value per ten minutes, during a workout as at rest. An hour of running carries about six samples. The limit is in what Suunto writes to Apple Health, not in the bridge: the bridge delivered every heart-rate sample it asked for. On 2026-12-05 the user had found no heart-rate data in the Health app, and on 2026-12-07 it was there. Why it was missed is not known. |
-| Heart-rate variability, resting heart rate, cardio fitness, sleep | Not present in the Health app | The user ticked none of them as having data. |
-| Water, weight, body fat | Not present in the Health app | The user ticked none of them as having data. |
+| Heart-rate variability, resting heart rate, cardio fitness, sleep | Not found in the Health app | The user found none of them on 2026-12-05, in a check that also missed heart rate. |
+| Water, weight, body fat | Not found in the Health app | The user found none of them on 2026-12-05, in the same check. |
 | A sample identifier | Does not exist | The Shortcuts app exposes eight properties of a sample, and none is an identifier. |
 | The food's name or the meal | Did not arrive | A nutrition sample carries a number, a unit, and a time. |
 
 ### The three reported failure modes
 
-**A locked phone: confirmed.** An automation set for 20:10 fired on time with the phone locked. Its start post arrived at 20:10:02, so the trigger and the network path worked. No Health data followed in eight minutes. In the unlocked run the first data arrived 1.5 seconds after the start. The phone showed a notification, and its text was not captured. One run is one observation.
+**A locked phone: confirmed.** An automation set for 20:10 fired on time with the phone locked. Its start post arrived at 20:10:02, so the trigger and the network path worked. No Health data followed in eight minutes. In the unlocked run the first data arrived 1.5 seconds after the start. The phone showed a notification, and its text was not captured. Five later fixed-time runs ended the same way (see "Runs per version of the shortcut and trigger").
 
 **What the locked phone shows.** On 2026-12-08 the user sent the lock screen during a run: a banner titled "Find Health Samples Where" with the text "Tap to run "Find Health Samples Where"" and the buttons "Cancel" and "Continue". The user sees it often. So a locked phone does not fail the Health read. It holds the run at the first Health action until a person taps, and an unattended run ends there. This matches every run that sent a start and nothing else. The user reports that tapping "Continue" shows nothing further, so the phone gives no sign of whether the run went on.
 
 ### Runs per version of the shortcut and trigger
 
-The whole trial, 2026-12-05 to 2026-12-09, counted from the 65 runs whose start reached the laptop. 57 of them delivered Health data. At least two more runs reached nothing, 13:12 on 2026-12-08 and 13:00 on 2026-12-09, and are not counted. So every rate below is out of the runs that reached the laptop. A run is attributed to a trigger by the minute it started in, which is an inference. The five runs started by hand on 2026-12-05 and 2026-12-08 to set up a shortcut are left out.
+The whole trial, 2026-12-05 to 2026-12-09, counted from the 65 runs whose start reached the laptop. 57 of them delivered Health data. At least two more runs reached nothing, 13:12 on 2026-12-08 and 13:00 on 2026-12-09, and are not counted. So every rate below is out of the runs that reached the laptop. A run is attributed to a trigger by the minute it started in, which is an inference. The five runs started by hand on 2026-12-05 and 2026-12-08 to set up a shortcut are left out of the table. One of them, the first, was refused at 200 items and delivered nothing. The eight runs without Health data are that one, five fixed-time runs of the first shortcut, one app-closed run, and the fixed-time run of the second shortcut.
 
 | Version | Trigger | Runs | Complete | What the others did |
 |---|---|---|---|---|
-| First, 13 types | Time of day (20:10 test, 21:30, 13:00) | 8 | 2 | Five sent their start and no Health data. One delivered ten types in 21 seconds and stopped. The user reports the phone was locked for the 20:10 test and for 13:00 on 2026-12-06. The complete runs, 21:30 on 2026-12-06 and 13:00 on 2026-12-08, took 71 seconds each. |
+| First, 13 types | Time of day (20:10 test, 21:30, 13:00) | 8: the test, and 7 runs in 6 scheduled minutes, two of them at 21:30 on 2026-12-07 | 2 | Five sent their start and no Health data. One delivered ten types in 21 seconds and stopped. The user reports the phone was locked for the 20:10 test and for 13:00 on 2026-12-06. The complete runs, 21:30 on 2026-12-06 and 13:00 on 2026-12-08, took 71 seconds each. |
 | First, 13 types | Yazio or Suunto closed | 46 | 30 | Ten delivered all eight nutrition types and stopped among the four large types. Five delivered fewer, four of them started within seconds of another run. One sent only its start. |
 | Second, 14 types | Time of day (21:30, 13:00) | 1 of 2 scheduled | 0 | 21:30 on 2026-12-08 sent its start and no Health data. 13:00 on 2026-12-09 sent nothing, see below. |
 | Second, 14 types | Yazio or Suunto closed | 5 | 2 | Three delivered all eight nutrition types and stopped among the dense types, about 20 to 26 seconds in. |
@@ -219,7 +219,7 @@ The whole trial, 2026-12-05 to 2026-12-09, counted from the 65 runs whose start 
 - Later on 2026-12-08, with the second shortcut: an app-closed run at 21:08 delivered all 14 types and the end in 59 seconds, Heart Rate included. The time-of-day run at 21:30 sent its start and no Health data in the next ten minutes, the pattern of a locked phone. The laptop had restarted at 21:27. The bridge's LaunchAgent and the Tailscale serve mapping came back without help, and the 21:30 start was stored, so the restart did not cause the gap.
 - No run reached the laptop after 01:16 on 2026-12-09, including the 13:00 automation. At 13:10 Tailscale listed the iPhone as offline, last seen eleven hours before, about 02:00. The laptop had not slept that day and the serve mapping was in place. Whether the phone was off, out of coverage, or had its Tailscale connection down was not established.
 
-**Heart-rate detail: confirmed as missing, for a different reason than reported.** The report was that the automation struggles with heart-rate detail. It does not struggle. On 2026-12-08 a read of 1000 heart-rate samples took 10 seconds and posted 100 kB. But the 1000 samples cover 19 days, because Suunto writes one heart-rate value per ten minutes. Each of the four workouts in that window holds one sample per ten minutes of its length. That is too coarse for the three-zone intensity model of D10. Whether the workout record that Suunto also writes holds a finer series was not tested, since the Shortcuts app cannot read workouts.
+**Heart-rate detail: confirmed as missing, for a different reason than reported.** The report was that the automation struggles with heart-rate detail. It does not struggle. On 2026-12-08 a read of 1000 heart-rate samples took 10 seconds and posted 100 kB. But Suunto writes one heart-rate value per ten minutes, and the 1000 samples reach back 19 days. At that rate a full series would fill about 7 days, so the series has gaps. Each of the four workouts in that window holds one sample per ten minutes of its length. That is too coarse for the three-zone intensity model of D10. Whether the workout record that Suunto also writes holds a finer series was not tested, since the Shortcuts app cannot read workouts.
 
 **Volume.** With the first shortcut, a type with 200 samples took about one second to read and post, and a type with 1000 samples took 13 to 20 seconds in the fastest runs and up to a few minutes in slow ones. A run of 13 types and 5,800 samples took 71 to 232 seconds. With the second shortcut, the nine types at 50 samples took 0.4 to 1.5 seconds each, and the four types at 150 samples still took 8 to 14 seconds each. The whole run of 14 types took 59 to 67 seconds unattended. So the time of a dense type does not fall in step with its limit. The ten-year window that every read uses is a likely cause, and that was not tested.
 
@@ -254,20 +254,21 @@ Written on 2026-12-09 from the runs above. These recommendations close T1 and T2
 
 Lower limits did not make a run short enough to finish once the phone locks. A narrower search window for the dense types may, and it is untested.
 
-**Deduplication.** Store each run as a snapshot of a window, not as new rows. For one type, a run holds every sample of every source from its oldest start onward. A sample can start after the run's own stamp, because the stamp is taken before the reads. So when a type arrives:
+**Deduplication.** Store each type of each run as a snapshot of a window, not as new rows. For one type, a run holds every sample of every source from its oldest start onward, up to its limit. A sample can start after the run's own stamp, because the stamp is taken before the reads. So when a type's body arrives:
 
-1. Skip it if a run with a later stamp was already applied for that type. Runs can overlap, and a stored file can be replayed late.
-2. Delete the stored samples of that type with a later start than the run's oldest start, and insert the run's samples from after that start.
-3. At exactly the oldest start, replace the stored samples with the run's when the run holds as many there or more. Otherwise keep the stored ones, since the limit cut through equal times.
+1. Skip it if a body of the same type that reached the laptop later was already applied. Runs can overlap, and a stored file can be replayed late, so import stored files oldest first.
+2. If the run returned fewer samples than its limit, it holds the whole type. Replace every stored sample of that type.
+3. Otherwise delete the stored samples of that type with a later start than the run's oldest start, and insert the run's samples from after that start.
+4. At exactly the oldest start, the limit may have cut through equal times. Keep the stored samples there, and add only the run's samples that are not stored with the same source, start, end, and value.
 
-- An edit in Yazio replaces the old value instead of adding a second one.
-- A deletion in Apple Health leaves the store with the next run that covers it. This follows from the rule, and no deletion was observed.
+- An edit in Yazio replaces the old value instead of adding a second one. The exception is an entry exactly at a run's oldest start: there the old value stays as well, until a run with an earlier oldest start covers that time.
+- A deletion in Apple Health leaves the store with the next run that covers that time, with the same exception. This follows from the rule, and no deletion was observed. If a type has no samples left, whether a run still posts an empty body for it was not observed. Without one, the store keeps the deleted samples.
 - Equal-time samples stay as Apple Health holds them.
 - Storing the same run twice gives the same rows, and a type missing from a partial run changes nothing.
 
 **Across source apps.** Never add up all sources. For each type and day, sum one source: Suunto for steps, distance, and active energy, the iPhone on a day without Suunto samples, and Yazio only for nutrition. Check the rule at milestone 2 against the daily totals the Health app shows, which apply its own source order.
 
-**Late entries.** A Yazio entry can arrive a day after its diary day. Recompute a day's totals whenever a run brings samples for it.
+**Late entries.** A Yazio entry can arrive a day after its diary day. Recompute a day's totals whenever a run adds, changes, or removes samples of it.
 
 ### T2. The private-access tool: Tailscale
 
@@ -285,7 +286,7 @@ The user chose Tailscale. The laptop runs `tailscale serve --bg --https=8445 htt
 
 **Observed from 2026-12-05 to 2026-12-09:**
 
-- Every post that reached the laptop came over the tailnet with a valid certificate, also on 2026-12-07, when the user was away from home.
+- Every post that reached the laptop came over the tailnet with a valid certificate, also while the user was away from home.
 - The serve mapping and the bridge server came back without help when the laptop restarted on 2026-12-08.
 - One loss on the laptop's side: it slept on battery from 13:06 to 13:41 on 2026-12-08.
 - One gap on the phone's side: from about 02:00 on 2026-12-09 the iPhone was offline on the tailnet, and no run arrived. The cause was not established.
