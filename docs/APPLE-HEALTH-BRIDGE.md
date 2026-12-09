@@ -2,7 +2,7 @@
 
 How the bridge of D8 works, what was observed while building it, and what milestone 1 found. Read this before you touch the bridge endpoint, the shortcut, or the list of Health types.
 
-**Status: in trial since 2026-12-05.** Everything marked "simulator" was observed on an iPhone 17 Pro simulator running iOS 26.1, with invented Health entries. Everything marked "iPhone" was observed on the user's iPhone 15 Pro, which reports iOS 27.2 in its requests, either in the payloads the laptop stored or by the user on the phone's screen. The trial runs for several days. "What arrived" holds the first day, and "Recommendation" is written when the trial ends.
+**Status: the trial ran from 2026-12-05 to 2026-12-09 and closed milestone 1.** Everything marked "simulator" was observed on an iPhone 17 Pro simulator running iOS 26.1, with invented Health entries. Everything marked "iPhone" was observed on the user's iPhone 15 Pro, which reports iOS 27.2 in its requests, either in the payloads the laptop stored or by the user on the phone's screen. "What arrived" starts with the first day and adds each later finding with its date. "Recommendation" holds the outcome of T1 and T2.
 
 ## How it works
 
@@ -120,11 +120,15 @@ The labels are the ones the iOS 26.1 simulator showed. The user's iPhone runs iO
 6. Run it a second time. It should ask nothing.
 7. Automation, New Automation, "Time of Day", a time when the laptop is awake, "Daily", "Run Immediately", then choose "rally bridge" under "My Shortcuts".
 
+The user built the automations with one shortcut of their own each, "Rally trigger : Time" and "Rally trigger : Yazio or Suunto". Each holds one "Run Shortcut" action that runs the bridge shortcut. So a notification about a run names the trigger shortcut, and the bridge shortcut can be swapped without touching the automations.
+
+On 2026-12-08 a second shortcut, "rally bridge 2", replaced the first. It asks for 50 samples of the nine small types and 150 of the four dense ones, and adds Heart Rate last with 1000. AirDrop, the two pastes, the Health access for the new type, and 14 "Always Allow" answers took the user one pass. Both first runs delivered all 14 types and the end.
+
 If a run shows "No Samples Found", the type it names has no data. Remove that type from `bridgeTypes`, generate and sign the shortcut again, and repeat from step 2.
 
 ### The Health types the trial reads
 
-The user read these in the Health app on 2026-12-05 as the types that have data. The Heart and Sleep categories had none ticked, which is checked again before it is recorded as a finding.
+The user read these in the Health app on 2026-12-05 as the types that have data. The Heart and Sleep categories had none ticked. That check missed heart rate, which the Health app showed on 2026-12-07, so it is no proof that sleep or HRV are absent.
 
 | Health app label | Stored name |
 |---|---|
@@ -141,8 +145,9 @@ The user read these in the Health app on 2026-12-05 as the types that have data.
 | Active Energy | Active Calories |
 | Resting Energy | Resting Calories |
 | Steps | Steps |
+| Heart Rate, added 2026-12-08 | Heart Rate |
 
-Each stored name was loaded into a "Find Health Samples" action on the simulator, and the action showed the label in the left column.
+Each stored name was loaded into a "Find Health Samples" action on the simulator, and the action showed the label in the left column. Heart Rate was checked on the iPhone instead, where it delivered samples.
 
 ## What arrived
 
@@ -165,7 +170,8 @@ Every sample carries `value`, `unit`, `start`, `end`, `duration`, `source`, and 
 | Saturated Fat, Dietary Sugar, Fiber, Sodium | Yazio | The same, on fewer entries. Not every entry carries them. |
 | Active Energy | Yazio | Spans of about ten minutes. Yazio writes activity energy as well as nutrition. |
 | Steps, Active Energy | Suunto | Spans of ten minutes through the day. |
-| Walking + Running Distance | Suunto | One or two samples a day, each spanning tens of minutes up to about two hours. This looks like one sample per workout. It is not confirmed against a known workout yet. |
+| Walking + Running Distance | Suunto | One sample per workout, spanning the workout. The user confirmed two samples as trail runs on 2026-12-05 and 2026-12-06. The span of the first is about a minute longer than the duration the watch reports for that run, so the span is start to end, not the watch's own duration. |
+| Heart Rate | Suunto | One sample per ten minutes, each spanning exactly ten minutes and starting on the ten-minute mark, in `count/min`. First read on 2026-12-08. No other app wrote heart rate. |
 | Steps, Walking + Running Distance, Active Energy, Resting Energy, Flights Climbed | The iPhone, under its own device name | Spans of a few minutes. |
 
 - `source` is the app's name, "Yazio" or "Suunto". The iPhone's own samples carry the name the user gave the phone.
@@ -173,14 +179,16 @@ Every sample carries `value`, `unit`, `start`, `end`, `duration`, `source`, and 
 - `duration` arrives as text in several shapes, such as `0`, `9:59`, and `1:02:03`. Compute a duration from `start` and `end`.
 - `start` and `end` carry the offset of the sample's own date, `+01:00` or `+02:00`.
 
-**Yazio writes per logged entry, not per day.** A day held up to 13 entries with distinct times. Whether an entry is one food item or one meal, and whether its time is when the food was eaten or when it was typed in, is not settled. The user could not say from memory. A day with noted entries settles it.
+**Yazio writes per logged entry, not per day.** A day held up to 13 entries with distinct times. Entries arrive seconds apart, for example three within 45 seconds, which fits one sample per added item and not one per meal. Eight of eleven entries stamped on 2026-12-06 and 2026-12-07 reached the laptop one to sixteen minutes after their stamp, so the stamp follows the moment of entry. Three entries stamped in the night of 2026-12-06 first arrived at the same clock time a day later, which fits the diary day combined with the clock time of entry. Both readings come from the pattern of times. On 2026-12-07 the user confirmed the habit behind the second one: they often log a day's food the day after. So a day's nutrition can arrive a day late, the date of a stamp is the diary day, and its time of day is not the meal time. The user logs mostly through a client of their own, described below, and keeps no record of the entries, so one item per sample rests on the times alone. An entry made in the Yazio app itself has not been observed with notes.
+
+The user also logs through a client of their own that is not the Yazio app, and reports that such entries behave differently from the app's Quick Add. rally does not use that route (D7). The bridge sees only what the Yazio app writes to Apple Health.
 
 ### Expected fields that did not arrive
 
 | Expected | Result | Why |
 |---|---|---|
-| A workout: sport, total duration, the workout as one record | Did not arrive | The Shortcuts app has no action that reads workouts, on the simulator or on the iPhone. The Health app does show workouts. |
-| Heart rate, and heart-rate detail inside a workout | Did not arrive | The Health app on the iPhone has no heart-rate data at all. This is upstream of the bridge: Suunto is not writing heart rate to Apple Health on this phone. The user is checking the Suunto app's settings. |
+| A workout: sport, total duration, the workout as one record | Did not arrive | The Shortcuts app has no action that reads workouts, on the simulator or on the iPhone. The Health app does show workouts, and on 2026-12-07 it showed that Suunto may write Workouts and Workout Routes, along with Heart Rate, Cardio Fitness, Active Energy, Steps, and three distance types. |
+| Heart-rate detail inside a workout | Did not arrive | Heart rate does arrive, at one value per ten minutes, during a workout as at rest. An hour of running carries about six samples. The limit is in what Suunto writes to Apple Health, not in the bridge: the bridge delivered every heart-rate sample it asked for. On 2026-12-05 the user had found no heart-rate data in the Health app, and on 2026-12-07 it was there. Why it was missed is not known. |
 | Heart-rate variability, resting heart rate, cardio fitness, sleep | Not present in the Health app | The user ticked none of them as having data. |
 | Water, weight, body fat | Not present in the Health app | The user ticked none of them as having data. |
 | A sample identifier | Does not exist | The Shortcuts app exposes eight properties of a sample, and none is an identifier. |
@@ -188,9 +196,32 @@ Every sample carries `value`, `unit`, `start`, `end`, `duration`, `source`, and 
 
 ### The three reported failure modes
 
-**A locked phone: confirmed.** An automation set for 20:10 fired on time with the phone locked. Its start post arrived at 20:10:02, so the trigger and the network path worked. No Health data followed in eight minutes. In the unlocked run the first data arrived 1.5 seconds after the start. The phone showed a notification, and its text was not captured. One run is one observation. The daily runs at 13:00 and 21:30 add to it.
+**A locked phone: confirmed.** An automation set for 20:10 fired on time with the phone locked. Its start post arrived at 20:10:02, so the trigger and the network path worked. No Health data followed in eight minutes. In the unlocked run the first data arrived 1.5 seconds after the start. The phone showed a notification, and its text was not captured. One run is one observation.
 
-**Heart-rate detail: not testable yet.** There is no heart-rate data in Apple Health on this phone. Volume was tested with other types instead. A type with 200 samples took about one second to read and post. A type with 1000 samples took 20 to 42 seconds. The whole run of 13 types and 6,000 samples took 121 seconds.
+**What the locked phone shows.** On 2026-12-08 the user sent the lock screen during a run: a banner titled "Find Health Samples Where" with the text "Tap to run "Find Health Samples Where"" and the buttons "Cancel" and "Continue". The user sees it often. So a locked phone does not fail the Health read. It holds the run at the first Health action until a person taps, and an unattended run ends there. This matches every run that sent a start and nothing else. The user reports that tapping "Continue" shows nothing further, so the phone gives no sign of whether the run went on.
+
+### Runs per version of the shortcut and trigger
+
+The whole trial, 2026-12-05 to 2026-12-09, counted from the 65 runs whose start reached the laptop. 57 of them delivered Health data. At least two more runs reached nothing, 13:12 on 2026-12-08 and 13:00 on 2026-12-09, and are not counted. So every rate below is out of the runs that reached the laptop. A run is attributed to a trigger by the minute it started in, which is an inference. The five runs started by hand on 2026-12-05 and 2026-12-08 to set up a shortcut are left out.
+
+| Version | Trigger | Runs | Complete | What the others did |
+|---|---|---|---|---|
+| First, 13 types | Time of day (20:10 test, 21:30, 13:00) | 8 | 2 | Five sent their start and no Health data. One delivered ten types in 21 seconds and stopped. The user reports the phone was locked for the 20:10 test and for 13:00 on 2026-12-06. The complete runs, 21:30 on 2026-12-06 and 13:00 on 2026-12-08, took 71 seconds each. |
+| First, 13 types | Yazio or Suunto closed | 46 | 30 | Ten delivered all eight nutrition types and stopped among the four large types. Five delivered fewer, four of them started within seconds of another run. One sent only its start. |
+| Second, 14 types | Time of day (21:30, 13:00) | 1 of 2 scheduled | 0 | 21:30 on 2026-12-08 sent its start and no Health data. 13:00 on 2026-12-09 sent nothing, see below. |
+| Second, 14 types | Yazio or Suunto closed | 5 | 2 | Three delivered all eight nutrition types and stopped among the dense types, about 20 to 26 seconds in. |
+
+- For a run that stopped 9 seconds in, at 13:04 on 2026-12-06, the phone showed "Shortcut Timed Out" under the name of the automation's shortcut. The user reports the phone was locked. Three types arrived before the stop, so Health stayed readable for a few seconds.
+- A complete run took 71 to 232 seconds with the first shortcut, and 59 to 67 seconds unattended with the second. Nutrition is posted in the first ten seconds, which is why it arrived in 45 of the 51 app-closed runs while the whole run completed in 32.
+- The long part of a run is the dense types. Every run that stopped after the nutrition types stopped there. The second shortcut lowered their limits to test this, and the next item shows the result.
+- With the second shortcut, the app-closed runs at 17:30 and 18:26 on 2026-12-08 still stopped among the dense types, after 21 and 26 seconds, and the phone showed "Shortcut Timed Out" under "Rally trigger : Yazio or Suunto". The user reports opening Yazio without logging anything and probably locking the phone after closing it. So the lower limits did not keep a run going once the phone was locked.
+- At 13:12 on 2026-12-08 the phone showed "The request timed out" under "Rally trigger : Yazio or Suunto", and no post of that run reached the laptop. The laptop's power log shows why: it entered idle sleep at 13:06 on battery at 6%, was plugged in 23 seconds later, and stayed asleep apart from short maintenance wakes until a key press at 13:41. Its settings keep it awake only on mains power, and plugging in did not wake it. This was the only sleep that day. So "The request timed out" names a server that cannot be reached, while "Shortcut Timed Out" names a run that stalled on the phone.
+- Later on 2026-12-08, with the second shortcut: an app-closed run at 21:08 delivered all 14 types and the end in 59 seconds, Heart Rate included. The time-of-day run at 21:30 sent its start and no Health data in the next ten minutes, the pattern of a locked phone. The laptop had restarted at 21:27. The bridge's LaunchAgent and the Tailscale serve mapping came back without help, and the 21:30 start was stored, so the restart did not cause the gap.
+- No run reached the laptop after 01:16 on 2026-12-09, including the 13:00 automation. At 13:10 Tailscale listed the iPhone as offline, last seen eleven hours before, about 02:00. The laptop had not slept that day and the serve mapping was in place. Whether the phone was off, out of coverage, or had its Tailscale connection down was not established.
+
+**Heart-rate detail: confirmed as missing, for a different reason than reported.** The report was that the automation struggles with heart-rate detail. It does not struggle. On 2026-12-08 a read of 1000 heart-rate samples took 10 seconds and posted 100 kB. But the 1000 samples cover 19 days, because Suunto writes one heart-rate value per ten minutes. Each of the four workouts in that window holds one sample per ten minutes of its length. That is too coarse for the three-zone intensity model of D10. Whether the workout record that Suunto also writes holds a finer series was not tested, since the Shortcuts app cannot read workouts.
+
+**Volume.** With the first shortcut, a type with 200 samples took about one second to read and post, and a type with 1000 samples took 13 to 20 seconds in the fastest runs and up to a few minutes in slow ones. A run of 13 types and 5,800 samples took 71 to 232 seconds. With the second shortcut, the nine types at 50 samples took 0.4 to 1.5 seconds each, and the four types at 150 samples still took 8 to 14 seconds each. The whole run of 14 types took 59 to 67 seconds unattended. So the time of a dense type does not fall in step with its limit. The ten-year window that every read uses is a likely cause, and that was not tested.
 
 **The same data twice across source apps: confirmed.** "Find Health Samples" returns the samples of every source app, side by side. On the first day Active Energy came from three sources on 15 shared days, Steps from two on 23 shared days, and Walking + Running Distance from two on 26 shared days. No sample was identical across sources, so the repeat is in overlapping time, not in equal records. A sum across sources counts the same activity two or three times.
 
@@ -198,6 +229,65 @@ Every sample carries `value`, `unit`, `start`, `end`, `duration`, `source`, and 
 
 Each run sends the latest samples of each type, so most of a run repeats the one before. Of the samples delivered twice on the first day, all were removed by treating type, source, start, end, and value together as the sample's identity. Five of 1000 Resting Energy samples were equal on all five and count once. Whether those five are true repeats in Apple Health cannot be told from what the Shortcuts app exposes.
 
+Over the whole trial, two findings rule out a single identity key:
+
+- **An edit in Yazio keeps the time and changes the value.** Four Yazio entries changed value between runs while their start and end stayed the same, for example one Dietary Energy entry that rose by about a third between two runs six minutes apart. The other nutrients of the same entries changed with them. A key that includes the value keeps the old and the new value and counts the entry twice. No other Yazio sample left a later run that still covered its time, so no deletion was observed.
+- **The iPhone writes Resting Energy samples with equal times and different values.** A key without the value merges samples that Apple Health keeps apart.
+
+**How far back a read reaches.** The reads take the newest samples by start date. In the complete run at 01:16 on 2026-12-09, Active Energy reached back 1.3 days, Steps 2.2, Resting Energy 2.7, distance 5.5, the nutrients 12 to 48, and Heart Rate 19. A gap between complete runs longer than a type's reach loses that span of the type for good.
+
 ## Recommendation
 
-To be filled when the trial ends: reliability and deduplication (T1), and the private-access tool (T2).
+Written on 2026-12-09 from the runs above. These recommendations close T1 and T2 for the bridge. Storing samples belongs to milestone 2.
+
+### T1. What the bridge delivers, how reliable it is, and how to deduplicate it
+
+**What it is for.** Daily nutrition from Yazio, and daily steps, distance, and energy. It is not a route for workouts, which the Shortcuts app cannot read, or for heart-rate detail, which Suunto writes at one value per ten minutes. Both wait for the export file (T3, milestone 2) or the mobile app.
+
+**Reliability.**
+
+1. Keep the trigger on closing Yazio or Suunto as the main trigger. It fires while the phone is in hand and unlocked. Of the runs that reached the laptop, it completed 32 of 51 and delivered nutrition in 45. A fixed time completed 2 of 9, because a locked phone holds the run at the first Health read. Keep one fixed time at most, as a backstop.
+2. Keep nutrition first in the type list, and add new types after it. A run cut short by a lock still delivers what it reached.
+3. Treat every run as partial. Each type stands alone, and nothing waits for the end marker.
+4. Keep the server reachable. The laptop must be on mains power, where its sleep is off. A lost run shows on the phone as "The request timed out".
+5. Expect a lost day of the dense types when no complete run happens for more than about a day (see "How far back a read reaches").
+
+Lower limits did not make a run short enough to finish once the phone locks. A narrower search window for the dense types may, and it is untested.
+
+**Deduplication.** Store each run as a snapshot of a window, not as new rows. For one type, a run holds every sample of every source from its oldest start onward. A sample can start after the run's own stamp, because the stamp is taken before the reads. So when a type arrives:
+
+1. Skip it if a run with a later stamp was already applied for that type. Runs can overlap, and a stored file can be replayed late.
+2. Delete the stored samples of that type with a later start than the run's oldest start, and insert the run's samples from after that start.
+3. At exactly the oldest start, replace the stored samples with the run's when the run holds as many there or more. Otherwise keep the stored ones, since the limit cut through equal times.
+
+- An edit in Yazio replaces the old value instead of adding a second one.
+- A deletion in Apple Health leaves the store with the next run that covers it. This follows from the rule, and no deletion was observed.
+- Equal-time samples stay as Apple Health holds them.
+- Storing the same run twice gives the same rows, and a type missing from a partial run changes nothing.
+
+**Across source apps.** Never add up all sources. For each type and day, sum one source: Suunto for steps, distance, and active energy, the iPhone on a day without Suunto samples, and Yazio only for nutrition. Check the rule at milestone 2 against the daily totals the Health app shows, which apply its own source order.
+
+**Late entries.** A Yazio entry can arrive a day after its diary day. Recompute a day's totals whenever a run brings samples for it.
+
+### T2. The private-access tool: Tailscale
+
+Compared on 2026-12-05 from both vendors' current pages, before anything was installed:
+
+| | Tailscale Serve | Cloudflare Tunnel with Access |
+|---|---|---|
+| Exposure | Reachable only from the user's own devices. Nothing is published. | A public hostname. Cloudflare's page: "Anyone on the Internet can now access the application at the specified hostname", until an Access application restricts it. Needs a domain on Cloudflare. |
+| The phone | The Tailscale VPN must be up when a run fires. Only one VPN app can hold VPN On Demand. | No VPN. The shortcut sends a service token in headers, and the token expires. |
+| HTTPS | Ends on the laptop, with a certificate for its tailnet name. | Ends at Cloudflare. That is an inference, not read on a Cloudflare page. |
+| D32 | Matches "reached over private access only". | Contradicts it, and needs a decision entry first. |
+| Install | Already on both devices. | `cloudflared` already runs on the laptop for something else. |
+
+The user chose Tailscale. The laptop runs `tailscale serve --bg --https=8445 http://127.0.0.1:4310`.
+
+**Observed from 2026-12-05 to 2026-12-09:**
+
+- Every post that reached the laptop came over the tailnet with a valid certificate, also on 2026-12-07, when the user was away from home.
+- The serve mapping and the bridge server came back without help when the laptop restarted on 2026-12-08.
+- One loss on the laptop's side: it slept on battery from 13:06 to 13:41 on 2026-12-08.
+- One gap on the phone's side: from about 02:00 on 2026-12-09 the iPhone was offline on the tailnet, and no run arrived. The cause was not established.
+
+**Recommendation: keep Tailscale while the laptop is the server.** It matches D32, and no health data sits behind a public hostname. Its cost is that the phone's VPN must be up, and the gap of 2026-12-09 may be that cost. If such gaps recur, the fallback agreed on 2026-12-05 is Cloudflare Tunnel with Access, after a decision entry that amends D32. The cloud host (T9, milestone 6) reopens the question in any case.

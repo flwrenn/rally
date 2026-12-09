@@ -2,7 +2,7 @@
 
 How rally is laid out and which boundaries hold. The reasons are in `docs/DECISIONS.md`. This file names the decision behind each boundary.
 
-**Status: milestone 2 has started.** The Apple Health bridge of milestone 1 is built and in trial. The data layer of milestone 2 is built: the record's types, the tables for planned and logged sessions, the current user, and one endpoint that reads them. Nothing below is built unless it says so.
+**Status: milestone 2 has started.** The Apple Health bridge of milestone 1 is built, and its trial closed milestone 1 (`docs/APPLE-HEALTH-BRIDGE.md`). The data layer of milestone 2 is built: the record's types, the tables for planned and logged sessions, the current user, and one endpoint that reads them. Nothing below is built unless it says so.
 
 ## Layout
 
@@ -77,4 +77,4 @@ Milestone 3 decides how a rule and an edit are shaped in code.
 
 ## Not decided here
 
-The shape of an edit is designed at the milestone that first needs it. The schema grows with each milestone: milestone 2 has planned and logged sessions, and what the Apple Health bridge delivers gets its tables when the bridge trial ends (T1).
+The shape of an edit is designed at the milestone that first needs it. The schema grows with each milestone: milestone 2 has planned and logged sessions, and what the Apple Health bridge delivers gets its tables at milestone 2, following the T1 recommendation in `docs/APPLE-HEALTH-BRIDGE.md`.
