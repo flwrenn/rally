@@ -32,9 +32,9 @@ export type BridgeShortcutOptions = {
 // The limits are small to keep a run short. With 1000 samples for each of four
 // types a run took one to four minutes, and a run cut short by a locked phone
 // stopped there. The lower limits did not prevent that (docs/APPLE-HEALTH-BRIDGE.md).
-// A limit sets how far back a read reaches: a gap between complete runs longer
-// than that loses the span. Heart Rate comes last with 1000 samples, so a read
-// that fails there costs only Heart Rate and the end marker.
+// A limit sets how far back a read reaches: a gap between successful reads of a
+// type longer than that loses the span. Heart Rate comes last with 1000 samples,
+// so a read that fails there costs only Heart Rate and the end marker.
 //
 // Stored names where they differ from the Health app's labels: "Dietary
 // Calories" is Dietary Energy, "Sugar" is Dietary Sugar, "Active Calories" is
