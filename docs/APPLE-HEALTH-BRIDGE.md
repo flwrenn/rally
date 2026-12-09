@@ -202,7 +202,7 @@ The user also logs through a client of their own that is not the Yazio app, and 
 
 ### Runs per version of the shortcut and trigger
 
-The whole trial, 2026-12-05 to 2026-12-09, counted from the 65 runs whose start reached the laptop. 57 of them delivered Health data. At least two more runs reached nothing, 13:12 on 2026-12-08 and 13:00 on 2026-12-09, and are not counted. So every rate below is out of the runs that reached the laptop. A run is attributed to a trigger by the minute it started in, which is an inference. The five runs started by hand on 2026-12-05 and 2026-12-08 to set up a shortcut are left out of the table. One of them, the first, was refused at 200 items and delivered nothing. The eight runs without Health data are that one, five fixed-time runs of the first shortcut, one app-closed run, and the fixed-time run of the second shortcut.
+The whole trial, 2026-12-05 to 2026-12-09, counted from the 65 runs whose start reached the laptop. 57 of them delivered Health data. At least two more runs reached nothing, one early in the afternoon of 2026-12-08 and the 13:00 automation on 2026-12-09, and are not counted. So every rate below is out of the runs that reached the laptop. A run is attributed to a trigger by the minute it started in, which is an inference. The five runs started by hand on 2026-12-05 and 2026-12-08 to set up a shortcut are left out of the table. One of them, the first, was refused at 200 items and delivered nothing. The eight runs without Health data are that one, five fixed-time runs of the first shortcut, one app-closed run, and the fixed-time run of the second shortcut.
 
 | Version | Trigger | Runs | Complete | What the others did |
 |---|---|---|---|---|
@@ -211,11 +211,11 @@ The whole trial, 2026-12-05 to 2026-12-09, counted from the 65 runs whose start 
 | Second, 14 types | Time of day (21:30, 13:00) | 1 of 2 scheduled | 0 | 21:30 on 2026-12-08 sent its start and no Health data. 13:00 on 2026-12-09 sent nothing, see below. |
 | Second, 14 types | Yazio or Suunto closed | 5 | 2 | Three delivered all eight nutrition types and stopped among the dense types, about 20 to 26 seconds in. |
 
-- For a run that stopped 9 seconds in, at 13:04 on 2026-12-06, the phone showed "Shortcut Timed Out" under the name of the automation's shortcut. The user reports the phone was locked. Three types arrived before the stop, so Health stayed readable for a few seconds.
+- For a run that stopped 9 seconds in, early in the afternoon of 2026-12-06, the phone showed "Shortcut Timed Out" under the name of the automation's shortcut. The user reports the phone was locked. Three types arrived before the stop, so Health stayed readable for a few seconds.
 - A complete run took 71 to 232 seconds with the first shortcut, and 59 to 67 seconds unattended with the second. Nutrition is posted in the first ten seconds, which is why it arrived in 45 of the 51 app-closed runs while the whole run completed in 32.
 - The long part of a run is the dense types. Every run that stopped after the nutrition types stopped there. The second shortcut lowered their limits to test this, and the next item shows the result.
 - With the second shortcut, two app-closed runs on the evening of 2026-12-08 still stopped among the dense types, after 21 and 26 seconds, and the phone showed "Shortcut Timed Out" under "Rally trigger : Yazio or Suunto". The user reports opening Yazio without logging anything and probably locking the phone after closing it. So the lower limits did not keep a run going once the phone was locked.
-- At 13:12 on 2026-12-08 the phone showed "The request timed out" under "Rally trigger : Yazio or Suunto", and no post of that run reached the laptop. The laptop's power log shows why: it entered idle sleep at 13:06 on battery at 6%, was plugged in 23 seconds later, and stayed asleep apart from short maintenance wakes until a key press at 13:41. Its settings keep it awake only on mains power, and plugging in did not wake it. This was the only sleep that day. So "The request timed out" names a server that cannot be reached, while "Shortcut Timed Out" names a run that stalled on the phone.
+- Early in the afternoon of 2026-12-08 the phone showed "The request timed out" under "Rally trigger : Yazio or Suunto", and no post of that run reached the laptop. The laptop's power log shows why: it entered idle sleep a few minutes before, on battery at 6%, was plugged in 23 seconds later, and stayed asleep apart from short maintenance wakes until a key press about 35 minutes later. Its settings keep it awake only on mains power, and plugging in did not wake it. This was the only sleep that day. So "The request timed out" names a server that cannot be reached, while "Shortcut Timed Out" names a run that stalled on the phone.
 - Later on 2026-12-08, with the second shortcut: an app-closed run delivered all 14 types and the end in 59 seconds, Heart Rate included. The time-of-day run at 21:30 sent its start and no Health data in the next ten minutes, the pattern of a locked phone. The laptop had restarted at 21:27. The bridge's LaunchAgent and the Tailscale serve mapping came back without help, and the 21:30 start was stored, so the restart did not cause the gap.
 - No run reached the laptop after the first hours of 2026-12-09, including the 13:00 automation. At 13:10 Tailscale listed the iPhone as offline, last seen about eleven hours before. The laptop had not slept that day and the serve mapping was in place. Whether the phone was off, out of coverage, or had its Tailscale connection down was not established.
 
@@ -259,7 +259,7 @@ Lower limits did not make a run short enough to finish once the phone locks. A n
 1. Skip it if a body of the same type that reached the laptop later was already applied. Runs can overlap, and a stored file can be replayed late, so import stored files oldest first, breaking ties in the same millisecond by file name, so every replay gives the same result. Arrival stands in for the time of the read, which no body carries. Two overlapping runs can break it: a body read first can arrive second and put back an older value, until the next run corrects it. A later build should stamp each body with the time of its read and order by that.
 2. If the run returned fewer samples than its limit, it holds the whole type over the ten-year window it reads. Replace every stored sample of that type inside that window. If the limit is unknown, skip this step.
 3. Otherwise delete the stored samples of that type with a later start than the run's oldest start, and insert the run's samples from after that start. Compare starts as instants, since they carry `+01:00` or `+02:00`.
-4. At exactly the oldest start, the limit may have cut through equal times. Keep the stored samples there, and add a sample of the run only where the run holds more copies of it than the store, matching on source, start, end, and value.
+4. At exactly the oldest start, the limit may have cut through equal times. Keep the stored samples there, and add a sample of the run only where the run holds more copies of it than the store, matching on source, start and end as instants, and value.
 
 - An edit in Yazio replaces the old value instead of adding a second one. The exception is an entry exactly at a run's oldest start: there the old value stays as well, until a run with an earlier oldest start covers that time. The oldest start moves back only after a deletion or a raised limit, and a short read (step 2) also clears it, so in practice the old value stays until one of those.
 - A deletion in Apple Health leaves the store with the next run that covers that time, with the same exception. This follows from the rule, and no deletion was observed. If a type has no samples left, its read stops the run (see "What stops a run"), so no body arrives and the store keeps the deleted samples.
@@ -284,13 +284,13 @@ Compared on 2026-12-05 from both vendors' current pages, before anything was ins
 | D32 | Matches "reached over private access only". | Contradicts it, and needs a decision entry first. |
 | Install | Already on both devices. | `cloudflared` already runs on the laptop for something else. |
 
-The user chose Tailscale. The laptop runs `tailscale serve --bg --https=8445 http://127.0.0.1:4310`.
+The user chose Tailscale on 2026-12-05, recorded as D44. The laptop runs `tailscale serve --bg --https=8445 http://127.0.0.1:4310`.
 
 **Observed from 2026-12-05 to 2026-12-09:**
 
 - Every post that reached the laptop came over the tailnet with a valid certificate, also while the user was away from home.
 - The serve mapping and the bridge server came back without help when the laptop restarted on 2026-12-08.
-- One loss on the laptop's side: it slept on battery from 13:06 to 13:41 on 2026-12-08.
+- One loss on the laptop's side: it slept on battery for about 35 minutes on 2026-12-08.
 - One gap on the phone's side: from the first hours of 2026-12-09 the iPhone was offline on the tailnet, and no run arrived. The cause was not established.
 
 **Recommendation: keep Tailscale while the laptop is the server.** It matches D32, and no health data sits behind a public hostname. Its cost is that the phone's VPN must be up, and the gap of 2026-12-09 may be that cost. If such gaps recur, the fallback agreed on 2026-12-05 is Cloudflare Tunnel with Access, after a decision entry that amends D32. The cloud host (T9, milestone 6) reopens the question in any case.
