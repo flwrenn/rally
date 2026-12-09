@@ -259,10 +259,11 @@ Lower limits did not make a run short enough to finish once the phone locks. A n
 1. Skip it if a body of the same type that reached the laptop later was already applied. Runs can overlap, and a stored file can be replayed late, so import stored files oldest first.
 2. If the run returned fewer samples than its limit, it holds the whole type. Replace every stored sample of that type.
 3. Otherwise delete the stored samples of that type with a later start than the run's oldest start, and insert the run's samples from after that start.
-4. At exactly the oldest start, the limit may have cut through equal times. Keep the stored samples there, and add only the run's samples that are not stored with the same source, start, end, and value.
+4. At exactly the oldest start, the limit may have cut through equal times. Keep the stored samples there, and add a sample of the run only where the run holds more copies of it than the store, matching on source, start, end, and value.
 
 - An edit in Yazio replaces the old value instead of adding a second one. The exception is an entry exactly at a run's oldest start: there the old value stays as well, until a run with an earlier oldest start covers that time.
 - A deletion in Apple Health leaves the store with the next run that covers that time, with the same exception. This follows from the rule, and no deletion was observed. If a type has no samples left, whether a run still posts an empty body for it was not observed. Without one, the store keeps the deleted samples.
+- A sample at a run's oldest start that the limit cut off, and that the store does not hold, waits for a run that reaches further back.
 - Equal-time samples stay as Apple Health holds them.
 - Storing the same run twice gives the same rows, and a type missing from a partial run changes nothing.
 
