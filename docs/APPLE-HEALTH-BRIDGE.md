@@ -147,7 +147,7 @@ The user read these in the Health app on 2026-12-05 as the types that have data.
 | Steps | Steps |
 | Heart Rate, added 2026-12-08 | Heart Rate |
 
-Each stored name was loaded into a "Find Health Samples" action on the simulator, and the action showed the label in the left column. Heart Rate was checked on the iPhone instead, where it delivered samples.
+Each of the first shortcut's 13 stored names was loaded into a "Find Health Samples" action on the simulator, and the action showed the label in the left column. Heart Rate was checked on the iPhone instead, where it delivered samples.
 
 ## What arrived
 
@@ -223,7 +223,7 @@ The whole trial, 2026-12-05 to 2026-12-09, counted from the 65 runs whose start 
 
 **Volume.** With the first shortcut, a type with 200 samples took about one second to read and post, and a type with 1000 samples took 13 to 20 seconds in the fastest runs and longer in slow ones. A run of 13 types and 5,800 samples took 71 to 232 seconds. With the second shortcut, the nine types at 50 samples took 0.4 to 1.5 seconds each, and the four types at 150 samples still took 8 to 14 seconds each. The whole run of 14 types took 59 to 67 seconds unattended. So the time of a dense type does not fall in step with its limit. The ten-year window that every read uses is a likely cause, and that was not tested.
 
-**The same data twice across source apps: confirmed.** "Find Health Samples" returns the samples of every source app, side by side. On the first day Active Energy came from three sources on 15 shared days, Steps from two on 23 shared days, and Walking + Running Distance from two on 26 shared days. No sample was identical across sources. In the last complete run, on 2026-12-09, many samples overlapped in time a sample of another source. Steps: Suunto 63 of 76, the iPhone 57 of 74. Active Energy: Suunto 31 of 31, Yazio 66 of 76, the iPhone 42 of 43. Distance: Suunto 4 of 4, the iPhone 34 of 146. So the repeat is in overlapping time, not in equal records, and a sum across sources counts the overlapping spans two or three times. That the overlapping samples record the same activity is an inference.
+**Samples of several source apps overlapping in time: confirmed.** "Find Health Samples" returns the samples of every source app, side by side. On the first day Active Energy came from three sources on 15 shared days, Steps from two on 23 shared days, and Walking + Running Distance from two on 26 shared days. No sample was identical across sources. In the last complete run, on 2026-12-09, many samples overlapped in time a sample of another source. Steps: Suunto 63 of 76, the iPhone 57 of 74. Active Energy: Suunto 31 of 31, Yazio 66 of 76, the iPhone 42 of 43. Distance: Suunto 4 of 4, the iPhone 34 of 146. So the repeat is in overlapping time, not in equal records, and a sum across sources counts the overlapping spans two or three times. That the overlapping samples record the same activity is an inference.
 
 ### Repeats between runs
 
@@ -234,7 +234,7 @@ Over the whole trial, two findings rule out a single identity key:
 - **An edit in Yazio keeps the time and changes the value.** Four Yazio entries changed value between runs while their start and end stayed the same, for example one Dietary Energy entry between two runs minutes apart. The other nutrients of the same entries changed with them. A key that includes the value keeps the old and the new value and counts the entry twice. No other Yazio sample left a later run that still covered its time, so no deletion was observed.
 - **The iPhone writes Resting Energy samples with equal times and different values.** A key without the value merges samples that Apple Health keeps apart.
 
-**How far back a read reaches.** The reads take the newest samples by start date. In the last complete run, on 2026-12-09, Active Energy reached back 1.3 days, Steps 2.2, Resting Energy 2.7, distance 5.5, the nutrients 12 to 48, and Heart Rate 19. A gap between successful reads of a type longer than its reach loses that span of the type for good. A partial run that reached the type counts.
+**How far back a read reaches.** The reads take the newest samples by start date. In the last complete run, on 2026-12-09, Active Energy reached back 1.3 days, Steps 2.2, Resting Energy 2.7, distance 5.5, the nutrients 12 to 48, and Heart Rate 19. A gap between successful reads of a type longer than its reach loses that span of the type. A partial run that reached the type counts. Only a read that reaches further back recovers the span: one after a raised limit, or one that returns fewer samples than its limit.
 
 ## Recommendation
 
@@ -264,11 +264,12 @@ Lower limits did not make a run short enough to finish once the phone locks. A n
 - An edit in Yazio replaces the old value instead of adding a second one. The exception is an entry exactly at a run's oldest start: there the old value stays as well, until a run with an earlier oldest start covers that time. The oldest start moves back only after a deletion or a raised limit, and a short read (step 2) also clears it, so in practice the old value stays until one of those.
 - A deletion in Apple Health leaves the store with the next run that covers that time, with the same exception. This follows from the rule, and no deletion was observed. If a type has no samples left, its read stops the run (see "What stops a run"), so no body arrives and the store keeps the deleted samples.
 - A sample at a run's oldest start that the limit cut off, and that the store does not hold, waits for a run that reaches further back.
+- A change older than the run's oldest start, such as an edit, a deletion, or an entry backdated in Yazio, does not arrive at all until a read reaches back past it, as in "How far back a read reaches".
 - Equal-time samples stay as Apple Health holds them.
 - Storing the same run twice gives the same rows, and a type missing from a partial run changes nothing.
 - The rule needs each body's limit, and the body does not carry it. For the stored trial files, the start body's list of types tells the two shortcuts apart: 13 types read 200 or 1000 samples, 14 types read 50, 150, or 1000 (see "The trial setup"). A later build should post the limit in each body.
 
-**Across source apps.** Never add up all sources. For each type and day, sum one source: Suunto for steps, distance, and active energy, the iPhone on a day without Suunto samples, and Yazio only for nutrition. Check the rule at milestone 2 against the daily totals the Health app shows, which apply its own source order.
+**Across source apps.** Never add up all sources. For each type and day, sum one source: Suunto for steps, distance, and active energy, the iPhone on a day without Suunto samples, and Yazio only for nutrition. The rule undercounts a day on which the iPhone recorded activity that Suunto did not, such as a walk without the watch. Check the rule at milestone 2 against the daily totals the Health app shows, which apply its own source order.
 
 **Late entries.** A Yazio entry can arrive a day after its diary day. Recompute a day's totals whenever a run adds, changes, or removes samples of it.
 
