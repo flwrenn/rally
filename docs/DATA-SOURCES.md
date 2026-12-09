@@ -8,13 +8,14 @@ The rule is D7 in `docs/DECISIONS.md`: Apple Health, file imports, and APIs whos
 
 ## How far this was verified
 
-Research agents gathered these findings on 2026-12-04 during the design thread (T3 Code thread `487f1031-0554-49d8-bdb2-d1d9aab4495a`). They read vendor pages. No one tested an API or a sync. The design agent read two sources itself, and the text says where.
+Research agents gathered these findings on 2026-12-04 during the design thread (T3 Code thread `487f1031-0554-49d8-bdb2-d1d9aab4495a`). They read vendor pages. The design agent read two sources itself, and the text says where. Milestone 1 then tested the Apple Health bridge on the user's iPhone and laptop from 2026-12-05 to 2026-12-09. Those findings carry the tag Ran and the date, and `docs/APPLE-HEALTH-BRIDGE.md` holds the observations behind them. No one has tested an API.
 
 | Tag | Meaning |
 |---|---|
 | P | The research agent read the primary source that day. |
 | S | Secondary source only. |
 | U | Not verified. |
+| Ran | rally ran it on the user's own devices on the date given. |
 
 Do not raise a tag unless you read the source or ran the test. When you do, change the tag, say what you did, and date it.
 
@@ -26,13 +27,13 @@ Platforms are closing their APIs to AI products. Routes where the user hands ove
 
 | Source | Direct route | Through Apple Health |
 |---|---|---|
-| Suunto Race S | Closed to individuals [P] | Workouts, steps, and heart rate, not sleep or HRV [S] |
+| Suunto Race S | Closed to individuals [P] | Steps and active energy in ten-minute spans [Ran 2026-12-05], one distance sample per workout [Ran 2026-12-07], and heart rate at one value per ten minutes [Ran 2026-12-08]. The user found no sleep or HRV data in the Health app on 2026-12-05, in a check that also missed heart rate [U]. The user read in the Health app on 2026-12-07 that Suunto may write Workouts and Workout Routes [U]. The Shortcuts app has no action that reads workouts [Ran 2026-12-05]. |
 | Strava | Forbidden for this use [P, and read by the design agent] | Not needed. The runs start on the Suunto watch. |
-| Yazio | No API found, no in-app export [P, U] | "Macro and micronutrients" [P]. Exact fields, and per meal or per day, unconfirmed [U]. |
+| Yazio | No API found, no in-app export [P, U] | Eight nutrients: energy, carbohydrates, protein, total fat, saturated fat, sugar, fiber, and sodium. Several samples per day, one per logged entry, each with its own time [Ran 2026-12-09]. An edit keeps the stamp and changes the value [Ran 2026-12-09]. That the stamp is the diary day plus the clock time of entry, and that an entry is one added item and not one meal, rest on the pattern of times and on the user's account of logging late [U]. |
 | Hevy | Official API with conditions [P] | One "Strength Training" workout with a calorie estimate [P]. Sets and reps in Apple Health: secondary sources contradict each other [U]. |
 | The franchise's bouldering app | No API found for any franchise app checked | None |
 
-Milestone 1 tests what Suunto and Yazio deliver through the Apple Health bridge. Milestone 2 reads a Hevy export file and decides the gym route. Bouldering is logged by hand.
+Milestone 1 tested what Suunto and Yazio deliver through the Apple Health bridge, in `docs/APPLE-HEALTH-BRIDGE.md`. Milestone 2 reads a Hevy export file and decides the gym route. Bouldering is logged by hand.
 
 ## Strava
 
@@ -81,7 +82,7 @@ Hevy's terms are the least clear of the user's sources. That is why the gym rout
 
 | Service | API | Apple Health |
 |---|---|---|
-| Yazio | No in-app export on any platform. A GDPR Article 20 request goes through support. [P] No official API or partner program found, and no statement either way [U]. | Writes activities, body values, and "macro and micronutrients". [P] |
+| Yazio | No in-app export on any platform. A GDPR Article 20 request goes through support. [P] No official API or partner program found, and no statement either way [U]. | Writes activities, body values, and "macro and micronutrients". [P] Eight nutrient types and active energy arrived through the bridge [Ran 2026-12-05]. |
 | MyFitnessPal | "We are not accepting requests for API access at this time." [P] | Meal summaries and most nutrients, without timestamps. [P] |
 | Cronometer | By partner application only. [S] | Exports "13 different nutrients". [P] |
 
@@ -91,11 +92,11 @@ Sources: [Yazio export](https://help.yazio.com/hc/en-us/articles/52664956728337)
 
 ## Apple Health
 
-- **Native only.** HealthKit data is stored on the device and encrypted when the phone is locked, so background reads can fail. [P] Apple's docs describe no server-side API. That last point is the research agent's inference.
-- **Readable types.** Workouts, routes, heart rate, HRV, sleep, and dietary energy. [P] The macro identifiers were not on the page the agent checked [U].
+- **Native only.** HealthKit data is stored on the device and encrypted when the phone is locked, so background reads can fail. [P] Apple's docs describe no server-side API. That last point is the research agent's inference. On the user's iPhone, a locked phone held the bridge at its first Health read behind a "Tap to run" prompt [Ran 2026-12-08].
+- **Readable types.** Workouts, routes, heart rate, HRV, sleep, and dietary energy. [P] The macro identifiers were not on the page the agent checked [U]. Through the Shortcuts app, the eight macro and micronutrient types read fine, and workouts cannot be read at all [Ran 2026-12-05].
 - **App Review.** Guideline 5.1.2(i) requires disclosing sharing "with third-party AI" and explicit permission. Guideline 5.1.3 bans advertising or data-mining use. [P] HealthKit docs allow third-party sharing only if that party "also provide[s] a health or fitness service to the user". Whether a general LLM API passes that test is unresolved [U]. These rules bind the later mobile app, not the bridge.
 - **The export file.** The Health app exports everything as one file. It can run to hundreds of megabytes, which is why D8 reads it in the browser. The size figure is the design agent's statement, not a measured one.
-- **A daily automation in the Shortcuts app** can post Health data to a server. Reports from other people say it fails when the phone is locked, struggles with heart-rate detail, and can count the same data twice across sources [S]. Milestone 1 tests each report.
+- **A daily automation in the Shortcuts app** can post Health data to a server [Ran 2026-12-05 to 2026-12-09]. Reports from other people said it fails when the phone is locked, struggles with heart-rate detail, and can count the same data twice across sources [S]. The locked phone and samples of two or three apps overlapping in time were confirmed [Ran 2026-12-05, 2026-12-09]. That they record the same activity is an inference [U]. Heart-rate detail is missing because Suunto writes one value per ten minutes, and the bridge read 1000 heart-rate samples without trouble [Ran 2026-12-08].
 - **A free Apple account** can build and run an app that reads Apple Health on the developer's own iPhone, for 7 days per install. The limits come from [Apple's account overview](https://developer.apple.com/help/account/basics/about-your-developer-account/), which the design agent read. The Apple Health row comes from secondary sources [S].
 
 Sources: [Protecting user privacy](https://developer.apple.com/documentation/healthkit/protecting-user-privacy), [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).

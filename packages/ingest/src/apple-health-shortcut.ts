@@ -25,28 +25,35 @@ export type BridgeShortcutOptions = {
 };
 
 // The types that have data in the Health app on the user's iPhone, as the user
-// read them there on 2026-12-05. A type with no sample ends the run, so no
-// other type is listed. Nutrition comes first because it is small. The types a
-// phone or a watch writes all day come last, largest last, so that a read that
-// fails on volume costs only what follows it.
+// read them there on 2026-12-05, plus Heart Rate, which the Health app showed
+// with data on 2026-12-07. A type with no sample ends the run, so no other
+// type is listed.
+//
+// The limits are small to keep a run short. With 1000 samples for each of four
+// types a run took one to four minutes, and a run cut short by a locked phone
+// stopped there. The lower limits did not prevent that (docs/APPLE-HEALTH-BRIDGE.md).
+// A limit sets how far back a read reaches: a gap between successful reads of a
+// type longer than that loses the span. Heart Rate comes last with 1000 samples,
+// so a read that fails there costs only Heart Rate and the end marker.
 //
 // Stored names where they differ from the Health app's labels: "Dietary
 // Calories" is Dietary Energy, "Sugar" is Dietary Sugar, "Active Calories" is
 // Active Energy, and "Resting Calories" is Resting Energy.
 export const bridgeTypes: BridgeShortcutType[] = [
-  { type: "Dietary Calories", limit: 200 },
-  { type: "Carbohydrates", limit: 200 },
-  { type: "Protein", limit: 200 },
-  { type: "Total Fat", limit: 200 },
-  { type: "Saturated Fat", limit: 200 },
-  { type: "Fiber", limit: 200 },
-  { type: "Sugar", limit: 200 },
-  { type: "Sodium", limit: 200 },
-  { type: "Flights Climbed", limit: 200 },
-  { type: "Walking + Running Distance", limit: 1000 },
-  { type: "Active Calories", limit: 1000 },
-  { type: "Resting Calories", limit: 1000 },
-  { type: "Steps", limit: 1000 },
+  { type: "Dietary Calories", limit: 50 },
+  { type: "Carbohydrates", limit: 50 },
+  { type: "Protein", limit: 50 },
+  { type: "Total Fat", limit: 50 },
+  { type: "Saturated Fat", limit: 50 },
+  { type: "Fiber", limit: 50 },
+  { type: "Sugar", limit: 50 },
+  { type: "Sodium", limit: 50 },
+  { type: "Flights Climbed", limit: 50 },
+  { type: "Walking + Running Distance", limit: 150 },
+  { type: "Active Calories", limit: 150 },
+  { type: "Resting Calories", limit: 150 },
+  { type: "Steps", limit: 150 },
+  { type: "Heart Rate", limit: 1000 },
 ];
 
 // "Find Health Samples" has no filter for "any date", and it stops the whole

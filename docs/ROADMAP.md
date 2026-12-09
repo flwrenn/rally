@@ -12,7 +12,7 @@ The pnpm workspace, the docs, and CI.
 
 *Done when:* `pnpm check` passes locally and in CI, and the engine purity gate rejects a fixture of planted violations.
 
-## Milestone 1. Apple Health bridge test
+## Milestone 1. Apple Health bridge test. Done.
 
 An automation in the iOS Shortcuts app sends Apple Health data to the server, labelled by source app. Check which Suunto workout fields and which Yazio nutrition fields arrive.
 
@@ -22,11 +22,13 @@ An automation in the iOS Shortcuts app sends Apple Health data to the server, la
 - `docs/` lists the fields that arrived for Suunto workouts and for Yazio nutrition, each labelled by source app, and the fields that were expected and did not arrive.
 - `docs/` records a recommendation on reliability and deduplication, drawn from what was observed (T1), and the private-access tool that was used (T2).
 
+*What proved it (2026-12-09):* 65 runs from the user's iPhone reached the token-protected endpoint on the laptop over Tailscale, on five days from 2026-12-05 to 2026-12-09. 57 of them delivered Health data. Across the trial that data held Suunto, Yazio, and iPhone samples, each labelled by source app. `docs/APPLE-HEALTH-BRIDGE.md` lists the fields that arrived and the expected fields that did not, the outcome of each reported failure mode, and the recommendations for T1 and T2. `docs/DATA-SOURCES.md` carries the tested findings with their dates.
+
 *Notes:*
 
 - This milestone is an experiment. It tests the user's own apps only. Other services wait for milestone 8.
-- Reports from other people say the automation can fail when the phone is locked, struggle with heart-rate detail, and count the same data twice across sources. These reports are secondary and untested. Test each one.
-- Whether Yazio writes per meal or per day to Apple Health is unconfirmed (`docs/DATA-SOURCES.md`).
+- Reports from other people said the automation can fail when the phone is locked, struggle with heart-rate detail, and count the same data twice across sources. The trial tested each one.
+- Whether Yazio writes per meal or per day to Apple Health was unconfirmed. The trial found one sample per logged entry (`docs/DATA-SOURCES.md`).
 - The database arrives in milestone 2. This milestone may keep the payloads it receives as files.
 - Keep real health payloads out of git.
 
