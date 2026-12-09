@@ -112,8 +112,8 @@ Do not install or commit to these before the milestone that needs them. Prototyp
 
 | ID | Question | Milestone |
 |---|---|---|
-| T1 | What the Apple Health bridge delivers, how reliable it is, and how to deduplicate it | 1 |
-| T2 | The private-access tool that lets the phone reach the laptop | 1 |
+| T1 | What the Apple Health bridge delivers, how reliable it is, and how to deduplicate it. Trial done at milestone 1: the recommendation is in `docs/APPLE-HEALTH-BRIDGE.md`. | 1 |
+| T2 | The private-access tool that lets the phone reach the laptop. Trial done at milestone 1: Tailscale, recommended in `docs/APPLE-HEALTH-BRIDGE.md`. | 1 |
 | T3 | Whether the Apple Health export parses acceptably in the browser | 2 |
 | T4 | What the Hevy export file contains, to decide the gym route. Gym sessions are entered by hand until then. (Q68) | 2 |
 | T5 | Drizzle, by a short trial. Database access stays in `packages/db`. (Q73, Q75) Decided at milestone 2: D41. | 2 |
@@ -148,6 +148,6 @@ No one has decided these. Each needs an answer before the milestone that depends
 | O5 | How does the engine recognise a note about pain, injury, or illness for limit L5? | Milestone 3 |
 | O6 | Are the evidence grade definitions in `docs/RULES.md` right? They were written at setup. The thread used the three names without defining them. | Milestone 3 |
 | O7 | Which licence does the open-source release use? The repo has no licence file while it is private. | Opening the repo |
-| O8 | Does `main` get a ruleset that requires the `check` job and blocks direct pushes? None was set at setup. | Milestone 1 |
+| O8 | Does `main` get a ruleset that requires the `check` job and blocks direct pushes? None was set at setup. | Nothing yet. It was listed against milestone 1 because that milestone opened the first pull request, and milestone 1 closed without it. |
 | O10 | Does the lookup of a session type ignore letter case? A session type is stored as typed, with its spaces collapsed, so "Easy run" and "easy run" are two types today (D14). | Milestone 3 |
 | O11 | Which time zone places an imported workout on a calendar date? A calendar date in the record has no zone, and no doc records the user's. | Workout import (T3), milestone 2 |
