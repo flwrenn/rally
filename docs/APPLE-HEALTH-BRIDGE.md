@@ -92,7 +92,7 @@ Each item was seen on screen or in a stored request. None is taken from document
 
 ## The trial setup
 
-Set up on 2026-12-05. Nothing in this section is in the repo except the commands.
+Set up on 2026-12-05. Nothing in this section is in the repo except the commands. The table and steps name the first shortcut, "rally bridge". The second, "rally bridge 2", was set up the same way on 2026-12-08, described at the end of this section.
 
 **On the laptop**
 
@@ -122,7 +122,7 @@ The labels are the ones the iOS 26.1 simulator showed. The user's iPhone runs iO
 
 The user built the automations with one shortcut of their own each, "Rally trigger : Time" and "Rally trigger : Yazio or Suunto". Each holds one "Run Shortcut" action that runs the bridge shortcut. So a notification about a run names the trigger shortcut, and the bridge shortcut can be swapped without touching the automations.
 
-The first shortcut asked for 200 samples of the nine small types (the eight nutrients and Flights Climbed) and 1000 of the four dense ones (Walking + Running Distance, Active Energy, Resting Energy, and Steps). On 2026-12-08 a second shortcut, "rally bridge 2", replaced the first. It asks for 50 samples of the nine small types and 150 of the four dense ones, and adds Heart Rate last with 1000. AirDrop, the two pastes, the Health access for the new type, and 14 "Always Allow" answers took the user one pass. Both first runs delivered all 14 types and the end.
+The first shortcut asked for 200 samples of the nine small types (the eight nutrients and Flights Climbed) and 1000 of the four dense ones (Walking + Running Distance, Active Energy, Resting Energy, and Steps). On 2026-12-08 a second shortcut, "rally bridge 2", replaced the first. It asks for 50 samples of the nine small types and 150 of the four dense ones, and adds Heart Rate last with 1000. AirDrop, the two pastes, the Health access for the new type, and 14 "Always Allow" answers took the user one pass. Both of its runs started by hand delivered all 14 types and the end.
 
 If a run shows "No Samples Found", the type it names has no data. Remove that type from `bridgeTypes`, generate and sign the shortcut again, and repeat from step 2.
 
@@ -223,7 +223,7 @@ The whole trial, 2026-12-05 to 2026-12-09, counted from the 65 runs whose start 
 
 **Volume.** With the first shortcut, a type with 200 samples took about one second to read and post, and a type with 1000 samples took 13 to 20 seconds in the fastest runs and longer in slow ones. A run of 13 types and 5,800 samples took 71 to 232 seconds. With the second shortcut, the nine types at 50 samples took 0.4 to 1.5 seconds each, and the four types at 150 samples still took 8 to 14 seconds each. The whole run of 14 types took 59 to 67 seconds unattended. So the time of a dense type does not fall in step with its limit. The ten-year window that every read uses is a likely cause, and that was not tested.
 
-**The same data twice across source apps: confirmed.** "Find Health Samples" returns the samples of every source app, side by side. On the first day Active Energy came from three sources on 15 shared days, Steps from two on 23 shared days, and Walking + Running Distance from two on 26 shared days. No sample was identical across sources. In the last run on 2026-12-09, most samples of each source overlapped in time a sample of another source: for Steps 63 of 76, for Active Energy 27 to 31 of 31 and 62 of 76, for distance 4 of 4. So the repeat is in overlapping time, not in equal records, and a sum across sources counts those spans two or three times. That the overlapping samples record the same activity is an inference.
+**The same data twice across source apps: confirmed.** "Find Health Samples" returns the samples of every source app, side by side. On the first day Active Energy came from three sources on 15 shared days, Steps from two on 23 shared days, and Walking + Running Distance from two on 26 shared days. No sample was identical across sources. In the last complete run, on 2026-12-09, many samples overlapped in time a sample of another source. Steps: Suunto 63 of 76, the iPhone 57 of 74. Active Energy: Suunto 31 of 31, Yazio 66 of 76, the iPhone 42 of 43. Distance: Suunto 4 of 4, the iPhone 34 of 146. So the repeat is in overlapping time, not in equal records, and a sum across sources counts the overlapping spans two or three times. That the overlapping samples record the same activity is an inference.
 
 ### Repeats between runs
 
