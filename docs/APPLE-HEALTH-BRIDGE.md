@@ -6,7 +6,7 @@ How the bridge of D8 works, what was observed while building it, and what milest
 
 ## How it works
 
-1. A shortcut named "rally bridge" runs in the iOS Shortcuts app, started each day by a personal automation.
+1. A shortcut runs in the iOS Shortcuts app, started by a personal automation. The trial began with "rally bridge" at a fixed time and ended with "rally bridge 2", started mostly when Yazio or Suunto closes (see "The trial setup").
 2. For each Health type in its list, the shortcut reads the latest samples and posts them to `POST /api/bridge/apple-health` with the header `Authorization: Bearer <token>`.
 3. The endpoint checks the token and keeps each request body as one file in the folder that `RALLY_BRIDGE_DIR` names. There is no database until milestone 2.
 4. `scripts/bridge-report.ts` reduces the stored files to counts and names.
@@ -214,10 +214,10 @@ The whole trial, 2026-12-05 to 2026-12-09, counted from the 65 runs whose start 
 - For a run that stopped 9 seconds in, at 13:04 on 2026-12-06, the phone showed "Shortcut Timed Out" under the name of the automation's shortcut. The user reports the phone was locked. Three types arrived before the stop, so Health stayed readable for a few seconds.
 - A complete run took 71 to 232 seconds with the first shortcut, and 59 to 67 seconds unattended with the second. Nutrition is posted in the first ten seconds, which is why it arrived in 45 of the 51 app-closed runs while the whole run completed in 32.
 - The long part of a run is the dense types. Every run that stopped after the nutrition types stopped there. The second shortcut lowered their limits to test this, and the next item shows the result.
-- With the second shortcut, the app-closed runs at 17:30 and 18:26 on 2026-12-08 still stopped among the dense types, after 21 and 26 seconds, and the phone showed "Shortcut Timed Out" under "Rally trigger : Yazio or Suunto". The user reports opening Yazio without logging anything and probably locking the phone after closing it. So the lower limits did not keep a run going once the phone was locked.
+- With the second shortcut, two app-closed runs on the evening of 2026-12-08 still stopped among the dense types, after 21 and 26 seconds, and the phone showed "Shortcut Timed Out" under "Rally trigger : Yazio or Suunto". The user reports opening Yazio without logging anything and probably locking the phone after closing it. So the lower limits did not keep a run going once the phone was locked.
 - At 13:12 on 2026-12-08 the phone showed "The request timed out" under "Rally trigger : Yazio or Suunto", and no post of that run reached the laptop. The laptop's power log shows why: it entered idle sleep at 13:06 on battery at 6%, was plugged in 23 seconds later, and stayed asleep apart from short maintenance wakes until a key press at 13:41. Its settings keep it awake only on mains power, and plugging in did not wake it. This was the only sleep that day. So "The request timed out" names a server that cannot be reached, while "Shortcut Timed Out" names a run that stalled on the phone.
-- Later on 2026-12-08, with the second shortcut: an app-closed run at 21:08 delivered all 14 types and the end in 59 seconds, Heart Rate included. The time-of-day run at 21:30 sent its start and no Health data in the next ten minutes, the pattern of a locked phone. The laptop had restarted at 21:27. The bridge's LaunchAgent and the Tailscale serve mapping came back without help, and the 21:30 start was stored, so the restart did not cause the gap.
-- No run reached the laptop after 01:16 on 2026-12-09, including the 13:00 automation. At 13:10 Tailscale listed the iPhone as offline, last seen eleven hours before, about 02:00. The laptop had not slept that day and the serve mapping was in place. Whether the phone was off, out of coverage, or had its Tailscale connection down was not established.
+- Later on 2026-12-08, with the second shortcut: an app-closed run delivered all 14 types and the end in 59 seconds, Heart Rate included. The time-of-day run at 21:30 sent its start and no Health data in the next ten minutes, the pattern of a locked phone. The laptop had restarted at 21:27. The bridge's LaunchAgent and the Tailscale serve mapping came back without help, and the 21:30 start was stored, so the restart did not cause the gap.
+- No run reached the laptop after the first hours of 2026-12-09, including the 13:00 automation. At 13:10 Tailscale listed the iPhone as offline, last seen about eleven hours before. The laptop had not slept that day and the serve mapping was in place. Whether the phone was off, out of coverage, or had its Tailscale connection down was not established.
 
 **Heart-rate detail: confirmed as missing, for a different reason than reported.** The report was that the automation struggles with heart-rate detail. It does not struggle. On 2026-12-08 a read of 1000 heart-rate samples took 10 seconds and posted 100 kB. But Suunto writes one heart-rate value per ten minutes, and the 1000 samples reach back 19 days. At that rate a full series would fill about 7 days, so the series has gaps. Each of the four workouts in that window holds one sample per ten minutes of its length. That is too coarse for the three-zone intensity model of D10. Whether the workout record that Suunto also writes holds a finer series was not tested, since the Shortcuts app cannot read workouts.
 
@@ -234,7 +234,7 @@ Over the whole trial, two findings rule out a single identity key:
 - **An edit in Yazio keeps the time and changes the value.** Four Yazio entries changed value between runs while their start and end stayed the same, for example one Dietary Energy entry that rose by about a third between two runs six minutes apart. The other nutrients of the same entries changed with them. A key that includes the value keeps the old and the new value and counts the entry twice. No other Yazio sample left a later run that still covered its time, so no deletion was observed.
 - **The iPhone writes Resting Energy samples with equal times and different values.** A key without the value merges samples that Apple Health keeps apart.
 
-**How far back a read reaches.** The reads take the newest samples by start date. In the complete run at 01:16 on 2026-12-09, Active Energy reached back 1.3 days, Steps 2.2, Resting Energy 2.7, distance 5.5, the nutrients 12 to 48, and Heart Rate 19. A gap between complete runs longer than a type's reach loses that span of the type for good.
+**How far back a read reaches.** The reads take the newest samples by start date. In the last complete run, on 2026-12-09, Active Energy reached back 1.3 days, Steps 2.2, Resting Energy 2.7, distance 5.5, the nutrients 12 to 48, and Heart Rate 19. A gap between complete runs longer than a type's reach loses that span of the type for good.
 
 ## Recommendation
 
@@ -246,7 +246,7 @@ Written on 2026-12-09 from the runs above. These recommendations close T1 and T2
 
 **Reliability.**
 
-1. Keep the trigger on closing Yazio or Suunto as the main trigger. It fires while the phone is in hand and unlocked. Of the runs that reached the laptop, it completed 32 of 51 and delivered nutrition in 45. A fixed time completed 2 of 9, because a locked phone holds the run at the first Health read. Keep one fixed time at most, as a backstop.
+1. Keep the trigger on closing Yazio or Suunto as the main trigger. It fires while the phone is in hand and unlocked. Of the runs that reached the laptop, it completed 32 of 51 and delivered nutrition in 45. A fixed time completed 2 of 9, mostly because a locked phone holds the run at the first Health read. Keep one fixed time at most, as a backstop.
 2. Keep nutrition first in the type list, and add new types after it. A run cut short by a lock still delivers what it reached.
 3. Treat every run as partial. Each type stands alone, and nothing waits for the end marker.
 4. Keep the server reachable. The laptop must be on mains power, where its sleep is off. A lost run shows on the phone as "The request timed out".
@@ -257,15 +257,16 @@ Lower limits did not make a run short enough to finish once the phone locks. A n
 **Deduplication.** Store each type of each run as a snapshot of a window, not as new rows. For one type, a run holds every sample of every source from its oldest start onward, up to its limit. A sample can start after the run's own stamp, because the stamp is taken before the reads. So when a type's body arrives:
 
 1. Skip it if a body of the same type that reached the laptop later was already applied. Runs can overlap, and a stored file can be replayed late, so import stored files oldest first.
-2. If the run returned fewer samples than its limit, it holds the whole type. Replace every stored sample of that type.
-3. Otherwise delete the stored samples of that type with a later start than the run's oldest start, and insert the run's samples from after that start.
+2. If the run returned fewer samples than its limit, it holds the whole type over the ten-year window it reads. Replace every stored sample of that type.
+3. Otherwise delete the stored samples of that type with a later start than the run's oldest start, and insert the run's samples from after that start. Compare starts as instants, since they carry `+01:00` or `+02:00`.
 4. At exactly the oldest start, the limit may have cut through equal times. Keep the stored samples there, and add a sample of the run only where the run holds more copies of it than the store, matching on source, start, end, and value.
 
-- An edit in Yazio replaces the old value instead of adding a second one. The exception is an entry exactly at a run's oldest start: there the old value stays as well, until a run with an earlier oldest start covers that time.
+- An edit in Yazio replaces the old value instead of adding a second one. The exception is an entry exactly at a run's oldest start: there the old value stays as well, until a run with an earlier oldest start covers that time. The oldest start moves back only after a deletion or a raised limit, so in practice the old value stays.
 - A deletion in Apple Health leaves the store with the next run that covers that time, with the same exception. This follows from the rule, and no deletion was observed. If a type has no samples left, its read stops the run (see "What stops a run"), so no body arrives and the store keeps the deleted samples.
 - A sample at a run's oldest start that the limit cut off, and that the store does not hold, waits for a run that reaches further back.
 - Equal-time samples stay as Apple Health holds them.
 - Storing the same run twice gives the same rows, and a type missing from a partial run changes nothing.
+- The rule needs each body's limit, and the body does not carry it. For the stored trial files, the start body's list of types tells the two shortcuts apart: 13 types read 200 or 1000 samples, 14 types read 50, 150, or 1000 (see "The trial setup"). A later build should post the limit in each body.
 
 **Across source apps.** Never add up all sources. For each type and day, sum one source: Suunto for steps, distance, and active energy, the iPhone on a day without Suunto samples, and Yazio only for nutrition. Check the rule at milestone 2 against the daily totals the Health app shows, which apply its own source order.
 
@@ -290,6 +291,6 @@ The user chose Tailscale. The laptop runs `tailscale serve --bg --https=8445 htt
 - Every post that reached the laptop came over the tailnet with a valid certificate, also while the user was away from home.
 - The serve mapping and the bridge server came back without help when the laptop restarted on 2026-12-08.
 - One loss on the laptop's side: it slept on battery from 13:06 to 13:41 on 2026-12-08.
-- One gap on the phone's side: from about 02:00 on 2026-12-09 the iPhone was offline on the tailnet, and no run arrived. The cause was not established.
+- One gap on the phone's side: from the first hours of 2026-12-09 the iPhone was offline on the tailnet, and no run arrived. The cause was not established.
 
 **Recommendation: keep Tailscale while the laptop is the server.** It matches D32, and no health data sits behind a public hostname. Its cost is that the phone's VPN must be up, and the gap of 2026-12-09 may be that cost. If such gaps recur, the fallback agreed on 2026-12-05 is Cloudflare Tunnel with Access, after a decision entry that amends D32. The cloud host (T9, milestone 6) reopens the question in any case.

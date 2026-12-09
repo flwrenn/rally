@@ -148,6 +148,6 @@ No one has decided these. Each needs an answer before the milestone that depends
 | O5 | How does the engine recognise a note about pain, injury, or illness for limit L5? | Milestone 3 |
 | O6 | Are the evidence grade definitions in `docs/RULES.md` right? They were written at setup. The thread used the three names without defining them. | Milestone 3 |
 | O7 | Which licence does the open-source release use? The repo has no licence file while it is private. | Opening the repo |
-| O8 | Does `main` get a ruleset that requires the `check` job and blocks direct pushes? None was set at setup. | Nothing yet. It was listed against milestone 1 because that milestone opened the first pull request, and milestone 1 closed without it. |
+| O8 | Does `main` get a ruleset that requires the `check` job and blocks direct pushes? None was set at setup. | None. Open for the user to decide. It was listed against milestone 1, which opened the first pull request and closed without it. |
 | O10 | Does the lookup of a session type ignore letter case? A session type is stored as typed, with its spaces collapsed, so "Easy run" and "easy run" are two types today (D14). | Milestone 3 |
 | O11 | Which time zone places an imported workout on a calendar date? A calendar date in the record has no zone, and no doc records the user's. | Workout import (T3), milestone 2 |
