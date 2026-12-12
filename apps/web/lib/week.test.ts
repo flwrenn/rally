@@ -1,5 +1,21 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { localDay, weekOf } from "./week";
+
+test("reopening this week after Sunday midnight selects and marks Monday", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date(2026, 11, 13, 23, 59));
+    expect(weekOf()).toMatchObject({ date: "2026-12-13", from: "2026-12-07" });
+    vi.setSystemTime(new Date(2026, 11, 14, 0, 1));
+    expect(weekOf()).toMatchObject({
+      date: "2026-12-14",
+      today: "2026-12-14",
+      from: "2026-12-14",
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 test("the plan starts on the local calendar day even near midnight", () => {
   expect(localDay(new Date(2026, 0, 5, 0, 5))).toBe("2026-01-05");
