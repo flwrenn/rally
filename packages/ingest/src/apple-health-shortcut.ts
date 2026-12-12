@@ -39,22 +39,38 @@ export type BridgeShortcutOptions = {
 // Stored names where they differ from the Health app's labels: "Dietary
 // Calories" is Dietary Energy, "Sugar" is Dietary Sugar, "Active Calories" is
 // Active Energy, and "Resting Calories" is Resting Energy.
-export const bridgeTypes: BridgeShortcutType[] = [
-  { type: "Dietary Calories", limit: 50 },
-  { type: "Carbohydrates", limit: 50 },
-  { type: "Protein", limit: 50 },
-  { type: "Total Fat", limit: 50 },
-  { type: "Saturated Fat", limit: 50 },
-  { type: "Fiber", limit: 50 },
-  { type: "Sugar", limit: 50 },
-  { type: "Sodium", limit: 50 },
-  { type: "Flights Climbed", limit: 50 },
-  { type: "Walking + Running Distance", limit: 150 },
-  { type: "Active Calories", limit: 150 },
-  { type: "Resting Calories", limit: 150 },
-  { type: "Steps", limit: 150 },
-  { type: "Heart Rate", limit: 1000 },
+const trialTypes = [
+  { type: "Dietary Calories", first: 200, second: 50 },
+  { type: "Carbohydrates", first: 200, second: 50 },
+  { type: "Protein", first: 200, second: 50 },
+  { type: "Total Fat", first: 200, second: 50 },
+  { type: "Saturated Fat", first: 200, second: 50 },
+  { type: "Fiber", first: 200, second: 50 },
+  { type: "Sugar", first: 200, second: 50 },
+  { type: "Sodium", first: 200, second: 50 },
+  { type: "Flights Climbed", first: 200, second: 50 },
+  { type: "Walking + Running Distance", first: 1000, second: 150 },
+  { type: "Active Calories", first: 1000, second: 150 },
+  { type: "Resting Calories", first: 1000, second: 150 },
+  { type: "Steps", first: 1000, second: 150 },
+  { type: "Heart Rate", first: undefined, second: 1000 },
 ];
+
+// Keep both trial lists stable when the next shortcut changes. Guessing a
+// larger limit for a stored read would turn a partial read into a full one.
+const firstTrial = trialTypes.filter((entry) => entry.first !== undefined);
+
+export function trialLimit(types: readonly string[], type: string): number | undefined {
+  const first = types.length === firstTrial.length;
+  const list = first ? firstTrial : trialTypes;
+  if (list.length !== types.length || !list.every((entry, i) => entry.type === types[i])) {
+    return undefined;
+  }
+  const entry = list.find((entry) => entry.type === type);
+  return first ? entry?.first : entry?.second;
+}
+
+export const bridgeTypes = trialTypes.map(({ type, second }) => ({ type, limit: second }));
 
 // "Find Health Samples" has no filter for "any date", and it stops the whole
 // shortcut with "No Samples Found" when its result is empty. A ten-year window
@@ -213,16 +229,20 @@ export function bridgeShortcutActions({
   // One post per type, in order. A read that finds nothing ends the run, so
   // the server learns which type that was: the one after the last it received.
   for (const entry of types) {
+    const readAt = uuid();
     const find = uuid();
     // A list of samples becomes one text with a line per sample. This avoids a
     // "Repeat" loop, which is the slow part with thousands of samples.
     const column = (...aggrandizements: Plist[]) =>
       text(output(find, "Health Samples", ...aggrandizements));
     actions.push(
+      action("date", { UUID: readAt }),
       findLatestSamples(find, entry),
       post(uuid(), [
         ["stage", text("data")],
         ["type", text(entry.type)],
+        ["readAt", text(output(readAt, "Date", iso8601))],
+        ["limit", text(String(entry.limit))],
         ["value", column(property("Value"))],
         ["unit", column(property("Unit"))],
         ["start", column(property("Start Date"), iso8601)],
