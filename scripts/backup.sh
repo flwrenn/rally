@@ -33,7 +33,7 @@ if ! env -i PATH="$PATH" PGSERVICEFILE="$PGSERVICEFILE" PGSYSCONFDIR="$stage" PG
 fi
 [[ -s $stage/archive ]] || fail "Encryption produced no archive."
 partial=.${stage##*/}
-# A failed put leaves only a private staging directory. A hard link cannot
+# A failed put leaves only a staging directory. A hard link cannot
 # replace an existing archive, even if two jobs publish in the same second.
 if ! sftp -b - -oBatchMode=yes -oStrictHostKeyChecking=yes -oConnectTimeout=30 \
 	-oServerAliveInterval=30 -oServerAliveCountMax=3 "$RALLY_BACKUP_HOST" >/dev/null 2>&1 <<EOF
