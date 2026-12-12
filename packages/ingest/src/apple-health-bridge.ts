@@ -3,8 +3,8 @@ import { z } from "zod";
 // What the "rally bridge" shortcut posts (see apple-health-shortcut.ts). One
 // run posts a start, then one data body per Health type, then an end.
 //
-// Unknown keys pass through instead of failing the parse: milestone 1 exists
-// to record what arrives.
+// The trial shortcuts sent neither readAt nor limit. A newer body needs
+// both to identify the window it covers.
 
 const run = z.string().min(1);
 
@@ -13,7 +13,18 @@ const run = z.string().min(1);
 const column = z.string();
 
 // Observed from the Shortcuts app on iOS 26.1: "2026-01-02T03:04:05+01:00".
-const timestamp = z.iso.datetime({ offset: true });
+const timestamp = z.iso
+  .datetime({ offset: true })
+  .refine((value) => !value.startsWith("0000") && !/\.\d{4}/.test(value));
+const limit = z
+  .union([
+    z.number(),
+    z
+      .string()
+      .regex(/^[0-9]+$/)
+      .transform(Number),
+  ])
+  .pipe(z.number().int().positive());
 
 const wireSchema = z.discriminatedUnion("stage", [
   z.looseObject({ stage: z.literal("start"), run, types: z.string().default("") }),
@@ -21,6 +32,8 @@ const wireSchema = z.discriminatedUnion("stage", [
     stage: z.literal("data"),
     run,
     type: z.string().min(1),
+    readAt: timestamp.optional(),
+    limit: limit.optional(),
     value: column,
     unit: column,
     start: column,
@@ -32,8 +45,6 @@ const wireSchema = z.discriminatedUnion("stage", [
   z.looseObject({ stage: z.literal("end"), run }),
 ]);
 
-// Values stay text. The decimal format the user's phone sends is one of the
-// things this milestone observes.
 export type BridgeSample = {
   value: string;
   unit: string;
@@ -45,9 +56,11 @@ export type BridgeSample = {
   name: string;
 };
 
+type ReadMetadata = { readAt: string; limit: number } | { readAt?: never; limit?: never };
+
 export type BridgePayload =
   | { stage: "start"; run: string; types: string[] }
-  | { stage: "data"; run: string; type: string; samples: BridgeSample[] }
+  | ({ stage: "data"; run: string; type: string; samples: BridgeSample[] } & ReadMetadata)
   | { stage: "end"; run: string };
 
 export type BridgeParseResult =
@@ -127,17 +140,34 @@ export function parseBridgeBody(body: string): BridgeParseResult {
   }
   const result = toSamples(wire);
   if (!result.ok) return result;
-  return {
-    ok: true,
-    payload: { stage: "data", run: wire.run, type: wire.type, samples: result.samples },
-  };
+  const { readAt, limit, run, type } = wire;
+  const payload = { stage: wire.stage, run, type, samples: result.samples };
+  if (readAt === undefined && limit === undefined) return { ok: true, payload };
+  if (readAt === undefined || limit === undefined) {
+    return { ok: false, issues: ["readAt and limit must arrive together"] };
+  }
+  if (result.samples.length > limit) {
+    return { ok: false, issues: ["more samples than the read limit"] };
+  }
+  return { ok: true, payload: { ...payload, readAt, limit } };
 }
 
-// What the endpoint keeps for each authorized request, one file each.
-export type BridgeReceipt = {
-  receivedAt: string;
-  userAgent: string | null;
-  verdict: "accepted" | "rejected";
-  issues: string[];
-  body: string;
-};
+const receiptSchema = z.object({
+  receivedAt: z.iso.datetime({ precision: 3 }).refine((value) => !value.startsWith("0000")),
+  userAgent: z.string().nullable(),
+  verdict: z.enum(["accepted", "rejected"]),
+  issues: z.array(z.string()),
+  body: z.string(),
+});
+
+export type BridgeReceipt = z.infer<typeof receiptSchema>;
+
+export function parseBridgeReceipt(text: string): BridgeReceipt | undefined {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  return receiptSchema.safeParse(json).data;
+}

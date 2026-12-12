@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseBridgeBody } from "./apple-health-bridge.ts";
+import { parseBridgeBody, parseBridgeReceipt } from "./apple-health-bridge.ts";
 
 // Invented values in the shape the Shortcuts app sent from an iOS 26.1 simulator.
 const data = {
@@ -103,4 +103,52 @@ test("an unknown stage is rejected", () => {
 
 test("a body that is not JSON is rejected", () => {
   expect(parseBridgeBody("{")).toEqual({ ok: false, issues: ["body: not JSON"] });
+});
+
+const readAt = "2026-01-02T04:04:27+01:00";
+
+test("the data body carries the time of this read and its numeric sample limit", () => {
+  for (const limit of ["2", 2]) {
+    expect(parseBridgeBody(JSON.stringify({ ...data, limit, readAt }))).toMatchObject({
+      ok: true,
+      payload: { run: data.run, readAt, limit: 2 },
+    });
+  }
+});
+
+test("a read requires both fields and cannot return more than its limit", () => {
+  for (const fields of [
+    { readAt },
+    { limit: 2 },
+    { readAt, limit: 1 },
+    { readAt: "2026-02-30T12:00:00Z", limit: 2 },
+    { readAt: "2026-01-02T03:04:27.0001Z", limit: 2 },
+    { readAt: "2026-01-02T03:04:27", limit: 2 },
+    { readAt, limit: 2, start: "2026-02-30T12:00:00Z\n2026-01-01T12:00:00Z" },
+  ]) {
+    expect(parseBridgeBody(JSON.stringify({ ...data, ...fields })).ok).toBe(false);
+  }
+});
+
+test("the sample limit must be a positive safe integer in decimal digits", () => {
+  for (const limit of ["0", -1, 2.5, "1e2", "2.0", " 2", "9007199254740992", null, true]) {
+    expect(parseBridgeBody(JSON.stringify({ ...data, readAt, limit })).ok).toBe(false);
+  }
+});
+
+test("a receipt preserves the original body, including a rejected post", () => {
+  const receipt = {
+    receivedAt: "2026-01-02T03:04:28.123Z",
+    userAgent: null,
+    verdict: "accepted",
+    issues: [],
+    body: JSON.stringify(data),
+  };
+  const rejected = { ...receipt, verdict: "rejected", issues: ["body: not JSON"], body: "{" };
+  expect(parseBridgeReceipt(JSON.stringify(receipt))).toEqual(receipt);
+  expect(parseBridgeReceipt(JSON.stringify(rejected))).toEqual(rejected);
+  expect(parseBridgeReceipt("{")).toBeUndefined();
+  for (const fields of [{ receivedAt: "bad" }, { body: data }, { verdict: "unknown" }]) {
+    expect(parseBridgeReceipt(JSON.stringify({ ...receipt, ...fields }))).toBeUndefined();
+  }
 });
