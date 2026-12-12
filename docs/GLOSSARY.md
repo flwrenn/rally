@@ -21,7 +21,7 @@ The overall rating of how hard a session was, a whole number from 0 to 10. Requi
 _Avoid_: RPE in interface copy, intensity
 
 **Body-area rating**:
-An optional rating of one session for one body area: breathing, legs, or upper body. Every sport takes the same three. Stored as a whole number from 0 to 10. The wording is the user's to set.
+An optional rating of breathing, legs, or upper body for one session. Every sport uses the same three questions (D45). Each answer is a whole number from 0 to 10. A blank means unrated.
 _Avoid_: stress level, body-system score
 
 **Expected profile**:
@@ -48,7 +48,7 @@ A descriptive label for a session within its sport, such as limit bouldering or 
 Something the user is training for, such as a race on a date or a boulder grade. Goals are ranked.
 
 **Tier**:
-The value of a planned session, derived from the ranked goals. One of key, supporting, or optional.
+The value of a planned session. The user chooses key, supporting, or optional for each session based on their ranked goals (D46).
 _Avoid_: priority, A/B/C
 
 **Fixed session**:
