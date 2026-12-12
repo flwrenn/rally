@@ -7,7 +7,7 @@ import { type CalendarDate, type Instant, isInstant, type Minutes } from "./time
 
 export const TIERS = ["key", "supporting", "optional"] as const;
 
-/** The value of a planned session (D15). How a tier is assigned is U2. */
+/** The user assigns a tier to each planned session, with no default (D46). */
 export type Tier = (typeof TIERS)[number];
 
 type PlannedSessionFields = {

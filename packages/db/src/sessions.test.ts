@@ -22,6 +22,7 @@ import {
   newPlannedSessionId,
   saveLoggedSession,
   savePlannedSession,
+  updatePlannedSessionTier,
 } from "./index.ts";
 import { openTestDatabase, type TestDatabase } from "./testing.ts";
 
@@ -154,6 +155,30 @@ const sportVariants = [
 ];
 
 describe("planned sessions", () => {
+  test("a tier correction keeps confirmation and leaves other users and extractions alone", async () => {
+    const userId = newUser();
+    const session = planned({
+      userId,
+      confirmation: { kind: "confirmed", confirmedAt: "2026-01-03T12:30:00.000Z" },
+    });
+    const extracted = planned({ userId });
+    const { db } = database;
+    await savePlannedSession(db, session);
+    await database.plantUnconfirmed(extracted);
+    expect(await updatePlannedSessionTier(db, newUser(), session.id, "key")).toBe(false);
+    expect(await updatePlannedSessionTier(db, userId, extracted.id, "key")).toBe(false);
+    await database.execute(
+      `update planned_sessions set confirmation = 'entered' where id = '${extracted.id}'`,
+    );
+    expect(await listPlannedSessions(db, userId, week)).toEqual(
+      expect.arrayContaining([session, extracted]),
+    );
+    expect(await updatePlannedSessionTier(db, userId, session.id, "optional")).toBe(true);
+    expect(await listPlannedSessions(db, userId, week)).toEqual(
+      expect.arrayContaining([{ ...session, tier: "optional" }, extracted]),
+    );
+  });
+
   test.each(sportVariants)("a saved $sport session comes back equal", async (variant) => {
     const userId = newUser();
     const session = planned({ userId, ...variant });

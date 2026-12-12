@@ -1,5 +1,15 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { GET } from "./route";
+import { GET, PATCH, POST } from "./route";
+
+test.each([
+  { method: "POST", handler: POST },
+  { method: "PATCH", handler: PATCH },
+])("$method needs a configured database", async ({ method, handler }) => {
+  vi.stubEnv("DATABASE_URL", undefined);
+  const response = await handler(new Request("http://rally.test/api/sessions", { method }));
+  expect(response.status).toBe(503);
+  expect(await response.json()).toStrictEqual({ error: "database not configured" });
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();

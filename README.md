@@ -6,7 +6,7 @@ You bring your own plan. The app never generates one. When you ask, a model prop
 
 ## Status
 
-Milestone 2 is under way. Rally stores planned and logged sessions and Apple Health samples. The bridge trial is complete. The forms, week view, and daily nutrition totals are still to come. See the [roadmap](docs/ROADMAP.md).
+Milestone 2 is under way. The weekly plan shows Monday through Sunday in the browser's local calendar. You can add planned sessions by hand and change a single session's tier. The database also stores logged sessions and Apple Health samples. The logging card, comparison of planned and completed sessions, and daily nutrition totals are still to come. See the [roadmap](docs/ROADMAP.md).
 
 ## What the rules rest on
 
