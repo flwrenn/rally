@@ -8,7 +8,7 @@ import {
   type TierChange,
   weekResponse,
 } from "../lib/planned-session";
-import { localDay, weekOf } from "../lib/week";
+import { weekOf } from "../lib/week";
 import { SessionForm, sports, tiers } from "./session-form";
 import "./plan.css";
 
@@ -43,21 +43,21 @@ async function failure(response: Response) {
 }
 
 export default function HomePage() {
-  const [today, setToday] = useState("");
-  useEffect(() => setToday(localDay(new Date())), []);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   return (
     <main>
       <header>
         <span className="brand">rally</span>
         <h1>Weekly plan</h1>
       </header>
-      {today && <Plan today={today} />}
+      {mounted && <Plan />}
     </main>
   );
 }
 
-function Plan({ today }: { today: string }) {
-  const [week, setWeek] = useState(() => weekOf(today));
+function Plan() {
+  const [week, setWeek] = useState(() => weekOf());
   const [sessions, setSessions] = useState<ListedSession[] | "loading" | "failed">("loading");
   const [feedback, setFeedback] = useState<Feedback>();
   const saving = feedback?.kind === "saving";
@@ -81,7 +81,7 @@ function Plan({ today }: { today: string }) {
     return () => controller.abort();
   }, [week]);
 
-  function openWeek(date: string) {
+  function openWeek(date?: string) {
     setSessions("loading");
     setWeek(weekOf(date));
     setFeedback(undefined);
@@ -142,7 +142,7 @@ function Plan({ today }: { today: string }) {
           >
             ‹
           </button>
-          <button type="button" disabled={saving} onClick={() => openWeek(today)}>
+          <button type="button" disabled={saving} onClick={() => openWeek()}>
             This week
           </button>
           <button
@@ -177,7 +177,7 @@ function Plan({ today }: { today: string }) {
               const planned = sessions.filter((session) => session.date === day);
               return (
                 <div key={day} className="day">
-                  <time dateTime={day} aria-current={day === today ? "date" : undefined}>
+                  <time dateTime={day} aria-current={day === week.today ? "date" : undefined}>
                     {weekday.format(new Date(day))}
                     <strong>{Number(day.slice(-2))}</strong>
                   </time>
