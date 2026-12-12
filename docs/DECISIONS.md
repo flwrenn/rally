@@ -34,7 +34,7 @@ A settled entry stays settled. Reopen it only with new evidence, such as a faile
 
 **D11. Bouldering detail is optional.** Grades, attempts, and sends feed progress only. They never feed load. (Q19)
 
-**D38. Effort and each body-area rating are stored as a whole number from 0 to 10.** A later move to half steps widens the column and keeps every stored value. The reverse would round real ratings. D38 settles the stored steps of U1. The wording of the ratings stays with U1. (The user chose this in the milestone 2 data-layer thread on 2026-12-05.)
+**D38. Effort and each body-area rating are stored as a whole number from 0 to 10.** A later move to half steps widens the column and keeps every stored value. The reverse would round real ratings. D45 settles the wording. (The user chose the stored steps in the milestone 2 data-layer thread on 2026-12-05.)
 
 **D39. In the record, the plan is the user's planned sessions. There is no plan entity yet.** Each planned session carries its own confirmation: entered by hand, or confirmed at a time. An unconfirmed planned session is a different type, so code that uses the plan cannot take one by mistake (D9). A plan header would hold an identifier and a user at milestone 2 and nothing else, and it would force an answer to how long one plan lasts. The plan form or plan import adds the entity when one of them needs it. A plan-import identifier on a planned session is then a new optional field, and stored sessions need no change. (The user chose this in the milestone 2 data-layer thread on 2026-12-06. Two candidate designs were compared. A cross-vendor judge preferred the one with a plan entity, and found that it let an unconfirmed session be read as usable.)
 
@@ -43,6 +43,14 @@ A settled entry stays settled. Reopen it only with new evidence, such as a faile
 **D42. Version 1 has no fingers rating.** The body-area ratings are breathing, legs, and upper body, for every sport. D13 had added a fingers rating for climbing. It was rally's own extension. `docs/EVIDENCE.md` records no published method for rating finger load, and its search found no verified study that validates effort ratings for climbing. The published body-area ratings cover breathlessness, legs, upper body, and technical demand, in team sports [23], [24]. The overall effort of a session stands for climbing until a source supports more. Adding the rating back later is one optional field, with no history for it. D42 supersedes that part of D13, and it settles O12, which asked whether a sport outside rally's list needs the rating. (The user chose this in the milestone 2 data-layer thread on 2026-12-07.)
 
 **D43. One logged session carries out a planned session, at most.** The database refuses a second logged session that names the same planned session, and `saveLoggedSession` answers that the planned session is already logged. A split does not count as the planned session: 70 minutes in the morning and 50 in the evening are not a 120-minute long run. At most one of the two links to the plan, and the other is logged as unplanned. Load is the same either way, because load adds up logged sessions. A run that is logged by hand and then arrives again by import cannot link twice. The logging card needs a way to move the link from an aborted attempt to its redo. D43 settles O9. (The user chose this in the milestone 2 data-layer thread on 2026-12-07.)
+
+**D45. The logging card asks for minutes and effort first.** For a planned session, the card shows the date, sport, session type, and link to the plan. Minutes start at the planned duration and can be edited. Effort starts blank and is required. One collapsed panel holds all three optional body-area ratings.
+
+- "How hard were you breathing?"
+- "How hard did your legs work?"
+- "How hard did your upper body work?"
+
+Each rating uses the scale in D38. A blank means unrated. Zero is a rating. The user settled U1 on 2026-12-12.
 
 ## Measures
 
@@ -53,6 +61,8 @@ A settled entry stays settled. Reopen it only with new evidence, such as a faile
 **D14. Expected profiles are learned from the user's own history.** A planned session has no rating yet, so the replanner uses the average ratings of past sessions of the same type. The session type is a descriptive label and the lookup key. Until a type has enough logged sessions, the replanner falls back to tier and sport, and says so. The user accepted this "to be specified". (Q34, Q67)
 
 **D15. Value is ranked goals mapped to three tiers: key, supporting, and optional.** (R2 Q6, Q27)
+
+**D46. The user chooses each planned session's tier.** The plan form starts with no tier selected. The user chooses **Key**, **Supporting**, or **Optional** based on their ranked goals. Changing a tier in the week view affects only that planned session, even when another session has the same sport and type. The user settled U2 on 2026-12-12.
 
 **D16. No risk or readiness scores.** The load view shows weekly totals by sport and by body area, the change from last week, and plain notices such as "highest week in eight". It has no colour-coded zones. (Q36, Q42)
 
@@ -131,8 +141,6 @@ Ask. Do not decide these.
 
 | ID | Decision | First needed |
 |---|---|---|
-| U1 | The exact wording of the body-area ratings, and what the logging card shows. D38 settled the stored steps. | Milestone 2 |
-| U2 | How tiers are assigned and corrected in the interface | Milestone 2 |
 | U3 | Progress metrics per sport | Milestone 5 |
 | U4 | Whether and how coaches get involved | After version 1 |
 | U5 | When to open sign-up | After milestone 6 |
