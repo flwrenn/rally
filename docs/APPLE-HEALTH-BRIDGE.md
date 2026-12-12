@@ -39,7 +39,9 @@ Import the trial files **before enabling live writes**. A later read of a type t
 2. Set `RALLY_BRIDGE_DIR` to the absolute path of the receipt directory. Run `node scripts/bridge-import.ts`. This local command needs no bridge token.
 3. Generate the new shortcut with `node scripts/bridge-shortcut.ts <file>`. Follow the [trial setup](#the-trial-setup) to sign and install it. The shortcut on the phone does not update automatically.
 
-The import prints counts of applied and skipped data bodies. It ignores rejected receipts and never removes files. If a read fails, the transaction for that read rolls back. After fixing the cause, run the same command again. An already applied receipt cannot change the record a second time. Replay a failed live write before the next read of that type if possible.
+The import prints counts of applied and skipped data bodies. It ignores rejected receipts and never removes files. A trial body that parses but fails the record's validation counts as skipped. A corrupt file stops the import.
+
+If a database write fails, the transaction for that read rolls back. After fixing the cause, run the same command again. An already applied receipt cannot change the record a second time. Replay a failed live write before the next read of that type if possible.
 
 ### What one run posts
 
