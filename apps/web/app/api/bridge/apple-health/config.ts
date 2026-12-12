@@ -19,12 +19,14 @@ function insideGitCheckout(dir: string): boolean {
   }
 }
 
+export const bridgeDirectory = z
+  .string()
+  .refine(isAbsolute, "must be an absolute path")
+  .refine((dir) => !insideGitCheckout(dir), "must be outside every git checkout");
+
 const bridgeEnvSchema = z.object({
   RALLY_BRIDGE_TOKEN: z.string().min(32, "must be at least 32 characters"),
-  RALLY_BRIDGE_DIR: z
-    .string()
-    .refine(isAbsolute, "must be an absolute path")
-    .refine((dir) => !insideGitCheckout(dir), "must be outside every git checkout"),
+  RALLY_BRIDGE_DIR: bridgeDirectory,
 });
 
 export type BridgeConfigResult =

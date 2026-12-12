@@ -10,11 +10,10 @@ export type CurrentUser =
 const ONE_USER_ID = "first-user";
 
 /**
- * Today every request is from the one user. It takes the request and is async
- * because milestone 6 reads a session from the request here, and a request
- * without one is signed out.
+ * The local receipt import has no request. When sign-in arrives, it will
+ * need an explicit owner before it can import into a multi-user database.
  */
-export async function currentUser(_request: Request): Promise<CurrentUser> {
+export async function currentUser(_request: Request | undefined): Promise<CurrentUser> {
   if (!isUserId(ONE_USER_ID)) throw new Error("the engine refused the one user's id");
   return { kind: "signed-in", userId: ONE_USER_ID };
 }

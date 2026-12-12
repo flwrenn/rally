@@ -6,7 +6,7 @@ You bring your own plan. The app never generates one. When you ask, a model prop
 
 ## Status
 
-Early. The Apple Health bridge of milestone 1 is built and its trial is done. The data layer of milestone 2 is built: the record's types, the tables for planned and logged sessions, the current user, and one endpoint that reads them. Nothing a user can run a training week on exists yet. The milestones are in [docs/ROADMAP.md](docs/ROADMAP.md).
+Milestone 2 is under way. Rally stores planned and logged sessions and Apple Health samples. The bridge trial is complete. The forms, week view, and daily nutrition totals are still to come. See the [roadmap](docs/ROADMAP.md).
 
 ## What the rules rest on
 
@@ -46,7 +46,7 @@ The record needs PostgreSQL. Set `DATABASE_URL` to a `postgres://` URL, then app
 DATABASE_URL=postgres://… node scripts/db-migrate.ts
 ```
 
-Without `DATABASE_URL` the app still runs, and `GET /api/sessions` answers 503.
+Without `DATABASE_URL` the app still runs. Session reads and new bridge data posts that need storage return 503. See [the bridge setup](docs/APPLE-HEALTH-BRIDGE.md#configuration) for importing trial receipts before the first live database write.
 
 ## Layout
 

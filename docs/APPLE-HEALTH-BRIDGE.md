@@ -8,7 +8,7 @@ How the bridge of D8 works, what was observed while building it, and what milest
 
 1. A shortcut runs in the iOS Shortcuts app, started by a personal automation. The trial began with "rally bridge" at a fixed time and ended with "rally bridge 2", started mostly when Yazio or Suunto closes (see "The trial setup").
 2. For each Health type in its list, the shortcut reads the latest samples and posts them to `POST /api/bridge/apple-health` with the header `Authorization: Bearer <token>`.
-3. The endpoint checks the token and keeps each request body as one file in the folder that `RALLY_BRIDGE_DIR` names. There is no database until milestone 2.
+3. The endpoint checks the token and keeps each authorized request body in a receipt file under `RALLY_BRIDGE_DIR`. For data posts from the current shortcut, it also applies the read to the current user's record. Each Health type commits independently, even if the run never reaches the end marker.
 4. `scripts/bridge-report.ts` reduces the stored files to counts and names.
 
 | Part | File |
@@ -17,6 +17,7 @@ How the bridge of D8 works, what was observed while building it, and what milest
 | The parser | `packages/ingest/src/apple-health-bridge.ts` |
 | The shortcut generator and the list of Health types | `packages/ingest/src/apple-health-shortcut.ts` |
 | The report | `packages/ingest/src/bridge-report.ts` |
+| The receipt import | `scripts/bridge-import.ts`, `apps/web/lib/bridge-import.ts` |
 
 The shortcut is generated, not built by hand. `node scripts/bridge-shortcut.ts <file>` writes it from the same type list the parser knows. The file holds placeholders where the URL and the token go.
 
@@ -26,8 +27,19 @@ The shortcut is generated, not built by hand. `node scripts/bridge-shortcut.ts <
 |---|---|
 | `RALLY_BRIDGE_TOKEN` | The bearer token, at least 32 characters. |
 | `RALLY_BRIDGE_DIR` | An absolute folder outside every git checkout. The endpoint refuses a folder inside one, because real health data never goes into git and a worktree can be removed. |
+| `DATABASE_URL` | PostgreSQL database for live reads and receipt imports. |
 
-With either variable missing or refused, the endpoint answers 503 and logs which variable, never its value.
+The endpoint needs the token and directory for every post. If either is missing or invalid, it returns 503. The two trial shortcuts still write files only. A data post with a read time and limit also needs the database. If the database is unavailable, the endpoint retains the receipt and returns 503.
+
+### Importing receipts
+
+Import the trial files **before enabling live writes**. A later read of a type takes precedence even if an older file contains samples beyond the reach of that read. Use the same single-user database and private receipt directory as the server. Keep both outside git and arrange the encrypted backup in D32 before using real data.
+
+1. With `DATABASE_URL` set, run `node scripts/db-migrate.ts`.
+2. Set `RALLY_BRIDGE_DIR` to the absolute path of the receipt directory. Run `node scripts/bridge-import.ts`. This local command needs no bridge token.
+3. Generate the new shortcut with `node scripts/bridge-shortcut.ts <file>`. Follow the [trial setup](#the-trial-setup) to sign and install it. The shortcut on the phone does not update automatically.
+
+The import prints counts of applied and skipped data bodies. It ignores rejected receipts and never removes files. If a read fails, the transaction for that read rolls back. After fixing the cause, run the same command again. An already applied receipt cannot change the record a second time. Replay a failed live write before the next read of that type if possible.
 
 ### What one run posts
 
@@ -36,6 +48,7 @@ One run posts a start, then one body per Health type, then an end. Each body car
 ```json
 { "run": "2026-01-02T04:04:00+01:00", "stage": "start", "types": "Protein\nHeart Rate" }
 { "run": "2026-01-02T04:04:00+01:00", "stage": "data", "type": "Protein",
+  "readAt": "2026-01-02T04:04:01+01:00", "limit": "50",
   "value": "12.5\n34", "unit": "g\ng",
   "start": "2026-01-01T19:30:00+01:00\n2026-01-01T12:10:00+01:00",
   "end": "2026-01-01T19:30:00+01:00\n2026-01-01T12:10:00+01:00",
@@ -43,7 +56,9 @@ One run posts a start, then one body per Health type, then an end. Each body car
 { "run": "2026-01-02T04:04:00+01:00", "stage": "end" }
 ```
 
-The values above are invented. A data body holds one line per sample in every column. The parser splits the columns into samples and rejects a body whose columns disagree. `source` is the app that wrote the sample to Apple Health.
+The values above are invented. The shortcut takes `readAt` immediately before each Health query. The query and the post use the same `limit`. Every type uses the same 3650-day window. If that changes, each post will need its own window. The trial shortcuts sent neither field. A body with just one of the two is invalid.
+
+A data body holds one line per sample in every column. The parser splits the columns into samples and rejects a body whose columns disagree. `source` is the app that wrote the sample to Apple Health.
 
 A body the parser rejects is still stored, and answered 422. The unexpected payload is the one a trial needs to see.
 
@@ -256,7 +271,7 @@ Lower limits did not make a run short enough to finish once the phone locks. A n
 
 **Deduplication.** Store each type of each run as a snapshot of a window, not as new rows. For one type, a run holds every sample of every source from its oldest start onward, up to its limit. A sample can start after the run's own stamp, because the stamp is taken before the reads. So when a type's body arrives:
 
-1. Order bodies by when they reached the laptop, breaking ties in the same millisecond by file name, and import stored files in that order. Skip a body if a body of the same type that comes later in that order was already applied. Runs can overlap, and a stored file can be replayed late, so this keeps every replay to the same result. Arrival stands in for the time of the read, which no body carries. Two overlapping runs can break it: a body read first can arrive second and put back an older value, until a later run covers that sample after its oldest start. A skipped body can also hold older samples than the applied one reached, and those wait for a read that reaches that far. A later build should stamp each body with the time of its read and order by that.
+1. Order bodies by read time, then arrival time, then file name. For trial receipts, arrival stands in for the missing read time. Overlapping trial runs can therefore arrive out of order. For each user and type, the database stores the last applied position in the same transaction as the samples. Skip positions at or before it. Older samples found only in a skipped body wait for a read that reaches that far.
 2. If the run returned fewer samples than its limit, it holds the whole type over the ten-year window it reads. Replace every stored sample of that type inside that window. If the limit is unknown, skip this step.
 3. Otherwise delete the stored samples of that type with a later start than the run's oldest start, and insert the run's samples from after that start. Compare starts as instants, since they carry `+01:00` or `+02:00`.
 4. At exactly the oldest start, the limit may have cut through equal times. Keep the stored samples there, and add a sample of the run only where the run holds more copies of it than the store, matching on source, start and end as instants, and value.
@@ -267,7 +282,7 @@ Lower limits did not make a run short enough to finish once the phone locks. A n
 - A change older than the run's oldest start, such as an edit, a deletion, or an entry backdated in Yazio, does not arrive at all until a read reaches back past it, as in "How far back a read reaches".
 - Equal-time samples stay as Apple Health holds them.
 - Storing the same run twice gives the same rows, and a type missing from a partial run changes nothing.
-- The rule needs each body's limit, and the body does not carry it. For the stored trial files, the start body's list of types tells the two shortcuts apart: 13 types read 200 or 1000 samples, 14 types read 50, 150, or 1000 (see "The trial setup"). A later build should post the limit in each body, and the read window too if windows ever differ by type.
+- For trial files the importer matches the start body's ordered type list to the two known shortcuts. The first read 13 types at 200 or 1000 samples each. The second read 14 types at 50, 150, or 1000. Without a matching start, the limit stays unknown.
 
 **Across source apps.** Never add up all sources. For each type and day, sum one source: Suunto for steps, distance, and active energy, the iPhone on a day without Suunto samples, and Yazio only for nutrition. The rule undercounts a day on which the iPhone recorded activity that Suunto did not. Suunto writes distance only per workout, so on a workout day the rule keeps only the workout's distance, and on a day with Suunto samples of that type it drops a walk without the watch. Check the rule at milestone 2 against the daily totals the Health app shows, which apply its own source order.
 

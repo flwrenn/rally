@@ -2,7 +2,7 @@
 
 How rally is laid out and which boundaries hold. The reasons are in `docs/DECISIONS.md`. This file names the decision behind each boundary.
 
-**Status: milestone 2 has started.** The Apple Health bridge of milestone 1 is built, and its trial closed milestone 1 (`docs/APPLE-HEALTH-BRIDGE.md`). The data layer of milestone 2 is built: the record's types, the tables for planned and logged sessions, the current user, and one endpoint that reads them. Nothing below is built unless it says so.
+**Milestone 2 is under way.** The Apple Health bridge trial closed milestone 1 (`docs/APPLE-HEALTH-BRIDGE.md`). The record stores planned sessions, logged sessions, and Apple Health samples for the current user. The web app lists sessions and accepts live bridge reads. A local command imports existing receipts through the same repository.
 
 ## Layout
 
@@ -73,8 +73,10 @@ Rally names a design pattern only where the pattern keeps one later change cheap
 
 Write these with functions and tagged unions, not class hierarchies. A tagged union is a union of object types that one literal field tells apart. Rally does not use Singleton, Abstract Factory, Visitor, Mediator, or an event bus.
 
+The bridge applies one Health type at a time. The engine defines the covered interval and counts copies at its boundary. The database uses one `health_reads` row per user and type to order writes. Each transaction advances that row and replaces the covered `health_samples` together. The original offsets survive for the diary day. The index uses the start instant so different offsets for the same time compare equal.
+
 Milestone 3 decides how a rule and an edit are shaped in code.
 
 ## Not decided here
 
-The shape of an edit is designed at the milestone that first needs it. The schema grows with each milestone: milestone 2 has planned and logged sessions, and what the Apple Health bridge delivers gets its tables at milestone 2, following the T1 recommendation in `docs/APPLE-HEALTH-BRIDGE.md`.
+The shape of an edit is designed at the milestone that first needs it. Daily nutrition totals are separate from the individual samples stored under the T1 recommendation in `docs/APPLE-HEALTH-BRIDGE.md`.
