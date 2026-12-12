@@ -43,7 +43,7 @@ printf '[rally]\nhost=%s\nuser=drill\ndbname=postgres\n' "$work" >"$PGSERVICEFIL
 
 backup() {
 	/bin/bash -c '
-		sftp() { command sftp -D "$server -d $work" "$@"; }
+		sftp() { command sftp -D "$server -d $work ${deny:-}" "$@"; }
 		date() { echo 20261212T010000Z; }
 		source scripts/backup.sh
 	'
@@ -65,11 +65,13 @@ echo invented-secret >"$work/invalid"
 RALLY_BACKUP_RECIPIENT=$work/invalid reject backup
 PGSERVICEFILE=$work/invalid reject backup
 [[ -z $(ls -A "$work/rally") ]]
+deny="-P write" reject backup
+[[ -z $(ls "$work/rally") ]]
+compgen -G "$work/rally/.rally-backup.*" >/dev/null
 
 backup
 archive=$work/rally/rally-20261212T010000Z.dump.gpg
 [[ -s $archive ]]
-[[ $(ls -A "$work/rally") == rally-20261212T010000Z.dump.gpg ]]
 gpg --batch --decrypt <"$archive" 2>/dev/null |
 	pg_restore --data-only -f - | grep 'invented session' >/dev/null
 cp "$archive" "$work/original"
@@ -79,5 +81,6 @@ cmp "$archive" "$work/original"
 reject bash scripts/restore-drill.sh "$archive" postgres://example.test/other
 head -c 100 "$archive" >"$work/truncated"
 reject bash scripts/restore-drill.sh "$work/truncated"
-PGSERVICE=rally PGHOSTADDR=127.0.0.1 PGPORT=1 bash scripts/restore-drill.sh "$archive"
+PGSERVICE=rally PGHOSTADDR=127.0.0.1 PGPORT=1 bash scripts/restore-drill.sh "$archive" >"$work/drill"
+grep -F 'Planned sessions: 1. Logged sessions: 0.' "$work/drill"
 echo "Backup checks passed."

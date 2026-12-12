@@ -9,8 +9,9 @@ tailnet. This job covers the database. It excludes bridge receipt files.
 1. Connect both machines to the tailnet. Note the second machine's
    [Tailscale IPv4 address](https://tailscale.com/docs/concepts/tailscale-ip-addresses).
    The examples use `100.100.20.30`.
-2. Use a dedicated account with OpenSSH's SFTP subsystem. Allow SSH
-   over the tailnet only. No public SSH port is needed.
+2. Use a dedicated account with OpenSSH's SFTP subsystem. This setup
+   uses ordinary OpenSSH over the tailnet, with SSH keys and host key
+   verification. It requires no public SSH port or Tailscale SSH server.
 3. Create a private directory named `rally` under that account's SFTP
    starting directory. It must support hard links and OpenSSH's
    [file sync extension](https://man.openbsd.org/sftp).
@@ -87,11 +88,14 @@ contains health data.
 bash scripts/restore-drill.sh ~/rally/rally-20261212T021500Z.dump.gpg
 ```
 
-The drill accepts one file and no database address. It starts a new cluster
-with a private Unix socket, streams the decrypted archive into `pg_restore`,
-and checks for the planned sessions, logged sessions, Health samples, and
-Health reads tables. It skips ownership and grants. It stops the cluster
-and removes its own temporary directory on exit. A failure exits nonzero.
+The drill accepts one file and no database address. It checks decryption
+before restoring into a fresh cluster on a private Unix socket. It skips
+ownership and grants. Encryption alone does not establish who made the dump.
+Use a checkout with the same migrations as the backup. The drill compares
+their names and order and reports row counts for the four record tables.
+Compare those counts with the record at backup time. An empty table can be
+valid. The drill stops the cluster and removes its own temporary directory
+on exit. A failure exits nonzero.
 After a crash, check the recovery machine for leftover `/tmp/rally-drill.*`
 directories.
 
