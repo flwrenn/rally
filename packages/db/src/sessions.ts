@@ -3,6 +3,7 @@ import type {
   LoggedSession,
   PlannedSession,
   PlannedSessionId,
+  Tier,
   UsableConfirmation,
   UserId,
 } from "@rally/engine";
@@ -58,6 +59,23 @@ export async function savePlannedSession(db: Database, session: PlannedSession):
   mustBeMinted(session.id);
   const row = plannedSessionToRow(session);
   await run(db, (driver) => driver.insert(plannedSessions).values(row));
+}
+
+export async function updatePlannedSessionTier(
+  db: Database,
+  userId: UserId,
+  id: PlannedSessionId,
+  tier: Tier,
+): Promise<boolean> {
+  if (!isMintedId(id)) return false;
+  const rows = await run(db, (driver) =>
+    driver
+      .update(plannedSessions)
+      .set({ tier })
+      .where(and(eq(plannedSessions.id, id), usablePlannedSessionsOf(userId)))
+      .returning({ id: plannedSessions.id }),
+  );
+  return rows.length === 1;
 }
 
 export async function saveLoggedSession(

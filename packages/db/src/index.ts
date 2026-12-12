@@ -14,4 +14,5 @@ export {
   type SaveLoggedSessionResult,
   saveLoggedSession,
   savePlannedSession,
+  updatePlannedSessionTier,
 } from "./sessions.ts";
