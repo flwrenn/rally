@@ -38,10 +38,13 @@ Import the trial files **before enabling live writes**. A later read of a type t
 1. With `DATABASE_URL` set, run `node scripts/db-migrate.ts`.
 2. Set `RALLY_BRIDGE_DIR` to the absolute path of the receipt directory. Run `node scripts/bridge-import.ts`. This local command needs no bridge token.
 3. Generate the new shortcut with `node scripts/bridge-shortcut.ts <file>`. Follow the [trial setup](#the-trial-setup) to sign and install it. The shortcut on the phone does not update automatically.
+4. Before enabling the automation, run the shortcut by hand on the unlocked phone. Check the receipts locally. Each data post should be accepted, carry the limit for its type, and have a `readAt` close to its own `receivedAt` after accounting for the time zone and the query time. Check that the last type and the end marker arrived. The trial shortcuts did not test these new fields.
 
 The import prints counts of applied and skipped data bodies. It ignores rejected receipts and never removes files. A trial body that parses but fails the record's validation counts as skipped. A corrupt file stops the import.
 
-If a database write fails, the transaction for that read rolls back. After fixing the cause, run the same command again. An already applied receipt cannot change the record a second time. Replay a failed live write before the next read of that type if possible.
+After a 503, check the private directory for a receipt from that post. If none exists, check the bridge configuration and directory permissions before running the shortcut again. If the receipt exists and was accepted, check the database connection and migration. A failed write rolls back the transaction for that read. Replay it before the next read of that type if possible. An already applied receipt cannot change the record a second time.
+
+The importer reports failures without printing file names, payloads or database errors. To check for corruption locally, use `parseBridgeReceipt` on each JSON file and `parseBridgeBody` on the body of each accepted receipt. Keep the files in place. After fixing the cause, run the import again.
 
 ### What one run posts
 
@@ -278,8 +281,9 @@ Lower limits did not make a run short enough to finish once the phone locks. A n
 3. Otherwise delete the stored samples of that type with a later start than the run's oldest start, and insert the run's samples from after that start. Compare starts as instants, since they carry `+01:00` or `+02:00`.
 4. At exactly the oldest start, the limit may have cut through equal times. Keep the stored samples there, and add a sample of the run only where the run holds more copies of it than the store, matching on source, start and end as instants, and value.
 
-- An edit in Yazio replaces the old value instead of adding a second one. The exception is an entry exactly at a run's oldest start: there the old value stays as well, until a run with an earlier oldest start covers that time. The oldest start moves back only after a deletion or a raised limit, and a short read (step 2) also clears it, so in practice the old value stays until one of those.
-- A deletion in Apple Health leaves the store with the next run that covers that time, with the same exception. This follows from the rule, and no deletion was observed. If a type has no samples left, its read stops the run (see "What stops a run"), so no body arrives and the store keeps the deleted samples.
+- An edit in Yazio replaces the old value when the read covers that time. At the oldest start of a read that reached its limit, both values stay until a read reaches further back or a short read covers that time.
+- A short read's window ends at `readAt`. If it includes a sample dated later, an edit can leave both values and a deletion can leave the old value until a later read covers that time. This happened with invented samples. Whether the phone returns future samples is untested.
+- A deletion in Apple Health takes effect in the store on the next read that covers that time. The trial observed no deletions. If a type has no samples left, its read stops the run (see "What stops a run"), so no body arrives and the store keeps the deleted samples.
 - A sample at a run's oldest start that the limit cut off, and that the store does not hold, waits for a run that reaches further back.
 - A change older than the run's oldest start, such as an edit, a deletion, or an entry backdated in Yazio, does not arrive at all until a read reaches back past it, as in "How far back a read reaches".
 - Equal-time samples stay as Apple Health holds them.
