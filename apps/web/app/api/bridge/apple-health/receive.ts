@@ -26,12 +26,11 @@ function parsePost(
   file: string,
 ): BridgeParseResult & { snapshot?: HealthSnapshot } {
   const parsed = parseBridgeBody(body);
-  // Trial bodies need a matching start to infer the limit. Replay handles those in order.
-  if (!parsed.ok || parsed.payload.stage !== "data" || parsed.payload.readAt === undefined) {
-    return parsed;
-  }
+  if (!parsed.ok || parsed.payload.stage !== "data") return parsed;
   const snapshot = bridgeSnapshot(parsed.payload, receivedAt, file);
-  return snapshot ? { ...parsed, snapshot } : { ok: false, issues: ["invalid snapshot"] };
+  if (!snapshot) return { ok: false, issues: ["invalid snapshot"] };
+  // Replay can match a trial read to its start and recover its limit.
+  return parsed.payload.readAt === undefined ? parsed : { ...parsed, snapshot };
 }
 
 export async function receiveBridgePost(

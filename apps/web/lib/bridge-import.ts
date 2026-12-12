@@ -66,7 +66,12 @@ export async function importBridgeReceipts(db: Database, userId: UserId, dir: st
         starts.set(payload.run, starts.has(payload.run) ? undefined : payload.types);
       } else if (payload.stage === "data") {
         const snapshot = bridgeSnapshot(payload, receivedAt, file, starts.get(payload.run));
-        if (!snapshot) throw new Error("invalid bridge snapshot");
+        if (!snapshot) {
+          // Trial receipts predate validation against the record.
+          if (payload.readAt !== undefined) throw new Error("invalid bridge snapshot");
+          counts.skipped++;
+          continue;
+        }
         counts[await applyHealthSnapshot(db, userId, snapshot)]++;
       }
     }
