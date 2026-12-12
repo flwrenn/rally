@@ -134,6 +134,13 @@ test("a delayed earlier read still contributes samples before the newer limited 
   ]);
 });
 
+test("an invalid trial snapshot cannot block a later valid receipt", async () => {
+  await receipt("invalid.json", 1, { ...data("1"), type: " " });
+  await receipt("valid.json", 2, data("2"));
+  expect(await importBridgeReceipts(database.db, userId, dir)).toEqual({ applied: 1, skipped: 1 });
+  expect(await listHealthSamples(database.db, userId, "Protein")).toMatchObject([{ value: "2" }]);
+});
+
 test("corrupt accepted data fails without exposing its contents", async () => {
   await receipt("body.json", 1, { run, stage: "data", value: "private value" });
   await expect(importBridgeReceipts(database.db, userId, dir)).rejects.toThrow(

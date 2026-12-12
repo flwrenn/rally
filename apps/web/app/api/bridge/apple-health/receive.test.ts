@@ -138,8 +138,11 @@ test("a body that is not JSON is answered 422 and still stored", async () => {
   expect(await storedReceipts()).toMatchObject([{ verdict: "rejected", body: "not json" }]);
 });
 
-test("an invalid live snapshot cannot be stored as an accepted receipt", async () => {
-  const body = JSON.stringify({ ...data, limit: 50, readAt: now.toISOString(), type: " " });
+test.each([
+  { format: "trial", metadata: {} },
+  { format: "live", metadata: { limit: 50, readAt: now.toISOString() } },
+])("an invalid $format snapshot cannot be stored as an accepted receipt", async ({ metadata }) => {
+  const body = JSON.stringify({ ...data, ...metadata, type: " " });
   const response = await receiveFileOnly(post(body, `Bearer ${token}`));
   expect(response.status).toBe(422);
   expect(await storedReceipts()).toMatchObject([{ verdict: "rejected", body }]);
