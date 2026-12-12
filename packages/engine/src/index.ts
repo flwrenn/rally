@@ -1,5 +1,13 @@
 export type { Confirmation, Unconfirmed, UsableConfirmation } from "./record/confirmation.ts";
 export {
+  type HealthSample,
+  type HealthSnapshot,
+  missingHealthSamples,
+  snapshotCoverage,
+  toHealthSample,
+  toHealthSnapshot,
+} from "./record/health-snapshot.ts";
+export {
   isLoggedSessionId,
   isPlannedSessionId,
   isUserId,
