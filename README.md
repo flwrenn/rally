@@ -40,7 +40,7 @@ pnpm check         # everything CI runs
 pnpm dev           # the web app on localhost
 ```
 
-The record needs PostgreSQL. Set `DATABASE_URL` to a `postgres://` URL, then apply the committed migrations:
+The record needs PostgreSQL. Before storing real data, set up [nightly encrypted backups over SSH on the tailnet](docs/BACKUPS.md) and rehearse a restore. Set `DATABASE_URL` to a `postgres://` URL, then apply the committed migrations:
 
 ```sh
 DATABASE_URL=postgres://… node scripts/db-migrate.ts
