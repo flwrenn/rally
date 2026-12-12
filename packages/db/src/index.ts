@@ -5,6 +5,7 @@ export {
   isDatabaseUrl,
   migrateDatabase,
 } from "./database.ts";
+export { applyHealthSnapshot, listHealthSamples } from "./health-snapshots.ts";
 export { newLoggedSessionId, newPlannedSessionId } from "./ids.ts";
 export {
   type DateRange,

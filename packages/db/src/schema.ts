@@ -1,6 +1,7 @@
 import { type Confirmation, SPORTS, type Sport, TIERS } from "@rally/engine";
 import { type SQL, sql } from "drizzle-orm";
 import {
+  bigint,
   check,
   date,
   foreignKey,
@@ -8,12 +9,48 @@ import {
   integer,
   type PgColumn,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+
+const healthTime = (name: string) =>
+  timestamp(name, { withTimezone: true, precision: 3 }).notNull();
+
+export const healthReads = pgTable(
+  "health_reads",
+  {
+    userId: text("user_id").notNull(),
+    type: text("type").notNull(),
+    readAt: healthTime("read_at"),
+    receivedAt: healthTime("received_at"),
+    file: text("file").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.type] })],
+);
+
+export const healthSamples = pgTable(
+  "health_samples",
+  {
+    // Two identical samples are distinct observations. Health supplies no id.
+    id: bigint("id", { mode: "bigint" }).primaryKey().generatedAlwaysAsIdentity(),
+    userId: text("user_id").notNull(),
+    type: text("type").notNull(),
+    // Index the instant, but keep the phone's offsets for daily totals.
+    startedAt: healthTime("started_at"),
+    start: text("start").notNull(),
+    end: text("end").notNull(),
+    source: text("source").notNull(),
+    value: text("value").notNull(),
+    unit: text("unit").notNull(),
+    duration: text("duration").notNull(),
+    name: text("name").notNull(),
+  },
+  (t) => [index("health_samples_user_type_start_idx").on(t.userId, t.type, t.startedAt)],
+);
 
 const CONFIRMATIONS = [
   "entered",
