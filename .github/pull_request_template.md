@@ -1,11 +1,19 @@
 ## Why
 
-<!-- The problem, in a sentence or two. Link the issue or PR it follows. -->
+<!-- Link the issue and explain the problem. Use "Closes #..." only for completed work. -->
 
 ## What changed
 
-<!-- The change a reviewer should look for. -->
+<!-- Name the observable change and any decision, assumption or shared interface that changed. -->
 
-## How verified
+## Scope
 
-<!-- What you ran and what you saw: `pnpm check`, a test that failed before the change, a request to the endpoint. Say what stays unproven. -->
+<!-- What did you leave out? Link follow-up work or remove this section. -->
+
+## Verification
+
+- Automated checks, including `pnpm check` and the result:
+- What the author personally tried and observed:
+- What remains unverified:
+
+<!-- Use fictional examples. Keep real records, credentials and private logs out of the PR. -->

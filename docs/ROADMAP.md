@@ -4,7 +4,7 @@ Milestones and what makes each one done. A milestone is done when it works, not 
 
 **One milestone at a time.** Do not start milestone N+1 until milestone N is done. When something from a later milestone looks easy, file an issue and move on.
 
-Each milestone gets its own T3 Code thread. IDs such as T1, U1, and O2 point into `docs/DECISIONS.md`.
+Keep milestone discussions in the milestone's T3 Code thread. Copy decisions into the repository and task handoffs into GitHub issues so contributors can work independently. IDs such as T1, U1, and O2 point into `docs/DECISIONS.md`.
 
 ## Milestone 0. Setup. Done.
 
@@ -33,6 +33,8 @@ An automation in the iOS Shortcuts app sends Apple Health data to the server, la
 - Keep real health payloads out of git.
 
 ## Milestone 2. The record
+
+[Pick a task from the milestone 2 work queue](MILESTONE-2.md).
 
 Log by hand with ratings, import workouts and daily nutrition totals, and see the week as planned against done.
 

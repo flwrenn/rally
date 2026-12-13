@@ -8,6 +8,7 @@ Read the document that matches the moment. Do not guess from this file.
 
 | When | Read |
 |---|---|
+| Taking an issue, coordinating agents or reviewing a pull request | `CONTRIBUTING.md` |
 | Starting work, or tempted by a later milestone | `docs/ROADMAP.md` |
 | Asking what was decided, why, or what is still open | `docs/DECISIONS.md` |
 | Touching the replanner, a rule, or an eval scenario | `docs/RULES.md` |
@@ -26,12 +27,19 @@ Read the document that matches the moment. Do not guess from this file.
 - Where a decision is marked "by trial", prototype it at its milestone and recommend from what you observed. Do not choose from memory.
 - When a doc and the running code disagree, believe the code, and fix the doc in the same pull request.
 
-## Needs the user
+## Working together
+
+- The project owner is `@flwrenn`. The person running an agent may be a contributor. Route owner decisions through the issue when the owner is absent.
+- Work within the assigned issue. Check for overlapping work before editing. Agree on shared interfaces in the issue. Use a separate worktree for each concurrent writer.
+- Keep decisions and handoffs in the repository or issue. Report what you verified and what remains. Never claim a human review or approve on a person's behalf.
+- Use `pnpm demo` for contributor work. Keep real records, credentials, bridge receipts and backups out of agent context.
+
+## Needs the project owner
 
 - The entries under "Left to the user" in `docs/DECISIONS.md`. Ask. Do not decide them.
 - Adding a dependency. Say why first.
 - Changing a limit, a preference, or a boundary in `docs/ARCHITECTURE.md`. Write the decision entry first.
-- Merging a pull request.
+- Merging a pull request. Never merge without an explicit request from the project owner.
 
 ## Never
 
