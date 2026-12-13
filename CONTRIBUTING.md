@@ -1,0 +1,37 @@
+# Contribute to Rally
+
+## Run a fictional week
+
+Use Node 24 and the pnpm version in [package.json](package.json). The demo also needs Bash and the PostgreSQL server tools `initdb` and `pg_ctl` on your PATH. Run it as a regular user on macOS or Linux.
+
+From a fresh clone, run these commands.
+
+```sh
+pnpm install --frozen-lockfile
+scripts/setup.sh
+pnpm check
+pnpm demo
+```
+
+Open [the weekly plan](http://127.0.0.1:3100). Look for Easy run on Monday, Strength on Wednesday and Technique on Friday. Change Wednesday's tier and refresh. The change should stick.
+
+Press Ctrl-C to stop the demo. Restart it with `pnpm demo`. Wednesday should be Optional again. Each run creates a temporary PostgreSQL cluster on a private socket, ignores your usual database URL and disables the bridge. Only the API shows Monday's logged session so far.
+
+Use invented data in tests, screenshots, issue reports and agent conversations. Keep the live app, exports, backups, tokens and personal database out of your development environment. The app still treats every request as the same athlete.
+
+## Pick a task
+
+1. Read the [current milestone](docs/ROADMAP.md#milestone-2-the-record) and [work queue](docs/MILESTONE-2.md). Check [open issues](https://github.com/flwrenn/rally/issues) and [pull requests](https://github.com/flwrenn/rally/pulls) for overlap.
+2. If the task has no issue yet, open one with the [task template](.github/ISSUE_TEMPLATE/task.md). Claim it by assigning it to yourself. Include the acceptance criteria, exclusions, decisions and dependencies. For a shared API, agree on example requests, responses and errors in the issue first.
+3. Follow the [branch and test conventions](docs/CONVENTIONS.md). Give each issue one human owner and one delivery branch. Give concurrent writers separate worktrees. Agree on who edits shared files, especially the schema, migrations and lockfile.
+4. Give your agent the issue and [AGENTS.md](AGENTS.md). Keep handoffs in the issue. Record the branch, what works, what remains and any blocker. A teammate should be able to resume without your chat history.
+
+Choose implementation details within the agreed scope. Bring changes to dependencies, product decisions or architecture to the project owner before implementation. File unrelated work separately. Agree on a handoff before changing another contributor's branch.
+
+## Review and merge
+
+- **Author.** Read the whole diff, exercise the change and run `pnpm check` before pushing. Use the [PR template](.github/pull_request_template.md). Distinguish your own checks from agent reports. Name anything unverified.
+- **Reviewer.** The other developer compares the diff with the issue, checks the evidence and tries a failure case. Request changes or approve the current revision. An agent can investigate a concern. Only a human gives peer approval.
+- **Project owner.** The repository owner, `@flwrenn`, decides product questions and merges after `check` passes and review conversations are resolved. Once a second developer has access, each author needs the other's approval. Until then, the owner reviews the diff before merging.
+
+For the first week, take one implementation issue each. Review the other person's PR before starting another task. At the end of the week, compare what each of you could verify independently and fix any gaps in this guide.

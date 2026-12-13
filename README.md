@@ -31,6 +31,8 @@ Rally is a training tool. It gives no medical or dietary advice. Its notices sta
 
 ## Setup
 
+New contributor? [Run a fictional week and pick a task](CONTRIBUTING.md). The demo needs no access to the owner's data.
+
 You need Node 24 and pnpm, at the versions in `package.json`.
 
 ```sh
