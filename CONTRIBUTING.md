@@ -22,11 +22,26 @@ Use invented data in tests, screenshots, issue reports and agent conversations. 
 ## Pick a task
 
 1. Read the [current milestone](docs/ROADMAP.md#milestone-2-the-record) and [work queue](docs/MILESTONE-2.md). Check [open issues](https://github.com/flwrenn/rally/issues) and [pull requests](https://github.com/flwrenn/rally/pulls) for overlap.
-2. If the task has no issue yet, open one with the [task template](.github/ISSUE_TEMPLATE/task.md). Claim it by assigning it to yourself. Include the acceptance criteria, exclusions, decisions and dependencies. For a shared API, agree on example requests, responses and errors in the issue first.
-3. Follow the [branch and test conventions](docs/CONVENTIONS.md). Give each issue one human owner and one delivery branch. Give concurrent writers separate worktrees. Agree on who edits shared files, especially the schema, migrations and lockfile.
-4. Give your agent the issue and [AGENTS.md](AGENTS.md). Keep handoffs in the issue. Record the branch, what works, what remains and any blocker. A teammate should be able to resume without your chat history.
+2. If the task has no issue yet, open one with the [task template](.github/ISSUE_TEMPLATE/task.md). Include the acceptance criteria, exclusions, decisions and dependencies. For a shared API, agree on example requests, responses and errors in the issue first.
+3. Before starting work, assign the issue to yourself. If someone else owns it, agree on a handoff first.
+4. Follow the [branch and test conventions](docs/CONVENTIONS.md). Give each issue one human owner and one delivery branch. Give concurrent writers separate worktrees. Agree on who edits shared files, especially the schema, migrations and lockfile.
+5. Give your agent the issue and [AGENTS.md](AGENTS.md). Keep handoffs in the issue. Record the branch, what works, what remains and any blocker. A teammate should be able to resume without your chat history.
 
 Choose implementation details within the agreed scope. Bring changes to dependencies, product decisions or architecture to the project owner before implementation. File unrelated work separately. Agree on a handoff before changing another contributor's branch.
+
+## Track work on the board
+
+Open a draft PR on your first push and link the issue in the description. For example, if merging into `main` will finish issue #20, write `Closes #20` and let the merge close it. For partial work or a related issue, use a plain reference such as `#21`.
+
+The issue owner updates the [Rally board](https://github.com/users/flwrenn/projects/14/views/2) by hand. If a card disagrees with the issue or PR, correct the card. Never close or reopen an issue to match the board.
+
+| When | Move the card to |
+|---|---|
+| You open an issue | Backlog |
+| A developer decides the work is ready to start | Ready |
+| You open the issue's draft PR or return it to draft | In progress |
+| You mark that PR ready for review | In review |
+| The issue closes as completed | Done |
 
 ## Review and merge
 
