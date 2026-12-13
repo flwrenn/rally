@@ -13,7 +13,8 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "build": "pnpm --filter @rally/web build",
-    "dev": "pnpm --filter @rally/web dev"
+    "dev": "pnpm --filter @rally/web dev",
+    "demo": "bash scripts/demo.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
