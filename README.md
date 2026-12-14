@@ -76,4 +76,6 @@ docs/              decisions, rules, evidence, and conventions
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The layout and the boundaries that hold |
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | How code, tests, evidence, and commits are written |
 
-The repo is private for now and has no licence. It will be open source later.
+## Licence
+
+rally is open source under the [MIT licence](LICENSE).
