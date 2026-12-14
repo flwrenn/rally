@@ -11,6 +11,8 @@ reviews:
     auto_incremental_review: true
     auto_pause_after_reviewed_commits: 0
   path_filters:
+    - "**/node_modules/**"
+    - "**/pnpm-lock.yaml"
     - "!pnpm-lock.yaml"
   path_instructions:
     - path: "packages/db/migrations/**"
