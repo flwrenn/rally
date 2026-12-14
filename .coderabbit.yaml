@@ -9,7 +9,6 @@ reviews:
     drafts: false
   path_filters:
     - "!pnpm-lock.yaml"
-    - "!packages/db/migrations/**/snapshot.json"
   path_instructions:
     - path: "packages/db/migrations/**"
       instructions: >-
