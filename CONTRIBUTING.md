@@ -31,7 +31,8 @@ Choose implementation details within the agreed scope. Bring changes to dependen
 ## Review and merge
 
 - **Author.** Read the whole diff, exercise the change and run `pnpm check` before pushing. Use the [PR template](.github/pull_request_template.md). Distinguish your own checks from agent reports. Name anything unverified.
-- **Reviewer.** Review is optional. Ask for one when you want a second opinion. The reviewer compares the diff with the issue, checks the evidence and tries a failure case. Request changes or approve the current revision. An agent can investigate a concern. Only a human gives peer approval.
+- **AI review.** [CodeRabbit](.coderabbit.yaml) reviews each PR when it leaves draft. If no review starts, comment `@coderabbitai review` on a line of its own. Fix or answer every comment it leaves, because `main` requires resolved conversations. Its review is advisory. It never approves, and it does not replace your own checks.
+- **Reviewer.** Human review is optional. Ask for one when you want a second opinion. The reviewer compares the diff with the issue, checks the evidence and tries a failure case. Request changes or approve the current revision. An agent can investigate a concern. Only a human gives peer approval.
 - **Merging.** `main` requires no approval. The author merges their own PR after `check` passes and review conversations are resolved. The repository owner, `@flwrenn`, decides product questions.
 
 For the first week, take one implementation issue each. Review the other person's PR before starting another task. At the end of the week, compare what each of you could verify independently and fix any gaps in this guide.
