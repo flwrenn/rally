@@ -19,4 +19,5 @@ reviews:
 knowledge_base:
   code_guidelines:
     filePatterns:
-      - docs/CONVENTIONS.md
+      - files: docs/CONVENTIONS.md
+        applyTo: "**"
