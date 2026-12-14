@@ -22,8 +22,11 @@ trap 'exit 143' TERM
 export PGPORT=5432 PGSSLMODE=disable
 export DATABASE_URL="postgres://demo@localhost/postgres?host=$work"
 export RALLY_BRIDGE_TOKEN='' RALLY_BRIDGE_DIR=''
-initdb -D "$work/db" -U demo --auth-local=trust --auth-host=reject >/dev/null
-pg_ctl -D "$work/db" -o "-h '' -k $work" -l "$work/server.log" -w start >/dev/null
+initdb -D "$work/db" -U demo --encoding=UTF8 --auth-local=trust --auth-host=reject >/dev/null
+if ! pg_ctl -D "$work/db" -o "-h '' -k $work" -l "$work/server.log" -w start >/dev/null; then
+	if [[ -s $work/server.log ]]; then cat "$work/server.log" >&2; fi
+	exit 1
+fi
 node scripts/db-migrate.ts
 node --input-type=module <<'JS'
 import { currentUser } from './apps/web/lib/current-user.ts';
