@@ -2,7 +2,7 @@
 
 ## Run a fictional week
 
-Use Node 24 and the pnpm version in [package.json](package.json). The demo also needs Bash and the PostgreSQL server tools `initdb` and `pg_ctl` on your PATH. Run it as a regular user on macOS or Linux.
+Use Node 24 and the pnpm version in [package.json](package.json). The offline tests in `pnpm check` need Python 3.11 or newer. The demo also needs Bash and the PostgreSQL server tools `initdb` and `pg_ctl` on your PATH. Run it as a regular user on macOS or Linux.
 
 From a fresh clone, run these commands.
 
@@ -33,6 +33,6 @@ Choose implementation details within the agreed scope. Bring changes to dependen
 - **Author.** Read the whole diff, exercise the change and run `pnpm check` before pushing. Use the [PR template](.github/pull_request_template.md). Distinguish your own checks from agent reports. Name anything unverified.
 - **AI review.** [CodeRabbit](.coderabbit.yaml) reviews ready PRs against any target branch, including each layer of a stack. Batch small fixes into one push. Fix or answer each finding and resolve the conversation. CodeRabbit's findings are advisory. It never approves a PR.
 - **Reviewer.** Human review is optional. Ask for one when you want a second opinion. The reviewer compares the diff with the issue, checks the evidence and tries a failure case. Request changes or approve the current revision. An agent can investigate a concern. Only a human gives peer approval.
-- **Merging.** The author merges their own PR after `check` passes, [review coverage](.github/review/README.md) is confirmed and review conversations are resolved. Only a documented skip of the root `pnpm-lock.yaml` can count, and only if all earlier code is covered. The coverage check is optional in GitHub during the pilot. Authors and agents apply the rule on every branch. The repository owner, `@flwrenn`, decides product questions.
+- **Merging.** The author merges their own PR after `check` passes, they [verify coverage from a trusted checkout](.github/review/README.md#verify-locally) and review conversations are resolved. Only a documented skip of the root `pnpm-lock.yaml` can count, and only if all earlier code is covered. The optional GitHub job runs PR code. Authors and agents must verify every branch independently. The repository owner, `@flwrenn`, decides product questions.
 
 For the first week, take one implementation issue each. Review the other person's PR before starting another task. At the end of the week, compare what each of you could verify independently and fix any gaps in this guide.

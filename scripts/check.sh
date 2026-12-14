@@ -1,5 +1,4 @@
 #!/bin/sh
-# Runs the checks CI runs, in the order CI runs them. CI runs this file and nothing else.
 # Commit messages are checked over $CHECK_RANGE, default origin/main..HEAD. Set it empty to skip.
 set -eu
 
@@ -19,6 +18,9 @@ pnpm typecheck
 
 step "Test"
 pnpm test
+
+step "CodeRabbit coverage policy (offline)"
+python3 -B -m unittest discover -s .github/review
 
 step "Engine purity"
 scripts/check-engine-purity.sh packages/engine/src
