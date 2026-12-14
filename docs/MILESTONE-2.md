@@ -40,7 +40,7 @@ The new contributor can start with the form and the agreed examples. Connect it 
 The project owner can use this checklist before the first shared week.
 
 1. In [branch settings](https://github.com/flwrenn/rally/settings/branches), protect `main`. Require a PR, a passing `check` from GitHub Actions and resolved conversations. Apply the rules to admins. Leave force pushes and deletion disabled. Verify the rule on a PR before closing O8 in [the decisions](DECISIONS.md#open-questions).
-2. Do not require an approving review. Each developer merges their own PR once `check` passes, CodeRabbit has posted its review and conversations are resolved. Review is optional.
+2. Do not require an approving review. Each developer merges their own PR once `check` passes, CodeRabbit has posted its review and conversations are resolved. Human review is optional. Install the [CodeRabbit app](https://app.coderabbit.ai/login) on `rally` only, and confirm that it reviews a PR before anyone depends on it.
 3. Create [Milestone 2. The record](https://github.com/flwrenn/rally/milestones/new). Add #13 and #14. Open the first pair with the [task template](../.github/ISSUE_TEMPLATE/task.md) and assign one issue to each developer.
 4. Link a private [project](https://github.com/flwrenn/rally/projects) to the repository. Add the milestone issues. Group the board by status and give both developers access.
 
