@@ -122,6 +122,8 @@ Each rating uses the scale in D38. A blank means unrated. Zero is a rating. The 
 
 **D44. Tailscale Serve is the private-access tool while the laptop is the server.** The laptop serves the bridge with `tailscale serve` on its tailnet name, and nothing is published. The user chose it on 2026-12-05 over Cloudflare Tunnel with Access, which needs a public hostname and would contradict D32. The T2 trial ran it from 2026-12-05 to 2026-12-09: every post that reached the laptop came over the tailnet, and the one gap on the phone's side had no established cause. If such gaps recur, the fallback is Cloudflare Tunnel with Access, after an entry that amends D32. The cloud host (T9) reopens the question. (`docs/APPLE-HEALTH-BRIDGE.md`, T2)
 
+**D49. Verify CodeRabbit coverage before merging each layer of a stack.** This clarifies D47. GitHub counts a skipped check as passing. Require evidence for the current PR and head, including all earlier changes. A rebase that rewrites commits or a new target invalidates earlier evidence. A confirmed skip may cover only the root lockfile. The [pilot check](../.github/review/README.md) reports results before any change to branch rules. The existing [main ruleset](https://github.com/flwrenn/rally/rules/29431991) requires `check` and blocks direct pushes, settling O8. (The owner chose this on 2026-12-14.)
+
 ## Decided by trial at the milestone
 
 Do not install or commit to these before the milestone that needs them. Prototype, observe, and recommend from what you saw. Keep each behind the boundary named in `docs/ARCHITECTURE.md`.
@@ -161,6 +163,5 @@ No one has decided these. Each needs an answer before the milestone that depends
 | O4 | What exactly is in the summary sent to the model? D31 fixes only that it has no name and no email. | Milestone 3 |
 | O5 | How does the engine recognise a note about pain, injury, or illness for limit L5? | Milestone 3 |
 | O6 | Are the evidence grade definitions in `docs/RULES.md` right? They were written at setup. The thread used the three names without defining them. | Milestone 3 |
-| O8 | Does `main` get a ruleset that requires the `check` job and blocks direct pushes? None was set at setup. | None. Open for the user to decide. It was listed against milestone 1, which opened the first pull request and closed without it. |
 | O10 | Does the lookup of a session type ignore letter case? A session type is stored as typed, with its spaces collapsed, so "Easy run" and "easy run" are two types today (D14). | Milestone 3 |
 | O11 | Which time zone places an imported workout on a calendar date? A calendar date in the record has no zone, and no doc records the user's. | Workout import (T3), milestone 2 |
