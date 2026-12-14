@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: chill
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!pnpm-lock.yaml"
+  path_instructions:
+    - path: "packages/db/migrations/**"
+      instructions: >-
+        Committed migrations never change. Flag any edit to an existing
+        migration. A schema change belongs in packages/db/src/schema.ts
+        with a newly generated migration.
+  tools:
+    languagetool:
+      enabled: false
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - docs/CONVENTIONS.md
