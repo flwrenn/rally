@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 language: en-US
 reviews:
-  profile: chill
+  profile: assertive
   high_level_summary_in_walkthrough: true
   in_progress_fortune: false
   auto_review:
