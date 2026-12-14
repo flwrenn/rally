@@ -33,12 +33,12 @@ Rally is a training tool. It gives no medical or dietary advice. Its notices sta
 
 New contributor? [Run a fictional week and pick a task](CONTRIBUTING.md). The demo needs no access to the owner's data.
 
-You need Node 24 and pnpm, at the versions in `package.json`.
+Use Node 24 and pnpm at the versions in `package.json`. The offline review tests in `pnpm check` also need Python 3.11 or newer.
 
 ```sh
 pnpm install
 scripts/setup.sh   # turns on the commit-msg hook, once per clone
-pnpm check         # everything CI runs
+pnpm check         # the offline CI checks
 pnpm dev           # the web app on localhost
 ```
 
@@ -58,7 +58,7 @@ packages/engine/   the deterministic core: the record's types and the rules engi
 packages/ai/       every model call, behind one interface
 packages/ingest/   parsing of what arrives: the Apple Health bridge, export files
 packages/db/       all database access
-scripts/           the check that equals CI, and the gates it runs
+scripts/           the offline CI checks
 docs/              decisions, rules, evidence, and conventions
 ```
 
