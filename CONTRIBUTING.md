@@ -31,7 +31,7 @@ Choose implementation details within the agreed scope. Bring changes to dependen
 ## Review and merge
 
 - **Author.** Read the whole diff, exercise the change and run `pnpm check` before pushing. Use the [PR template](.github/pull_request_template.md). Distinguish your own checks from agent reports. Name anything unverified.
-- **Reviewer.** The other developer compares the diff with the issue, checks the evidence and tries a failure case. Request changes or approve the current revision. An agent can investigate a concern. Only a human gives peer approval.
-- **Project owner.** The repository owner, `@flwrenn`, decides product questions and merges after `check` passes and review conversations are resolved. Once a second developer has access, each author needs the other's approval. Until then, the owner reviews the diff before merging.
+- **Reviewer.** Review is optional. Ask for one when you want a second opinion. The reviewer compares the diff with the issue, checks the evidence and tries a failure case. Request changes or approve the current revision. An agent can investigate a concern. Only a human gives peer approval.
+- **Merging.** `main` requires no approval. The author merges their own PR after `check` passes and review conversations are resolved. The repository owner, `@flwrenn`, decides product questions.
 
 For the first week, take one implementation issue each. Review the other person's PR before starting another task. At the end of the week, compare what each of you could verify independently and fix any gaps in this guide.

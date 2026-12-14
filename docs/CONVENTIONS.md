@@ -81,7 +81,7 @@ The body says why, wrapped at 72 columns.
 - `main` is the only long-lived branch. Branch from it as `type/slug`, for example `feat/bridge-endpoint` or `fix/duplicate-workouts`. The type is the commit type of the branch's main change.
 - Update a branch by a rebase onto `origin/main`. Never merge `main` into it. The commit lint rejects merge commits.
 - The pull request title follows the commit format. The body follows `.github/pull_request_template.md`.
-- Follow the [contribution guide](../CONTRIBUTING.md#review-and-merge) for peer review. The project owner controls merges. An agent needs the project owner's explicit request to merge.
+- Follow the [contribution guide](../CONTRIBUTING.md#review-and-merge) for review and merging. The author merges their own PR. An agent needs the PR author's explicit request to merge.
 - The setup commits went directly to `main`, because a new repo has no base to open a pull request against. Every change after setup goes through a pull request.
 
 ## Docs
