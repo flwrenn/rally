@@ -1,5 +1,6 @@
 // Recomputes the current user's daily totals from the stored Health samples,
-// for samples stored before totals existed. Running it again changes nothing.
+// for samples stored before totals existed and after any change to the rule.
+// Running it again changes nothing.
 // usage: DATABASE_URL=postgres://… node scripts/daily-totals-rebuild.ts
 // exit:  0 the totals were rebuilt, 1 a database call failed, 2 bad invocation.
 import { currentUser } from "../apps/web/lib/current-user.ts";

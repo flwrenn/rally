@@ -38,10 +38,11 @@ export async function recomputeDailyTotals(
   const [first, ...rest] = [...days].sort();
   if (first === undefined) return;
   const last = rest.at(-1) ?? first;
-  // A day is the date in the sample's own offset, and offsets run from -12:00
-  // to +14:00. The bounds on the instant let the index narrow the read.
-  const from = new Date(Date.parse(`${first}T00:00:00Z`) - 14 * HOUR);
-  const through = new Date(Date.parse(`${last}T00:00:00Z`) + 36 * HOUR);
+  // A day is the date in the sample's own offset. Real zones run from -12:00
+  // to +14:00, but the record accepts any offset under a day. The bounds on the
+  // instant let the index narrow the read.
+  const from = new Date(Date.parse(`${first}T00:00:00Z`) - 24 * HOUR);
+  const through = new Date(Date.parse(`${last}T00:00:00Z`) + 48 * HOUR);
   const rows = await tx
     .select(sampleColumns)
     .from(healthSamples)
@@ -100,9 +101,7 @@ export async function rebuildDailyTotals(db: Database, userId: UserId): Promise<
     ]),
   );
   // A type whose totals outlived its samples is rebuilt too, to no totals.
-  const types = [...new Set([...sampled, ...totalled].map(({ type }) => type))]
-    .filter(isTotalledType)
-    .sort();
+  const types = [...new Set([...sampled, ...totalled].map(({ type }) => type))].sort();
   let stored = 0;
   for (const type of types) {
     stored += await run(db, (driver) =>
@@ -114,10 +113,14 @@ export async function rebuildDailyTotals(db: Database, userId: UserId): Promise<
           .from(healthReads)
           .where(and(eq(healthReads.userId, userId), eq(healthReads.type, type)))
           .for("update");
-        const rows = await tx
-          .select(sampleColumns)
-          .from(healthSamples)
-          .where(and(eq(healthSamples.userId, userId), eq(healthSamples.type, type)));
+        // A type the rule no longer totals keeps no rows, and its samples are
+        // not read.
+        const rows = isTotalledType(type)
+          ? await tx
+              .select(sampleColumns)
+              .from(healthSamples)
+              .where(and(eq(healthSamples.userId, userId), eq(healthSamples.type, type)))
+          : [];
         const totals = totalsOfSamples(type, rows.map(sampleFromRow));
         await tx.delete(dailyTotals).where(totalsOf(userId, type));
         await storeTotals(tx, userId, totals);

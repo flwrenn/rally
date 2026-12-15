@@ -108,7 +108,7 @@ _Avoid_: shortcut, the Shortcut, Shortcut experiment. Say "Shortcuts app" only f
 The app that wrote an entry to Apple Health, such as Suunto or Yazio. The bridge labels every entry with it.
 
 **Diary day**:
-The calendar day a Health sample counts on: the date of its start in the phone's own offset (D50). For a Yazio entry it is the day the food was logged for, which can be a day before the entry arrives.
+The calendar day a Health sample counts on: the date of its start in the phone's own offset (D50). For a Yazio entry it is likely the day the food was logged for, which can be a day before the entry arrives (`docs/DATA-SOURCES.md`, [U]).
 
 **Daily total**:
 The sum of one Health type on one diary day, from one source app (D51). Stored, and recomputed whenever a bridge read changes the samples of that day.

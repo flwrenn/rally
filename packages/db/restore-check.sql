@@ -6,5 +6,6 @@ SELECT
   (SELECT count(*) FROM public.planned_sessions) AS planned,
   (SELECT count(*) FROM public.logged_sessions) AS logged,
   (SELECT count(*) FROM public.health_samples) AS samples,
-  (SELECT count(*) FROM public.health_reads) AS reads;
+  (SELECT count(*) FROM public.health_reads) AS reads,
+  (SELECT count(*) FROM public.daily_totals) AS totals;
 \endif

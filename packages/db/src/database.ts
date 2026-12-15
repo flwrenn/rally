@@ -33,8 +33,8 @@ export function run<T>(db: Database, call: Call<T>): Promise<T> {
 /**
  * The only error a database call throws out of this package. It names the
  * SQLSTATE and the constraint, or the network code when the server was not
- * reached, or the stored session the record cannot hold, by its id and its
- * fields. It carries no other value of a row. The driver's own error holds the
+ * reached, or the stored row the record cannot hold, by its id if it has one
+ * and its fields. It carries no other value of a row. The driver's own error holds the
  * query, its parameters, and in `detail` the whole refused row, so it would put
  * health values in a log.
  */

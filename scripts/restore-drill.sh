@@ -45,10 +45,11 @@ names=("${migrations[@]%/}")
 expected=$(IFS=,; echo "${names[*]##*/}")
 if ! counts=$(env -i PATH="$PATH" psql -XAt -v ON_ERROR_STOP=1 "${connection[@]}" \
 	-v expected="$expected" -f "$db/restore-check.sql" 2>/dev/null) ||
-	[[ ! $counts =~ ^([0-9]+)\|([0-9]+)\|([0-9]+)\|([0-9]+)$ ]]; then
+	[[ ! $counts =~ ^([0-9]+)\|([0-9]+)\|([0-9]+)\|([0-9]+)\|([0-9]+)$ ]]; then
 	echo "Restore drill failed. The tables or migrations do not match this checkout." >&2
 	exit 1
 fi
 echo "Planned sessions: ${BASH_REMATCH[1]}. Logged sessions: ${BASH_REMATCH[2]}."
 echo "Health samples: ${BASH_REMATCH[3]}. Health reads: ${BASH_REMATCH[4]}."
+echo "Daily totals: ${BASH_REMATCH[5]}."
 echo "The record restored in a fresh PostgreSQL cluster."

@@ -92,7 +92,7 @@ The drill accepts one file and no database address. It checks decryption
 before restoring into a fresh cluster on a private Unix socket. It skips
 ownership and grants. Encryption alone does not establish who made the dump.
 Use a checkout with the same migrations as the backup. The drill compares
-their names and order and reports row counts for the four record tables.
+their names and order and reports row counts for the five record tables.
 Compare those counts with the record at backup time. An empty table can be
 valid. The drill stops the cluster and removes its own temporary directory
 on exit. A failure exits nonzero.
