@@ -86,6 +86,7 @@ time[aria-current] strong { color: inherit; }
 .session + .session { margin-top: 1rem; }
 .session span, .empty { color: var(--muted); font-size: 0.9rem; display: block; }
 .session select { flex-shrink: 0; font-size: 0.9rem; }
+.session .outcome { color: var(--ink); font-weight: 600; }
 [role="status"] { margin: 0; color: var(--action); font-size: 0.9rem; }
 form [role="status"]:not(:empty) { margin-top: 0.75rem; }
 

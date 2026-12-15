@@ -1,15 +1,12 @@
 "use client";
 
-import { isCalendarDate, isTier, TIERS } from "@rally/engine";
+import { isCalendarDate, isTier } from "@rally/engine";
 import { useEffect, useState } from "react";
-import {
-  invalidEntry,
-  type ListedSession,
-  type TierChange,
-  weekResponse,
-} from "../lib/planned-session";
+import { invalidEntry, type TierChange } from "../lib/planned-session";
 import { weekOf } from "../lib/week";
-import { SessionForm, sports, tiers } from "./session-form";
+import { compareWeek, type ListedPlan, type WeekRecord, weekResponse } from "../lib/week-record";
+import { SessionForm } from "./session-form";
+import { DayEntries } from "./week-entries";
 import "./plan.css";
 
 const range = new Intl.DateTimeFormat("en-GB", {
@@ -21,7 +18,7 @@ const range = new Intl.DateTimeFormat("en-GB", {
 const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
 
 type Feedback = {
-  target: "form" | ListedSession["id"];
+  target: "form" | ListedPlan["id"];
   kind: "saving" | "result";
   text: string;
 };
@@ -58,7 +55,7 @@ export default function HomePage() {
 
 function Plan() {
   const [week, setWeek] = useState(() => weekOf());
-  const [sessions, setSessions] = useState<ListedSession[] | "loading" | "failed">("loading");
+  const [record, setRecord] = useState<WeekRecord | "loading" | "failed">("loading");
   const [feedback, setFeedback] = useState<Feedback>();
   const saving = feedback?.kind === "saving";
 
@@ -72,9 +69,9 @@ function Plan() {
         });
         if (!response.ok) throw new Error();
         const result = weekResponse.parse(await response.json());
-        if (!controller.signal.aborted) setSessions(result.planned);
+        if (!controller.signal.aborted) setRecord(result);
       } catch {
-        if (!controller.signal.aborted) setSessions("failed");
+        if (!controller.signal.aborted) setRecord("failed");
       }
     }
     void readWeek();
@@ -82,7 +79,7 @@ function Plan() {
   }, [week]);
 
   function openWeek(date?: string) {
-    setSessions("loading");
+    setRecord("loading");
     setWeek(weekOf(date));
     setFeedback(undefined);
   }
@@ -121,13 +118,18 @@ function Plan() {
     return true;
   }
 
-  async function changeTier(session: ListedSession, tier: string) {
-    if (!isTier(tier) || !Array.isArray(sessions)) return;
-    if (await save({ id: session.id, tier })) {
-      setSessions(sessions.map((item) => (item.id === session.id ? { ...item, tier } : item)));
-      setFeedback({ target: session.id, kind: "result", text: "Tier saved." });
+  async function changeTier(plan: ListedPlan, tier: string) {
+    if (!isTier(tier) || typeof record !== "object") return;
+    if (await save({ id: plan.id, tier })) {
+      const planned = record.planned.map((item) =>
+        item.id === plan.id ? { ...item, tier } : item,
+      );
+      setRecord({ ...record, planned });
+      setFeedback({ target: plan.id, kind: "result", text: "Tier saved." });
     }
   }
+
+  const days = typeof record === "object" ? compareWeek(record) : undefined;
 
   return (
     <>
@@ -162,54 +164,38 @@ function Plan() {
           notice={feedback?.target === "form" ? feedback.text : undefined}
           onAdd={addSession}
         />
-        <section aria-label="Planned sessions">
-          {sessions === "loading" ? (
+        <section aria-label="Sessions">
+          {record === "loading" ? (
             <p>Loading sessions…</p>
-          ) : sessions === "failed" ? (
+          ) : days === undefined ? (
             <p>
-              The plan could not be loaded.{" "}
+              The week could not be loaded.{" "}
               <button type="button" disabled={saving} onClick={() => openWeek(week.date)}>
                 Retry
               </button>
             </p>
           ) : (
-            week.days.map((day) => {
-              const planned = sessions.filter((session) => session.date === day);
-              return (
-                <div key={day} className="day">
-                  <time dateTime={day} aria-current={day === week.today ? "date" : undefined}>
-                    {weekday.format(new Date(day))}
-                    <strong>{Number(day.slice(-2))}</strong>
-                  </time>
-                  <div>
-                    {planned.length === 0 && <span className="empty">No sessions</span>}
-                    {planned.map((session) => (
-                      <div key={session.id} className="session">
-                        <div>
-                          <strong>{session.sessionType}</strong>
-                          <span>
-                            {session.sportName ?? sports[session.sport]}, {session.minutes} min
-                          </span>
-                          <p role="status">{feedback?.target === session.id && feedback.text}</p>
-                        </div>
-                        <select
-                          aria-label={`Tier for ${session.sessionType} on ${day}`}
-                          value={session.tier}
-                          disabled={saving}
-                          onChange={(event) => changeTier(session, event.target.value)}
-                        >
-                          {TIERS.map((tier) => (
-                            <option value={tier} key={tier}>
-                              {tiers[tier]}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ))}
-                  </div>
+            week.days.map((day) => (
+              <div key={day} className="day">
+                <time dateTime={day} aria-current={day === week.today ? "date" : undefined}>
+                  {weekday.format(new Date(day))}
+                  <strong>{Number(day.slice(-2))}</strong>
+                </time>
+                <div>
+                  <DayEntries
+                    day={day}
+                    entries={days.get(day) ?? []}
+                    saving={saving}
+                    notice={
+                      feedback !== undefined && feedback.target !== "form"
+                        ? { id: feedback.target, text: feedback.text }
+                        : undefined
+                    }
+                    onTierChange={changeTier}
+                  />
                 </div>
-              );
-            })
+              </div>
+            ))
           )}
         </section>
       </div>

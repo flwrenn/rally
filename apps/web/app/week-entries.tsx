@@ -1,0 +1,78 @@
+import { TIERS } from "@rally/engine";
+import type { ListedLog, ListedPlan, WeekEntry } from "../lib/week-record";
+import { sports, tiers } from "./session-form";
+
+const weekday = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+type EntriesProps = {
+  day: string;
+  entries: readonly WeekEntry[];
+  saving: boolean;
+  /** The result of the last change to one planned session, shown beside it. */
+  notice: { id: ListedPlan["id"]; text: string } | undefined;
+  onTierChange: (plan: ListedPlan, tier: string) => void;
+};
+
+function sportOf(session: ListedPlan | ListedLog) {
+  return session.sportName ?? sports[session.sport];
+}
+
+function done(log: ListedLog) {
+  return `${log.minutes} min, effort ${log.effort}`;
+}
+
+export function DayEntries({ day, entries, saving, notice, onTierChange }: EntriesProps) {
+  if (entries.length === 0) return <span className="empty">No sessions</span>;
+  return entries.map((entry) => {
+    if (entry.kind !== "plan") {
+      const { log } = entry;
+      return (
+        <div key={log.id} className="session logged">
+          <div>
+            <strong>{log.sessionType}</strong>
+            <span>
+              {sportOf(log)}, {done(log)}
+            </span>
+            <span className="outcome">
+              {entry.kind === "unplanned" ? "Unplanned" : "Logged for a plan in another week"}
+            </span>
+          </div>
+        </div>
+      );
+    }
+    const { plan, log } = entry;
+    return (
+      <div key={plan.id} className="session">
+        <div>
+          <strong>{plan.sessionType}</strong>
+          <span>
+            {sportOf(plan)}, {plan.minutes} min planned
+          </span>
+          <span className="outcome">
+            {log === undefined
+              ? "No log this week"
+              : `Logged: ${done(log)}${log.date === day ? "" : `, on ${weekday.format(new Date(log.date))}`}`}
+          </span>
+          <p role="status">{notice?.id === plan.id && notice.text}</p>
+        </div>
+        <select
+          aria-label={`Tier for ${plan.sessionType} on ${day}`}
+          value={plan.tier}
+          disabled={saving}
+          onChange={(event) => onTierChange(plan, event.target.value)}
+        >
+          {TIERS.map((tier) => (
+            <option value={tier} key={tier}>
+              {tiers[tier]}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  });
+}
