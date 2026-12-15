@@ -1,5 +1,13 @@
 export type { Confirmation, Unconfirmed, UsableConfirmation } from "./record/confirmation.ts";
 export {
+  type DailyTotal,
+  type DailyTotalInput,
+  dailyTotals,
+  isTotalledType,
+  sampleDay,
+  toDailyTotal,
+} from "./record/daily-total.ts";
+export {
   type HealthSample,
   type HealthSnapshot,
   missingHealthSamples,
