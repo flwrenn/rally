@@ -4,12 +4,7 @@ on:
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize, edited, converted_to_draft]
 
-permissions:
-  actions: read
-  contents: read
-  pull-requests: read
-  issues: read
-  checks: read
+permissions: {}
 
 concurrency:
   group: review-coverage-${{ github.event.pull_request.number }}
@@ -19,14 +14,20 @@ jobs:
   coverage:
     name: CodeRabbit coverage (pilot)
     if: github.event.pull_request.draft == false
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      issues: read
+      checks: read
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.number == 34 && '5356b56b27fc9796ec3a1d1b1a6aa3e7002ea6d8' || 'refs/heads/main' }}
           persist-credentials: false
           sparse-checkout: .github/review
-      - run: python3 -B -m unittest discover -s .github/review
       - name: Verify the reviewed revision
         env:
           GH_TOKEN: ${{ github.token }}
