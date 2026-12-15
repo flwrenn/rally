@@ -239,6 +239,10 @@ test("a rebuild restores the totals from the stored samples and converges", asyn
   await database.execute(
     `insert into daily_totals values ('${id}', 'Steps', '2026-03-15', '${PHONE}', 5, 'count', 1)`,
   );
+  // A type the rule no longer totals, as after a change to the rule.
+  await database.execute(
+    `insert into daily_totals values ('${id}', 'Resting Calories', '2026-03-15', '${PHONE}', 5, 'kcal', 1)`,
+  );
   expect(await rebuildDailyTotals(database.db, id)).toBe(4);
   expect(await totals(id)).toEqual(before);
   expect(await rebuildDailyTotals(database.db, id)).toBe(4);
@@ -275,4 +279,11 @@ test("a stored total the record cannot hold is refused without its values", asyn
   const refused = await totals(id).catch((error: unknown) => error);
   expect(refused).toBeInstanceOf(DatabaseError);
   expect(String(refused)).not.toContain("12.5");
+});
+
+test("a read recomputes a day whatever offset the phone wrote", async () => {
+  const id = user();
+  // Date.parse accepts offsets beyond any real zone's -12:00 to +14:00.
+  await apply(id, type, [sample("Yazio", "2026-03-10T00:30:00+23:00", "7")]);
+  expect(await totals(id)).toEqual([total(type, "2026-03-10", "Yazio", "7", 1)]);
 });
