@@ -1,9 +1,12 @@
 import {
+  type DailyTotal,
+  type DailyTotalInput,
   type HealthSample,
   type LoggedSession,
   type Parsed,
   type PlannedSession,
   type PlannedSessionInput,
+  toDailyTotal,
   toHealthSample,
   toLoggedSession,
   toPlannedSession,
@@ -11,7 +14,7 @@ import {
 import { getTableColumns, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { unreadableRow } from "./database.ts";
-import { healthSamples, loggedSessions, plannedSessions } from "./schema.ts";
+import { dailyTotals, healthSamples, loggedSessions, plannedSessions } from "./schema.ts";
 
 // Rows become the engine's types here, through the engine's own constructors.
 // No rule of the record is written in this file. A row a constructor refuses
@@ -42,10 +45,10 @@ export const loggedSessionColumns = {
   date: calendarDate(loggedSessions.date),
 };
 
-function accepted<T>(what: string, id: string, parsed: Parsed<T>): T {
+function accepted<T>(what: string, parsed: Parsed<T>): T {
   if (parsed.ok) return parsed.value;
   const issues = parsed.issues.map((issue) => `${issue.field} ${issue.problem}`).join(", ");
-  throw unreadableRow(`the database holds ${what} ${id} that the record cannot: ${issues}`);
+  throw unreadableRow(`the database holds ${what} that the record cannot: ${issues}`);
 }
 
 function confirmationFromRow(row: PlannedSessionRow): PlannedSessionInput["confirmation"] {
@@ -61,8 +64,7 @@ function confirmationFromRow(row: PlannedSessionRow): PlannedSessionInput["confi
 
 export function plannedSessionFromRow(row: PlannedSessionRow): PlannedSession {
   return accepted(
-    "a planned session",
-    row.id,
+    `a planned session ${row.id}`,
     toPlannedSession({
       id: row.id,
       userId: row.userId,
@@ -79,8 +81,7 @@ export function plannedSessionFromRow(row: PlannedSessionRow): PlannedSession {
 
 export function loggedSessionFromRow(row: LoggedSessionRow): LoggedSession {
   return accepted(
-    "a logged session",
-    row.id,
+    `a logged session ${row.id}`,
     toLoggedSession({
       id: row.id,
       userId: row.userId,
@@ -115,4 +116,19 @@ export function sampleFromRow(row: HealthSample): HealthSample {
   const parsed = toHealthSample(row);
   if (!parsed.ok) throw unreadableRow("the database holds an invalid Health sample");
   return parsed.value;
+}
+
+/** What to select for `dailyTotalFromRow`. */
+export const dailyTotalColumns = {
+  type: dailyTotals.type,
+  day: calendarDate(dailyTotals.day),
+  source: dailyTotals.source,
+  value: dailyTotals.value,
+  unit: dailyTotals.unit,
+  samples: dailyTotals.samples,
+};
+
+// A total has no id, so the error names only the refused fields and no value.
+export function dailyTotalFromRow(row: DailyTotalInput): DailyTotal {
+  return accepted("a daily total", toDailyTotal(row));
 }
