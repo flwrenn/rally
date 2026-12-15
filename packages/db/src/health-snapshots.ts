@@ -3,28 +3,12 @@ import {
   type HealthSnapshot,
   missingHealthSamples,
   snapshotCoverage,
-  toHealthSample,
   type UserId,
 } from "@rally/engine";
 import { and, asc, between, desc, eq, gt, inArray, sql } from "drizzle-orm";
-import { type Database, run, unreadableRow } from "./database.ts";
+import { type Database, run } from "./database.ts";
+import { sampleColumns, sampleFromRow } from "./from-row.ts";
 import { healthReads, healthSamples } from "./schema.ts";
-
-const sampleColumns = {
-  start: healthSamples.start,
-  end: healthSamples.end,
-  source: healthSamples.source,
-  value: healthSamples.value,
-  unit: healthSamples.unit,
-  duration: healthSamples.duration,
-  name: healthSamples.name,
-};
-
-function sampleFromRow(row: HealthSample): HealthSample {
-  const parsed = toHealthSample(row);
-  if (!parsed.ok) throw unreadableRow("the database holds an invalid Health sample");
-  return parsed.value;
-}
 
 function samplesOf(userId: UserId, type: string) {
   return and(eq(healthSamples.userId, userId), eq(healthSamples.type, type));

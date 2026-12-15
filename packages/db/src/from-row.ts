@@ -1,15 +1,17 @@
 import {
+  type HealthSample,
   type LoggedSession,
   type Parsed,
   type PlannedSession,
   type PlannedSessionInput,
+  toHealthSample,
   toLoggedSession,
   toPlannedSession,
 } from "@rally/engine";
 import { getTableColumns, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { unreadableRow } from "./database.ts";
-import { loggedSessions, plannedSessions } from "./schema.ts";
+import { healthSamples, loggedSessions, plannedSessions } from "./schema.ts";
 
 // Rows become the engine's types here, through the engine's own constructors.
 // No rule of the record is written in this file. A row a constructor refuses
@@ -96,4 +98,21 @@ export function loggedSessionFromRow(row: LoggedSessionRow): LoggedSession {
       plannedSessionId: row.plannedSessionId ?? undefined,
     }),
   );
+}
+
+/** What to select for `sampleFromRow`. */
+export const sampleColumns = {
+  start: healthSamples.start,
+  end: healthSamples.end,
+  source: healthSamples.source,
+  value: healthSamples.value,
+  unit: healthSamples.unit,
+  duration: healthSamples.duration,
+  name: healthSamples.name,
+};
+
+export function sampleFromRow(row: HealthSample): HealthSample {
+  const parsed = toHealthSample(row);
+  if (!parsed.ok) throw unreadableRow("the database holds an invalid Health sample");
+  return parsed.value;
 }
