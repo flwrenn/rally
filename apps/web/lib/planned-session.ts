@@ -1,4 +1,4 @@
-import { isPlannedSessionId, SPORTS, TIERS } from "@rally/engine";
+import { isPlannedSessionId, TIERS } from "@rally/engine";
 import { z } from "zod";
 
 export const planEntry = z.strictObject({
@@ -17,12 +17,3 @@ export const tierChange = z.strictObject({
 export type TierChange = z.infer<typeof tierChange>;
 
 export const invalidEntry = z.object({ issues: z.array(z.object({ field: z.string() })) });
-
-const listedSession = z.object({
-  ...planEntry.shape,
-  ...tierChange.shape,
-  sport: z.enum(SPORTS),
-});
-
-export const weekResponse = z.object({ planned: z.array(listedSession) });
-export type ListedSession = z.infer<typeof listedSession>;
