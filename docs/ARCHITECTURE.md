@@ -2,7 +2,7 @@
 
 How rally is laid out and which boundaries hold. The reasons are in `docs/DECISIONS.md`. This file names the decision behind each boundary.
 
-**Milestone 2 is under way.** The Apple Health bridge trial closed milestone 1 (`docs/APPLE-HEALTH-BRIDGE.md`). The record stores planned sessions, logged sessions, and Apple Health samples for the current user. The web app shows the weekly plan, accepts planned sessions and tier corrections, and receives live bridge reads. A local command imports existing receipts through the same repository.
+**Milestone 2 is under way.** The Apple Health bridge trial closed milestone 1 (`docs/APPLE-HEALTH-BRIDGE.md`). The record stores planned sessions, logged sessions, Apple Health samples, and daily totals for the current user. The web app shows the weekly plan, accepts planned sessions and tier corrections, and receives live bridge reads. A local command imports existing receipts through the same repository.
 
 ## Layout
 
@@ -28,7 +28,7 @@ Each boundary keeps one later choice cheap or one claim testable. Do not work ar
 
 3. **Every data operation goes through an HTTP API.** Each read and write the interface needs is a route handler under `apps/web/app/api`. No Server Actions. Pages use the endpoints and do not import `@rally/db`. A mobile app then uses the same endpoints. At `/api/sessions`, GET lists sessions in a date range, POST adds a planned session by hand, and PATCH changes one planned session's tier. `POST /api/sessions/logged` logs a completed session, optionally linked to one planned session. A `route.ts` stays thin, and its logic is a function beside it that takes the request, the database, and the current-user function as arguments. (D30)
 
-4. **Database access lives only in `packages/db`.** No other package imports a database client or writes SQL. The library is Drizzle on PostgreSQL (D41). Other packages hold a `Database` handle and call functions that take and return the engine's types. A row becomes an engine type through the engine's own constructors, so no rule of the record is written twice. No raw database error leaves the package. PostgreSQL prints the refused row in an error's detail, so `DatabaseError` carries the SQLSTATE and the constraint name, or the network code, and nothing else. One more case uses it: a stored row that the engine refuses, which no function of the package writes. That error names the session's id and the refused fields. The tables are in `packages/db/src/schema.ts`. `pnpm --filter @rally/db generate` writes a migration from a change to that file. Built at milestone 2 for planned and logged sessions.
+4. **Database access lives only in `packages/db`.** No other package imports a database client or writes SQL. The library is Drizzle on PostgreSQL (D41). Other packages hold a `Database` handle and call functions that take and return the engine's types. A row becomes an engine type through the engine's own constructors, so no rule of the record is written twice. No raw database error leaves the package. PostgreSQL prints the refused row in an error's detail, so `DatabaseError` carries the SQLSTATE and the constraint name, or the network code, and nothing else. One more case uses it: a stored row that the engine refuses, which no function of the package writes. That error names the session's id, if the row has one, and the refused fields. The tables are in `packages/db/src/schema.ts`. `pnpm --filter @rally/db generate` writes a migration from a change to that file. Built at milestone 2 for planned and logged sessions.
 
 5. **One "current user" function.** Every route handler gets the user from it. No other code reads a session or assumes a user. It exists from milestone 2, while there is one user, so that sign-in at milestone 6 changes one function (T8). Built at milestone 2: `currentUser` in `apps/web/lib/current-user.ts` answers signed in or signed out. Today it always answers signed in, as the one user. A handler handles both answers now, so sign-in changes the function and no handler.
 
@@ -73,10 +73,10 @@ Rally names a design pattern only where the pattern keeps one later change cheap
 
 Write these with functions and tagged unions, not class hierarchies. A tagged union is a union of object types that one literal field tells apart. Rally does not use Singleton, Abstract Factory, Visitor, Mediator, or an event bus.
 
-The bridge applies one Health type at a time. The engine defines the covered interval and counts copies at its boundary. The database uses one `health_reads` row per user and type to order writes. Each transaction advances that row and replaces the covered `health_samples` together. The original offsets survive for the diary day. The index uses the start instant so different offsets for the same time compare equal.
+The bridge applies one Health type at a time. The engine defines the covered interval and counts copies at its boundary. The database uses one `health_reads` row per user and type to order writes. Each transaction advances that row and replaces the covered `health_samples` together. The original offsets survive for the diary day. The index uses the start instant so different offsets for the same time compare equal. The same transaction recomputes the daily totals of every diary day whose samples it removed or added, through the engine's `dailyTotals` (D50, D51). `scripts/daily-totals-rebuild.ts` recomputes them all from the stored samples.
 
 Milestone 3 decides how a rule and an edit are shaped in code.
 
 ## Not decided here
 
-The shape of an edit is designed at the milestone that first needs it. Daily nutrition totals are separate from the individual samples stored under the T1 recommendation in `docs/APPLE-HEALTH-BRIDGE.md`.
+The shape of an edit is designed at the milestone that first needs it. Daily totals are stored in `daily_totals`, beside the individual samples stored under the T1 recommendation in `docs/APPLE-HEALTH-BRIDGE.md`. How they are shown is designed with the view that first needs them.

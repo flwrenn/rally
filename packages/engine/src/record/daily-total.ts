@@ -49,7 +49,8 @@ const suuntoElseBusiest: SourceRule = (counts) => {
   return chosen?.source;
 };
 
-// Never add up all sources: they record the same steps and meals twice.
+// Never add up all sources: their samples overlap in time, up to three
+// times for active energy.
 // T1 in docs/APPLE-HEALTH-BRIDGE.md. A type missing here has no totals.
 const SOURCE_RULES: ReadonlyMap<string, SourceRule> = new Map([
   ["Dietary Calories", yazioOnly],
