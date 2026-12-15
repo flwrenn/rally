@@ -48,7 +48,8 @@ export function DayEntries({ day, entries, saving, notice, onTierChange }: Entri
     const { plan, log } = entry;
     return (
       <div key={plan.id} className="session">
-        <div>
+        {/* Plans can share a sport, type and day, so each tier is described by its own plan. */}
+        <div id={`plan-${plan.id}`}>
           <strong>{plan.sessionType}</strong>
           <span>
             {sportOf(plan)}, {plan.minutes} min planned
@@ -62,6 +63,7 @@ export function DayEntries({ day, entries, saving, notice, onTierChange }: Entri
         </div>
         <select
           aria-label={`Tier for ${plan.sessionType} on ${day}`}
+          aria-describedby={`plan-${plan.id}`}
           value={plan.tier}
           disabled={saving}
           onChange={(event) => onTierChange(plan, event.target.value)}

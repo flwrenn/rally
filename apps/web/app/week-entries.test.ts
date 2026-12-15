@@ -22,9 +22,9 @@ const log = {
   ratings: {},
 };
 
-function day(body: unknown, date = "2026-12-14") {
+function render(body: unknown, date = "2026-12-14") {
   const entries = compareWeek(weekResponse.parse(body)).get(date) ?? [];
-  const html = renderToStaticMarkup(
+  return renderToStaticMarkup(
     createElement(DayEntries, {
       day: date,
       entries,
@@ -33,8 +33,11 @@ function day(body: unknown, date = "2026-12-14") {
       onTierChange: () => {},
     }),
   );
+}
+
+function day(body: unknown, date = "2026-12-14") {
   // Text in reading order, so an assertion can say which session a status belongs to.
-  return html
+  return render(body, date)
     .replace(/<option[^>]*>[^<]*<\/option>/g, "")
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
@@ -64,4 +67,13 @@ test("a pair logged on another day names that day", () => {
 
 test("a day with nothing planned or logged says so", () => {
   expect(day({ planned: [], logged: [] })).toBe("No sessions");
+});
+
+test("each tier choice is described by its own plan", () => {
+  const second = { ...plan, id: "c3d9e2a4-1f7b-4e8a-b5c6-7d8e9f0a1b22" };
+  const html = render({ planned: [plan, second], logged: [] });
+  for (const { id } of [plan, second]) {
+    expect(html).toContain(`id="plan-${id}"`);
+    expect(html).toMatch(new RegExp(`<select[^>]*aria-describedby="plan-${id}"`));
+  }
 });
