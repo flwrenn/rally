@@ -1,3 +1,4 @@
+export { listDailyTotals, rebuildDailyTotals } from "./daily-totals.ts";
 export {
   connectDatabase,
   type Database,

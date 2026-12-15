@@ -1,11 +1,14 @@
 import {
   type HealthSample,
   type HealthSnapshot,
+  isTotalledType,
   missingHealthSamples,
+  sampleDay,
   snapshotCoverage,
   type UserId,
 } from "@rally/engine";
 import { and, asc, between, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { recomputeDailyTotals } from "./daily-totals.ts";
 import { type Database, run } from "./database.ts";
 import { sampleColumns, sampleFromRow } from "./from-row.ts";
 import { healthReads, healthSamples } from "./schema.ts";
@@ -64,7 +67,10 @@ export async function applyHealthSnapshot(
         coverage.kind === "window"
           ? between(healthSamples.startedAt, new Date(coverage.from), new Date(coverage.through))
           : gt(healthSamples.startedAt, new Date(coverage.after));
-      await tx.delete(healthSamples).where(and(scope, covered));
+      const removed = await tx
+        .delete(healthSamples)
+        .where(and(scope, covered))
+        .returning({ start: healthSamples.start });
 
       const starts = coverage.retainedStarts.map((start) => new Date(start));
       const retained =
@@ -84,6 +90,12 @@ export async function applyHealthSnapshot(
             startedAt: new Date(sample.start),
           })),
         );
+      }
+      // A removed sample that comes back unchanged still names its day, which
+      // then recomputes to the same total.
+      if (isTotalledType(type)) {
+        const days = new Set([...removed, ...additions].map(sampleDay));
+        await recomputeDailyTotals(tx, userId, type, days);
       }
       return "applied";
     }),

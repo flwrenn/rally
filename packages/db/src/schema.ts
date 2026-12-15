@@ -7,6 +7,7 @@ import {
   foreignKey,
   index,
   integer,
+  numeric,
   type PgColumn,
   pgTable,
   primaryKey,
@@ -50,6 +51,27 @@ export const healthSamples = pgTable(
     name: text("name").notNull(),
   },
   (t) => [index("health_samples_user_type_start_idx").on(t.userId, t.type, t.startedAt)],
+);
+
+// Derived from health_samples, one source per type and day. Each write of
+// samples recomputes the days it touched in the same transaction.
+export const dailyTotals = pgTable(
+  "daily_totals",
+  {
+    userId: text("user_id").notNull(),
+    type: text("type").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    source: text("source").notNull(),
+    // Exact, as the engine sums it. A float would round a long decimal.
+    value: numeric("value", { mode: "string" }).notNull(),
+    unit: text("unit").notNull(),
+    samples: integer("samples").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.type, t.day] }),
+    check("daily_totals_value_not_negative", sql`${t.value} >= 0`),
+    check("daily_totals_samples_at_least_one", sql`${t.samples} >= 1`),
+  ],
 );
 
 const CONFIRMATIONS = [
