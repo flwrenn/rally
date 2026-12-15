@@ -37,8 +37,9 @@ Import the trial files **before enabling live writes**. A later read of a type t
 
 1. With `DATABASE_URL` set, run `node scripts/db-migrate.ts`.
 2. Set `RALLY_BRIDGE_DIR` to the absolute path of the receipt directory. Run `node scripts/bridge-import.ts`. This local command needs no bridge token.
-3. Generate the new shortcut with `node scripts/bridge-shortcut.ts <file>`. Follow the [trial setup](#the-trial-setup) to sign and install it. The shortcut on the phone does not update automatically.
-4. Before enabling the automation, run the shortcut by hand on the unlocked phone. Check the receipts locally. Each data post should be accepted, carry the limit for its type, and have a `readAt` close to its own `receivedAt` after accounting for the time zone and the query time. Check that the last type and the end marker arrived. The trial shortcuts did not test these new fields.
+3. Run `node scripts/daily-totals-rebuild.ts` with the same `DATABASE_URL`. It computes the daily totals of samples stored before totals existed. A rerun changes nothing. A database that already holds samples needs this step once after the migration that adds `daily_totals`.
+4. Generate the new shortcut with `node scripts/bridge-shortcut.ts <file>`. Follow the [trial setup](#the-trial-setup) to sign and install it. The shortcut on the phone does not update automatically.
+5. Before enabling the automation, run the shortcut by hand on the unlocked phone. Check the receipts locally. Each data post should be accepted, carry the limit for its type, and have a `readAt` close to its own `receivedAt` after accounting for the time zone and the query time. Check that the last type and the end marker arrived. The trial shortcuts did not test these new fields.
 
 The import prints counts of applied and skipped data bodies. It ignores rejected receipts and never removes files. A trial body that parses but fails the record's validation counts as skipped. A corrupt file stops the import.
 
@@ -290,9 +291,9 @@ Lower limits did not make a run short enough to finish once the phone locks. A n
 - Storing the same run twice gives the same rows, and a type missing from a partial run changes nothing.
 - For trial files the importer matches the start body's ordered type list to the two known shortcuts. The first read 13 types at 200 or 1000 samples each. The second read 14 types at 50, 150, or 1000. Without a matching start, the limit stays unknown.
 
-**Across source apps.** Never add up all sources. For each type and day, sum one source: Suunto for steps, distance, and active energy, the iPhone on a day without Suunto samples, and Yazio only for nutrition. The rule undercounts a day on which the iPhone recorded activity that Suunto did not. Suunto writes distance only per workout, so on a workout day the rule keeps only the workout's distance, and on a day with Suunto samples of that type it drops a walk without the watch. Check the rule at milestone 2 against the daily totals the Health app shows, which apply its own source order.
+**Across source apps.** Never add up all sources. For each type and day, sum one source: Suunto for steps, distance, and active energy, the iPhone on a day without Suunto samples, and Yazio only for nutrition. The rule undercounts a day on which the iPhone recorded activity that Suunto did not. Suunto writes distance only per workout, so on a workout day the rule keeps only the workout's distance, and on a day with Suunto samples of that type it drops a walk without the watch. Check the rule at milestone 2 against the daily totals the Health app shows, which apply its own source order. Built at milestone 2 as D51 in `docs/DECISIONS.md`, with the iPhone found as the busiest source that is neither Suunto nor Yazio. The comparison with the Health app is still to do.
 
-**Late entries.** A Yazio entry can arrive a day after its diary day. Recompute a day's totals whenever a run adds, changes, or removes samples of it.
+**Late entries.** A Yazio entry can arrive a day after its diary day. Recompute a day's totals whenever a run adds, changes, or removes samples of it. Built at milestone 2: each read recomputes those days in its own transaction, and a sample counts on the date of its start in the phone's offset (D50).
 
 ### T2. The private-access tool: Tailscale
 
