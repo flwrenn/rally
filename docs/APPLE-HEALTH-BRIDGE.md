@@ -37,7 +37,7 @@ Import the trial files **before enabling live writes**. A later read of a type t
 
 1. With `DATABASE_URL` set, run `node scripts/db-migrate.ts`.
 2. Set `RALLY_BRIDGE_DIR` to the absolute path of the receipt directory. Run `node scripts/bridge-import.ts`. This local command needs no bridge token.
-3. Run `node scripts/daily-totals-rebuild.ts` with the same `DATABASE_URL`. It computes the daily totals of samples stored before totals existed. A rerun changes nothing. A database that already holds samples needs this step once after the migration that adds `daily_totals`.
+3. Run `node scripts/daily-totals-rebuild.ts` with the same `DATABASE_URL`. It computes the daily totals of samples stored before totals existed. A rerun changes nothing. A database that already holds samples needs this step once after the migration that adds `daily_totals`. Run it again after any change to the source rule.
 4. Generate the new shortcut with `node scripts/bridge-shortcut.ts <file>`. Follow the [trial setup](#the-trial-setup) to sign and install it. The shortcut on the phone does not update automatically.
 5. Before enabling the automation, run the shortcut by hand on the unlocked phone. Check the receipts locally. Each data post should be accepted, carry the limit for its type, and have a `readAt` close to its own `receivedAt` after accounting for the time zone and the query time. Check that the last type and the end marker arrived. The trial shortcuts did not test these new fields.
 
