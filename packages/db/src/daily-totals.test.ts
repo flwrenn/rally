@@ -287,3 +287,14 @@ test("a read recomputes a day whatever offset the phone wrote", async () => {
   await apply(id, type, [sample("Yazio", "2026-03-10T00:30:00+23:00", "7")]);
   expect(await totals(id)).toEqual([total(type, "2026-03-10", "Yazio", "7", 1)]);
 });
+
+test("a value too long for a stored total leaves the read applied and that day without a total", async () => {
+  const id = user();
+  // PostgreSQL's numeric holds at most 16383 digits after the point.
+  const long = `1.${"1".repeat(16_384)}`;
+  const nextDay = sample("Yazio", "2026-03-11T12:00:00+01:00", "400");
+  expect(await apply(id, type, [nextDay, sample("Yazio", "2026-03-10T12:00:00+01:00", long)])).toBe(
+    "applied",
+  );
+  expect(await totals(id)).toEqual([total(type, "2026-03-11", "Yazio", "400", 1)]);
+});
