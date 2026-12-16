@@ -32,7 +32,7 @@ Read the document that matches the moment. Do not guess from this file.
 - The project owner is `@flwrenn`. The person running an agent may be a contributor. Route owner decisions through the issue when the owner is absent.
 - Work within the assigned issue. Check for overlapping work before editing. Agree on shared interfaces in the issue. Use a separate worktree for each concurrent writer.
 - Keep decisions and handoffs in the repository or issue. Report what you verified and what remains. Never claim a human review or approve on a person's behalf.
-- Before merging any layer of a stack, verify [CodeRabbit coverage](.github/review/README.md#verify-locally) for the current head and target from a trusted checkout. Merge a pull request only when its author explicitly asks.
+- Before merging any layer of a stack, verify [CodeRabbit coverage](.github/review/README.md#verify-locally) for the current head and target from a trusted checkout. While D52 in `docs/DECISIONS.md` holds, one fresh review of the current head, posted on the PR, stands in for it. Merge a pull request only when its author explicitly asks.
 - Use `pnpm demo` for contributor work. Keep real records, credentials, bridge receipts and backups out of agent context.
 
 ## Needs the project owner

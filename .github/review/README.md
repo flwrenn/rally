@@ -4,6 +4,8 @@ Keep drafts quiet. Once a PR is ready, [CodeRabbit](../../.coderabbit.yaml) revi
 
 ## Before merging
 
+While CodeRabbit cannot review, D52 in [`docs/DECISIONS.md`](../../docs/DECISIONS.md) suspends this check. One fresh review of the current head, posted on the PR, stands in for it.
+
 Authors and agents must [verify coverage locally](#verify-locally) for the current head and target of every layer. **CodeRabbit coverage (pilot)** is advisory because a PR can change the workflow itself. It checks live reports only. If a walkthrough was overwritten, the trusted local verifier can also check archived reports. A green checks summary can include a [skipped review](https://docs.coderabbit.ai/pr-reviews/status-check).
 
 - **PASS** means the bot completed a review covering the changes, possibly over several pushes. A verified report with no findings counts. Address or answer findings and resolve the conversations separately.
