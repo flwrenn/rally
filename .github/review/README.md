@@ -1,6 +1,6 @@
 # CodeRabbit coverage pilot
 
-Keep drafts quiet. Once a PR is ready, [CodeRabbit](../../.coderabbit.yaml) reviews it once against its target branch, including a parent PR in a stack. Later pushes get a review only on request, per D53 in [`docs/DECISIONS.md`](../../docs/DECISIONS.md). After the last push of a round of fixes, and after the final push before merging, comment `@coderabbitai review` on its own line. Batch fixes so that each round needs one review.
+Keep drafts quiet. [CodeRabbit](../../.coderabbit.yaml) reviews a PR against its target branch, including a parent PR in a stack, when asked, per D53 in [`docs/DECISIONS.md`](../../docs/DECISIONS.md). Comment `@coderabbitai review` on its own line once the PR is ready, after the last push of each round of fixes, and after the final push before merging. While rally has fewer than 10 stars, even the first review waits for that comment, and the CodeRabbit check reads "manual review required". Batch fixes so that each round needs one review.
 
 ## Before merging
 
