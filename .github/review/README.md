@@ -1,13 +1,34 @@
 # CodeRabbit coverage pilot
 
-Keep drafts quiet. [CodeRabbit](../../.coderabbit.yaml) reviews a PR against its target branch, including a parent PR in a stack, when asked, per D53 in [`docs/DECISIONS.md`](../../docs/DECISIONS.md). Comment `@coderabbitai review` on its own line once the PR is ready, after the last push of each round of fixes, and after the final push before merging. While rally has fewer than 10 stars, even the first review waits for that comment, and the CodeRabbit check reads "manual review required". Batch fixes so that each round needs one review.
+Keep drafts quiet. Agents iterate on a draft and run the repository's checks before marking it ready.
+
+## Review routine
+
+Rally and Spore follow the same routine. [CodeRabbit](../../.coderabbit.yaml) reviews a pull request against its target branch, including a parent PR in a stack, only when asked.
+
+1. Mark the PR ready and comment `@coderabbitai review` on its own line.
+2. Fix every finding in one push, then comment `@coderabbitai review` again. Repeat only if that review finds more.
+3. Before merging, [verify coverage locally](#verify-locally) for the current head and target.
+
+CodeRabbit's open-source plan allows one review per rolling hour in each repository for pull requests opened by the same account. Agents open pull requests as the owner, so they share that hour. CodeRabbit does not queue a refused request. Comment `@coderabbitai reviews remaining?` to see when the next review frees up, then request it again.
+
+## When CodeRabbit cannot keep up
+
+A fallback review stands in for CodeRabbit on the current head when CodeRabbit says its next review is more than 2 hours away, or when its review fails. Use the fallback as soon as CodeRabbit gives that wait. Never use it for a shorter wait.
+
+1. Post CodeRabbit's reply that gives the wait, or a link to the failed check, on the PR.
+2. Ask one fresh reviewer to review the whole PR diff against its target. The reviewer is a person who did not write the change, or an agent from a different model vendor than the one that wrote it.
+3. Post the findings on the PR in a comment that starts with `Fallback review` and names the reviewed head SHA. Fix or answer each finding and resolve the conversations.
+4. A later push needs a new review: CodeRabbit's if one is free within 2 hours, otherwise another fallback review of the new changes.
+
+For that head, the posted fallback review stands in for a coverage **PASS**, and the coverage check keeps reporting **BLOCKED**. The rest of [Before merging](#before-merging) still applies.
 
 ## Before merging
 
 Authors and agents must [verify coverage locally](#verify-locally) for the current head and target of every layer. **CodeRabbit coverage (pilot)** is advisory because a PR can change the workflow itself. It checks live reports only. If a walkthrough was overwritten, the trusted local verifier can also check archived reports. A green checks summary can include a [skipped review](https://docs.coderabbit.ai/pr-reviews/status-check).
 
 - **PASS** means the bot completed a review covering the changes, possibly over several pushes. A verified report with no findings counts. Address or answer findings and resolve the conversations separately.
-- **BLOCKED** means evidence is missing, stale or incomplete. Check the job output. If a GitHub lookup failed, retry verification before requesting another review. If the head has no review, comment `@coderabbitai review`. If CodeRabbit is still working, wait for it. If rate-limited, wait for capacity. A size limit needs a smaller PR.
+- **BLOCKED** means evidence is missing, stale or incomplete. Check the job output. If a GitHub lookup failed, retry verification before requesting another review. If the head has no review, comment `@coderabbitai review`. If CodeRabbit is still working, wait for it. If it is rate-limited or its review failed, follow [When CodeRabbit cannot keep up](#when-coderabbit-cannot-keep-up). A size limit needs a smaller PR.
 - If the advisory job reports incomplete live evidence, run the trusted local verifier first. If it confirms coverage from archived reports, record that result. If coverage is still incomplete, request `@coderabbitai full review` on its own line. Re-run verification after the review completes. A rewritten history or changed target needs fresh evidence.
 
 Spore has no exclusions. Rally allows a skip only when the root `pnpm-lock.yaml` is the sole change since the last confirmed review, or across the whole PR if there was no review. Both the check and bot comment must confirm a path-filter skip on the same PR and commit. The comment must name the root lockfile.
