@@ -4,7 +4,7 @@ Keep drafts quiet. Agents iterate on a draft and run the repository's checks bef
 
 ## Review routine
 
-Rally and Spore follow the same routine. [CodeRabbit](../../.coderabbit.yaml) reviews a pull request against its target branch, including a parent PR in a stack, only when asked.
+[CodeRabbit](../../.coderabbit.yaml) reviews a pull request against its target branch, including a parent PR in a stack, only when asked.
 
 1. Mark the PR ready and comment `@coderabbitai review` on its own line.
 2. Fix every finding in one push, then comment `@coderabbitai review` again. Repeat only if that review finds more.
@@ -14,7 +14,7 @@ CodeRabbit's open-source plan allows one review per rolling hour in each reposit
 
 ## When CodeRabbit cannot keep up
 
-A fallback review stands in for CodeRabbit on the current head when CodeRabbit says its next review is more than 2 hours away, or when its review fails. Use the fallback as soon as CodeRabbit gives that wait. Never use it for a shorter wait.
+A fallback review stands in for CodeRabbit on the current head when CodeRabbit says its next review is more than 2 hours away, or when its review fails. Use the fallback as soon as CodeRabbit gives that wait.
 
 1. Post CodeRabbit's reply that gives the wait, or a link to the failed check, on the PR.
 2. Ask one fresh reviewer to review the whole PR diff against its target. The reviewer is a person who did not write the change, or an agent from a different model vendor than the one that wrote it.
@@ -31,7 +31,7 @@ Authors and agents must [verify coverage locally](#verify-locally) for the curre
 - **BLOCKED** means evidence is missing, stale or incomplete. Check the job output. If a GitHub lookup failed, retry verification before requesting another review. If the head has no review, comment `@coderabbitai review`. If CodeRabbit is still working, wait for it. If it is rate-limited or its review failed, follow [When CodeRabbit cannot keep up](#when-coderabbit-cannot-keep-up). A size limit needs a smaller PR.
 - If the advisory job reports incomplete live evidence, run the trusted local verifier first. If it confirms coverage from archived reports, record that result. If coverage is still incomplete, request `@coderabbitai full review` on its own line. Re-run verification after the review completes. A rewritten history or changed target needs fresh evidence.
 
-Spore has no exclusions. Rally allows a skip only when the root `pnpm-lock.yaml` is the sole change since the last confirmed review, or across the whole PR if there was no review. Both the check and bot comment must confirm a path-filter skip on the same PR and commit. The comment must name the root lockfile.
+Rally allows a skip only when the root `pnpm-lock.yaml` is the sole change since the last confirmed review, or across the whole PR if there was no review. Both the check and bot comment must confirm a path-filter skip on the same PR and commit. The comment must name the root lockfile.
 
 Rally includes nested lockfiles and the tracked test fixtures under `node_modules`. If CodeRabbit omits a required file, check its [default filters](https://docs.coderabbit.ai/pr-reviews/which-files#review-files-that-are-skipped-by-default). Override the exact pattern and request a full review. Coverage stays blocked until the file is reviewed.
 
@@ -50,11 +50,11 @@ If you cannot split the change or preserve the review, keep the PR blocked until
 
 Use a separate, clean checkout of trusted `main`. Until the verifier lands on `main`, use an independently reviewed copy pinned to the exact commit you inspected. Never run untrusted PR code with your GitHub credentials.
 
-From that trusted checkout, use Python 3.11 or newer and GitHub CLI signed in to GitHub.com. Replace `OWNER/REPO` with `flwrenn/spore` for Spore or `flwrenn/rally` for Rally. Substitute the PR number, full head SHA, target branch and its current full SHA from that same repository. Read the target tip from the [branch reference](https://docs.github.com/en/rest/git/refs#get-a-reference). The PR's recorded base can lag behind it. The verifier only reads GitHub data.
+From that trusted checkout, use Python 3.11 or newer and GitHub CLI signed in to GitHub.com. Substitute the PR number, full head SHA, target branch and its current full SHA. Read the target tip from the [branch reference](https://docs.github.com/en/rest/git/refs#get-a-reference). The PR's recorded base can lag behind it. The verifier only reads GitHub data.
 
 ```sh
 python3 -B -m unittest discover -s .github/review
-python3 -B .github/review/report.py OWNER/REPO PR_NUMBER \
+python3 -B .github/review/report.py flwrenn/rally PR_NUMBER \
   --head FULL_HEAD_SHA --target=TARGET_BRANCH --target-sha FULL_TARGET_SHA
 ```
 
