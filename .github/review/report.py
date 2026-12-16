@@ -9,7 +9,7 @@ from functools import cache, partial
 from itertools import chain
 
 from archive import archived
-from coverage_policy import EXCLUSIONS, coverage
+from coverage_policy import REPO, coverage
 from evidence import LockSkip, Review, parse_evidence
 from github_data import GitHub, UnverifiableRange
 
@@ -43,7 +43,6 @@ def assess(api, revision, run, reset, *, live_only, archive_only):
 
     merge_base, commits = api.history(revision)
     on_branch = set(commits)
-    excluded = EXCLUSIONS[api.repo]
     lookup_failed = False
 
     @cache
@@ -83,7 +82,7 @@ def assess(api, revision, run, reset, *, live_only, archive_only):
                     or not result["started_at"] <= review.at <= result["completed_at"]):
                 continue
             if isinstance(review, LockSkip):
-                if excluded and path_skip(result):
+                if path_skip(result):
                     exclusions.add(review.end)
                 continue
             if not completed(result):
@@ -93,7 +92,7 @@ def assess(api, revision, run, reset, *, live_only, archive_only):
                     continue
                 review = replace(review, start=merge_base)
             reviews.append(review)
-        verdict = coverage(merge_base, commits, reviews, verified_files, excluded, exclusions.__contains__)
+        verdict = coverage(merge_base, commits, reviews, verified_files, exclusions.__contains__)
         if verdict == "covered" and completed(run):
             return True, "Confirmed CodeRabbit coverage through this commit."
         if verdict == "excluded" and path_skip(run):
@@ -140,7 +139,7 @@ def report(api, expected_head=None, expected_target=None, wait=0, *,
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("repo", choices=EXCLUSIONS)
+    parser.add_argument("repo", choices=[REPO])
     parser.add_argument("number", type=int)
     parser.add_argument("--head")
     parser.add_argument("--target")

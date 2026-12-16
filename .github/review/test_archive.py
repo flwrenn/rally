@@ -1,8 +1,10 @@
+import base64
+import json
 import subprocess
 import unittest
 from unittest.mock import Mock
 
-from archive import capture
+from archive import PREFIX, capture
 from github_data import GitHub
 from report import report
 from test_evidence import BOT, CLEAN, END, START
@@ -114,6 +116,7 @@ class ArchiveTest(unittest.TestCase):
         pending = "<!-- This is an auto-generated comment: review in progress by coderabbit.ai -->"
         skipped = FIRST["body"].replace("<!-- recent_review_end -->", "Files skipped<!-- recent_review_end -->")
         for change in (dict(sender={"id": 9}), dict(issue={"number": 1}), dict(action="deleted"),
+                       dict(repository={"full_name": "someone/elsewhere"}),
                        dict(comment=dict(FIRST, user={"id": 9})), dict(comment=dict(FIRST, body=skipped)),
                        dict(comment=dict(FIRST, body=FIRST["body"] + pending))):
             self.assertIsNone(capture(dict(EVENT, **change)))
@@ -165,10 +168,12 @@ class ArchiveTest(unittest.TestCase):
             self.assertFalse(report(self.api)[0])
 
     def test_damaged_foreign_or_incomplete_notices_cannot_restore_coverage(self):
+        foreign = json.loads(base64.b64decode(capture(EVENT).removeprefix(PREFIX)))
+        foreign[0] = "someone/elsewhere"
         for message in (
             "CodeRabbit-v1 %%%", "CodeRabbit-v2 future",
             capture(dict(EVENT, issue=dict(EVENT["issue"], number=2))),
-            capture(dict(EVENT, repository={"full_name": "flwrenn/spore"})),
+            PREFIX + base64.b64encode(json.dumps(foreign).encode()).decode(),
             capture(dict(EVENT, comment=dict(FIRST, updated_at="2026-03-04T06:09:00Z"))),
             capture(dict(EVENT, comment=dict(FIRST, body=FIRST["body"].replace("a.py", "b.py")))),
         ):

@@ -138,6 +138,6 @@ def parse_review(record: dict) -> Review | None:
 
 
 def parse_evidence(record: dict, repo: str) -> Review | LockSkip | None:
-    if repo == "flwrenn/rally" and (skip := lock_skip(record, repo)):
+    if skip := lock_skip(record, repo):
         return skip
     return parse_review(record)
