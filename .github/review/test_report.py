@@ -202,7 +202,7 @@ class ReportTest(unittest.TestCase):
         self.assertFalse(report(self.api, expected_target_sha="c" * 40)[0])
 
     def test_revision_tracks_a_moving_target_while_the_pr_is_open(self):
-        api = GitHub("flwrenn/spore", 26)
+        api = GitHub("flwrenn/rally", 26)
         pr = {"state": "open", "draft": False, "head": {"sha": END},
               "base": {"ref": "stack/layer#2", "sha": START}}
         ref = {"ref": "refs/heads/stack/layer#2", "object": {"type": "commit"}}

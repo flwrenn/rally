@@ -3,14 +3,15 @@
 from collections import defaultdict
 
 
-EXCLUSIONS = {"flwrenn/rally": {"pnpm-lock.yaml"}, "flwrenn/spore": set()}
+REPO = "flwrenn/rally"
+EXCLUDED = frozenset({"pnpm-lock.yaml"})
 
 
-def coverage(merge_base, commits, reviews, files, excluded, verified_skip):
+def coverage(merge_base, commits, reviews, files, verified_skip):
     chain = [merge_base, *commits]
     rank = {sha: i for i, sha in enumerate(chain)}
-    if not commits or len(rank) != len(chain) or not excluded <= {"pnpm-lock.yaml"}:
-        raise ValueError("invalid review history or exclusions")
+    if not commits or len(rank) != len(chain):
+        raise ValueError("invalid review history")
 
     edges = defaultdict(list)
     for review in reviews:
@@ -22,10 +23,10 @@ def coverage(merge_base, commits, reviews, files, excluded, verified_skip):
     anchor = merge_base
     for sha in chain:
         if sha not in reached:
-            if not excluded or (sha not in edges and sha != head):
+            if sha not in edges and sha != head:
                 continue
             delta = files(anchor, sha)
-            if not delta or not delta <= excluded or not verified_skip(sha):
+            if not delta or not delta <= EXCLUDED or not verified_skip(sha):
                 continue
             if sha == head:
                 return "excluded"

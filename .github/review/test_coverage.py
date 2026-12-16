@@ -12,11 +12,11 @@ def span(start, end, paths=CODE):
     return Review(start, end, frozenset(paths), "2026-01-01T00:00:00Z")
 
 
-def verdict(reviews, deltas=None, skips=(), excluded=LOCK):
+def verdict(reviews, deltas=None, skips=()):
     def files(start, end):
         return (deltas or {}).get((start, end), CODE)
 
-    return coverage("base", ["a", "b", "head"], reviews, files, excluded, skips.__contains__)
+    return coverage("base", ["a", "b", "head"], reviews, files, skips.__contains__)
 
 
 class CoverageTest(unittest.TestCase):
@@ -39,13 +39,9 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(verdict([], lock_tail, ["head"]), "incomplete")
         self.assertEqual(verdict([span("base", "b")], lock_tail), "incomplete")
         self.assertEqual(verdict([span("base", "b")], lock_tail, ["head"]), "excluded")
+        self.assertEqual(verdict([], {("base", "head"): LOCK}, ["head"]), "excluded")
         for paths in ({"nested/pnpm-lock.yaml"}, LOCK | CODE, set()):
             self.assertEqual(verdict([], {("base", "head"): paths}, ["head"]), "incomplete")
-
-    def test_only_rally_excludes_the_root_lockfile(self):
-        lock_only = {("base", "head"): LOCK}
-        self.assertEqual(verdict([], lock_only, ["head"]), "excluded")
-        self.assertEqual(verdict([], lock_only, ["head"], set()), "incomplete")
 
     def test_mixed_review_must_include_the_lockfile(self):
         mixed = {("base", "head"): CODE | LOCK}
