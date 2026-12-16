@@ -152,7 +152,8 @@ test("sums are exact decimal text in canonical form", () => {
 });
 
 test("a chosen source with an unreadable value or two units gives its day no total", () => {
-  for (const bad of ["1e3", "-1", ".5", "1.", "", " 1", "1,5", "NaN"]) {
+  const tooLong = [`1.${"1".repeat(1001)}`, "1".repeat(1001)];
+  for (const bad of ["1e3", "-1", ".5", "1.", "", " 1", "1,5", "NaN", ...tooLong]) {
     const samples = [
       sample("Suunto", morning, "10"),
       sample("Suunto", noon, bad),

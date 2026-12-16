@@ -82,7 +82,10 @@ export function sampleDay(sample: Pick<HealthSample, "start">): CalendarDate {
   return day;
 }
 
-const decimal = /^\d+(?:\.\d+)?$/;
+// A stored total is a PostgreSQL numeric, which holds at most 16383 digits
+// after the point. Health writes up to 19, so a far longer value is not a
+// reading, and refusing it here keeps an unstorable sum from failing the read.
+const decimal = /^\d{1,1000}(?:\.\d{1,1000})?$/;
 const canonicalDecimal = /^(?:0|[1-9]\d*)(?:\.\d*[1-9])?$/;
 
 // Health writes values as decimal text. Floats would turn 0.1 + 0.2 into
