@@ -243,6 +243,21 @@ test("a stored total reads back only in the form dailyTotals writes", () => {
   }
 });
 
+test("a stored total is refused when the rule never counts its source", () => {
+  for (const [type, source] of [
+    ["Protein", "Suunto"],
+    ["Protein", "Example phone"],
+    ["Steps", "Yazio"],
+    ["Active Calories", "Yazio"],
+  ] as const) {
+    const result = toDailyTotal({ ...stored, type, source });
+    expect(result.ok ? [] : result.issues.map((issue) => issue.field)).toEqual(["source"]);
+  }
+  for (const source of ["Suunto", "Example phone"]) {
+    expect(toDailyTotal({ ...stored, type: "Steps", source, unit: "count" }).ok).toBe(true);
+  }
+});
+
 test("every total dailyTotals writes reads back unchanged", () => {
   const totals = dailyTotals("Total Fat", [
     sample("Yazio", morning, "0.10", { unit: "g" }),
