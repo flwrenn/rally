@@ -74,12 +74,12 @@ test("a week of unplanned sessions lists each on its own day", () => {
   expect(days.get("2026-12-15")).toMatchObject([{ kind: "unplanned", log: { id: tuesday.id } }]);
 });
 
-test("a log of a plan from another week stays on its own day and pairs with nothing", () => {
+test("a log of a plan the week does not list stays on its own day and pairs with nothing", () => {
   const linked = { ...log, plannedSessionId: "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b10" };
   const days = week({ planned: [easyRun], logged: [linked] });
   expect(days.get("2026-12-14")).toMatchObject([
     { kind: "plan", plan: { id: easyRun.id }, log: undefined },
-    { kind: "plan-in-another-week", log: { id: linked.id } },
+    { kind: "plan-not-listed", log: { id: linked.id } },
   ]);
 });
 

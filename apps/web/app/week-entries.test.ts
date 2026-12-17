@@ -65,6 +65,13 @@ test("a pair logged on another day names that day", () => {
   );
 });
 
+test("a log whose plan the week does not list claims nothing about that plan", () => {
+  const linked = { ...log, plannedSessionId: "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b10" };
+  expect(day({ planned: [], logged: [linked] })).toBe(
+    "Easy run Trail running, 35 min, effort 3 Logged for a plan not shown this week",
+  );
+});
+
 test("a day with nothing planned or logged says so", () => {
   expect(day({ planned: [], logged: [] })).toBe("No sessions");
 });
