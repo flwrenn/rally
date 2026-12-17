@@ -39,7 +39,7 @@ export function DayEntries({ day, entries, saving, notice, onTierChange }: Entri
               {sportOf(log)}, {done(log)}
             </span>
             <span className="outcome">
-              {entry.kind === "unplanned" ? "Unplanned" : "Logged for a plan in another week"}
+              {entry.kind === "unplanned" ? "Unplanned" : "Logged for a plan not shown this week"}
             </span>
           </div>
         </div>

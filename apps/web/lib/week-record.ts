@@ -31,8 +31,11 @@ export type WeekEntry =
   /** A planned session, with the logged session that carried it out if one is in the week. */
   | { kind: "plan"; plan: ListedPlan; log: ListedLog | undefined }
   | { kind: "unplanned"; log: ListedLog }
-  /** A logged session that carried out a planned session dated outside the week. */
-  | { kind: "plan-in-another-week"; log: ListedLog };
+  /**
+   * A logged session whose planned session is not in the week's list: it is
+   * dated in another week, or the two lists were read a moment apart.
+   */
+  | { kind: "plan-not-listed"; log: ListedLog };
 
 /**
  * Pairs each logged session with the planned session it names, by id and never
@@ -56,7 +59,7 @@ export function compareWeek({ planned, logged }: WeekRecord): Map<string, WeekEn
   }
   for (const log of logged) {
     if (log.plannedSessionId === undefined) add(log.date, { kind: "unplanned", log });
-    else if (!plans.has(log.plannedSessionId)) add(log.date, { kind: "plan-in-another-week", log });
+    else if (!plans.has(log.plannedSessionId)) add(log.date, { kind: "plan-not-listed", log });
   }
   return days;
 }
