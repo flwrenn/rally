@@ -39,8 +39,8 @@ The new contributor can start with the form and the agreed examples. Connect it 
 
 The project owner can use this checklist before the first shared week.
 
-1. Verify [Protect main](https://github.com/flwrenn/rally/rules/29431991) requires a PR, a passing GitHub Actions `check` on an up-to-date branch, resolved conversations and rebase merges. Keep bypasses, force pushes and deletion disabled.
-2. Verify that [CodeRabbit](https://app.coderabbit.ai/login) reviews PRs on request, targeting both `main` and another branch. Follow the [review and merge policy](../CONTRIBUTING.md#review-and-merge). Human approval is optional.
+1. Verify [Protect main](https://github.com/flwrenn/rally/rules/29431991) requires a PR, a passing GitHub Actions `check` on an up-to-date branch, resolved conversations and rebase merges. Keep bypasses, force pushes and deletion disabled. Verify [Require approval on main](https://github.com/flwrenn/rally/rules/29766209) requires one approval from someone other than the last pusher, and that only the repository admin can bypass it, through a pull request (D55).
+2. Verify that [CodeRabbit](https://app.coderabbit.ai/login) reviews PRs on request, targeting both `main` and another branch. Follow the [review and merge policy](../CONTRIBUTING.md#review-and-merge). CodeRabbit or the owner approves each PR into `main` (D55).
 3. Create [Milestone 2. The record](https://github.com/flwrenn/rally/milestones/new). Add #13 and #14. Open the first pair with the [task template](../.github/ISSUE_TEMPLATE/task.md) and assign one issue to each developer.
 4. Link a private [project](https://github.com/flwrenn/rally/projects) to the repository. Add the milestone issues. Group the board by status and give both developers access.
 
