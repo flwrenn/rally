@@ -51,3 +51,5 @@ The project owner can use this checklist before the first shared week.
 | In progress | A developer claims the task. |
 | In review | The author opens a PR with evidence. |
 | Done | The PR has merged and the acceptance criteria hold. |
+
+<!-- review gate test: throwaway line, never merged into main -->
