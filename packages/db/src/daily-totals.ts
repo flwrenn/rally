@@ -20,9 +20,15 @@ function totalsOf(userId: UserId, type: string) {
   return and(eq(dailyTotals.userId, userId), eq(dailyTotals.type, type));
 }
 
+// PostgreSQL binds at most 65535 parameters in one statement, and a total
+// takes 7, so a rebuild of a long history inserts in batches.
+const TOTALS_PER_INSERT = 1000;
+
 async function storeTotals(tx: Transaction, userId: UserId, totals: readonly DailyTotal[]) {
-  if (totals.length === 0) return;
-  await tx.insert(dailyTotals).values(totals.map((total) => ({ ...total, userId })));
+  for (let first = 0; first < totals.length; first += TOTALS_PER_INSERT) {
+    const batch = totals.slice(first, first + TOTALS_PER_INSERT);
+    await tx.insert(dailyTotals).values(batch.map((total) => ({ ...total, userId })));
+  }
 }
 
 /**

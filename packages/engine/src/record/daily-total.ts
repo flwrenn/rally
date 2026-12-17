@@ -23,30 +23,40 @@ export type DailyTotalInput = {
   samples: number;
 };
 
-/** Names the one source to sum, given how many samples each source has that day. */
-type SourceRule = (counts: ReadonlyMap<string, number>) => string | undefined;
+type SourceRule = {
+  /** Names the one source to sum, given how many samples each source has that day. */
+  readonly choose: (counts: ReadonlyMap<string, number>) => string | undefined;
+  /** Whether the rule can ever choose this source. */
+  readonly counts: (source: string) => boolean;
+};
 
 const YAZIO = "Yazio";
 const SUUNTO = "Suunto";
 
-const yazioOnly: SourceRule = (counts) => (counts.has(YAZIO) ? YAZIO : undefined);
+const yazioOnly: SourceRule = {
+  choose: (counts) => (counts.has(YAZIO) ? YAZIO : undefined),
+  counts: (source) => source === YAZIO,
+};
 
 // Without the watch, the device that recorded most of the day. A tie goes to
 // the name that sorts first, so the same samples always give the same total.
-const suuntoElseBusiest: SourceRule = (counts) => {
-  if (counts.has(SUUNTO)) return SUUNTO;
-  let chosen: { source: string; count: number } | undefined;
-  for (const [source, count] of counts) {
-    if (source === YAZIO) continue;
-    if (
-      chosen === undefined ||
-      count > chosen.count ||
-      (count === chosen.count && source < chosen.source)
-    ) {
-      chosen = { source, count };
+const suuntoElseBusiest: SourceRule = {
+  choose: (counts) => {
+    if (counts.has(SUUNTO)) return SUUNTO;
+    let chosen: { source: string; count: number } | undefined;
+    for (const [source, count] of counts) {
+      if (source === YAZIO) continue;
+      if (
+        chosen === undefined ||
+        count > chosen.count ||
+        (count === chosen.count && source < chosen.source)
+      ) {
+        chosen = { source, count };
+      }
     }
-  }
-  return chosen?.source;
+    return chosen?.source;
+  },
+  counts: (source) => source !== YAZIO,
 };
 
 // Never add up all sources: their samples overlap in time, up to three
@@ -115,7 +125,7 @@ function totalOfDay(
 ): DailyTotal | undefined {
   const counts = new Map<string, number>();
   for (const { source } of samples) counts.set(source, (counts.get(source) ?? 0) + 1);
-  const source = rule(counts);
+  const source = rule.choose(counts);
   if (source === undefined) return undefined;
   const chosen = samples.filter((sample) => sample.source === source);
   // No fallback to another source: its total would silently mean something else.
@@ -144,11 +154,15 @@ export function dailyTotals(type: string, samples: readonly HealthSample[]): Dai
 export function toDailyTotal(input: DailyTotalInput): Parsed<DailyTotal> {
   const issues: Issue[] = [];
   const { type, source, value, unit, samples } = input;
-  if (!isTotalledType(type)) {
+  const rule = SOURCE_RULES.get(type);
+  if (rule === undefined) {
     issues.push({ field: "type", problem: "must be a Health type that has daily totals" });
   }
   const day = check(issues, "day", input.day, isCalendarDate, "must be a real day as YYYY-MM-DD");
   if (!source.trim()) issues.push({ field: "source", problem: "must name a source" });
+  else if (rule !== undefined && !rule.counts(source)) {
+    issues.push({ field: "source", problem: "must be a source the rule counts for this type" });
+  }
   if (!canonicalDecimal.test(value)) {
     issues.push({
       field: "value",
