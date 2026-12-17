@@ -298,3 +298,19 @@ test("a value too long for a stored total leaves the read applied and that day w
   );
   expect(await totals(id)).toEqual([total(type, "2026-03-11", "Yazio", "400", 1)]);
 });
+
+test("a rebuild stores more totals of one type than one statement can bind", async () => {
+  const id = user();
+  // 9363 days of 7 parameters each pass PostgreSQL's 65535 per statement.
+  await database.execute(`insert into health_samples
+      (user_id, type, started_at, start, "end", source, value, unit, duration, name)
+    select '${id}', 'Steps', d, to_char(d, 'YYYY-MM-DD') || 'T12:00:00+00:00',
+      to_char(d, 'YYYY-MM-DD') || 'T12:00:00+00:00', 'Suunto', '1', 'count', '0', '1'
+    from generate_series(timestamptz '2000-01-01 12:00+00', timestamptz '2000-01-01 12:00+00' + interval '9362 days', interval '1 day') as d`);
+  expect(await rebuildDailyTotals(database.db, id)).toBe(9363);
+  const stored = await listDailyTotals(database.db, id, {
+    from: day("2000-01-01"),
+    to: day("2025-08-21"),
+  });
+  expect(stored).toHaveLength(9363);
+});
