@@ -8,7 +8,7 @@ Keep drafts quiet. Agents iterate on a draft and run the repository's checks bef
 
 1. Mark the PR ready and comment `@coderabbitai review` on its own line.
 2. If CodeRabbit reviews it, fix or answer each finding, batching fixes into one push. Then request a review of the new changes the same way. CodeRabbit reviews from the last commit it reviewed itself, so its review also covers changes that a fallback review covered.
-3. If CodeRabbit can't review it, because it has no review available, its review fails, or it doesn't respond within 15 minutes, use a [fallback review](#when-coderabbit-cannot-keep-up) instead of waiting.
+3. If CodeRabbit can't review it, because it has no review available, its review fails, or a review request for that head gets no response within 15 minutes, use a [fallback review](#when-coderabbit-cannot-keep-up) instead of waiting.
 4. Before merging, [verify coverage locally](#verify-locally) for the current head and target, or confirm that a fallback review covers that head.
 
 CodeRabbit's open-source plan allows one review per rolling hour in each repository for pull requests opened by the same account. Agents open pull requests as the owner, so they share that hour. CodeRabbit does not queue a refused request. It edits its summary comment on the PR to say when the next review frees up, and `@coderabbitai reviews remaining?` answers with the same wait.
@@ -22,14 +22,14 @@ A fallback review stands in for CodeRabbit on the current head when CodeRabbit h
 3. Post the result on the PR in a comment that starts with `Fallback review` and names the reviewed head SHA, the target branch and the merge base SHA. It counts only when the repository owner or an account with write access posts it. Give each verified finding its fix or answer, and resolve the conversations.
 4. A later push needs a new review: `@coderabbitai review` if CodeRabbit can review it, otherwise another fallback review of the whole PR diff.
 
-For that head, the posted fallback review stands in for a coverage **PASS**. The coverage check reports **BLOCKED** unless a CodeRabbit review later covers the head. It stays valid while the PR's head, target branch and merge base match the ones it names, and the PR's timeline shows no retarget or force push after the comment. In [Before merging](#before-merging), a fallback review counts wherever a coverage **PASS** is asked for.
+For that head, the posted fallback review stands in for a coverage **PASS**. The coverage check reports **BLOCKED** unless a CodeRabbit review later covers the head. It stays valid while the PR's head, target branch and merge base match the ones it names, and the PR's timeline shows no retarget or force push after the comment. In [Before merging](#before-merging), a fallback review counts wherever a coverage **PASS** is asked for, unless a step says otherwise.
 
 ## Before merging
 
 Authors and agents must [verify coverage locally](#verify-locally) for the current head and target of every layer, unless a [fallback review](#when-coderabbit-cannot-keep-up) covers that head. **CodeRabbit coverage (pilot)** is advisory because a PR can change the workflow itself. It checks live reports only. If a walkthrough was overwritten, the trusted local verifier can also check archived reports. A green checks summary can include a [skipped review](https://docs.coderabbit.ai/pr-reviews/status-check).
 
 - **PASS** means the bot completed a review covering the changes, possibly over several pushes. A verified report with no findings counts. Address or answer findings and resolve the conversations separately.
-- **BLOCKED** means evidence is missing, stale or incomplete. Check the job output. If a GitHub lookup failed, retry verification before requesting another review. If the head has no review, comment `@coderabbitai review`. If CodeRabbit is still working, wait for it. If it is rate-limited, its review failed, or it did not respond within 15 minutes, follow [When CodeRabbit cannot keep up](#when-coderabbit-cannot-keep-up). A size limit needs a smaller PR.
+- **BLOCKED** means evidence is missing, stale or incomplete. Check the job output. If a GitHub lookup failed, retry verification before requesting another review. If the head has no review, comment `@coderabbitai review`. If CodeRabbit is still working, wait for it. If CodeRabbit has no review available, its review failed, or a review request for that head got no response within 15 minutes, follow [When CodeRabbit cannot keep up](#when-coderabbit-cannot-keep-up). A size limit needs a smaller PR.
 - If the advisory job reports incomplete live evidence, run the trusted local verifier first. If it confirms coverage from archived reports, record that result. If coverage is still incomplete and no fallback review covers the head, request `@coderabbitai full review` on its own line. Re-run verification after the review completes. A rewritten history or changed target needs fresh evidence.
 
 Rally allows a skip only when the root `pnpm-lock.yaml` is the sole change since the last confirmed review, or across the whole PR if there was no review. Both the check and bot comment must confirm a path-filter skip on the same PR and commit. The comment must name the root lockfile.
@@ -41,7 +41,7 @@ Rally includes nested lockfiles and the tracked test fixtures under `node_module
 When code and the root lockfile change together, CodeRabbit must review every changed file. If it skips the lockfile, a later lockfile-only push cannot fill that gap.
 
 1. Save the intended lockfile update. In a new commit, restore just the root lockfile to its version at the PR merge base.
-2. Run `pnpm check`, push the code-only snapshot and request a full review. [Verify coverage locally](#verify-locally) and require **PASS**. Never merge this intermediate snapshot.
+2. Run `pnpm check`, push the code-only snapshot and request a full review. [Verify coverage locally](#verify-locally) and require **PASS** from CodeRabbit. A fallback review can't stand in here, because the later lockfile skip only counts on top of CodeRabbit's own coverage. If CodeRabbit can't review the snapshot, skip this recovery and run a fallback review on the final head instead. Never merge this intermediate snapshot.
 3. If the full review exists only in the walkthrough, wait for **Archive CodeRabbit evidence** to finish. Run the same command with `--archive-only` at the same head and target. Require **PASS** before the next push. A saved notice alone cannot prove recovery.
 4. Reapply the intended lockfile update. Verify that only the root lockfile changed, run `pnpm check`, push and comment `@coderabbitai review`. Confirm the path-filter skip and run normal verification for the new head.
 
@@ -85,7 +85,7 @@ If a live report disappears, the trusted local verifier checks each saved report
 
 Collection starts after this workflow reaches [the default branch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#issue_comment). It cannot recover reports already overwritten. The verifier looks for up to 25 matching runs in the latest 1,000 successful comment workflows on `main`. If evidence is missing or expired, request a full review and rerun the check. For a paused review, use `@coderabbitai resume` first.
 
-The read-only job ends **BLOCKED** within a minute when CodeRabbit marks a push skipped, as it does for a push nobody requested a review for. When CodeRabbit's review fails or it posts no check, the job waits its full 30 minutes and reports "Missing, stale or pending". Rerun the job after the requested review finishes. Before requiring the check on `main`, ensure that a PR cannot weaken the workflow or policy that checks it.
+The read-only job ends **BLOCKED** within a minute once CodeRabbit's check for the head completes, whether skipped or failed. When a failed check does not link to the PR, or CodeRabbit posts no check, the job waits its full 30 minutes and reports "Missing, stale or pending". Rerun the job after the requested review finishes. Before requiring the check on `main`, ensure that a PR cannot weaken the workflow or policy that checks it.
 
 ## Confirm archive recovery after rollout
 
