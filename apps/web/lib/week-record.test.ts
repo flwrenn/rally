@@ -133,10 +133,13 @@ test("a log saved through the API pairs with its plan when the week is read back
       database.db,
       currentUser,
     );
-    expect(week(await response.json()).get("2026-12-14")).toMatchObject([
-      { kind: "plan", plan: { id: first?.id }, log: undefined },
-      { kind: "plan", plan: { id: second?.id }, log: { minutes: 48, effort: 4 } },
-    ]);
+    // Plans saved in the same instant come back in id order, so find each by id.
+    const entries = week(await response.json()).get("2026-12-14") ?? [];
+    const outcome = (id: string | undefined) =>
+      entries.find((entry) => entry.kind === "plan" && entry.plan.id === id);
+    expect(entries).toHaveLength(2);
+    expect(outcome(first?.id)).toMatchObject({ kind: "plan", log: undefined });
+    expect(outcome(second?.id)).toMatchObject({ kind: "plan", log: { minutes: 48, effort: 4 } });
   } finally {
     await database.close();
   }
