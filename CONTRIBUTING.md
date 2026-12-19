@@ -33,7 +33,7 @@ Choose implementation details within the agreed scope. Bring changes to dependen
 
 Open a draft PR on your first push and link the issue in the description. For example, if merging into `main` will finish issue #20, write `Closes #20` and let the merge close it. For partial work or a related issue, use a plain reference such as `#21`.
 
-The issue owner moves cards on the [Rally board](https://github.com/users/flwrenn/projects/14/views/2) by hand, except into **Done**. The board moves a card to **Done** when its issue closes, and it can close an issue whose card moves to **Done**. So close the issue, or let the merge close it, and never move a card to **Done** yourself. If a card disagrees with the issue or PR, correct the card. Never close or reopen an issue to match the board.
+New cards on the [Rally board](https://github.com/users/flwrenn/projects/14/views/2) start in **Backlog**, and the board moves a card to **Done** when its issue closes. It can also close an issue whose card moves to **Done**. The issue owner makes every other move by hand. So close the issue, or let the merge close it, and never move a card to **Done** yourself. If a card disagrees with the table below, given whether the issue is open and whether its PR is a draft or ready, correct the card. Never close or reopen an issue to match the board.
 
 | Status | Move the card here when |
 |---|---|
