@@ -33,15 +33,15 @@ Choose implementation details within the agreed scope. Bring changes to dependen
 
 Open a draft PR on your first push and link the issue in the description. For example, if merging into `main` will finish issue #20, write `Closes #20` and let the merge close it. For partial work or a related issue, use a plain reference such as `#21`.
 
-New cards on the [Rally board](https://github.com/users/flwrenn/projects/14/views/2) start in **Backlog**, and the board moves a card to **Done** when its issue closes. It can also close an issue whose card moves to **Done**. The issue owner makes every other move by hand. So close the issue, or let the merge close it, and never move a card to **Done** yourself. If a card disagrees with the table below, given whether the issue is open and whether its PR is a draft or ready, correct the card. Never close or reopen an issue to match the board.
+New cards on the [Rally board](https://github.com/users/flwrenn/projects/14/views/2) start in **Backlog**, and the board moves a card to **Done** when its issue closes. It can also close an issue whose card moves to **Done**. Close the issue, or let the merge close it, and never move a card to **Done** yourself. Make the other moves by hand. When a card no longer matches the table below, move it to the status that does. Never close or reopen an issue to match the board. The board is private. If you can't edit it, say so in the issue and the owner moves the card.
 
-| Status | Move the card here when |
+| Status | The card belongs here while |
 |---|---|
 | Backlog | The issue needs a decision or depends on unfinished work. |
-| Ready | A developer decides that the scope, examples and verification are clear enough to start. |
-| In progress | A developer claims the issue, or returns its PR to draft. |
-| In review | The author marks the issue's PR ready for review. |
-| Done | The board moves it when the issue closes. |
+| Ready | A developer has decided that the scope, examples and verification are clear enough, and work hasn't started. |
+| In progress | Work has started and no PR for the issue is ready for review. This includes a PR returned to draft and a partial PR that merged. |
+| In review | A PR for the issue is ready for review. |
+| Done | The issue is closed. The board moves the card. |
 
 ## Review and merge
 
