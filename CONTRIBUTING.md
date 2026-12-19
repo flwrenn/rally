@@ -43,6 +43,8 @@ New cards on the [Rally board](https://github.com/users/flwrenn/projects/14/view
 | In review | A PR for the issue is ready for review. |
 | Done | The issue is closed. The board moves the card. |
 
+When more than one row fits, use the one furthest down the table. For example, an issue that depends on unfinished work is **In progress** once work on it starts.
+
 ## Review and merge
 
 - **Author.** Read the whole diff, exercise the change and run `pnpm check` before pushing. Use the [PR template](.github/pull_request_template.md). Distinguish your own checks from agent reports. Name anything unverified.
