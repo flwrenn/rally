@@ -33,15 +33,15 @@ Choose implementation details within the agreed scope. Bring changes to dependen
 
 Open a draft PR on your first push and link the issue in the description. For example, if merging into `main` will finish issue #20, write `Closes #20` and let the merge close it. For partial work or a related issue, use a plain reference such as `#21`.
 
-The issue owner updates the [Rally board](https://github.com/users/flwrenn/projects/14/views/2) by hand. If a card disagrees with the issue or PR, correct the card. Never close or reopen an issue to match the board.
+The issue owner moves cards on the [Rally board](https://github.com/users/flwrenn/projects/14/views/2) by hand, except into **Done**. The board moves a card to **Done** when its issue closes, and it can close an issue whose card moves to **Done**. So close the issue, or let the merge close it, and never move a card to **Done** yourself. If a card disagrees with the issue or PR, correct the card. Never close or reopen an issue to match the board.
 
-| When | Move the card to |
+| Status | Move the card here when |
 |---|---|
-| You open an issue | Backlog |
-| A developer decides the work is ready to start | Ready |
-| You open the issue's draft PR or return it to draft | In progress |
-| You mark that PR ready for review | In review |
-| The issue closes as completed | Done |
+| Backlog | The issue needs a decision or depends on unfinished work. |
+| Ready | A developer decides that the scope, examples and verification are clear enough to start. |
+| In progress | A developer claims the issue, or returns its PR to draft. |
+| In review | The author marks the issue's PR ready for review. |
+| Done | The board moves it when the issue closes. |
 
 ## Review and merge
 
