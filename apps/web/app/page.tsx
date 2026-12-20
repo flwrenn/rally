@@ -4,7 +4,14 @@ import { isCalendarDate, isTier } from "@rally/engine";
 import { useEffect, useState } from "react";
 import { invalidEntry, type TierChange } from "../lib/planned-session";
 import { weekOf } from "../lib/week";
-import { compareWeek, type ListedPlan, readWeekRecord, type WeekView } from "../lib/week-record";
+import {
+  compareWeek,
+  type ListedPlan,
+  type ListedTotal,
+  readTotals,
+  type WeekRecord,
+  weekResponse,
+} from "../lib/week-record";
 import { DayNutrition } from "./day-nutrition";
 import { SessionForm } from "./session-form";
 import { DayEntries } from "./week-entries";
@@ -40,6 +47,16 @@ async function failure(response: Response) {
   }
 }
 
+async function readList(
+  path: string,
+  { from, to }: { from: string; to: string },
+  signal: AbortSignal,
+): Promise<unknown> {
+  const response = await fetch(`/api/${path}?from=${from}&to=${to}`, { signal, cache: "no-store" });
+  if (!response.ok) throw new Error();
+  return response.json();
+}
+
 export default function HomePage() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -56,23 +73,18 @@ export default function HomePage() {
 
 function Plan() {
   const [week, setWeek] = useState(() => weekOf());
-  const [record, setRecord] = useState<WeekView | "loading" | "failed">("loading");
+  const [record, setRecord] = useState<WeekRecord | "loading" | "failed">("loading");
+  // Read apart from the sessions, so slow or failed totals never hold the week back.
+  const [totals, setTotals] = useState<ListedTotal[] | "loading" | "failed">("loading");
+  const [totalsReads, setTotalsReads] = useState(0);
   const [feedback, setFeedback] = useState<Feedback>();
   const saving = feedback?.kind === "saving";
 
   useEffect(() => {
     const controller = new AbortController();
-    async function read(path: string): Promise<unknown> {
-      const response = await fetch(`/api/${path}?from=${week.from}&to=${week.to}`, {
-        signal: controller.signal,
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error();
-      return response.json();
-    }
     async function readWeek() {
       try {
-        const result = await readWeekRecord(read);
+        const result = weekResponse.parse(await readList("sessions", week, controller.signal));
         if (!controller.signal.aborted) setRecord(result);
       } catch {
         if (!controller.signal.aborted) setRecord("failed");
@@ -81,6 +93,16 @@ function Plan() {
     void readWeek();
     return () => controller.abort();
   }, [week]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: totalsReads changes only so a nutrition Retry reads again
+  useEffect(() => {
+    const controller = new AbortController();
+    setTotals("loading");
+    void readTotals(() => readList("daily-totals", week, controller.signal)).then((result) => {
+      if (!controller.signal.aborted) setTotals(result);
+    });
+    return () => controller.abort();
+  }, [week, totalsReads]);
 
   function openWeek(date?: string) {
     setRecord("loading");
@@ -133,8 +155,7 @@ function Plan() {
     }
   }
 
-  const shown =
-    typeof record === "object" ? { days: compareWeek(record), totals: record.totals } : undefined;
+  const days = typeof record === "object" ? compareWeek(record) : undefined;
 
   return (
     <>
@@ -172,7 +193,7 @@ function Plan() {
         <section aria-label="Sessions">
           {record === "loading" ? (
             <p>Loading the week…</p>
-          ) : shown === undefined ? (
+          ) : days === undefined ? (
             <p>
               The week could not be loaded.{" "}
               <button type="button" disabled={saving} onClick={() => openWeek(week.date)}>
@@ -181,10 +202,10 @@ function Plan() {
             </p>
           ) : (
             <>
-              {shown.totals === "failed" && (
+              {totals === "failed" && (
                 <p className="nutrition">
                   The nutrition totals could not be loaded.{" "}
-                  <button type="button" disabled={saving} onClick={() => openWeek(week.date)}>
+                  <button type="button" onClick={() => setTotalsReads((reads) => reads + 1)}>
                     Retry
                   </button>
                 </p>
@@ -198,7 +219,7 @@ function Plan() {
                   <div>
                     <DayEntries
                       day={day}
-                      entries={shown.days.get(day) ?? []}
+                      entries={days.get(day) ?? []}
                       saving={saving}
                       notice={
                         feedback !== undefined && feedback.target !== "form"
@@ -207,8 +228,8 @@ function Plan() {
                       }
                       onTierChange={changeTier}
                     />
-                    {shown.totals !== "failed" && (
-                      <DayNutrition day={day} totals={shown.totals} upcoming={day > week.today} />
+                    {typeof totals === "object" && (
+                      <DayNutrition day={day} totals={totals} upcoming={day > week.today} />
                     )}
                   </div>
                 </div>
