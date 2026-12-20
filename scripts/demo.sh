@@ -32,9 +32,10 @@ node --input-type=module <<'JS'
 import { currentUser } from './apps/web/lib/current-user.ts';
 import { weekOf } from './apps/web/lib/week.ts';
 import {
-  connectDatabase, newLoggedSessionId, newPlannedSessionId, saveLoggedSession, savePlannedSession,
+  applyHealthSnapshot, connectDatabase, newLoggedSessionId, newPlannedSessionId, saveLoggedSession,
+  savePlannedSession,
 } from './packages/db/src/index.ts';
-import { toLoggedSession, toPlannedSession } from './packages/engine/src/index.ts';
+import { toHealthSnapshot, toLoggedSession, toPlannedSession } from './packages/engine/src/index.ts';
 
 const user = await currentUser(undefined);
 if (user.kind !== 'signed-in') throw Error('The demo needs a local user.');
@@ -46,6 +47,16 @@ const week = [
   },
   { date: days[2], sport: 'gym', sessionType: 'Strength', tier: 'optional', minutes: 45 },
   { date: days[4], sport: 'bouldering', sessionType: 'Technique', tier: 'key', minutes: 60 },
+];
+// Invented Yazio entries, one per meal. The second day has no protein and a fat total of zero.
+const meals = [
+  { day: days[0], type: 'Dietary Calories', unit: 'kcal', values: ['650.5', '820', '669.5'] },
+  { day: days[0], type: 'Carbohydrates', unit: 'g', values: ['80.2', '95.5', '84.3'] },
+  { day: days[0], type: 'Protein', unit: 'g', values: ['35', '0', '48.6'] },
+  { day: days[0], type: 'Total Fat', unit: 'g', values: ['22.4', '31', '18.1'] },
+  { day: days[3], type: 'Dietary Calories', unit: 'kcal', values: ['540', '910'] },
+  { day: days[3], type: 'Carbohydrates', unit: 'g', values: ['120.75', '98.4'] },
+  { day: days[3], type: 'Total Fat', unit: 'g', values: ['0'] },
 ];
 
 const { db, close } = connectDatabase(process.env.DATABASE_URL);
@@ -63,6 +74,22 @@ try {
     if (!completed.ok) throw Error('Invalid demo log.');
     const result = await saveLoggedSession(db, completed.value);
     if (result.kind !== 'saved') throw Error(result.kind);
+  }
+  const readAt = new Date().toISOString();
+  for (const type of new Set(meals.map((meal) => meal.type))) {
+    const samples = meals
+      .filter((meal) => meal.type === type)
+      .flatMap(({ day, unit, values }) => values.map((value, index) => {
+        const start = `${day}T${String(8 + 5 * index).padStart(2, '0')}:00:00+01:00`;
+        return { start, end: start, source: 'Yazio', value, unit, duration: '0', name: `${value} ${unit}` };
+      }));
+    const snapshot = toHealthSnapshot({
+      type, readAt, receivedAt: readAt, file: 'demo', limit: samples.length + 1, samples,
+    });
+    if (!snapshot.ok) throw Error('Invalid demo nutrition.');
+    if (await applyHealthSnapshot(db, user.userId, snapshot.value) !== 'applied') {
+      throw Error('Demo nutrition was not stored.');
+    }
   }
 } finally {
   await close();
