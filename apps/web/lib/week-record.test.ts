@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import { listTotals } from "../app/api/daily-totals/list";
 import { listSessions } from "../app/api/sessions/list";
 import { writeLoggedSession } from "../app/api/sessions/logged/write";
-import { compareWeek, readWeekRecord, totalsResponse, weekResponse } from "./week-record";
+import { compareWeek, readTotals, totalsResponse, weekResponse } from "./week-record";
 
 // Invented sessions in the shape GET /api/sessions returns.
 const easyRun = {
@@ -189,38 +189,17 @@ test.each(["", "1e3", "-5", "12,5"])("a total whose value is %j is refused", (va
   expect(totalsResponse.safeParse({ totals: [total] }).success).toBe(false);
 });
 
-describe("reading the week", () => {
-  const sessions = { planned: [easyRun], logged: [] };
+describe("reading the totals", () => {
   const total = { type: "Protein", day: "2026-12-14", value: "90", unit: "g" };
 
-  function reader(bodies: Record<string, unknown>) {
-    return async (path: string) => {
-      const body = bodies[path];
-      if (body instanceof Error) throw body;
-      return body;
-    };
-  }
-
-  test("returns the sessions with the totals", async () => {
-    const week = await readWeekRecord(reader({ sessions, "daily-totals": { totals: [total] } }));
-    expect(week.planned.map(({ id }) => id)).toStrictEqual([easyRun.id]);
-    expect(week.totals).toStrictEqual([total]);
+  test("returns the totals the read returns", async () => {
+    expect(await readTotals(async () => ({ totals: [total] }))).toStrictEqual([total]);
   });
 
   test.each([
-    ["fails", new Error("totals unavailable")],
-    ["returns a body that is not totals", { totals: [{ ...total, value: "1e3" }] }],
-  ])("keeps the sessions when the totals read %s", async (_, body) => {
-    const week = await readWeekRecord(reader({ sessions, "daily-totals": body }));
-    expect(week.planned.map(({ id }) => id)).toStrictEqual([easyRun.id]);
-    expect(week.totals).toBe("failed");
-  });
-
-  test("fails when the sessions read fails", async () => {
-    const read = reader({
-      sessions: new Error("sessions unavailable"),
-      "daily-totals": { totals: [] },
-    });
-    await expect(readWeekRecord(read)).rejects.toThrow("sessions unavailable");
+    ["fails", async () => Promise.reject(new Error("totals unavailable"))],
+    ["returns a body that is not totals", async () => ({ totals: [{ ...total, value: "1e3" }] })],
+  ])("is failed when the read %s", async (_, read) => {
+    expect(await readTotals(read)).toBe("failed");
   });
 });
