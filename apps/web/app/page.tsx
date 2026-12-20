@@ -4,7 +4,14 @@ import { isCalendarDate, isTier } from "@rally/engine";
 import { useEffect, useState } from "react";
 import { invalidEntry, type TierChange } from "../lib/planned-session";
 import { weekOf } from "../lib/week";
-import { compareWeek, type ListedPlan, type WeekRecord, weekResponse } from "../lib/week-record";
+import {
+  compareWeek,
+  type ListedPlan,
+  totalsResponse,
+  type WeekRecord,
+  type WeekTotals,
+  weekResponse,
+} from "../lib/week-record";
 import { SessionForm } from "./session-form";
 import { DayEntries } from "./week-entries";
 import "./plan.css";
@@ -55,7 +62,7 @@ export default function HomePage() {
 
 function Plan() {
   const [week, setWeek] = useState(() => weekOf());
-  const [record, setRecord] = useState<WeekRecord | "loading" | "failed">("loading");
+  const [record, setRecord] = useState<(WeekRecord & WeekTotals) | "loading" | "failed">("loading");
   const [feedback, setFeedback] = useState<Feedback>();
   const saving = feedback?.kind === "saving";
 
@@ -63,12 +70,18 @@ function Plan() {
     const controller = new AbortController();
     async function readWeek() {
       try {
-        const response = await fetch(`/api/sessions?from=${week.from}&to=${week.to}`, {
-          signal: controller.signal,
-          cache: "no-store",
-        });
-        if (!response.ok) throw new Error();
-        const result = weekResponse.parse(await response.json());
+        // Both lists come from one database, so one Retry covers either failing.
+        const [sessions, totals] = await Promise.all(
+          ["sessions", "daily-totals"].map(async (path) => {
+            const response = await fetch(`/api/${path}?from=${week.from}&to=${week.to}`, {
+              signal: controller.signal,
+              cache: "no-store",
+            });
+            if (!response.ok) throw new Error();
+            return response.json();
+          }),
+        );
+        const result = { ...weekResponse.parse(sessions), ...totalsResponse.parse(totals) };
         if (!controller.signal.aborted) setRecord(result);
       } catch {
         if (!controller.signal.aborted) setRecord("failed");

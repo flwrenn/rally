@@ -1,10 +1,11 @@
-import { newPlannedSessionId, savePlannedSession } from "@rally/db";
+import { applyHealthSnapshot, newPlannedSessionId, savePlannedSession } from "@rally/db";
 import { openTestDatabase } from "@rally/db/testing";
-import { isUserId, toPlannedSession } from "@rally/engine";
+import { isUserId, toHealthSnapshot, toPlannedSession } from "@rally/engine";
 import { expect, test } from "vitest";
+import { listTotals } from "../app/api/daily-totals/list";
 import { listSessions } from "../app/api/sessions/list";
 import { writeLoggedSession } from "../app/api/sessions/logged/write";
-import { compareWeek, weekResponse } from "./week-record";
+import { compareWeek, totalsResponse, weekResponse } from "./week-record";
 
 // Invented sessions in the shape GET /api/sessions returns.
 const easyRun = {
@@ -143,4 +144,47 @@ test("a log saved through the API pairs with its plan when the week is read back
   } finally {
     await database.close();
   }
+});
+
+test("a total read back through the API keeps its value as the exact text stored", async () => {
+  const database = await openTestDatabase();
+  try {
+    const userId = "totals-reader";
+    if (!isUserId(userId)) throw new Error("the test made a user id the record refuses");
+    const snapshot = toHealthSnapshot({
+      type: "Protein",
+      readAt: "2026-12-20T09:00:00Z",
+      receivedAt: "2026-12-20T09:00:00Z",
+      file: "invented.json",
+      limit: 3,
+      samples: ["0.1", "0.2"].map((value, index) => ({
+        start: `2026-12-15T1${index}:00:00+01:00`,
+        end: `2026-12-15T1${index}:00:00+01:00`,
+        source: "Yazio",
+        value,
+        unit: "g",
+        duration: "0",
+        name: "invented",
+      })),
+    });
+    if (!snapshot.ok) throw new Error("the test built a snapshot the bridge refuses");
+    await applyHealthSnapshot(database.db, userId, snapshot.value);
+
+    const response = await listTotals(
+      new Request("http://rally.test/api/daily-totals?from=2026-12-14&to=2026-12-20"),
+      database.db,
+      async () => ({ kind: "signed-in", userId }),
+    );
+
+    expect(totalsResponse.parse(await response.json())).toStrictEqual({
+      totals: [{ type: "Protein", day: "2026-12-15", value: "0.3", unit: "g" }],
+    });
+  } finally {
+    await database.close();
+  }
+});
+
+test.each(["", "1e3", "-5", "12,5"])("a total whose value is %j is refused", (value) => {
+  const total = { type: "Protein", day: "2026-12-15", value, unit: "g" };
+  expect(totalsResponse.safeParse({ totals: [total] }).success).toBe(false);
 });

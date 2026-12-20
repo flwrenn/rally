@@ -1,4 +1,4 @@
-import { isLoggedSessionId, isPlannedSessionId, SPORTS } from "@rally/engine";
+import { isCalendarDate, isLoggedSessionId, isPlannedSessionId, SPORTS } from "@rally/engine";
 import { z } from "zod";
 import { planEntry, tierChange } from "./planned-session";
 
@@ -26,6 +26,18 @@ export type ListedLog = z.infer<typeof listedLog>;
 
 export const weekResponse = z.object({ planned: z.array(listedPlan), logged: z.array(listedLog) });
 export type WeekRecord = z.infer<typeof weekResponse>;
+
+const listedTotal = z.object({
+  type: z.string(),
+  day: z.unknown().refine(isCalendarDate),
+  // Exact decimal text, kept as text so no digit is lost before it is shown.
+  value: z.string().regex(/^\d+(?:\.\d+)?$/),
+  unit: z.string(),
+});
+export type ListedTotal = z.infer<typeof listedTotal>;
+
+export const totalsResponse = z.object({ totals: z.array(listedTotal) });
+export type WeekTotals = z.infer<typeof totalsResponse>;
 
 export type WeekEntry =
   /** A planned session, with the logged session that carried it out if one is in the week. */
