@@ -48,6 +48,12 @@ test("a value with many decimals is rounded to one place", () => {
   expect(text(markup)).toBe("Calories no total Carbohydrate 212.5 g Protein no total Fat 0.1 g");
 });
 
+test("a value just under a rounding boundary rounds down, as its exact decimal does", () => {
+  const markup = render(["Carbohydrates", "212.44999999999999999", "g"]);
+
+  expect(text(markup)).toBe("Calories no total Carbohydrate 212.4 g Protein no total Fat no total");
+});
+
 test("a day with only totals of other types shows that it has no nutrition totals", () => {
   expect(text(render(["Steps", "8000", "count"]))).toBe("No nutrition totals");
 });
