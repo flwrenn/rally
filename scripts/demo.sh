@@ -48,7 +48,7 @@ const week = [
   { date: days[2], sport: 'gym', sessionType: 'Strength', tier: 'optional', minutes: 45 },
   { date: days[4], sport: 'bouldering', sessionType: 'Technique', tier: 'key', minutes: 60 },
 ];
-// Invented Yazio entries, one per meal. The second day has no protein and a fat total of zero.
+// Invented Yazio entries, one per meal. Thursday has no protein and a fat total of zero.
 const meals = [
   { day: days[0], type: 'Dietary Calories', unit: 'kcal', values: ['650.5', '820', '669.5'] },
   { day: days[0], type: 'Carbohydrates', unit: 'g', values: ['80.2', '95.5', '84.3'] },
