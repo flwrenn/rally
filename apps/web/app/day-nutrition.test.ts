@@ -54,6 +54,12 @@ test("a value just under a rounding boundary rounds down, as its exact decimal d
   expect(text(markup)).toBe("Calories no total Carbohydrate 212.4 g Protein no total Fat no total");
 });
 
+test("a total too large for a double shows every digit", () => {
+  const markup = render(["Protein", `1${"0".repeat(309)}.25`, "g"]);
+
+  expect(text(markup)).toContain(`Protein 1${",000".repeat(103)}.3 g`);
+});
+
 test("a day with only totals of other types shows that it has no nutrition totals", () => {
   expect(text(render(["Steps", "8000", "count"]))).toBe("No nutrition totals");
 });
