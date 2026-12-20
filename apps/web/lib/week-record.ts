@@ -40,7 +40,23 @@ export type ListedTotal = z.infer<typeof listedTotal>;
 
 export const totalsResponse = z.object({ totals: z.array(listedTotal) });
 
-export type WeekTotals = z.infer<typeof totalsResponse>;
+/** The week as the page shows it. Totals that could not be read are "failed". */
+export type WeekView = WeekRecord & { totals: ListedTotal[] | "failed" };
+
+/**
+ * Reads the week's sessions and totals through `read`, which takes an API path
+ * and resolves to its JSON body. The sessions are the week, so it rejects when
+ * they fail, and totals that fail only mark the totals.
+ */
+export async function readWeekRecord(read: (path: string) => Promise<unknown>): Promise<WeekView> {
+  const [sessions, totals] = await Promise.allSettled([read("sessions"), read("daily-totals")]);
+  if (sessions.status === "rejected") throw sessions.reason;
+  const listed = totalsResponse.safeParse(totals.status === "fulfilled" ? totals.value : undefined);
+  return {
+    ...weekResponse.parse(sessions.value),
+    totals: listed.success ? listed.data.totals : "failed",
+  };
+}
 
 export type WeekEntry =
   /** A planned session, with the logged session that carried it out if one is in the week. */
