@@ -6,12 +6,16 @@ import { DayNutrition } from "./day-nutrition";
 
 const DAY = "2026-12-15";
 
-function render(...rows: [type: string, value: string, unit: string][]) {
+type Row = [type: string, value: string, unit: string];
+
+function renderDay(upcoming: boolean, rows: Row[]) {
   const { totals } = totalsResponse.parse({
     totals: rows.map(([type, value, unit]) => ({ type, day: DAY, value, unit })),
   });
-  return renderToStaticMarkup(createElement(DayNutrition, { day: DAY, totals }));
+  return renderToStaticMarkup(createElement(DayNutrition, { day: DAY, totals, upcoming }));
 }
+
+const render = (...rows: Row[]) => renderDay(false, rows);
 
 function text(markup: string) {
   return markup
@@ -50,4 +54,11 @@ test("a day with only totals of other types shows that it has no nutrition total
 
 test("a day with no totals shows that it has no nutrition totals", () => {
   expect(text(render())).toBe("No nutrition totals");
+});
+
+test("a day still to come shows nothing until it has a total", () => {
+  expect(renderDay(true, [])).toBe("");
+  expect(text(renderDay(true, [["Protein", "40", "g"]]))).toBe(
+    "Calories no total Carbohydrate no total Protein 40 g Fat no total",
+  );
 });
