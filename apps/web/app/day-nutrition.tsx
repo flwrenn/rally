@@ -6,11 +6,15 @@ const amount = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 type NutritionProps = {
   day: string;
   totals: readonly ListedTotal[];
+  /** A day after today, which cannot have been logged yet. */
+  upcoming: boolean;
 };
 
-export function DayNutrition({ day, totals }: NutritionProps) {
+export function DayNutrition({ day, totals, upcoming }: NutritionProps) {
   const nutrition = nutritionOf(totals, day);
-  if (nutrition.kind === "none") return <p className="nutrition">No nutrition totals</p>;
+  if (nutrition.kind === "none") {
+    return upcoming ? null : <p className="nutrition">No nutrition totals</p>;
+  }
   return (
     <dl className="nutrition">
       {nutrition.items.map(({ label, total }) => (

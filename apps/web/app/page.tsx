@@ -181,7 +181,7 @@ function Plan() {
         />
         <section aria-label="Sessions">
           {record === "loading" ? (
-            <p>Loading sessions…</p>
+            <p>Loading the week…</p>
           ) : shown === undefined ? (
             <p>
               The week could not be loaded.{" "}
@@ -208,7 +208,7 @@ function Plan() {
                     }
                     onTierChange={changeTier}
                   />
-                  <DayNutrition day={day} totals={shown.totals} />
+                  <DayNutrition day={day} totals={shown.totals} upcoming={day > week.today} />
                 </div>
               </div>
             ))
