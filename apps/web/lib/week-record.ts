@@ -31,12 +31,15 @@ const listedTotal = z.object({
   type: z.string(),
   day: z.unknown().refine(isCalendarDate),
   // Exact decimal text, kept as text so no digit is lost before it is shown.
-  value: z.string().regex(/^\d+(?:\.\d+)?$/),
+  value: z.custom<`${number}`>(
+    (value) => typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value),
+  ),
   unit: z.string(),
 });
 export type ListedTotal = z.infer<typeof listedTotal>;
 
 export const totalsResponse = z.object({ totals: z.array(listedTotal) });
+
 export type WeekTotals = z.infer<typeof totalsResponse>;
 
 export type WeekEntry =

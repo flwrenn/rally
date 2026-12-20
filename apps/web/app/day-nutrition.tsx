@@ -1,6 +1,8 @@
 import { nutritionOf } from "../lib/nutrition";
 import type { ListedTotal } from "../lib/week-record";
 
+// Formatting the decimal text, not a Number, rounds the exact value: 212.44999999999999999
+// would become 212.45 as a double and show as 212.5.
 const amount = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 
 type NutritionProps = {
@@ -21,9 +23,7 @@ export function DayNutrition({ day, totals, upcoming }: NutritionProps) {
         <div key={label}>
           <dt>{label}</dt>
           <dd>
-            {total === undefined
-              ? "no total"
-              : `${amount.format(Number(total.value))} ${total.unit}`}
+            {total === undefined ? "no total" : `${amount.format(total.value)} ${total.unit}`}
           </dd>
         </div>
       ))}
