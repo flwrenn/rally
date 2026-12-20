@@ -87,6 +87,17 @@ time[aria-current] strong { color: inherit; }
 .session span, .empty { color: var(--muted); font-size: 0.9rem; display: block; }
 .session select { flex-shrink: 0; font-size: 0.9rem; }
 .session .outcome { color: var(--ink); font-weight: 600; }
+.nutrition {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1rem;
+  margin: 0.6rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.nutrition div { display: flex; gap: 0.3rem; }
+.nutrition dt { font-weight: 600; }
+.nutrition dd { margin: 0; }
 [role="status"] { margin: 0; color: var(--action); font-size: 0.9rem; }
 form [role="status"]:not(:empty) { margin-top: 0.75rem; }
 
