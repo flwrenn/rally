@@ -31,9 +31,7 @@ const listedTotal = z.object({
   type: z.string(),
   day: z.unknown().refine(isCalendarDate),
   // Exact decimal text, kept as text so no digit is lost before it is shown.
-  value: z.custom<`${number}`>(
-    (value) => typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value),
-  ),
+  value: z.string().regex(/^\d+(?:\.\d+)?$/),
   unit: z.string(),
 });
 export type ListedTotal = z.infer<typeof listedTotal>;
