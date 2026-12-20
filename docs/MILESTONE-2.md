@@ -32,7 +32,7 @@ The new contributor can start with the form and the agreed examples. Connect it 
 | Check the Hevy export | Owner's private file trial | Record available fields and the gym route for T4. Review the [source terms](DATA-SOURCES.md) first. Leave gym entry manual until the trial settles it. |
 | Import workouts | T3, O11 and the applicable source decision | Prove the chosen route with fictional data, including a repeated import. Check the calendar day and existing manual logs. |
 | [Store daily totals in #13](https://github.com/flwrenn/rally/issues/13) | Bridge samples | Use invented overlapping samples. A late addition, change or removal updates the affected diary day. |
-| Show daily nutrition totals | Daily totals available | Compare the display with stored values after a late entry. Interpretation waits for milestone 7. |
+| [Show daily nutrition totals in #25](https://github.com/flwrenn/rally/issues/25) | Daily totals available | Compare the display with stored values after a late entry. Interpretation waits for milestone 7. |
 | Verify a real training week | Record features complete | The owner checks the [milestone criteria](ROADMAP.md#milestone-2-the-record) privately and records the outcome without personal values. |
 
 ## Set up GitHub
