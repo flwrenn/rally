@@ -2,7 +2,7 @@
 
 How rally is laid out and which boundaries hold. The reasons are in `docs/DECISIONS.md`. This file names the decision behind each boundary.
 
-**Milestone 2 is under way.** The Apple Health bridge trial closed milestone 1 (`docs/APPLE-HEALTH-BRIDGE.md`). The record stores planned sessions, logged sessions, Apple Health samples, and daily totals for the current user. The web app shows the week as planned and done, accepts planned sessions and tier corrections, and receives live bridge reads. A local command imports existing receipts through the same repository.
+**Milestone 2 is under way.** The Apple Health bridge trial closed milestone 1 (`docs/APPLE-HEALTH-BRIDGE.md`). The record stores planned sessions, logged sessions, Apple Health samples, and daily totals for the current user. The web app shows the week as planned and done with four nutrition totals per day, accepts planned sessions and tier corrections, and receives live bridge reads. A local command imports existing receipts through the same repository.
 
 ## Layout
 
@@ -26,7 +26,7 @@ Each boundary keeps one later choice cheap or one claim testable. Do not work ar
 
 2. **The engine decides, the model proposes.** The model returns structured edits. The engine rejects any proposal that breaks a limit. No code path applies an edit that the engine has not checked. (D19)
 
-3. **Every data operation goes through an HTTP API.** Each read and write the interface needs is a route handler under `apps/web/app/api`. No Server Actions. Pages use the endpoints and do not import `@rally/db`. A mobile app then uses the same endpoints. At `/api/sessions`, GET lists sessions in a date range, POST adds a planned session by hand, and PATCH changes one planned session's tier. `POST /api/sessions/logged` logs a completed session, optionally linked to one planned session. A `route.ts` stays thin, and its logic is a function beside it that takes the request, the database, and the current-user function as arguments. (D30)
+3. **Every data operation goes through an HTTP API.** Each read and write the interface needs is a route handler under `apps/web/app/api`. No Server Actions. Pages use the endpoints and do not import `@rally/db`. A mobile app then uses the same endpoints. At `/api/sessions`, GET lists sessions in a date range, POST adds a planned session by hand, and PATCH changes one planned session's tier. `POST /api/sessions/logged` logs a completed session, optionally linked to one planned session. `GET /api/daily-totals` lists the stored daily totals of every type in a date range. A `route.ts` stays thin, and its logic is a function beside it that takes the request, the database, and the current-user function as arguments. (D30)
 
 4. **Database access lives only in `packages/db`.** No other package imports a database client or writes SQL. The library is Drizzle on PostgreSQL (D41). Other packages hold a `Database` handle and call functions that take and return the engine's types. A row becomes an engine type through the engine's own constructors, so no rule of the record is written twice. No raw database error leaves the package. PostgreSQL prints the refused row in an error's detail, so `DatabaseError` carries the SQLSTATE and the constraint name, or the network code, and nothing else. One more case uses it: a stored row that the engine refuses, which no function of the package writes. That error names the session's id, if the row has one, and the refused fields. The tables are in `packages/db/src/schema.ts`. `pnpm --filter @rally/db generate` writes a migration from a change to that file. Built at milestone 2 for planned and logged sessions.
 
@@ -79,4 +79,4 @@ Milestone 3 decides how a rule and an edit are shaped in code.
 
 ## Not decided here
 
-The shape of an edit is designed at the milestone that first needs it. Daily totals are stored in `daily_totals`, beside the individual samples stored under the T1 recommendation in `docs/APPLE-HEALTH-BRIDGE.md`. How they are shown is designed with the view that first needs them.
+The shape of an edit is designed at the milestone that first needs it. Daily totals are stored in `daily_totals`, beside the individual samples stored under the T1 recommendation in `docs/APPLE-HEALTH-BRIDGE.md`. The week view shows four of them per diary day: calories, carbohydrate, protein, and fat, listed in `apps/web/lib/nutrition.ts`. How the other totals are shown is designed with the view that first needs them.
