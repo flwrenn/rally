@@ -12,6 +12,7 @@ import {
   type WeekTotals,
   weekResponse,
 } from "../lib/week-record";
+import { DayNutrition } from "./day-nutrition";
 import { SessionForm } from "./session-form";
 import { DayEntries } from "./week-entries";
 import "./plan.css";
@@ -142,7 +143,8 @@ function Plan() {
     }
   }
 
-  const days = typeof record === "object" ? compareWeek(record) : undefined;
+  const shown =
+    typeof record === "object" ? { days: compareWeek(record), totals: record.totals } : undefined;
 
   return (
     <>
@@ -180,7 +182,7 @@ function Plan() {
         <section aria-label="Sessions">
           {record === "loading" ? (
             <p>Loading sessions…</p>
-          ) : days === undefined ? (
+          ) : shown === undefined ? (
             <p>
               The week could not be loaded.{" "}
               <button type="button" disabled={saving} onClick={() => openWeek(week.date)}>
@@ -197,7 +199,7 @@ function Plan() {
                 <div>
                   <DayEntries
                     day={day}
-                    entries={days.get(day) ?? []}
+                    entries={shown.days.get(day) ?? []}
                     saving={saving}
                     notice={
                       feedback !== undefined && feedback.target !== "form"
@@ -206,6 +208,7 @@ function Plan() {
                     }
                     onTierChange={changeTier}
                   />
+                  <DayNutrition day={day} totals={shown.totals} />
                 </div>
               </div>
             ))

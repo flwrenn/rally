@@ -1,0 +1,53 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test } from "vitest";
+import { totalsResponse } from "../lib/week-record";
+import { DayNutrition } from "./day-nutrition";
+
+const DAY = "2026-12-15";
+
+function render(...rows: [type: string, value: string, unit: string][]) {
+  const { totals } = totalsResponse.parse({
+    totals: rows.map(([type, value, unit]) => ({ type, day: DAY, value, unit })),
+  });
+  return renderToStaticMarkup(createElement(DayNutrition, { day: DAY, totals }));
+}
+
+function text(markup: string) {
+  return markup
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+test("each total shows its label, its value and its unit", () => {
+  const markup = render(
+    ["Dietary Calories", "2140", "kcal"],
+    ["Carbohydrates", "260", "g"],
+    ["Protein", "120", "g"],
+    ["Total Fat", "70", "g"],
+  );
+
+  expect(text(markup)).toBe("Calories 2,140 kcal Carbohydrate 260 g Protein 120 g Fat 70 g");
+  expect(markup).toContain("<dt>Calories</dt><dd>2,140 kcal</dd>");
+});
+
+test("a total of zero shows 0, and a missing total shows no total", () => {
+  const markup = render(["Dietary Calories", "1800", "kcal"], ["Protein", "0", "g"]);
+
+  expect(text(markup)).toBe("Calories 1,800 kcal Carbohydrate no total Protein 0 g Fat no total");
+});
+
+test("a value with many decimals is rounded to one place", () => {
+  const markup = render(["Carbohydrates", "212.4567", "g"], ["Total Fat", "0.06", "g"]);
+
+  expect(text(markup)).toBe("Calories no total Carbohydrate 212.5 g Protein no total Fat 0.1 g");
+});
+
+test("a day with only totals of other types shows that it has no nutrition totals", () => {
+  expect(text(render(["Steps", "8000", "count"]))).toBe("No nutrition totals");
+});
+
+test("a day with no totals shows that it has no nutrition totals", () => {
+  expect(text(render())).toBe("No nutrition totals");
+});
