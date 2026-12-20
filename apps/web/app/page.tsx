@@ -4,14 +4,7 @@ import { isCalendarDate, isTier } from "@rally/engine";
 import { useEffect, useState } from "react";
 import { invalidEntry, type TierChange } from "../lib/planned-session";
 import { weekOf } from "../lib/week";
-import {
-  compareWeek,
-  type ListedPlan,
-  totalsResponse,
-  type WeekRecord,
-  type WeekTotals,
-  weekResponse,
-} from "../lib/week-record";
+import { compareWeek, type ListedPlan, readWeekRecord, type WeekView } from "../lib/week-record";
 import { DayNutrition } from "./day-nutrition";
 import { SessionForm } from "./session-form";
 import { DayEntries } from "./week-entries";
@@ -63,26 +56,23 @@ export default function HomePage() {
 
 function Plan() {
   const [week, setWeek] = useState(() => weekOf());
-  const [record, setRecord] = useState<(WeekRecord & WeekTotals) | "loading" | "failed">("loading");
+  const [record, setRecord] = useState<WeekView | "loading" | "failed">("loading");
   const [feedback, setFeedback] = useState<Feedback>();
   const saving = feedback?.kind === "saving";
 
   useEffect(() => {
     const controller = new AbortController();
+    async function read(path: string): Promise<unknown> {
+      const response = await fetch(`/api/${path}?from=${week.from}&to=${week.to}`, {
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error();
+      return response.json();
+    }
     async function readWeek() {
       try {
-        // Both lists come from one database, so one Retry covers either failing.
-        const [sessions, totals] = await Promise.all(
-          ["sessions", "daily-totals"].map(async (path) => {
-            const response = await fetch(`/api/${path}?from=${week.from}&to=${week.to}`, {
-              signal: controller.signal,
-              cache: "no-store",
-            });
-            if (!response.ok) throw new Error();
-            return response.json();
-          }),
-        );
-        const result = { ...weekResponse.parse(sessions), ...totalsResponse.parse(totals) };
+        const result = await readWeekRecord(read);
         if (!controller.signal.aborted) setRecord(result);
       } catch {
         if (!controller.signal.aborted) setRecord("failed");
@@ -190,28 +180,40 @@ function Plan() {
               </button>
             </p>
           ) : (
-            week.days.map((day) => (
-              <div key={day} className="day">
-                <time dateTime={day} aria-current={day === week.today ? "date" : undefined}>
-                  {weekday.format(new Date(day))}
-                  <strong>{Number(day.slice(-2))}</strong>
-                </time>
-                <div>
-                  <DayEntries
-                    day={day}
-                    entries={shown.days.get(day) ?? []}
-                    saving={saving}
-                    notice={
-                      feedback !== undefined && feedback.target !== "form"
-                        ? { id: feedback.target, text: feedback.text }
-                        : undefined
-                    }
-                    onTierChange={changeTier}
-                  />
-                  <DayNutrition day={day} totals={shown.totals} upcoming={day > week.today} />
+            <>
+              {shown.totals === "failed" && (
+                <p className="nutrition">
+                  The nutrition totals could not be loaded.{" "}
+                  <button type="button" disabled={saving} onClick={() => openWeek(week.date)}>
+                    Retry
+                  </button>
+                </p>
+              )}
+              {week.days.map((day) => (
+                <div key={day} className="day">
+                  <time dateTime={day} aria-current={day === week.today ? "date" : undefined}>
+                    {weekday.format(new Date(day))}
+                    <strong>{Number(day.slice(-2))}</strong>
+                  </time>
+                  <div>
+                    <DayEntries
+                      day={day}
+                      entries={shown.days.get(day) ?? []}
+                      saving={saving}
+                      notice={
+                        feedback !== undefined && feedback.target !== "form"
+                          ? { id: feedback.target, text: feedback.text }
+                          : undefined
+                      }
+                      onTierChange={changeTier}
+                    />
+                    {shown.totals !== "failed" && (
+                      <DayNutrition day={day} totals={shown.totals} upcoming={day > week.today} />
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))
+              ))}
+            </>
           )}
         </section>
       </div>
