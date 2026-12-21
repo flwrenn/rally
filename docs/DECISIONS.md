@@ -149,7 +149,7 @@ Do not install or commit to these before the milestone that needs them. Prototyp
 | T1 | What the Apple Health bridge delivers, how reliable it is, and how to deduplicate it. Trial done at milestone 1: the recommendation is in `docs/APPLE-HEALTH-BRIDGE.md`. | 1 |
 | T2 | The private-access tool that lets the phone reach the laptop. Decided at milestone 1: D44. | 1 |
 | T3 | Whether the Apple Health export parses acceptably in the browser. Parked by D72. | With the mobile app |
-| T4 | What the Hevy export file contains, to decide the gym route. Gym sessions are entered by hand until then. (Q68) | 2 |
+| T4 | What the Hevy export file contains, to decide the gym route. Trial done at milestone 2: the findings and the recommendation are in `docs/DATA-SOURCES.md`. Gym sessions are entered by hand until the owner decides the route. (Q68) | 2 |
 | T5 | Drizzle, by a short trial. Database access stays in `packages/db`. (Q73, Q75) Decided at milestone 2: D41. | 2 |
 | T6 | The AI SDK, by a short trial. Model calls stay behind one "propose edits" function. (Q73, Q75) | 3 |
 | T7 | Which Claude model tier passes the first ten scenarios reliably | 3 |
@@ -180,4 +180,4 @@ No one has decided these. Each needs an answer before the milestone that depends
 | O5 | How does the engine recognise a note about pain, injury, or illness for limit L5? | Milestone 3 |
 | O6 | Are the evidence grade definitions in `docs/RULES.md` right? They were written at setup. The thread used the three names without defining them. | Milestone 3 |
 | O10 | Does the lookup of a session type ignore letter case? A session type is stored as typed, with its spaces collapsed, so "Easy run" and "easy run" are two types today (D14). | Milestone 3 |
-| O11 | Which time zone places an imported workout on a calendar date? A calendar date in the record has no zone, and no doc records the user's. | The first workout import, from any source |
+| O11 | Which time zone places an imported workout on a calendar date? A calendar date in the record has no zone, and no doc records the user's. The Hevy export gives local clock times with no zone, and the Hevy API gives ISO 8601 times (`docs/DATA-SOURCES.md`). | The first workout import, from any source |

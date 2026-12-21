@@ -8,7 +8,7 @@ The rule is D7 in `docs/DECISIONS.md`: Apple Health, file imports, and APIs whos
 
 ## How far this was verified
 
-Research agents gathered these findings on 2026-12-04 during the design thread (T3 Code thread `487f1031-0554-49d8-bdb2-d1d9aab4495a`). They read vendor pages. The design agent read two sources itself, and the text says where. Milestone 1 then tested the Apple Health bridge on the user's iPhone and laptop from 2026-12-05 to 2026-12-09. Those findings carry the tag Ran and the date, and `docs/APPLE-HEALTH-BRIDGE.md` holds the observations behind them. No one has tested an API.
+Research agents gathered these findings on 2026-12-04 during the design thread (T3 Code thread `487f1031-0554-49d8-bdb2-d1d9aab4495a`). They read vendor pages. The design agent read two sources itself, and the text says where. Milestone 1 then tested the Apple Health bridge on the user's iPhone and laptop from 2026-12-05 to 2026-12-09. Those findings carry the tag Ran and the date, and `docs/APPLE-HEALTH-BRIDGE.md` holds the observations behind them. The Hevy trial of 2026-12-21 read Hevy's terms and API specification and reported the structure of the owner's export. Its findings carry that date, and the Hevy section says how each source was read. No one has tested an API.
 
 | Tag | Meaning |
 |---|---|
@@ -30,10 +30,10 @@ Platforms are closing their APIs to AI products. Routes where the user hands ove
 | Suunto Race S | Closed to individuals [P] | Steps and active energy in ten-minute spans [Ran 2026-12-05], one distance sample per workout [Ran 2026-12-07], and heart rate at one value per ten minutes [Ran 2026-12-08]. The user found no sleep or HRV data in the Health app on 2026-12-05, in a check that also missed heart rate [U]. The user read in the Health app on 2026-12-07 that Suunto may write Workouts and Workout Routes [U]. The Shortcuts app has no action that reads workouts [Ran 2026-12-05]. |
 | Strava | Forbidden for this use [P, and read by the design agent] | Not needed. The runs start on the Suunto watch. |
 | Yazio | No API found, no in-app export [P, U] | Eight nutrients: energy, carbohydrates, protein, total fat, saturated fat, sugar, fiber, and sodium. Several samples per day, one per logged entry, each with its own time [Ran 2026-12-09]. An edit keeps the stamp and changes the value [Ran 2026-12-09]. That the stamp is the diary day plus the clock time of entry, and that an entry is one added item and not one meal, rest on the pattern of times and on the user's account of logging late [U]. |
-| Hevy | Official API with conditions [P] | One "Strength Training" workout with a calorie estimate [P]. Sets and reps in Apple Health: secondary sources contradict each other [U]. |
+| Hevy | A CSV export of the whole workout history [Ran 2026-12-21]. An official API, where a personal key sits outside the developer terms and an OAuth app sits under them [P 2026-12-21]. | One "Strength Training" workout with a calorie estimate [P]. Sets and reps in Apple Health: secondary sources contradict each other [U]. |
 | The franchise's bouldering app | No API found for any franchise app checked | None |
 
-Milestone 1 tested what Suunto and Yazio deliver through the Apple Health bridge, in `docs/APPLE-HEALTH-BRIDGE.md`. Milestone 2 reads a Hevy export file and decides the gym route. Bouldering is logged by hand.
+Milestone 1 tested what Suunto and Yazio deliver through the Apple Health bridge, in `docs/APPLE-HEALTH-BRIDGE.md`. Milestone 2 reported the structure of a Hevy export file. The findings and the recommended gym route are in [Gym: Hevy](#gym-hevy). Bouldering is logged by hand.
 
 ## Strava
 
@@ -68,15 +68,101 @@ Sources: [Suunto API Zone](https://apizone.suunto.com/), [Suunto FAQ](https://ap
 
 ## Gym: Hevy
 
-Source: [developers.hevy.com](https://developers.hevy.com/). The site renders in the browser only. The research agent read it from its JavaScript bundle, and the design agent could not load it to check.
+The Hevy trial (T4, [#23](https://github.com/flwrenn/rally/issues/23)) ran on 2026-12-21. Gym sessions are entered by hand until the owner decides the route.
 
-- **Access.** An official API with a personal key (Hevy Pro required) or OAuth apps for other users. An app works for 10 accounts before review. [P]
-- **Data.** Workouts with sets, reps, and weights, routines, exercises, and body measurements. A `workout.created` webhook. [P]
-- **Terms** ([developers.hevy.com/terms](https://developers.hevy.com/terms)). They prohibit "Import workout data into a different workout tracker", continuous sync for a "replacement strength logger", and training AI models. AI features need Hevy's approval and disclosure of AI providers. [P]
-- **Apple Health.** One "Strength Training" workout with a calorie estimate. [P]
-- **The CSV export** was named from the design agent's memory. No one checked it.
+### What was read, and how
 
-Hevy's terms are the least clear of the user's sources. That is why the gym route waits for milestone 2 (T4), and gym sessions are entered by hand until then.
+| Source | How it was read |
+|---|---|
+| [Developer terms](https://developers.hevy.com/terms), clauses 1 to 15 | The owner's screenshots of the full page. The trial agent then found each clause quoted below in the site's JavaScript bundle. The page shows no effective date. [P 2026-12-21] |
+| [Terms and Conditions](https://www.hevyapp.com/legal/terms-and-conditions/), sections 16 to 19 and 23 | The owner's screenshots. The page answered the agent's request with status 403, so the other sections are unread. The privacy policy is unread. [P 2026-12-21, those sections only] |
+| [API specification](https://developers.hevy.com/openapi.json), "Hevy Public API Docs" version 0.0.1 | The trial agent read the endpoint list and the workout, exercise, set, event, and user schemas. It read the rate limits and the access notes in the site's bundle. No one called the API. [P 2026-12-21] |
+| The **Export Data** page in Hevy's web settings | The owner's screenshot. [P 2026-12-21] |
+| The owner's export file | A script printed the column names, whether each column is filled, the character shape of the time columns, the values of `set_type`, and answers of yes or no. It printed no other cell, and the agent did not open the file. [Ran 2026-12-21] |
+
+### Terms
+
+- **The developer terms govern the API and integrations.** Clause 1 says that they "govern access to and use of Hevy’s application programming interface". Clause 2 defines "Hevy Data" as data "obtained through the API or received from Hevy for an Integration". A file that a user downloads from the settings page is neither. That last step is the trial agent's reading.
+- **A personal API key sits outside the developer terms.** Clause 1: "These Terms do not apply to personal API keys that only access data in the account that generated them." The Terms and Conditions govern it instead. The overview page describes the key as a way to "Read and write your own Hevy data from scripts, spreadsheets and personal projects". The key needs Hevy Pro.
+- **An OAuth app sits under the developer terms.** It works for 10 accounts before review. Clause 5: "Workout import into another tracker and continuous sync that mirrors Hevy workouts or routines go through the standard review process and are generally less likely to receive Approval." Clause 6 bars both "as a core feature of a replacement tracker" unless the Approval covers that use. It also bars combining data across users, and using the data "to train, fine-tune or improve AI models". An approved AI feature must tell users which AI providers receive the data and how long they keep it (clause 5). The developer deletes a user's data when the connection ends (clause 9).
+- **Two phrases quoted on 2026-12-04 are not on the site now.** They are "Import workout data into a different workout tracker" and "replacement strength logger". Either the terms changed, or the research agent read another text.
+- **A user's workouts stay the user's.** Section 16 of the Terms and Conditions: "The user retains the intellectual property rights they hold in photographs, comments, routines, workouts and other material uploaded or created through Hevy". The prohibitions in section 16 cover "the Services", not that content.
+- **Three limits shape any route.** Section 16 grants use "for personal purposes". Section 17 bars commercial use, "including charging third parties for access to Hevy features, routines or data", without written authorisation. Section 17 also says "Users must not use bots, scripts or other automated means without Hevy’s authorisation". So the user starts an export by hand, and rally never fetches one by script. Read the commercial limit again before rally serves invited users.
+- **The export page states one limit.** "Export your entire workout history to a CSV file. Exported workouts data can not be imported back into Hevy." No section that was read mentions the export. The developer terms mention exports once, in clause 9: "Users may retain their lawful exports."
+- **Section 19 is about what Hevy sends.** "Syncing with Apple Watch, WearOS or other health integrations does not in itself authorise data to be sent to artificial intelligence services." The trial agent reads that sentence as a limit on Hevy, not on the user.
+- **No term that was read forbids sending a user's own workouts to a model, and none says that it is allowed.** The owner decides whether a personal key passes D7.
+
+### The CSV export
+
+The export is one comma-separated file with 14 columns. Each row is one set, and the newest workout comes first. The trial account has Hevy Pro, so whether the export needs it is untested [U].
+
+| Column | Filled in the trial file | Note |
+|---|---|---|
+| `title` | All rows | The workout title, repeated on each row. |
+| `start_time`, `end_time` | All rows | `D Mon YYYY, HH:MM`, with an English month, a 24-hour clock, minute precision, and no offset or zone. The owner confirmed that the times are local clock times. |
+| `description` | Some rows | |
+| `exercise_title` | All rows | A title. The file has no exercise identifier. |
+| `superset_id` | Some rows | |
+| `exercise_notes` | Some rows | |
+| `set_index` | All rows | Starts at 0. |
+| `set_type` | All rows | `normal`, `warmup`, `dropset`, or `failure`. |
+| `weight_kg` | Some rows | Rows with reps and no weight exist. Not tested on an account set to pounds [U]. |
+| `reps` | Some rows | Empty on a row that has `duration_seconds`. |
+| `distance_km` | Some rows | |
+| `duration_seconds` | Some rows | A timer for one set. It is not the length of the workout. |
+| `rpe` | No row | The column exists. |
+
+- **The file has no workout identifier.** In the trial file, `start_time` alone separated every workout, and the title, the end time, and the description were constant for one start time. That key is precise to the minute, and an edit to a workout's start time in Hevy changes it.
+- **Row order carries the order of sets.** Inside one workout, a pair of `exercise_title` and `set_index` repeats.
+- **A second export was not compared.** No identifier exists to compare.
+
+### The API
+
+These points come from the specification. No one called the API.
+
+- A workout has `id`, `title`, `routine_id`, `description`, `start_time`, `end_time`, `created_at`, and `updated_at`. The times are ISO 8601, and the examples are in UTC.
+- An exercise has `index`, `title`, `exercise_template_id`, `superset_id`, and `sets`.
+- A set has `index`, `type`, `weight_kg`, `reps`, `distance_meters`, `duration_seconds`, `rpe`, and `custom_metric`. The example value of `rpe` is 9.5.
+- `GET /v1/workouts` returns at most 10 workouts per page. `GET /v1/workouts/events` returns the workouts that were updated or deleted since a given time.
+- Every request counts toward a limit of 1,000 per 5 minutes per IP address.
+- A request carries a personal key in the `api-key` header, or an OAuth bearer token. The key and its webhooks need Hevy Pro. A webhook needs an address that Hevy can reach, and D44 publishes none.
+
+### Against the gym record
+
+D10 stores lifting as sets × reps × weight with reps in reserve. D38 requires effort for every logged session.
+
+| The record needs | CSV export | API |
+|---|---|---|
+| A date | Local clock time, with no zone | ISO 8601 time, which needs the zone that O11 asks about |
+| Minutes | From the start and the end, to the minute | From the start and the end |
+| Sets, reps, and weight | Yes, one row per set | Yes, one object per set |
+| Reps in reserve | No | No |
+| Effort for the session | No | No |
+| A workout identifier | No | `id`, with `updated_at` and deletion events |
+
+- **`rpe` rates one set.** It is not effort, which rates the session, and it is not reps in reserve. Whether rally converts it is undecided, and the trial file holds none.
+- **The user enters effort by hand on either route.** An imported gym session arrives without effort, and a logged session cannot be saved without it. The import task has to say where such a session waits.
+
+### Recommendation
+
+The owner set the test on 2026-12-21: choose the route that costs the user the least each week.
+
+| Route | What the user does | What stands in the way |
+|---|---|---|
+| Personal API key | Enters the key once. Rally then asks Hevy for new, changed, and deleted workouts. | The key is a new data source, so it needs a decision entry under D7. It reads one account, and that account needs Hevy Pro. Rally has to store a secret. No one has called the API. |
+| CSV file | Exports the whole history from Hevy's web settings and uploads the file, every time. | A rule for duplicates on `start_time`, proven on invented data with a repeated import. |
+| OAuth app | Connects a Hevy account once. | Hevy's approval, which clause 5 makes unlikely for an import into another tracker. |
+
+- **For the owner: the personal API key.** It has the fewest steps each week, and it supplies the identifier and the deletions that the file lacks. Three things come before any code. The owner runs a short trial with the key. Someone reads the unread sections of the Terms and Conditions. A decision entry records the source.
+- **As the fallback: the CSV file.** It needs no approval, so it is the route for an invited user. Treat each import as a snapshot of the whole history, with one gym session per `start_time`.
+- **Not now: an OAuth app.**
+
+### Not checked
+
+- The Terms and Conditions outside sections 16 to 19 and 23, and the privacy policy.
+- Whether the export needs Hevy Pro, and whether `weight_kg` holds kilograms on an account set to pounds.
+- Any call to the API, and what an API time looks like for a workout logged outside UTC.
+- What Hevy writes to Apple Health. The finding of 2026-12-04 stands: one "Strength Training" workout with a calorie estimate [P].
 
 ## Nutrition
 
