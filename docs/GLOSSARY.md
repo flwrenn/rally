@@ -25,7 +25,7 @@ An optional rating of breathing, legs, or upper body for one session. Every spor
 _Avoid_: stress level, body-system score
 
 **Expected profile**:
-The ratings a planned session is expected to get, learned from the user's past sessions of the same session type. Unknown for a body area until three logged sessions of the type have that rating (D65).
+The ratings a planned session is expected to get, learned from the user's past sessions of the same session type. A body area's rating is known once three logged sessions of the type have that rating. Until then, the replanner estimates it from three rated sessions of the same sport and tier, or makes no estimate and says so (D65).
 _Avoid_: session profile table, default profile
 
 ## Plan and sessions
