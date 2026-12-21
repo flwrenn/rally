@@ -17,13 +17,13 @@ const questions = [
 
 type CardProps = {
   plan: ListedPlan;
-  /** The plan's date and sport, as the week shows them. */
-  date: string;
+  /** The plan's day and sport, as the week shows them. */
+  plannedDay: string;
   sport: string;
   saving: boolean;
 };
 
-export function LoggingCard({ plan, date, sport, saving }: CardProps) {
+export function LoggingCard({ plan, plannedDay, sport, saving }: CardProps) {
   const logSession = use(LogSessionContext);
   const [notice, setNotice] = useState<string>();
   // A second submit can arrive before the disabled fieldset is rendered.
@@ -46,10 +46,6 @@ export function LoggingCard({ plan, date, sport, saving }: CardProps) {
       <form onSubmit={submit}>
         <dl className="facts">
           <div>
-            <dt>Date</dt>
-            <dd>{date}</dd>
-          </div>
-          <div>
             <dt>Sport</dt>
             <dd>{sport}</dd>
           </div>
@@ -59,7 +55,9 @@ export function LoggingCard({ plan, date, sport, saving }: CardProps) {
           </div>
           <div>
             <dt>Plan</dt>
-            <dd>Linked, {plan.minutes} min planned</dd>
+            <dd>
+              Linked, {plannedDay}, {plan.minutes} min planned
+            </dd>
           </div>
         </dl>
         <fieldset disabled={saving}>
@@ -89,6 +87,17 @@ export function LoggingCard({ plan, date, sport, saving }: CardProps) {
               />
             </label>
           </div>
+          <label>
+            Date
+            <input
+              type="date"
+              name="date"
+              required
+              min="0001-01-01"
+              max="9999-12-31"
+              defaultValue={plan.date}
+            />
+          </label>
           {/* A browser cannot point at an invalid answer inside a closed panel, so the panel opens. */}
           <details
             onInvalidCapture={(event) => {

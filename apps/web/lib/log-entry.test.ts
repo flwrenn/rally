@@ -39,7 +39,7 @@ const saved = { ...linked, id: "0d9cdb41-bcf8-4423-846c-32127c86d596", userId: "
 
 function card(fields: Record<string, string>) {
   const form = new FormData();
-  const blank = { minutes: "", effort: "", breathing: "", legs: "", upperBody: "" };
+  const blank = { minutes: "", effort: "", date: "", breathing: "", legs: "", upperBody: "" };
   for (const [name, value] of Object.entries({ ...blank, ...fields })) form.set(name, value);
   return form;
 }
@@ -60,9 +60,11 @@ function server(response: () => Response | Promise<Response>) {
   return { requests, send };
 }
 
+const day = { date: "2026-12-16" };
+
 test("a log sends the plan's session, the edited minutes, a zero rating and no blank rating", async () => {
   const { requests, send } = server(() => Response.json(saved, { status: 201 }));
-  const form = card({ minutes: "40", effort: "6", legs: "0", upperBody: "7" });
+  const form = card({ ...day, minutes: "40", effort: "6", legs: "0", upperBody: "7" });
   const outcome = await saveLog(strength, form, send);
   expect(requests).toStrictEqual([
     { url: "/api/sessions/logged", method: "POST", mediaType: "application/json", body: linked },
@@ -73,21 +75,28 @@ test("a log sends the plan's session, the edited minutes, a zero rating and no b
 
 test("zero effort is sent as zero, and unanswered ratings send no ratings", async () => {
   const { requests, send } = server(() => Response.json(saved, { status: 201 }));
-  await saveLog(strength, card({ minutes: "45", effort: "0" }), send);
+  await saveLog(strength, card({ ...day, minutes: "45", effort: "0" }), send);
   const { ratings: _, ...unrated } = linked;
   expect(requests[0]?.body).toStrictEqual({ ...unrated, minutes: 45, effort: 0 });
 });
 
 test("a sport the user added is sent by name", async () => {
   const { requests, send } = server(() => Response.json(saved, { status: 201 }));
-  await saveLog(padel, card({ minutes: "60", effort: "5" }), send);
+  await saveLog(padel, card({ ...day, minutes: "60", effort: "5" }), send);
   expect(requests[0]?.body).toMatchObject({ sport: "other", sportName: "Padel" });
 });
 
+test("a session done on another day is logged on that day and stays linked to its plan", async () => {
+  const { requests, send } = server(() => Response.json(saved, { status: 201 }));
+  await saveLog(strength, card({ date: "2026-12-17", minutes: "40", effort: "6" }), send);
+  expect(requests[0]?.body).toMatchObject({ date: "2026-12-17", plannedSessionId: strength.id });
+});
+
 test.each([
-  [{ minutes: "40" }, "Effort was blank."],
-  [{ minutes: "40", effort: " " }, "Effort was blank."],
-  [{ effort: "6" }, "The duration was blank."],
+  [{ ...day, minutes: "40" }, "Effort was blank."],
+  [{ ...day, minutes: "40", effort: " " }, "Effort was blank."],
+  [{ ...day, effort: "6" }, "The duration was blank."],
+  [{ minutes: "40", effort: "6" }, "The date was blank."],
 ])("a blank required answer sends nothing: %j", async (fields, text) => {
   const { requests, send } = server(() => Response.json(saved, { status: 201 }));
   expect(await saveLog(strength, card(fields), send)).toStrictEqual({ kind: "not-saved", text });
@@ -102,6 +111,15 @@ test.each([
     () =>
       Response.json({ error: refused, issues: [{ field: "effort", problem }] }, { status: 400 }),
     "Effort was not a whole number from 0 to 10.",
+  ],
+  [
+    "a date the record refuses",
+    () =>
+      Response.json(
+        { error: refused, issues: [{ field: "date", problem: "must be a calendar date" }] },
+        { status: 400 },
+      ),
+    "The date was not a calendar date.",
   ],
   [
     "a rating the record refuses",
@@ -139,13 +157,14 @@ test.each([
   ],
 ])("%s says what happened", async (_, response, text) => {
   const { requests, send } = server(response);
-  const outcome = await saveLog(strength, card({ minutes: "40", effort: "11", legs: "11" }), send);
+  const form = card({ ...day, minutes: "40", effort: "11", legs: "11" });
+  const outcome = await saveLog(strength, form, send);
   expect(outcome).toStrictEqual({ kind: "not-saved", text });
   expect(requests).toHaveLength(1);
 });
 
 test("a saved session the week cannot show is still saved", async () => {
   const { send } = server(() => Response.json({ saved: true }, { status: 201 }));
-  const outcome = await saveLog(strength, card({ minutes: "40", effort: "6" }), send);
+  const outcome = await saveLog(strength, card({ ...day, minutes: "40", effort: "6" }), send);
   expect(outcome).toStrictEqual({ kind: "saved", log: undefined });
 });
