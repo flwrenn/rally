@@ -211,6 +211,19 @@ class ReportTest(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("GitHub lookup failed", reason)
 
+    def test_a_malformed_dismissal_neither_counts_nor_breaks_other_coverage(self):
+        # 1 == True == 1.0 in a set, so a loose id would match review 1.
+        someone_dismissed = dict(FORMAL, id=1, state="DISMISSED")
+        event = {"event": "review_dismissed", "created_at": AT, "actor": BOT}
+        for payload in ({"review_id": True}, {"review_id": 1.0}, {"review_id": "1"},
+                        {"review_id": [1]}, {}, None):
+            with self.subTest(payload=payload):
+                self.api.items = lambda path, payload=payload: [dict(event, dismissed_review=payload)]
+                self.api.reports.return_value = [someone_dismissed]
+                self.assertFalse(report(self.api)[0])
+                self.api.reports.return_value = [someone_dismissed, CLEAN]
+                self.assertTrue(report(self.api)[0])
+
     def test_retarget_or_rewrite_invalidates_an_earlier_run(self):
         self.api.reset_at.return_value = AT
         self.assertFalse(report(self.api)[0])
