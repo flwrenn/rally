@@ -31,8 +31,9 @@ Run `pnpm check` before you push. The required CI job runs the same command. Kee
 
 ## Evals
 
-- **Write a scenario before the code it judges.** Start from the user's real missed weeks.
-- A scenario is one week: the plan, the sessions done, the availability, and the note. It has automatic checks that every limit holds, plus two or three written expectations.
+- **Write a scenario before the code it judges.** A scenario in the repo is invented. The owner's retold weeks stay in a folder of the owner's checkout that git ignores (D69 in `docs/DECISIONS.md`).
+- A scenario is one week: the plan, the sessions done, the availability, the note, and the day of the request. It adds past logged sessions when a rule reads them. It has automatic checks that every limit holds, plus two or three written expectations.
+- A scenario is typed code in `packages/engine`, built with the engine's own types (D69).
 - **Rule tests run on every push**, inside `pnpm check`.
 - **The model scenario suite runs on demand.** It saves its report in the repo, and the report names the model that produced it. A report without a model name is not a result.
 - An eval result proves that the model follows the rules. It does not prove that the rules are sensible. Only a coach's review can say that.

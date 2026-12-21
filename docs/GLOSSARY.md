@@ -144,7 +144,7 @@ Where a rule or claim comes from. One of trial evidence, expert guideline, or co
 How far someone checked a source: abstract read, excerpt read, citation checked with content from recall, or not verified. Defined in `docs/EVIDENCE.md`. Never raise it without reading the source.
 
 **Scenario**:
-One eval case: one week with its plan, sessions done, availability, and note, plus automatic limit checks and two or three written expectations.
+One eval case: one week with its plan, sessions done, availability, note, and day of the request, plus automatic limit checks and two or three written expectations. A scenario in the repo is invented (D69).
 
 **Coach**:
 A sports coach. Never a dietitian, a physiotherapist, or a doctor.
