@@ -1,0 +1,87 @@
+import { invalidEntry } from "./planned-session";
+import { type ListedLog, type ListedPlan, listedLog } from "./week-record";
+
+const RATINGS = ["breathing", "legs", "upperBody"] as const;
+
+/** `log` is absent when the saved session came back in a shape the week cannot show. */
+export type LogOutcome =
+  | { kind: "saved"; log: ListedLog | undefined }
+  | { kind: "not-saved"; text: string };
+
+/** A blank answer is no answer. `Number("")` is 0, and zero is a rating (D45). */
+function answer(form: FormData, name: string): number | undefined {
+  const text = form.get(name);
+  return typeof text !== "string" || text.trim() === "" ? undefined : Number(text);
+}
+
+async function refusal(response: Response): Promise<string> {
+  switch (response.status) {
+    case 409:
+      return "This planned session already has a logged session.";
+    case 404:
+      return "This planned session is no longer available.";
+    case 400:
+      break;
+    default:
+      return "The session was not logged.";
+  }
+  // A malformed request, such as one with no effort, is refused without naming a field.
+  const result = invalidEntry.safeParse(await response.json().catch(() => null));
+  switch (result.data?.issues[0]?.field) {
+    case "effort":
+      return "Effort was not a whole number from 0 to 10.";
+    case "minutes":
+      return "The duration was outside the range for whole minutes.";
+    case "ratings.breathing":
+    case "ratings.legs":
+    case "ratings.upperBody":
+      return "A body-area rating was not a whole number from 0 to 10.";
+    default:
+      return "The logged session was incomplete or invalid.";
+  }
+}
+
+/**
+ * Logs the session that carried out `plan`, from the fields of the logging card.
+ * The plan gives the date, sport and session type. An unanswered rating is left
+ * out of the request, and a blank effort sends nothing.
+ */
+export async function saveLog(
+  plan: ListedPlan,
+  form: FormData,
+  send: typeof fetch = fetch,
+): Promise<LogOutcome> {
+  const minutes = answer(form, "minutes");
+  const effort = answer(form, "effort");
+  if (minutes === undefined) return { kind: "not-saved", text: "The duration was blank." };
+  if (effort === undefined) return { kind: "not-saved", text: "Effort was blank." };
+  const answered = RATINGS.flatMap((area) => {
+    const rating = answer(form, area);
+    return rating === undefined ? [] : [[area, rating] as const];
+  });
+
+  try {
+    const response = await send("/api/sessions/logged", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        date: plan.date,
+        sport: plan.sport,
+        sportName: plan.sportName,
+        sessionType: plan.sessionType,
+        minutes,
+        effort,
+        ratings: answered.length === 0 ? undefined : Object.fromEntries(answered),
+        plannedSessionId: plan.id,
+      }),
+    });
+    if (!response.ok) return { kind: "not-saved", text: await refusal(response) };
+    const saved = listedLog.safeParse(await response.json().catch(() => null));
+    return { kind: "saved", log: saved.data };
+  } catch {
+    return {
+      kind: "not-saved",
+      text: "The connection failed. The log could not be confirmed.",
+    };
+  }
+}
