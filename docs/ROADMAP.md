@@ -59,7 +59,7 @@ The deterministic engine, the "propose edits" function, and about 30 eval scenar
 *Done when:*
 
 - The engine implements every rule in `docs/RULES.md`, and each rule carries its ID, kind, grade, and citation in code.
-- About 30 scenarios exist, each one week with automatic limit checks and two or three written expectations. The first scenarios come from the user's real missed weeks.
+- About 30 scenarios exist, each one week with automatic limit checks and two or three written expectations. The scenarios in the repo are invented. The owner also runs retold versions of real missed weeks, which stay out of the repo (D69).
 - The rule tests run in `pnpm check`. The model scenario suite runs on demand and has saved a report in the repo that names the model.
 - The user can ask for a replan of the current week with an optional note, see the week before and after with a reason per change, and accept or reject the whole proposal.
 
