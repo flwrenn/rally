@@ -35,13 +35,21 @@ function render(body: unknown, date = "2026-12-14") {
   );
 }
 
-function day(body: unknown, date = "2026-12-14") {
-  // Text in reading order, so an assertion can say which session a status belongs to.
-  return render(body, date)
-    .replace(/<option[^>]*>[^<]*<\/option>/g, "")
+function words(html: string) {
+  return html
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function day(body: unknown, date = "2026-12-14") {
+  // Text in reading order, so an assertion can say which session a status belongs to.
+  // The logging card of a plan without a log has its own tests below.
+  return words(
+    render(body, date)
+      .replace(/<details class="log">.*?<\/form><\/details>/g, "")
+      .replace(/<option[^>]*>[^<]*<\/option>/g, ""),
+  );
 }
 
 test("each of two similar plans shows its own outcome", () => {
@@ -83,4 +91,41 @@ test("each tier choice is described by its own plan", () => {
     expect(html).toContain(`id="plan-${id}"`);
     expect(html).toMatch(new RegExp(`<select[^>]*aria-describedby="plan-${id}"`));
   }
+});
+
+test("a plan without a log offers a card that shows the plan it carries out", () => {
+  const strength = {
+    ...plan,
+    id: "a6fbfd17-028b-490e-818a-e15e1295df16",
+    date: "2026-12-16",
+    sport: "gym",
+    sessionType: "Strength",
+    minutes: 45,
+    tier: "optional",
+  };
+  const html = render({ planned: [strength], logged: [] }, "2026-12-16");
+  const cards = html.match(/<details class="log">.*?<\/form><\/details>/g) ?? [];
+  expect(cards).toHaveLength(1);
+  expect(words(cards[0] ?? "")).toBe(
+    "Log session Date Wed 16 Dec Sport Gym Session type Strength Plan Linked, 45 min planned " +
+      "Minutes Effort, 0 to 10 Body-area ratings, optional, 0 to 10 " +
+      "How hard were you breathing? How hard did your legs work? " +
+      "How hard did your upper body work? Save log",
+  );
+});
+
+test("a card names a sport the user added", () => {
+  const padel = { ...plan, sport: "other", sportName: "Padel", sessionType: "Match" };
+  expect(render({ planned: [padel], logged: [] })).toMatch(/<dt>Sport<\/dt><dd>Padel<\/dd>/);
+});
+
+test("only a plan without a log offers a card", () => {
+  const second = { ...plan, id: "c3d9e2a4-1f7b-4e8a-b5c6-7d8e9f0a1b22" };
+  const elsewhere = { ...log, plannedSessionId: "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b10" };
+  const html = render({
+    planned: [plan, second],
+    logged: [{ ...log, plannedSessionId: plan.id }, log, elsewhere],
+  });
+  expect(html.match(/<details class="log">/g)).toHaveLength(1);
+  expect(html.indexOf('<details class="log">')).toBeGreaterThan(html.indexOf(`plan-${second.id}`));
 });

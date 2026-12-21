@@ -2,6 +2,7 @@
 
 import { isCalendarDate, isTier } from "@rally/engine";
 import { useEffect, useState } from "react";
+import { saveLog } from "../lib/log-entry";
 import { invalidEntry, type TierChange } from "../lib/planned-session";
 import { weekOf } from "../lib/week";
 import {
@@ -13,6 +14,7 @@ import {
   weekResponse,
 } from "../lib/week-record";
 import { DayNutrition } from "./day-nutrition";
+import { LogSessionContext } from "./logging-card";
 import { SessionForm } from "./session-form";
 import { DayEntries } from "./week-entries";
 import "./plan.css";
@@ -155,10 +157,22 @@ function Plan() {
     }
   }
 
+  async function logSession(plan: ListedPlan, form: FormData) {
+    setFeedback({ target: plan.id, kind: "saving", text: "Saving…" });
+    const result = await saveLog(plan, form);
+    if (result.kind === "not-saved") {
+      setFeedback(undefined);
+      return result.text;
+    }
+    if (result.log === undefined || typeof record !== "object") openWeek(week.date);
+    else setRecord({ ...record, logged: [...record.logged, result.log] });
+    setFeedback({ target: plan.id, kind: "result", text: "Session logged." });
+  }
+
   const days = typeof record === "object" ? compareWeek(record) : undefined;
 
   return (
-    <>
+    <LogSessionContext value={logSession}>
       <div className="toolbar">
         <h2>{range.formatRange(new Date(week.from), new Date(week.to))}</h2>
         <nav aria-label="Week">
@@ -238,6 +252,6 @@ function Plan() {
           )}
         </section>
       </div>
-    </>
+    </LogSessionContext>
   );
 }

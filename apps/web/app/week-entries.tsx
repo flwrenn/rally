@@ -1,5 +1,7 @@
 import { TIERS } from "@rally/engine";
+import { Fragment } from "react";
 import type { ListedLog, ListedPlan, WeekEntry } from "../lib/week-record";
+import { LoggingCard } from "./logging-card";
 import { sports, tiers } from "./session-form";
 
 const weekday = new Intl.DateTimeFormat("en-GB", {
@@ -47,34 +49,44 @@ export function DayEntries({ day, entries, saving, notice, onTierChange }: Entri
     }
     const { plan, log } = entry;
     return (
-      <div key={plan.id} className="session">
-        {/* Plans can share a sport, type and day, so each tier is described by its own plan. */}
-        <div id={`plan-${plan.id}`}>
-          <strong>{plan.sessionType}</strong>
-          <span>
-            {sportOf(plan)}, {plan.minutes} min planned
-          </span>
-          <span className="outcome">
-            {log === undefined
-              ? "No log this week"
-              : `Logged: ${done(log)}${log.date === day ? "" : `, on ${weekday.format(new Date(log.date))}`}`}
-          </span>
-          <p role="status">{notice?.id === plan.id && notice.text}</p>
+      <Fragment key={plan.id}>
+        <div className="session">
+          {/* Plans can share a sport, type and day, so each tier is described by its own plan. */}
+          <div id={`plan-${plan.id}`}>
+            <strong>{plan.sessionType}</strong>
+            <span>
+              {sportOf(plan)}, {plan.minutes} min planned
+            </span>
+            <span className="outcome">
+              {log === undefined
+                ? "No log this week"
+                : `Logged: ${done(log)}${log.date === day ? "" : `, on ${weekday.format(new Date(log.date))}`}`}
+            </span>
+            <p role="status">{notice?.id === plan.id && notice.text}</p>
+          </div>
+          <select
+            aria-label={`Tier for ${plan.sessionType} on ${day}`}
+            aria-describedby={`plan-${plan.id}`}
+            value={plan.tier}
+            disabled={saving}
+            onChange={(event) => onTierChange(plan, event.target.value)}
+          >
+            {TIERS.map((tier) => (
+              <option value={tier} key={tier}>
+                {tiers[tier]}
+              </option>
+            ))}
+          </select>
         </div>
-        <select
-          aria-label={`Tier for ${plan.sessionType} on ${day}`}
-          aria-describedby={`plan-${plan.id}`}
-          value={plan.tier}
-          disabled={saving}
-          onChange={(event) => onTierChange(plan, event.target.value)}
-        >
-          {TIERS.map((tier) => (
-            <option value={tier} key={tier}>
-              {tiers[tier]}
-            </option>
-          ))}
-        </select>
-      </div>
+        {log === undefined && (
+          <LoggingCard
+            plan={plan}
+            date={weekday.format(new Date(plan.date))}
+            sport={sportOf(plan)}
+            saving={saving}
+          />
+        )}
+      </Fragment>
     );
   });
 }
