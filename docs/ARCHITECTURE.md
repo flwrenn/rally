@@ -2,7 +2,7 @@
 
 How rally is laid out and which boundaries hold. The reasons are in `docs/DECISIONS.md`. This file names the decision behind each boundary.
 
-**Milestone 2 is under way.** The Apple Health bridge trial closed milestone 1 (`docs/APPLE-HEALTH-BRIDGE.md`). The record stores planned sessions, logged sessions, Apple Health samples, and daily totals for the current user. The web app shows the week as planned and done with four nutrition totals per day, accepts planned sessions and tier corrections, and receives live bridge reads. A local command imports existing receipts through the same repository.
+**Milestone 2 is under way.** The Apple Health bridge trial closed milestone 1 (`docs/APPLE-HEALTH-BRIDGE.md`). The record stores planned sessions, logged sessions, Apple Health samples, and daily totals for the current user. The web app shows the week as planned and done with four nutrition totals per day, accepts planned sessions and tier corrections, logs the session that carried out a planned session, and receives live bridge reads. A local command imports existing receipts through the same repository.
 
 ## Layout
 

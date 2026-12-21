@@ -68,6 +68,14 @@ label input, label select { font-size: 1rem; font-weight: 450; width: 100%; }
 .tiers input { width: 1rem; height: 1rem; min-height: 0; margin: 0; accent-color: var(--action); }
 button[type="submit"] { background: var(--action); color: white; border: none; min-height: 3rem; }
 button[type="submit"]:hover { background: #103f98; }
+summary {
+  width: fit-content;
+  padding: 0.55rem 0;
+  cursor: pointer;
+  color: var(--action);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
 
 section { grid-area: 1 / 1; }
 .day {
@@ -87,7 +95,7 @@ time[aria-current] strong { color: inherit; }
 .session span, .empty { color: var(--muted); font-size: 0.9rem; display: block; }
 .session select { flex-shrink: 0; font-size: 0.9rem; }
 .session .outcome { color: var(--ink); font-weight: 600; }
-.nutrition {
+.nutrition, .facts {
   display: flex;
   flex-wrap: wrap;
   gap: 0.15rem 1rem;
@@ -95,9 +103,14 @@ time[aria-current] strong { color: inherit; }
   color: var(--muted);
   font-size: 0.85rem;
 }
-.nutrition div { display: flex; gap: 0.3rem; }
-.nutrition dt { font-weight: 600; }
-.nutrition dd { margin: 0; overflow-wrap: anywhere; }
+.nutrition div, .facts div { display: flex; gap: 0.3rem; }
+.nutrition dt, .facts dt { font-weight: 600; }
+.nutrition dd, .facts dd { margin: 0; overflow-wrap: anywhere; }
+.day:has(.log[open]) { align-items: start; }
+.log + .session { margin-top: 1rem; }
+.log form { padding: 1rem; }
+.log .facts { margin: 0; }
+.log details label + label { margin-top: 0.7rem; }
 [role="status"] { margin: 0; color: var(--action); font-size: 0.9rem; }
 form [role="status"]:not(:empty) { margin-top: 0.75rem; }
 
