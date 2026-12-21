@@ -55,8 +55,11 @@ _Avoid_: priority, A/B/C
 A planned session that cannot move, such as group training. Its content may be unknown until the day, but it carries a session type and a tier. The user can mark it "can't attend", which allows one alternative: the same session done alone, on another slot (D58).
 _Avoid_: locked session, group session as a synonym
 
+**Missed session**:
+A planned session dated before the day of the replan request that no logged session carries out (D62). A session planned for the day of the request is still ahead.
+
 **Slot**:
-A time the user can train, with the equipment available then. Slots come from the weekly availability template.
+A time the user can train: a day, a start time, and an end time, with the sports the user can do then (D60). Slots come from the weekly availability template. A session fits a slot that lists its sport and is long enough for it.
 
 **Week**:
 The unit the replanner works on. The replanner places only the sessions of the week as planned (L1).
@@ -68,7 +71,7 @@ Restructuring the current week on request after sessions are missed. Runs only w
 _Avoid_: reschedule, regenerate, auto-adjust
 
 **Note**:
-The optional one line the user gives with a replan request, such as "no gym this week".
+The optional one line the user gives with a replan request, such as "no gym this week". The model reads it, and the proposal states what the model took from it as assumptions (D63).
 
 **Proposal**:
 The replanner's answer: a set of edits, a reason for each, and the assumptions it made. The user accepts or rejects it whole.
@@ -78,7 +81,7 @@ _Avoid_: suggestion, recommendation, advice
 One structured change in a proposal. One of drop, move, or substitute. The replanner never shortens a session (D57).
 
 **Assumption**:
-Something the replanner took as true because context was missing. It states the assumption in the proposal and never asks a question.
+Something the replanner took as true because context was missing, or something it read in the note. It states the assumption in the proposal and never asks a question.
 
 **Rule**:
 A limit or a preference, with an evidence grade and a citation.
