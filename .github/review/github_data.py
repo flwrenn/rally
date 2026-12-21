@@ -60,9 +60,15 @@ class GitHub:
 
     def self_dismissed(self):
         """IDs of the reviews that CodeRabbit dismissed itself."""
-        return frozenset(event["dismissed_review"]["review_id"]
-                         for event in self.items(f"issues/{self.number}/timeline")
-                         if event["event"] == "review_dismissed" and is_bot(event.get("actor")))
+        ids = set()
+        for event in self.items(f"issues/{self.number}/timeline"):
+            if event["event"] != "review_dismissed" or not is_bot(event.get("actor")):
+                continue
+            review = event.get("dismissed_review")
+            # True and 1.0 equal 1 in a set, so only a real integer names a review.
+            if isinstance(review, dict) and type(review.get("review_id")) is int:
+                ids.add(review["review_id"])
+        return frozenset(ids)
 
     def reports(self):
         yield from self.items(f"pulls/{self.number}/reviews")
