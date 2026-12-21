@@ -54,8 +54,9 @@ class EvidenceTest(unittest.TestCase):
         expected = Review(START, END, frozenset({"a.py", "docs/two words.md"}), AT)
         self.assertEqual(parse_review(dismissed, frozenset({7})), expected)
         self.assertIsNone(parse_review(dismissed))
-        for other in (None, "7", True, [7]):
-            self.assertIsNone(parse_review(dict(dismissed, id=other), frozenset({7, True})))
+        for other in (None, "7", 7.0, [7]):
+            self.assertIsNone(parse_review(dict(dismissed, id=other), frozenset({7})))
+        self.assertIsNone(parse_review(dict(dismissed, id=True), frozenset({1})))
         self.assertIsNone(parse_review(dict(dismissed, commit_id=START), frozenset({7})))
 
     def test_unverified_walkthroughs(self):
