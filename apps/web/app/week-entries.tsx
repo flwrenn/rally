@@ -81,7 +81,7 @@ export function DayEntries({ day, entries, saving, notice, onTierChange }: Entri
         {log === undefined && (
           <LoggingCard
             plan={plan}
-            date={weekday.format(new Date(plan.date))}
+            plannedDay={weekday.format(new Date(plan.date))}
             sport={sportOf(plan)}
             saving={saving}
           />

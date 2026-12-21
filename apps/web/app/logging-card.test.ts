@@ -20,7 +20,12 @@ const [strength] = weekResponse.parse({
 if (strength === undefined) throw new Error("the test built no plan");
 
 const card = renderToStaticMarkup(
-  createElement(LoggingCard, { plan: strength, date: "Wed 16 Dec", sport: "Gym", saving: false }),
+  createElement(LoggingCard, {
+    plan: strength,
+    plannedDay: "Wed 16 Dec",
+    sport: "Gym",
+    saving: false,
+  }),
 );
 
 function input(name: string) {
@@ -39,6 +44,12 @@ test("minutes start at the planned duration and can be edited", () => {
   expect(input("minutes")).not.toMatch(/readonly|disabled/i);
 });
 
+test("the date starts at the planned day and can be edited", () => {
+  expect(input("date")).toContain('value="2026-12-16"');
+  expect(input("date")).toContain("required");
+  expect(input("date")).not.toMatch(/readonly|disabled/i);
+});
+
 test("effort is required, starts blank and accepts zero", () => {
   expect(input("effort")).toContain("required");
   expect(input("effort")).not.toContain("value=");
@@ -54,5 +65,5 @@ test("one closed panel holds the three optional ratings, each blank", () => {
     expect(input(area)).not.toMatch(/required|value=/);
     expect(input(area)).toContain('min="0"');
   }
-  expect(card.match(/<input /g)).toHaveLength(5);
+  expect(card.match(/<input /g)).toHaveLength(6);
 });

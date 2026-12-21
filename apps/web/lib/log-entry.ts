@@ -28,6 +28,8 @@ async function refusal(response: Response): Promise<string> {
   // A malformed request, such as one with no effort, is refused without naming a field.
   const result = invalidEntry.safeParse(await response.json().catch(() => null));
   switch (result.data?.issues[0]?.field) {
+    case "date":
+      return "The date was not a calendar date.";
     case "effort":
       return "Effort was not a whole number from 0 to 10.";
     case "minutes":
@@ -43,8 +45,8 @@ async function refusal(response: Response): Promise<string> {
 
 /**
  * Logs the session that carried out `plan`, from the fields of the logging card.
- * The plan gives the date, sport and session type. An unanswered rating is left
- * out of the request, and a blank effort sends nothing.
+ * The plan gives the sport and session type, and the card gives the date (D57).
+ * An unanswered rating is left out of the request, and a blank effort sends nothing.
  */
 export async function saveLog(
   plan: ListedPlan,
@@ -53,8 +55,12 @@ export async function saveLog(
 ): Promise<LogOutcome> {
   const minutes = answer(form, "minutes");
   const effort = answer(form, "effort");
+  const date = form.get("date");
   if (minutes === undefined) return { kind: "not-saved", text: "The duration was blank." };
   if (effort === undefined) return { kind: "not-saved", text: "Effort was blank." };
+  if (typeof date !== "string" || date === "") {
+    return { kind: "not-saved", text: "The date was blank." };
+  }
   const answered = RATINGS.flatMap((area) => {
     const rating = answer(form, area);
     return rating === undefined ? [] : [[area, rating] as const];
@@ -65,7 +71,7 @@ export async function saveLog(
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        date: plan.date,
+        date,
         sport: plan.sport,
         sportName: plan.sportName,
         sessionType: plan.sessionType,

@@ -107,8 +107,8 @@ test("a plan without a log offers a card that shows the plan it carries out", ()
   const cards = html.match(/<details class="log">.*?<\/form><\/details>/g) ?? [];
   expect(cards).toHaveLength(1);
   expect(words(cards[0] ?? "")).toBe(
-    "Log session Date Wed 16 Dec Sport Gym Session type Strength Plan Linked, 45 min planned " +
-      "Minutes Effort, 0 to 10 Body-area ratings, optional, 0 to 10 " +
+    "Log session Sport Gym Session type Strength Plan Linked, Wed 16 Dec, 45 min planned " +
+      "Minutes Effort, 0 to 10 Date Body-area ratings, optional, 0 to 10 " +
       "How hard were you breathing? How hard did your legs work? " +
       "How hard did your upper body work? Save log",
   );
