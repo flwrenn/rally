@@ -50,7 +50,9 @@ A settled entry stays settled. Reopen it only with new evidence, such as a faile
 - "How hard did your legs work?"
 - "How hard did your upper body work?"
 
-Each rating uses the scale in D38. A blank means unrated. Zero is a rating. The user settled U1 on 2026-12-12.
+Each rating uses the scale in D38. A blank means unrated. Zero is a rating. The user settled U1 on 2026-12-12. D57 lets the date be edited.
+
+**D57. On the logging card, the date starts at the planned day and can be edited.** A session done a day late is logged on the day it happened, and a wrong day does not need a second entry. The logged session stays linked to its planned session, and the card still shows that plan with its planned day. The week shows a pair on the planned day and names the other day. The card accepts any calendar date, as the HTTP API does. This changes D45, which had the card only show the date. (The owner chose this for issue #21 on 2026-12-21.)
 
 **D50. A bridge sample counts on the date of its start, as the phone wrote it.** The day is the date in the sample's own offset, so `2026-03-10T00:30:00+01:00` counts on 2026-03-10, although that instant falls on 2026-03-09 in UTC. A Yazio stamp then stays on its diary day, and rally needs no time-zone setting. On a trip, the zone the phone used at the read that stored the sample decides, and a later read that covers the sample again can move it to another day. A sample whose span crosses midnight counts whole on the day it started. Prorating it across both days was the alternative. Suunto's ten-minute spans end on the mark, so they rarely cross. O11 still asks the same question for imported workouts. (The owner chose this for issue #13 on 2026-12-16.)
 
