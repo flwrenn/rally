@@ -22,6 +22,9 @@ pnpm test
 step "CodeRabbit coverage policy (offline)"
 python3 -B -m unittest discover -s .github/review
 
+step "Export structure tool (offline)"
+python3 -B -m unittest discover -s scripts/export-structure
+
 step "Engine purity"
 scripts/check-engine-purity.sh packages/engine/src
 

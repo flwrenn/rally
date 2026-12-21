@@ -4,7 +4,7 @@ How code, tests, evidence, and commits are written in rally. For the layout and 
 
 ## Run the offline checks
 
-Run `pnpm check` before you push. The required CI job runs the same command. Keep every offline check in `scripts/check.sh`, including the Python review policy tests.
+Run `pnpm check` before you push. The required CI job runs the same command. Keep every offline check in `scripts/check.sh`, including the Python tests for the review policy and for `scripts/export-structure`.
 
 `pnpm check` never calls a model and never needs the network. The separate [review coverage pilot](../.github/review/README.md) reads live GitHub records.
 
