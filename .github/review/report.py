@@ -62,7 +62,9 @@ def assess(api, revision, run, reset, *, live_only, archive_only):
     full_candidates, remaining = [], []
     live_reports = () if archive_only else api.reports()
     for record in live_reports:
-        review = parse_evidence(record, api.repo)
+        dismissed = isinstance(record, dict) and record.get("state") == "DISMISSED"
+        self_dismissed = lookup(api.self_dismissed) if dismissed else None
+        review = parse_evidence(record, api.repo, self_dismissed or frozenset())
         if isinstance(review, Review) and review.end == revision.head and review.start not in on_branch:
             full_candidates.append(review)
         elif review:

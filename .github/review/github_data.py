@@ -6,6 +6,7 @@ from functools import cache
 from urllib.parse import quote, urlsplit
 
 from coverage_policy import REPO
+from evidence import is_bot
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,12 @@ class GitHub:
         resets = {"base_ref_changed", "head_ref_force_pushed"}
         return max((event["created_at"] for event in self.items(f"issues/{self.number}/timeline")
                     if event["event"] in resets), default="")
+
+    def self_dismissed(self):
+        """IDs of the reviews that CodeRabbit dismissed itself."""
+        return frozenset(event["dismissed_review"]["review_id"]
+                         for event in self.items(f"issues/{self.number}/timeline")
+                         if event["event"] == "review_dismissed" and is_bot(event.get("actor")))
 
     def reports(self):
         yield from self.items(f"pulls/{self.number}/reviews")
