@@ -78,7 +78,7 @@ The Hevy trial (T4, [#23](https://github.com/flwrenn/rally/issues/23)) ran on 20
 | [Terms and Conditions](https://www.hevyapp.com/legal/terms-and-conditions/), sections 16 to 19 and 23 | The owner's screenshots. The page answered the agent's request with status 403, so the other sections are unread. The privacy policy is unread. [P 2026-12-21, those sections only] |
 | [API specification](https://developers.hevy.com/openapi.json), "Hevy Public API Docs" version 0.0.1 | The trial agent read the endpoint list and the workout, exercise, set, event, and user schemas. It read the rate limits and the access notes in the site's bundle. No one called the API. [P 2026-12-21] |
 | The **Export Data** page in Hevy's web settings | The owner's screenshot. [P 2026-12-21] |
-| The owner's export file | A script printed the column names, whether each column is filled, the character shape of the time columns, the values of `set_type`, and answers of yes or no. It printed no other cell, and the agent did not open the file. [Ran 2026-12-21] |
+| The owner's export file | A script printed the column names, whether each column is filled, the character shape of the time columns, the values of `set_type`, and answers of yes or no. It printed no other cell, and the agent did not open the file. This section repeats no cell of the file. [Ran 2026-12-21] |
 
 ### Terms
 
@@ -105,7 +105,7 @@ The export is one comma-separated file with 14 columns. Each row is one set, and
 | `superset_id` | Some rows | |
 | `exercise_notes` | Some rows | |
 | `set_index` | All rows | Starts at 0. |
-| `set_type` | All rows | `normal`, `warmup`, `dropset`, or `failure`. |
+| `set_type` | All rows | The API specification names four set types: `normal`, `warmup`, `dropset`, and `failure`. |
 | `weight_kg` | Some rows | Rows with reps and no weight exist. Not tested on an account set to pounds [U]. |
 | `reps` | Some rows | Empty on a row that has `duration_seconds`. |
 | `distance_km` | Some rows | |
