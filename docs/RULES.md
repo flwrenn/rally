@@ -13,7 +13,7 @@ The rules the engine applies to a proposal, with each rule's kind, evidence grad
 
 ## Evidence grades
 
-The design thread named three grades and did not define them. These definitions were written at setup and are the user's to correct.
+The design thread named three grades and did not define them. These definitions were written at setup, and the owner confirmed them on 2026-12-21 (D68 in `docs/DECISIONS.md`).
 
 | Grade | Meaning |
 |---|---|
@@ -42,6 +42,7 @@ Notes on the limits:
 - **The alternative in L2 is the only substitute.** It has the sport, session type, tier, and minutes of the fixed session (D58). A fixed session carries a type and a tier, even when its content is unknown until the day.
 - **L3 reads the weekly template.** A slot has a day, a start time, an end time, and the sports the user can do then (D60). The note can remove or add availability, and the engine checks each edit against the adjusted slots (D63).
 - **L4 leaves alone a key session that is already lost.** A key session that is missed, marked "can't attend", or given up in the note does not cost the user an optional session of the same sport (D62).
+- **L5 has two detectors, and either one stops all changes.** The engine holds a word list in English and French. The model reports whether the note mentions pain, injury, or illness (D64).
 - **L5 is also where provider policy sits.** Model providers restrict medical guidance without a qualified person (`docs/PRIVACY-AND-HOSTING.md`).
 
 ## Preferences
@@ -55,17 +56,19 @@ Notes on the limits:
 Notes on the preferences:
 
 - **P1 rests on abstracts of meta-analyses that are overwhelmingly lower-body.** The effect on maximal strength was small and non-significant. The loss was in explosive strength, and it was worse in the same session than with at least 3 hours between [42 A]. One meta-analysis found lower-body interference in males only [44 A]. One trial of 58 people found under 6 hours suboptimal and 24 hours best [47 A]. The review found no study that combines climbing with running or lifting, so P1 says nothing about climbing.
+- **P1 reads the sport and the tier.** A gym session is strength, and a trail-running session is endurance. Strength is the priority when the gym session's tier is above the run's that day. Otherwise P1 asks for the hours and for no order (D67).
 - **P2 has no published support.** The review found generic rules such as "48 hours between hard sessions" unsupported. The "expected" rating comes from the expected profile, which is learned from the user's history. The ratings follow differential RPE, which is published for team sports only.
+- **P2 calls an expected rating of 7 or more "high".** A profile needs three logged sessions with the rating. With fewer, the replanner falls back to the user's sessions of the same sport and tier, or makes no estimate and says so (D65, D66).
 - **P3 has no published support.** Nothing is published on a single missed session. A narrative review of maintenance doses suggests one missed session costs little [50 A]. That reading is the design agent's inference.
+- **P3 calls the week "full" when no free slot fits the missed session.** The slot must list the session's sport and be long enough. The replanner does not drop another session to make room (D66).
 
 ## Not specified yet
 
-Milestone 3 has to settle these before the engine can implement the rules. Each is also listed in `docs/DECISIONS.md`.
+Milestone 3 has to settle one question before the engine can implement the rules. It is O13 in `docs/DECISIONS.md`.
 
-- What rating counts as "high" in P2.
-- What makes a week "full" in P3.
-- How many logged sessions of a type make an expected profile usable. The design thread said "two or three".
-- How the engine recognises a note about pain, injury, or illness for L5.
+- Whether a move or an alternative for a key session may take a slot that a session of a lower tier holds.
+
+D64 to D66 settled the earlier list on 2026-12-21: what "high" and "full" mean, how many logged sessions make an expected profile usable, and how the engine recognises a note for L5.
 
 ## Other claims the product relies on
 
