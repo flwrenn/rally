@@ -105,12 +105,16 @@ def lock_skip(record: dict, repo: str) -> LockSkip | None:
     return LockSkip(commits[0], at) if len(commits) == 1 else None
 
 
-def parse_review(record: dict) -> Review | None:
+def parse_review(record: dict, self_dismissed: frozenset[int] = frozenset()) -> Review | None:
     body = _bot_body(record)
     if not body:
         return None
     if "commit_id" in record:
-        if record.get("state") not in ("COMMENTED", "APPROVED", "CHANGES_REQUESTED"):
+        # CodeRabbit dismisses its own change request once the conversations are
+        # resolved. The range it reviewed is still reviewed (#47).
+        dismissed_by_bot = (record.get("state") == "DISMISSED" and type(record.get("id")) is int
+                            and record["id"] in self_dismissed)
+        if record.get("state") not in ("COMMENTED", "APPROVED", "CHANGES_REQUESTED") and not dismissed_by_bot:
             return None
         expected, at = record["commit_id"], record.get("submitted_at")
     else:
@@ -137,7 +141,8 @@ def parse_review(record: dict) -> Review | None:
     return Review(start, end, frozenset(paths), at)
 
 
-def parse_evidence(record: dict, repo: str) -> Review | LockSkip | None:
+def parse_evidence(record: dict, repo: str,
+                   self_dismissed: frozenset[int] = frozenset()) -> Review | LockSkip | None:
     if skip := lock_skip(record, repo):
         return skip
-    return parse_review(record)
+    return parse_review(record, self_dismissed)
