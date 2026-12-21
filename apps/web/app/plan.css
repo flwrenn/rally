@@ -97,7 +97,7 @@ time[aria-current] strong { color: inherit; }
 }
 .nutrition div { display: flex; gap: 0.3rem; }
 .nutrition dt { font-weight: 600; }
-.nutrition dd { margin: 0; }
+.nutrition dd { margin: 0; overflow-wrap: anywhere; }
 [role="status"] { margin: 0; color: var(--action); font-size: 0.9rem; }
 form [role="status"]:not(:empty) { margin-top: 0.75rem; }
 
