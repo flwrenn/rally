@@ -145,17 +145,17 @@ D10 stores lifting as sets × reps × weight with reps in reserve. D38 requires 
 
 ### Recommendation
 
-The owner set the test on 2026-12-21: choose the route that costs the user the least each week.
+The owner set the test on 2026-12-21: choose the route that costs the user the least each week. The owner then ruled out the CSV file as a long-run route (D57).
 
 | Route | What the user does | What stands in the way |
 |---|---|---|
 | Personal API key | Enters the key once. Rally then asks Hevy for new, changed, and deleted workouts. | The key is a new data source, so it needs a decision entry under D7. It reads one account, and that account needs Hevy Pro. Rally has to store a secret. No one has called the API. |
-| CSV file | Exports the whole history from Hevy's web settings and uploads the file, every time. | A rule for duplicates on `start_time`, proven on invented data with a repeated import. |
+| CSV file | Exports the whole history from Hevy's web settings and uploads the file, every time. | D57 rules it out. It would also need a rule for duplicates on `start_time`. |
 | OAuth app | Connects a Hevy account once. | Hevy's approval, which clause 5 makes unlikely for an import into another tracker. |
 
 - **For the owner: the personal API key.** It has the fewest steps each week, and it supplies the identifier and the deletions that the file lacks. Three things come before any code. The owner runs a short trial with the key. Someone reads the unread sections of the Terms and Conditions. A decision entry records the source.
-- **As the fallback: the CSV file.** It needs no approval, so it is the route for an invited user. Treat each import as a snapshot of the whole history, with one gym session per `start_time`.
-- **Not now: an OAuth app.**
+- **Ruled out: the CSV file (D57).** The columns above stay as the record of what the file holds.
+- **For an invited user, later: an OAuth app.** It is the only route that was read that serves another account without a file. It needs Hevy's approval, and clause 5 makes approval unlikely for an import into another tracker. Ask Hevy before rally serves invited users. Whether an invited user may enter their own personal key instead is not answered by the terms that were read [U].
 
 ### Not checked
 
