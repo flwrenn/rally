@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 from github_data import GitHub, Revision
 from report import report
-from test_evidence import AT, CLEAN, END, FORMAL, GENERATED, START
+from test_evidence import AT, BOT, CLEAN, END, FORMAL, GENERATED, START
 
 
 REVISION = Revision(END, "main", START, False)
@@ -181,6 +181,35 @@ class ReportTest(unittest.TestCase):
                 ok, reason = report(self.api)
                 self.assertFalse(ok)
                 self.assertIn("GitHub", reason)
+
+    def test_a_review_that_coderabbit_dismissed_itself_still_covers_its_range(self):
+        # The sequence of #35 and #51: a change request, a fix push, CodeRabbit
+        # dismissing its own request, and an incremental review of the fix.
+        previous, first_id = "e" * 40, 7
+        self.api.history.return_value = START, [previous, END]
+        self.api.runs = lambda sha: [dict(RUN, head_sha=sha)]
+        first = dict(FORMAL, id=first_id, state="DISMISSED", commit_id=previous,
+                     body=FORMAL["body"].replace(END, previous))
+        incremental = dict(CLEAN, body=CLEAN["body"].replace(START, previous))
+        self.api.reports.return_value = [first, incremental]
+        dismissal = {"event": "review_dismissed", "created_at": AT, "actor": BOT,
+                     "dismissed_review": {"review_id": first_id, "state": "changes_requested"}}
+        timeline = [{"event": "committed"}, dismissal]
+        self.api.items = lambda path: timeline if path.endswith("/timeline") else []
+        self.assertTrue(report(self.api)[0])
+
+        for change in (dict(actor={"id": 1, "login": "someone", "type": "User"}),
+                       dict(actor={**BOT, "id": 1}),
+                       dict(dismissed_review={"review_id": first_id + 1, "state": "changes_requested"}),
+                       dict(event="reviewed")):
+            with self.subTest(change=change):
+                timeline[1] = {**dismissal, **change}
+                self.assertFalse(report(self.api)[0])
+
+        self.api.items = Mock(side_effect=subprocess.CalledProcessError(1, "gh"))
+        ok, reason = report(self.api)
+        self.assertFalse(ok)
+        self.assertIn("GitHub lookup failed", reason)
 
     def test_retarget_or_rewrite_invalidates_an_earlier_run(self):
         self.api.reset_at.return_value = AT

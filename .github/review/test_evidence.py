@@ -49,6 +49,15 @@ class EvidenceTest(unittest.TestCase):
                      REPORT.replace("docs/two words.md", "a.py")):
             self.assertIsNone(parse_review(dict(FORMAL, body=GENERATED + body)))
 
+    def test_dismissed_formal_review_counts_only_when_the_bot_dismissed_it(self):
+        dismissed = dict(FORMAL, id=7, state="DISMISSED")
+        expected = Review(START, END, frozenset({"a.py", "docs/two words.md"}), AT)
+        self.assertEqual(parse_review(dismissed, frozenset({7})), expected)
+        self.assertIsNone(parse_review(dismissed))
+        for other in (None, "7", True, [7]):
+            self.assertIsNone(parse_review(dict(dismissed, id=other), frozenset({7, True})))
+        self.assertIsNone(parse_review(dict(dismissed, commit_id=START), frozenset({7})))
+
     def test_unverified_walkthroughs(self):
         for old, new in (("reviewed", "skipped"), (END, START), ("recent_review_start", ""),
                          ("coderabbit-ai-generated", "quote")):
