@@ -67,7 +67,9 @@ The deterministic engine, the "propose edits" function, and about 30 eval scenar
 
 *Decide here:* T6 (the AI SDK), T7 (the Claude model tier).
 
-*Settle first:* O2, O3, O4, O5, and O6.
+*Settle first:* O4, O13, and O14.
+
+*Settled:* O2, O3, O5, O6, and O10, on 2026-12-21 (D64 to D68).
 
 *After this milestone:* the second part of the coach review (D27) becomes possible. It has no date.
 

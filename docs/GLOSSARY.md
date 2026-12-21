@@ -25,7 +25,7 @@ An optional rating of breathing, legs, or upper body for one session. Every spor
 _Avoid_: stress level, body-system score
 
 **Expected profile**:
-The ratings a planned session is expected to get, learned from the user's past sessions of the same session type. Unknown until the type has enough logged sessions.
+The ratings a planned session is expected to get, learned from the user's past sessions of the same session type. Unknown for a body area until three logged sessions of the type have that rating (D65).
 _Avoid_: session profile table, default profile
 
 ## Plan and sessions
@@ -42,7 +42,7 @@ One bout of training. A planned session is in the plan and always has a duration
 _Avoid_: workout for a planned session, activity
 
 **Session type**:
-A descriptive label for a session within its sport, such as limit bouldering or easy run. One type per session. It is the lookup key for the expected profile and carries no fixed load.
+A descriptive label for a session within its sport, such as limit bouldering or easy run. One type per session. It is the lookup key for the expected profile and carries no fixed load. The lookup ignores letter case and accents (D65).
 
 **Goal**:
 Something the user is training for, such as a race on a date or a boulder grade. Goals are ranked.
