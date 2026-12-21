@@ -52,14 +52,14 @@ The value of a planned session. The user chooses key, supporting, or optional fo
 _Avoid_: priority, A/B/C
 
 **Fixed session**:
-A planned session that cannot move, such as group training. Its content may be unknown until the day, but it carries a session type and a tier. The user can mark it "can't attend", which allows an alternative with the same purpose.
+A planned session that cannot move, such as group training. Its content may be unknown until the day, but it carries a session type and a tier. The user can mark it "can't attend", which allows one alternative: the same session done alone, on another slot (D58).
 _Avoid_: locked session, group session as a synonym
 
 **Slot**:
 A time the user can train, with the equipment available then. Slots come from the weekly availability template.
 
 **Week**:
-The unit the replanner works on. The week as planned is the reference for load.
+The unit the replanner works on. The replanner places only the sessions of the week as planned (L1).
 
 ## Replanner
 
@@ -75,7 +75,7 @@ The replanner's answer: a set of edits, a reason for each, and the assumptions i
 _Avoid_: suggestion, recommendation, advice
 
 **Edit**:
-One structured change in a proposal. One of drop, move, shorten, or substitute.
+One structured change in a proposal. One of drop, move, or substitute. The replanner never shortens a session (D57).
 
 **Assumption**:
 Something the replanner took as true because context was missing. It states the assumption in the proposal and never asks a question.
