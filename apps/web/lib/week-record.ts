@@ -11,7 +11,7 @@ export type ListedPlan = z.infer<typeof listedPlan>;
 
 const rating = z.number().optional();
 
-const listedLog = z.object({
+export const listedLog = z.object({
   id: z.unknown().refine(isLoggedSessionId),
   date: z.string(),
   sport: z.enum(SPORTS),

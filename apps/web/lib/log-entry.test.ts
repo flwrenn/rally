@@ -1,0 +1,151 @@
+import { expect, test } from "vitest";
+import { saveLog } from "./log-entry";
+import { weekResponse } from "./week-record";
+
+const [strength, padel] = weekResponse.parse({
+  planned: [
+    {
+      id: "a6fbfd17-028b-490e-818a-e15e1295df16",
+      date: "2026-12-16",
+      sport: "gym",
+      sessionType: "Strength",
+      minutes: 45,
+      tier: "optional",
+    },
+    {
+      id: "5b1c7f0e-6a51-4d3c-9d6e-0f2b8a7e4c11",
+      date: "2026-12-17",
+      sport: "other",
+      sportName: "Padel",
+      sessionType: "Match",
+      minutes: 60,
+      tier: "supporting",
+    },
+  ],
+  logged: [],
+}).planned;
+if (strength === undefined || padel === undefined) throw new Error("the test built no plans");
+
+const linked = {
+  date: "2026-12-16",
+  sport: "gym",
+  sessionType: "Strength",
+  minutes: 40,
+  effort: 6,
+  ratings: { legs: 0, upperBody: 7 },
+  plannedSessionId: strength.id,
+};
+const saved = { ...linked, id: "0d9cdb41-bcf8-4423-846c-32127c86d596", userId: "first-user" };
+
+function card(fields: Record<string, string>) {
+  const form = new FormData();
+  const blank = { minutes: "", effort: "", breathing: "", legs: "", upperBody: "" };
+  for (const [name, value] of Object.entries({ ...blank, ...fields })) form.set(name, value);
+  return form;
+}
+
+/** Answers every request with `response` and keeps what the card sent. */
+function server(response: () => Response | Promise<Response>) {
+  const requests: { url: string; method: string; mediaType: string | null; body: unknown }[] = [];
+  const send: typeof fetch = async (url, init) => {
+    const headers = new Headers(init?.headers);
+    requests.push({
+      url: String(url),
+      method: init?.method ?? "GET",
+      mediaType: headers.get("content-type"),
+      body: JSON.parse(String(init?.body)),
+    });
+    return response();
+  };
+  return { requests, send };
+}
+
+test("a log sends the plan's session, the edited minutes, a zero rating and no blank rating", async () => {
+  const { requests, send } = server(() => Response.json(saved, { status: 201 }));
+  const form = card({ minutes: "40", effort: "6", legs: "0", upperBody: "7" });
+  const outcome = await saveLog(strength, form, send);
+  expect(requests).toStrictEqual([
+    { url: "/api/sessions/logged", method: "POST", mediaType: "application/json", body: linked },
+  ]);
+  const { userId: _, ...listed } = saved;
+  expect(outcome).toStrictEqual({ kind: "saved", log: listed });
+});
+
+test("zero effort is sent as zero, and unanswered ratings send no ratings", async () => {
+  const { requests, send } = server(() => Response.json(saved, { status: 201 }));
+  await saveLog(strength, card({ minutes: "45", effort: "0" }), send);
+  const { ratings: _, ...unrated } = linked;
+  expect(requests[0]?.body).toStrictEqual({ ...unrated, minutes: 45, effort: 0 });
+});
+
+test("a sport the user added is sent by name", async () => {
+  const { requests, send } = server(() => Response.json(saved, { status: 201 }));
+  await saveLog(padel, card({ minutes: "60", effort: "5" }), send);
+  expect(requests[0]?.body).toMatchObject({ sport: "other", sportName: "Padel" });
+});
+
+test.each([
+  [{ minutes: "40" }, "Effort was blank."],
+  [{ minutes: "40", effort: " " }, "Effort was blank."],
+  [{ effort: "6" }, "The duration was blank."],
+])("a blank required answer sends nothing: %j", async (fields, text) => {
+  const { requests, send } = server(() => Response.json(saved, { status: 201 }));
+  expect(await saveLog(strength, card(fields), send)).toStrictEqual({ kind: "not-saved", text });
+  expect(requests).toHaveLength(0);
+});
+
+const refused = "invalid logged session";
+const problem = "must be a whole number from 0 to 10";
+test.each([
+  [
+    "an effort the record refuses",
+    () =>
+      Response.json({ error: refused, issues: [{ field: "effort", problem }] }, { status: 400 }),
+    "Effort was not a whole number from 0 to 10.",
+  ],
+  [
+    "a rating the record refuses",
+    () =>
+      Response.json(
+        { error: refused, issues: [{ field: "ratings.legs", problem }] },
+        { status: 400 },
+      ),
+    "A body-area rating was not a whole number from 0 to 10.",
+  ],
+  [
+    "a malformed request, refused without issues",
+    () => Response.json({ error: refused }, { status: 400 }),
+    "The logged session was incomplete or invalid.",
+  ],
+  [
+    "a plan that already has a log",
+    () => Response.json({ error: "planned session already logged" }, { status: 409 }),
+    "This planned session already has a logged session.",
+  ],
+  [
+    "a plan that is gone",
+    () => Response.json({ error: "planned session not found" }, { status: 404 }),
+    "This planned session is no longer available.",
+  ],
+  [
+    "a failed database call",
+    () => Response.json({ error: "database call failed" }, { status: 500 }),
+    "The session was not logged.",
+  ],
+  [
+    "a lost connection",
+    () => Promise.reject(new TypeError("fetch failed")),
+    "The connection failed. The log could not be confirmed.",
+  ],
+])("%s says what happened", async (_, response, text) => {
+  const { requests, send } = server(response);
+  const outcome = await saveLog(strength, card({ minutes: "40", effort: "11", legs: "11" }), send);
+  expect(outcome).toStrictEqual({ kind: "not-saved", text });
+  expect(requests).toHaveLength(1);
+});
+
+test("a saved session the week cannot show is still saved", async () => {
+  const { send } = server(() => Response.json({ saved: true }, { status: 201 }));
+  const outcome = await saveLog(strength, card({ minutes: "40", effort: "6" }), send);
+  expect(outcome).toStrictEqual({ kind: "saved", log: undefined });
+});
