@@ -29,7 +29,7 @@ The new contributor can start with the form and the agreed examples. Connect it 
 | Compare the week as planned and done | Logging API | Show linked, unplanned and outstanding sessions. Exercise two similar sessions with different IDs. |
 | Correct the link after a second attempt | Logging card and API | Move the link without losing either log or linking both attempts to one plan. Check D43 on a fresh read. |
 | [Check the Apple Health export in #14](https://github.com/flwrenn/rally/issues/14) | Owner's private export | The owner tests the browser import and records field availability and performance for T3. Resolve O11 before importing workouts. |
-| Check the Hevy export | Owner's private file trial | Record available fields and the gym route for T4. Review the [source terms](DATA-SOURCES.md) first. Leave gym entry manual until the trial settles it. |
+| Check the Hevy export | Owner's private file trial | Record available fields and the gym route for T4. Review the [source terms](DATA-SOURCES.md#a-users-own-export) first. Run [`scripts/export-structure`](../scripts/export-structure/README.md) on the export. Leave gym entry manual until the trial settles it. |
 | Import workouts | T3, O11 and the applicable source decision | Prove the chosen route with fictional data, including a repeated import. Check the calendar day and existing manual logs. |
 | [Store daily totals in #13](https://github.com/flwrenn/rally/issues/13) | Bridge samples | Use invented overlapping samples. A late addition, change or removal updates the affected diary day. |
 | [Show daily nutrition totals in #25](https://github.com/flwrenn/rally/issues/25) | Daily totals available | Compare the display with stored values after a late entry. Interpretation waits for milestone 7. |

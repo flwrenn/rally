@@ -68,13 +68,44 @@ Sources: [Suunto API Zone](https://apizone.suunto.com/), [Suunto FAQ](https://ap
 
 ## Gym: Hevy
 
+### The developer API
+
 Source: [developers.hevy.com](https://developers.hevy.com/). The site renders in the browser only. The research agent read it from its JavaScript bundle, and the design agent could not load it to check.
 
 - **Access.** An official API with a personal key (Hevy Pro required) or OAuth apps for other users. An app works for 10 accounts before review. [P]
 - **Data.** Workouts with sets, reps, and weights, routines, exercises, and body measurements. A `workout.created` webhook. [P]
 - **Terms** ([developers.hevy.com/terms](https://developers.hevy.com/terms)). They prohibit "Import workout data into a different workout tracker", continuous sync for a "replacement strength logger", and training AI models. AI features need Hevy's approval and disclosure of AI providers. [P]
 - **Apple Health.** One "Strength Training" workout with a calorie estimate. [P]
-- **The CSV export** was named from the design agent's memory. No one checked it.
+
+These findings are about the API only. They say nothing about a file the user exports from the app.
+
+### A user's own export
+
+An agent read Hevy's user-facing pages on 2026-12-21 for issue #23. The live pages on www.hevyapp.com and help.hevyapp.com answered every request without a browser with HTTP 403 and a Cloudflare page that says "Enable JavaScript and cookies to continue". They render only in a browser that passes that check. The agent did not use a browser. It read the copies that the Internet Archive's Wayback Machine holds, which keep Hevy's own text as captured on the date given. Here **[P, archived]** means the agent read Hevy's text in full on 2026-12-21 from that copy, not from the live page. Check the live pages in a browser before a decision rests on them.
+
+| Page | Date on the page | Archived copy read |
+|---|---|---|
+| [Terms and Conditions](https://www.hevyapp.com/legal/terms-and-conditions/) | Effective 30 November 2026 | [2026-12-20](https://web.archive.org/web/20261220000303/https://www.hevyapp.com/legal/terms-and-conditions/) |
+| [Privacy Policy](https://www.hevyapp.com/legal/privacy-policy/) | Effective 30 November 2026 | [2026-12-09](https://web.archive.org/web/20261209023206/https://www.hevyapp.com/legal/privacy-policy/) |
+| [How to Import Strong App CSV Files and Export Your Data in Hevy](https://help.hevyapp.com/hc/en-us/articles/38001424401943-How-to-Import-Strong-App-CSV-Files-and-Export-Your-Data-in-Hevy) | None | [2026-10-04](https://web.archive.org/web/20261004205055/https://help.hevyapp.com/hc/en-us/articles/38001424401943-How-to-Import-Strong-App-CSV-Files-and-Export-Your-Data-in-Hevy) |
+
+Not read, because the live page returned 403 and the Wayback Machine holds no copy:
+
+- The help article [Exporting Your Data from Hevy](https://help.hevyapp.com/hc/en-us/articles/43708290987415-Exporting-Your-Data-from-Hevy), linked from the article above. It is likely the page that describes the export.
+- The [pricing page](https://www.hevyapp.com/pricing/).
+- The earlier terms at [/legal/terms-and-conditions-until-11-2026/](https://www.hevyapp.com/legal/terms-and-conditions-until-11-2026/), seen only as a search result titled "Terms and Conditions of Hevy (Outdated)". The current terms say: "This version takes effect on 30 November 2026 for new accounts. Existing account holders will be notified of the update in advance by email or another durable medium". Which version governs an account opened before that date is unread [U].
+
+What the pages say:
+
+- **How to export.** "Hevy allows users to export the data from their profile. You can choose to export either your measurements data or your workout data." The path is "Profile > Settings > Export & Import Data > Export Data > Select ‘Export Measurements’ or ‘Export Workouts’". (Help article) [P, archived]
+- **Use of the export.** "You can also export your Hevy profile to send to a coach or to input into a spreadsheet, etc." (Help article) [P, archived] The Terms and Conditions never mention an export. The word does not appear in the archived copy. [P, archived]
+- **Ownership.** "The user retains the intellectual property rights they hold in photographs, comments, routines, workouts and other material uploaded or created through Hevy (“User Content”)." Hevy's licence to it is limited "solely to the extent necessary to" run the Services, display content, enable sharing, keep security, and meet legal duties. (Terms §16) [P, archived]
+- **Limits on use.** "Hevy grants the user a limited, personal, non-exclusive, non-transferable and non-sublicensable right to use the Services for personal purposes." "Unless permitted by law or expressly authorised by Hevy, users may not: a. copy, distribute or commercially exploit the Services; b. modify or create derivative works of the Services; c. reverse engineer, decompile or disassemble the software". (Terms §16) "The user must also not use the Services for commercial purposes, including charging third parties for access to Hevy features, routines or data, without Hevy’s prior written authorisation." "Users must not use bots, scripts or other automated means without Hevy’s authorisation, or engage in mass or repetitive interactions to send spam or artificially manipulate activity, metrics or recommendations within the Services." (Terms §17) [P, archived] Each clause names the Services. None names an exported file, and whether they reach one is not stated [U].
+- **Importing into another tracker.** No sentence on the three pages covers importing a Hevy export into another tracker. Hevy's own import takes one format: "Hevy only allows you to import CSVs from the Strong app." (Help article) [P, archived] The ban on importing into a different tracker is in the API terms above, and nothing on these pages extends it to the export.
+- **Portability.** "Where applicable, you may exercise access, rectification, deletion, portability, restriction and objection rights at" an email address that the archived copy hides. "Portability: you may receive personal data you provided in a structured, commonly used, machine-readable format and transmit them to another controller where processing is based on consent or a contract and carried out by automated means." (Privacy §13) [P, archived] This is a request to Hevy, and the policy does not tie it to the in-app export.
+- **AI.** The Terms list "ChatGPT (OpenAI), Claude (Anthropic) and other compatible integrations" among optional connections, and say "When a query is made, the AI service requests the necessary data from Hevy’s API and Hevy responds within the authorised scope." (Terms §19) The Privacy Policy says "You may choose to connect Hevy to a compatible external AI service for workout and routine features." (Privacy §7.1) [P, archived] Both describe Hevy's own connections through its API. No page says anything about an exported file and AI.
+- **Format.** No page read names the file's format, delimiter, columns or units. The design agent named a CSV export from memory on 2026-12-04, and nothing read confirms it [U]. The owner's run of [`scripts/export-structure`](../scripts/export-structure/README.md) on a real export records the format.
+- **Plan.** No page read says whether the export needs Hevy Pro [U]. The Terms say only: "Hevy may provide certain Services free of charge and reserve additional features for users with a paid subscription." (Terms §5) [P, archived]
 
 Hevy's terms are the least clear of the user's sources. That is why the gym route waits for milestone 2 (T4), and gym sessions are entered by hand until then.
 
