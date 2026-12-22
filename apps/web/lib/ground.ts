@@ -4,8 +4,6 @@ import type { ListedPlan, WeekEntry } from "./week-record";
 /** The open day, and the session in it that was asked for, if one was. */
 export type Open = { day: string; session?: string };
 
-export type PlanEntry = Extract<WeekEntry, { kind: "plan" }>;
-
 export type View =
   | { kind: "session"; entry: WeekEntry; index: number; entries: readonly WeekEntry[] }
   /** A day with no session to choose: it has none, or every one of them has a log. */
