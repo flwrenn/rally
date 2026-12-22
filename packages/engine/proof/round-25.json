@@ -1,0 +1,147 @@
+{
+  "round": 25,
+  "testsAt": "6d360b5",
+  "survivedFirst": ["r25-05", "r25-15"],
+  "bugs": [
+    {
+      "id": "r25-01",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "return rating !== undefined && rating >= HIGH;",
+      "replace": "return rating !== undefined && rating.toFixed(4) >= HIGH.toFixed(4);",
+      "change": "P2 compares a rating with 7 as text and not as a number, so a rating or an average of 10 does not count as high, because 1 sorts before 7."
+    },
+    {
+      "id": "r25-02",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": ".filter((second) => first.areas.some((area) => second.areas.includes(area)))",
+      "replace": ".filter(() => first.areas.length > 0)\n      .filter(({ areas }) =>\n        hard.some(\n          (each) =>\n            each.bout.date === first.bout.date && each.areas.some((area) => areas.includes(area)),\n        ),\n      )",
+      "change": "P2 pools the high areas of all sessions of a day, so a hard climbing session is also reported next to a hard run of the next day when another session of its own day was hard on the legs."
+    },
+    {
+      "id": "r25-03",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "TIERS.indexOf(a) < TIERS.indexOf(b)",
+      "replace": "TIERS.indexOf(a) === TIERS.indexOf(b) - 1",
+      "change": "P1 takes a tier for higher only when it is the very next one up, so a key session may come after an optional one without a reason."
+    },
+    {
+      "id": "r25-04",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;",
+      "replace": "const inSlot =\n      slot?.date === log.date && log.minutes <= minuteOfDay(slot.end) - minuteOfDay(slot.start);\n    const start = slot && inSlot ? minuteOfDay(slot.start) : undefined;",
+      "change": "A done session that ran longer than its slot counts as one with no known start, so P1 is broken for its pair although the hours between the two are right."
+    },
+    {
+      "id": "r25-05",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": ".filter(({ sport }) => sport === \"gym\")",
+      "replace": ".filter(({ sport, sportName = \"\" }) => sport === \"gym\" || /strength|weight/i.test(sportName))",
+      "change": "P1 also takes a sport outside rally's list for strength when its name says so, so weightlifting and a run on the same day have to sit 3 to 6 hours apart."
+    },
+    {
+      "id": "r25-06",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "tier: log.plannedSessionId && tiers.get(log.plannedSessionId),",
+      "replace": "tier: log.plannedSessionId && (tiers.get(log.plannedSessionId) ?? \"supporting\"),",
+      "change": "A logged session that carried out a planned session which the request no longer holds counts as supporting, although nothing says its tier, so it adds to the average that a supporting session falls back on."
+    },
+    {
+      "id": "r25-07",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": ".filter((second) => daysBetween(first.bout.date, second.bout.date) === 1)",
+      "replace": ".filter((second) => daysBetween(first.bout.date, second.bout.date) === 1)\n      .filter((second) => [first, second].some(({ bout }) => bout.tier !== \"optional\"))",
+      "change": "P2 does not judge a pair of two optional sessions, so two of them that rate high on the same area may fall on consecutive days without a reason."
+    },
+    {
+      "id": "r25-08",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "if (free.some((slot) => fits(session, slot))) return [];",
+      "replace": "if (session.tier === \"supporting\" && free.some((slot) => fits(session, slot))) return [];",
+      "change": "P3 looks for room only for a supporting session, so moving a missed optional session always needs a reason, even when a free slot fits it."
+    },
+    {
+      "id": "r25-09",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "free.some((slot) => fits(session, slot))",
+      "replace": "free.some(\n        (slot) =>\n          fits(session, slot) &&\n          minuteOfDay(slot.end) - minuteOfDay(slot.start) > session.minutes,\n      )",
+      "change": "P3 wants a free slot that is longer than the missed session, so the week looks full when the only free slot is exactly as long as it."
+    },
+    {
+      "id": "r25-10",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;",
+      "replace": "const expected = expectedRating(bout, area, history)?.average;\n    const rating = Math.min(bout.ratings[area] ?? expected ?? 0, expected ?? 10);",
+      "change": "P2 takes the lower of what the user rated and what was expected, so a done session that turned out hard does not count when its session type usually rates low."
+    },
+    {
+      "id": "r25-11",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": ".filter((endurance) => endurance.date === strength.date)",
+      "replace": ".filter((endurance) => endurance.date === strength.date)\n        .filter((endurance, _, day) => endurance.start !== undefined || day.length === 1)",
+      "change": "When a day has two runs, P1 passes over the one whose start nobody knows, although its pair with the gym session is broken."
+    },
+    {
+      "id": "r25-12",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
+      "replace": "const open = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  const free = [...new Map(open.map((slot) => [slot.date, slot])).values()];",
+      "change": "P3 keeps one free slot for each day, so the week looks full when a day has two free slots and only the one that is listed first fits the missed session."
+    },
+    {
+      "id": "r25-13",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "sameSport.filter(({ log }) => foldLabel(log.sessionType) === type),",
+      "replace": "sameSport.filter(({ log }) => new RegExp(`^${type}$`).test(foldLabel(log.sessionType))),",
+      "change": "The session type is used as a search pattern without escaping it, so a type with a special character, such as hills (steep), does not find its own history."
+    },
+    {
+      "id": "r25-14",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "return ratings.reduce((sum: number, rating) => sum + rating, 0) / ratings.length;",
+      "replace": "const mean = (values: readonly number[]) =>\n    values.reduce((sum, value) => sum + value, 0) / values.length;\n  const rated = history.filter(({ log }) => log.ratings[area] !== undefined);\n  const days = [...new Set(rated.map(({ log }) => log.date))];\n  return mean(\n    days.map((day) =>\n      mean(rated.flatMap(({ log }) => (log.date === day ? (log.ratings[area] ?? []) : []))),\n    ),\n  );",
+      "change": "The average is taken over days and not over sessions, so two sessions that were logged on one day together count as much as one."
+    },
+    {
+      "id": "r25-15",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "sameSport.filter(({ log }) => foldLabel(log.sessionType) === type),",
+      "replace": "sameSport.filter(\n      ({ log }) =>\n        foldLabel(log.sessionType) === type && type !== foldLabel(session.sportName ?? session.sport),\n    ),",
+      "change": "A session type that only repeats the sport, such as bouldering for a bouldering session, does not count as a type, so the engine goes straight to the average for the sport and tier."
+    },
+    {
+      "id": "r25-16",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "const length = minuteOfDay(slot.end) - minuteOfDay(slot.start);\n  return length >= session.minutes &&",
+      "replace": "const end = minuteOfDay(slot.start) + session.minutes;\n  const clock = end > 24 * 60 ? end - 24 * 60 : end;\n  return clock <= minuteOfDay(slot.end) &&",
+      "change": "The end of a session is worked out as a time on the clock, which starts again at midnight, so a session that would run past midnight fits a late slot that is too short for it."
+    },
+    {
+      "id": "r25-17",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "slot.sports.some((sport) => isSameSport(sport, session))",
+      "replace": "(slot.sports.some((sport) => isSameSport(sport, session)) ||\n      [\"trail-running\", \"gym\", \"bouldering\"].every((each) =>\n        slot.sports.some(({ sport }) => sport === each),\n      ))",
+      "change": "A slot that lists all three sports of rally's list counts as open to any sport, so a padel session fits it although the slot does not list padel."
+    },
+    {
+      "id": "r25-18",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": ".replace(/\\p{M}/gu, \"\")",
+      "replace": ".replace(/[\\p{M}\\p{So}]/gu, \"\")",
+      "change": "Folding a label also removes emoji and other symbols, so two sports that the user names with one emoji each, such as table tennis and badminton, are one sport."
+    },
+    {
+      "id": "r25-19",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "return foldLabel(a.sportName) === foldLabel(b.sportName);",
+      "replace": "if (a.sportName.length !== b.sportName.length) return false;\n  return foldLabel(a.sportName) === foldLabel(b.sportName);",
+      "change": "Two sport names of a different length are told apart before they are folded, so Pádel typed with a separate combining accent does not match Pádel typed with one letter."
+    },
+    {
+      "id": "r25-20",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "each.why.trim() !== \"\"",
+      "replace": "!/^(none|n\\/a)?$/i.test(each.why.trim())",
+      "change": "A reason that says none or n/a counts as blank, although only a reason with no text is blank, so the proposal is rejected."
+    }
+  ]
+}
