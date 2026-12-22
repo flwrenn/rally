@@ -37,12 +37,9 @@ function mayBeEdited({ state, edits }: Entry): boolean {
 }
 
 function mayJoin(session: NamedSession, { request, named }: ReplanWeek): boolean {
-  const others = [
-    ...request.plan,
-    ...request.earlierPlan,
-    ...named.filter((each) => each !== session),
-  ];
-  if (others.some(({ id }) => id === session.id)) return false;
+  // Counted by ID and not told apart as objects, because one object can stand in the list twice.
+  const known = [...request.plan, ...request.earlierPlan, ...named];
+  if (known.filter(({ id }) => id === session.id).length > 1) return false;
   const logged = request.logged.filter((log) => isSameSport(log, session));
   return session.fromLogs.every((field) =>
     logged.some((log) =>
