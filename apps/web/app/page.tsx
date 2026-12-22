@@ -2,7 +2,7 @@
 
 import { isCalendarDate, isTier } from "@rally/engine";
 import { useEffect, useState } from "react";
-import { saveLog } from "../lib/log-entry";
+import { afterLog, saveLog } from "../lib/log-entry";
 import { invalidEntry, type TierChange } from "../lib/planned-session";
 import { weekOf } from "../lib/week";
 import {
@@ -163,15 +163,12 @@ function Plan() {
       setFeedback(undefined);
       return result.text;
     }
-    const { date, log } = result;
-    // A week lists the logs dated in it, so a log dated elsewhere is shown in its own week.
-    const elsewhere = date < week.from || date > week.to;
-    if (elsewhere) openWeek(date);
-    else if (log === undefined || typeof record !== "object") openWeek(week.date);
-    else setRecord({ ...record, logged: [...record.logged, log] });
-    // That week does not show the plan, so the form beside every week holds the notice.
+    const after = afterLog(result, week);
+    if (after.week.kind === "open") openWeek(after.week.date);
+    else if (typeof record !== "object") openWeek(week.date);
+    else setRecord({ ...record, logged: [...record.logged, after.week.log] });
     setFeedback({
-      target: elsewhere ? "form" : plan.id,
+      target: after.confirm === "form" ? "form" : plan.id,
       kind: "result",
       text: "Session logged.",
     });
