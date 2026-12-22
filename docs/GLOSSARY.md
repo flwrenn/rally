@@ -98,6 +98,10 @@ _Avoid_: constraint, hard rule, guardrail
 A rule a proposal may break if it says why.
 _Avoid_: soft rule, guideline
 
+**Verdict**:
+The engine's answer to a proposal. One of stopped, rejected, or accepted, with the ID of each rule that decided it.
+_Avoid_: result, score
+
 **Engine**:
 The deterministic package. It holds the record's types and checks a proposal against the rules. It imports nothing but its own files.
 
