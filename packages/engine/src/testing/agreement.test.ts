@@ -6,7 +6,7 @@ import { generateWeek } from "./generate-week.ts";
 import { verdictText } from "./verdict-text.ts";
 
 // `pnpm score` runs many more. These are enough to notice a changed rule.
-const WEEKS = 10_000;
+const WEEKS = 25_000;
 
 test("the engine and the brute-force checker give the same verdict on generated weeks", () => {
   for (let seed = 1; seed <= WEEKS; seed += 1) {
@@ -16,7 +16,7 @@ test("the engine and the brute-force checker give the same verdict on generated 
     // An `expect` for each week would take longer than both verdicts.
     if (engine !== checker) expect(engine, `week ${seed}`).toBe(checker);
   }
-});
+}, 120_000);
 
 test("the brute-force checker gives every scenario its expected verdict", () => {
   for (const { id, request, cases } of SCENARIOS) {

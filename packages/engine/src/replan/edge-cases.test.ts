@@ -1,0 +1,272 @@
+import { expect, test } from "vitest";
+import type { CalendarDate } from "../record/time.ts";
+import {
+  accepted,
+  because,
+  climb,
+  done,
+  drop,
+  giveUp,
+  gym,
+  move,
+  named,
+  propose,
+  rejected,
+  run,
+  type ScenarioCase,
+  session,
+  slot,
+  slotId,
+  unplanned,
+  week,
+  without,
+  withSlot,
+} from "../scenarios/build.ts";
+import { verdictText } from "../testing/verdict-text.ts";
+import { checkProposal } from "./check-proposal.ts";
+import { type ReplanRequest, toReplanRequest } from "./request.ts";
+
+// Cases that say little to a planner, so they are not scenarios. Many of them
+// were once a planted bug that no test caught (packages/engine/proof).
+
+function check(request: ReplanRequest, ...cases: ScenarioCase[]): void {
+  for (const { title, proposal, expected } of cases) {
+    expect(verdictText(checkProposal(request, proposal)), title).toBe(verdictText(expected));
+  }
+}
+
+/** The same week, some days later. */
+function later(request: ReplanRequest, days: number): ReplanRequest {
+  const shift = (date: CalendarDate) =>
+    new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10) as CalendarDate;
+  const all = <T extends { readonly date: CalendarDate }>(dated: readonly T[]) =>
+    dated.map((each) => ({ ...each, date: shift(each.date) }));
+  const { slots, plan, logged, earlierPlan, weekStart, requestedOn } = request;
+  const parsed = toReplanRequest({
+    ...request,
+    weekStart: shift(weekStart),
+    requestedOn: shift(requestedOn),
+    slots: all(slots),
+    plan: all(plan),
+    logged: all(logged),
+    earlierPlan: all(earlierPlan),
+  });
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+  return parsed.value;
+}
+
+const strength = session("strength", gym, "tue-pm", 60, "supporting");
+const longRun = session("long-run", run, "sat-am", 120, "key");
+const legs = (rating: number) => [{ legs: rating }, { legs: rating }, { legs: rating }];
+const hardRuns = { type: "long run", sport: run, tier: "key", ratings: legs(9) } as const;
+const hardHills = { type: "hill run", sport: run, tier: "supporting", ratings: legs(8) } as const;
+
+test("L1 and L2 read every edit of a session, not only the first", () => {
+  const request = week({
+    today: "wed",
+    plan: [session("club-run", run, "thu-pm", 60, "supporting", "fixed"), longRun],
+    note: "No club run",
+  });
+  const both = rejected("L1 club-run", "L2 club-run");
+  check(
+    request,
+    propose("drop, then move", both, { edits: [drop("club-run"), move("club-run", "sun-am")] }),
+    propose("move, then drop", both, { edits: [move("club-run", "sun-am"), drop("club-run")] }),
+    propose("a given-up session is dropped twice", rejected("L1 club-run"), {
+      assume: [giveUp("club-run")],
+      edits: [drop("club-run"), drop("club-run")],
+    }),
+  );
+});
+
+test("L3 checks every dropped session whose slot a placed one takes", () => {
+  const slots = [
+    slot("tue-pm", "18:00", "19:30", run),
+    slot("sat-am", "08:00", "10:00", run),
+    slot("sat-mid", "09:30", "11:30", run),
+    slot("sat-noon", "11:00", "13:00", run),
+  ];
+  const tempo = session("tempo-run", run, "tue-pm", 60, "key");
+  const plan = (first: "key" | "supporting", second: "key" | "supporting") => [
+    tempo,
+    session("first-run", run, "sat-am", 60, first),
+    session("second-run", run, "sat-noon", 60, second),
+  ];
+  const edits = [drop("first-run"), drop("second-run"), move("tempo-run", "sat-mid")];
+  const keyIsLost = propose("one of the two is key", rejected("L3 tempo-run"), { edits });
+  check(week({ today: "wed", slots, plan: plan("supporting", "key") }), keyIsLost);
+  check(week({ today: "wed", slots, plan: plan("key", "supporting") }), keyIsLost);
+  check(
+    week({ today: "wed", slots, plan: plan("supporting", "supporting") }),
+    propose("neither is key", accepted(), { edits }),
+  );
+});
+
+test("L3 finds a clash whichever slot starts first or holds the other", () => {
+  const plan = [session("boulder", climb, "tue-pm", 30, "supporting"), longRun];
+  for (const [start, end, clashes] of [
+    ["08:00", "13:00", true],
+    ["10:00", "11:00", true],
+    ["08:00", "09:01", true],
+    ["11:59", "13:00", true],
+    ["09:00", "12:00", true],
+    ["08:00", "09:00", false],
+    ["12:00", "13:00", false],
+  ] as const) {
+    const slots = [
+      slot("tue-pm", "18:00", "19:30", climb),
+      slot("sat-am", "09:00", "12:00", run),
+      slot("sat-other", start, end, climb),
+    ];
+    const expected = clashes ? rejected("L3 boulder", "L3 long-run") : accepted();
+    const edits = [move("boulder", "sat-other")];
+    check(week({ today: "wed", slots, plan }), propose(`${start} to ${end}`, expected, { edits }));
+  }
+});
+
+test("a slot ID that the note uses again keeps the hours of the first slot", () => {
+  const request = week({ today: "wed", plan: [strength, longRun], note: "Free on Saturday" });
+  const again = (start: string, end: string) => withSlot(slot("sat-pm", start, end, gym));
+  check(
+    request,
+    propose("the new hours would clash with the long run", rejected("L3 strength"), {
+      assume: [again("09:00", "12:00")],
+      edits: [move("strength", "sat-pm")],
+    }),
+  );
+});
+
+test("the note can take sports from one slot in several steps, and an empty list takes none", () => {
+  const request = week({ today: "wed", plan: [strength, longRun], note: "Changes on Friday" });
+  const edits = [move("strength", "fri-pm")];
+  check(
+    request,
+    propose("the gym goes second", rejected("L3 strength"), {
+      assume: [without("fri-pm", climb), without("fri-pm", gym)],
+      edits,
+    }),
+    propose("the gym goes first", rejected("L3 strength"), {
+      assume: [without("fri-pm", gym), without("fri-pm", climb)],
+      edits,
+    }),
+    propose("only climbing goes", accepted(), { assume: [without("fri-pm", climb)], edits }),
+    propose("no sport is named", accepted(), {
+      assume: [{ kind: "remove-slot", slotId: slotId("fri-pm"), sports: [] }],
+      edits,
+    }),
+  );
+});
+
+test("a cedilla or a ring does not make another sport", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("tue-pm", "18:00", "20:00", named("boxe francaise")),
+      slot("fri-pm", "18:00", "20:00", named("BOXE FRANCAISE")),
+    ],
+    plan: [session("sparring", named("Boxe française"), "tue-pm", 60, "supporting")],
+  });
+  check(request, propose("it moves", accepted(), { edits: [move("sparring", "fri-pm")] }));
+});
+
+test("L4 still counts a key session whose slot the note took away", () => {
+  const recovery = session("recovery-run", run, "sun-am", 40, "optional");
+  const request = week({ today: "wed", plan: [longRun, recovery], note: "Busy on Saturday" });
+  check(
+    request,
+    propose("the optional run stays", rejected("L4 long-run"), {
+      assume: [without("sat-am")],
+      edits: [drop("long-run")],
+    }),
+  );
+});
+
+test("P2 sees consecutive days across the end of a month and of a year", () => {
+  const request = week({
+    today: "mon",
+    plan: [
+      session("hill-run", run, "tue-pm", 60, "supporting"),
+      session("long-run", run, "wed-am", 60, "key"),
+    ],
+    past: [hardRuns, hardHills],
+  });
+  const expected = rejected("P2 hill-run long-run");
+  // Tuesday 2026-03-31, Tuesday 2024-12-31, and Tuesday 2028-02-29.
+  for (const days of [0, 28, -427, 728]) {
+    check(later(request, days), propose(`${days} days later`, expected));
+  }
+});
+
+test("P3 counts a slot as used when a session was done in it today", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("tue-pm", "18:00", "19:30", gym),
+      slot("wed-pm", "18:00", "19:30", gym, climb),
+      slot("fri-pm", "18:00", "19:30", gym, climb),
+      slot("sat-am", "09:00", "12:00", climb),
+    ],
+    plan: [
+      strength,
+      session("boulder", climb, "wed-pm", 60, "supporting"),
+      session("technique", climb, "fri-pm", 60, "supporting"),
+    ],
+    logged: [done("boulder")],
+  });
+  const edits = [move("technique", "sat-am"), move("strength", "fri-pm")];
+  check(request, propose("the climb makes room", rejected("P3 strength"), { edits }));
+});
+
+test("one good reason is enough, wherever it stands among the others", () => {
+  const request = week({
+    today: "wed",
+    plan: [session("hill-run", run, "sun-am", 60, "supporting"), longRun],
+    past: [hardRuns, hardHills],
+  });
+  const blank = because("P2", "hill-run", " ");
+  const good = because("P2", "long-run");
+  const expected = accepted("P2 hill-run long-run");
+  check(
+    request,
+    propose("the blank one is first", expected, { because: [blank, good] }),
+    propose("the blank one is last", expected, { because: [good, blank] }),
+  );
+});
+
+test("the preferences are judged together, and only when every limit holds", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("tue-pm", "18:00", "19:30", gym),
+      slot("fri-pm", "18:00", "19:30", gym, climb),
+      slot("fri-noon", "15:00", "16:30", run),
+      slot("sat-am", "09:00", "12:00", climb),
+    ],
+    plan: [
+      strength,
+      session("boulder", climb, "fri-pm", 90, "supporting"),
+      session("easy-run", run, "fri-noon", 60, "optional"),
+    ],
+  });
+  const edits = [move("boulder", "sat-am"), move("strength", "fri-pm")];
+  check(
+    request,
+    propose("P1 and P3 at once", rejected("P1 strength easy-run", "P3 strength"), { edits }),
+    propose("only P3 has a reason", rejected("P1 strength easy-run"), {
+      edits,
+      because: [because("P3", "strength")],
+    }),
+    propose("L3 hides both", rejected("L3 easy-run"), {
+      edits: [...edits, move("easy-run", "tue-pm")],
+    }),
+  );
+});
+
+test("P1 also reads an unplanned session that is not the first one logged that day", () => {
+  const request = week({
+    today: "wed",
+    plan: [session("easy-run", run, "wed-am", 30, "supporting")],
+    logged: [unplanned("climb", climb, "wed", 30), unplanned("lift", gym, "wed", 30)],
+  });
+  check(request, propose("nothing is said", rejected("P1 easy-run")));
+});
