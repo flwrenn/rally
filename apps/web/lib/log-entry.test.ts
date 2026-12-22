@@ -148,7 +148,7 @@ test.each([
   [
     "a failed database call",
     () => Response.json({ error: "database call failed" }, { status: 500 }),
-    "The session was not logged.",
+    "The server failed. The log could not be confirmed.",
   ],
   [
     "a lost connection",
