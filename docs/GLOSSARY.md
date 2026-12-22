@@ -56,7 +56,7 @@ A planned session that cannot move, such as group training. Its content may be u
 _Avoid_: locked session, group session as a synonym
 
 **Missed session**:
-A planned session dated before the day of the replan request that no logged session carries out (D62). A session planned for the day of the request is still ahead, unless the note says that the user skipped it.
+A planned session dated before the day of the replan request that no logged session carries out (D62). A session planned for the day of the request with no log is still ahead, unless the note says that the user skipped it.
 
 **Slot**:
 A time the user can train: a day, a start time, and an end time, with the sports the user can do then (D60). Slots come from the weekly availability template. A session fits a slot that lists its sport and is long enough for it.
