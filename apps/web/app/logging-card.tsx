@@ -29,6 +29,7 @@ export function LoggingCard({ plan, plannedDay, sport, saving, onLog }: CardProp
     event.preventDefault();
     if (sending.current) return;
     sending.current = true;
+    setNotice(undefined);
     try {
       setNotice(await onLog(plan, new FormData(event.currentTarget)));
     } finally {
