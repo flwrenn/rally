@@ -13,9 +13,9 @@ pnpm check
 pnpm demo
 ```
 
-Open [the weekly plan](http://127.0.0.1:3100). Look for Easy run on Monday, Strength on Wednesday and Technique on Friday. Change Wednesday's tier and refresh. The change should stick.
+Open [the weekly plan](http://127.0.0.1:3100). Look for Easy run on Monday, Strength on Wednesday and Technique on Friday. Click a day to open it below the week. Change Wednesday's tier and refresh. The change should stick.
 
-Press Ctrl-C to stop the demo. Restart it with `pnpm demo`. Wednesday should be Optional again. Each run creates a temporary PostgreSQL cluster on a private socket, ignores your usual database URL and disables the bridge. Monday shows its logged session beside the plan. Wednesday and Friday show no log. Monday and Thursday show invented nutrition totals. Thursday has no protein total and a fat total of 0 g.
+Press Ctrl-C to stop the demo. Restart it with `pnpm demo`. Wednesday should be Optional again. Each run creates a temporary PostgreSQL cluster on a private socket, ignores your usual database URL and disables the bridge. Monday shows its logged session inside the plan. Wednesday and Friday have no log. Monday and Thursday show invented nutrition totals. Thursday has no protein total and a fat total of 0 g.
 
 Use invented data in tests, screenshots, issue reports and agent conversations. Keep the live app, exports, backups, tokens and personal database out of your development environment. The app still treats every request as the same athlete.
 
