@@ -65,12 +65,13 @@ Notes on the preferences:
 
 ## Not specified yet
 
-Milestone 3 has to settle four questions before the engine can implement the rules. They are O13, O31, O32, and O33 in `docs/DECISIONS.md`.
+Milestone 3 has to settle five questions before the engine can implement the rules. They are O13, O31, O32, O33, and O35 in `docs/DECISIONS.md`.
 
 - Whether a move or an alternative for a key session may take a slot that a session of a lower tier holds.
 - Whether a slot holds one session only.
 - What a note does when it says that the user can't attend a fixed session that has no mark.
 - Whether a planned session can have no slot.
+- Whether a note that places a planned session on another day moves it.
 
 D64 to D66 settled the earlier list on 2026-12-21: what "high" and "full" mean, how many logged sessions make an expected profile usable, and how the engine recognises a note for L5.
 
