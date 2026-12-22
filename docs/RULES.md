@@ -33,7 +33,7 @@ The citations point into `docs/EVIDENCE.md`. The letter after a reference number
 | L2 | A fixed session does not move. When the user marks it "can't attend", it leaves the week, and the replanner may propose one alternative: the same session done alone, in a free slot. The proposal labels it as the alternative. | Convention | Design choice | None |
 | L3 | A session goes only in an available slot that lists its sport and is long enough for it. | Convention | Design choice | None |
 | L4 | No optional session still ahead is kept while a key session of the same sport that can still take place is dropped. | Convention | Coaching convention | None |
-| L5 | When the note mentions pain, injury, illness, or an emergency sign, the replanner offers a lighter week beside an ordinary replan, and the app points to a professional. The lighter week starts from the planned week, with the availability and the given-up sessions that the note describes, and only drops sessions or moves them to a later day. A session that the note asks to add is only in the ordinary replan. For an emergency sign, the app points to medical help first, and shows both proposals only if the user continues. | Convention | Product boundary | None |
+| L5 | When the note mentions pain, injury, illness, or an emergency sign, the replanner offers a lighter week beside an ordinary replan, and the app points to a professional. The lighter week starts from the planned week as the note's assumptions describe it, without a session that the note asks to add. It only drops sessions or moves them to a later day. For an emergency sign, the app points to medical help first, and shows both proposals only if the user continues. | Convention | Product boundary | None |
 
 Notes on the limits:
 
