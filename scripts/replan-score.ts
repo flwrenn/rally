@@ -46,12 +46,15 @@ type Round = {
 };
 type Fate = { bug: Bug; caughtBy: string[]; problem?: string };
 
-/** The tests that only compare the engine with the checker. */
-const WEEK_TESTS = [
+/** The tests that try generated or enumerated input by the thousand. They take most of the time. */
+const MASS_TESTS = [
   "agreement.test.ts",
   "agreement-more.test.ts",
   "every-note.test.ts",
   "every-pair.test.ts",
+  "every-word.test.ts",
+  "same-verdict.test.ts",
+  "same-week.test.ts",
 ];
 
 const root = join(import.meta.dirname, "..");
@@ -183,27 +186,38 @@ function run(
   });
 }
 
-/** Runs the engine's tests and the rule table gate, and names the ones that fail. */
+/**
+ * Runs the engine's checks and names those that fail. The quick ones go first,
+ * and the mass tests run only when no quick one fails, up to the first failure.
+ */
 async function failures(copy: string): Promise<{ caughtBy: string[]; problem?: string }> {
   const engine = join(copy, "packages/engine");
   const types = await run(engine, join(root, "node_modules/.bin/tsc"), "--noEmit");
   if (types.code !== 0) return { caughtBy: [], problem: `does not compile: ${types.out.trim()}` };
-  const report = join(copy, "report.json");
-  await run(
-    engine,
-    join(root, "node_modules/.bin/vitest"),
-    "run",
-    "--reporter=json",
-    `--outputFile=${report}`,
-  );
-  type Report = { testResults: { name: string; status: string }[] };
-  const { testResults }: Report = JSON.parse(readFileSync(report, "utf8"));
-  const caughtBy = testResults.flatMap(({ name, status }) =>
-    status === "failed" ? [basename(name)] : [],
+  const quick = await failingTests(
+    copy,
+    MASS_TESTS.map((name) => `--exclude=**/${name}`),
   );
   const table = await run(copy, "node", "scripts/check-rule-table.ts");
-  if (table.code !== 0) caughtBy.push("check-rule-table.ts");
-  return { caughtBy };
+  if (table.code !== 0) quick.push("check-rule-table.ts");
+  if (quick.length > 0) return { caughtBy: quick };
+  return { caughtBy: await failingTests(copy, ["--bail=1", ...MASS_TESTS]) };
+}
+
+async function failingTests(copy: string, options: readonly string[]): Promise<string[]> {
+  const report = join(copy, "report.json");
+  rmSync(report, { force: true });
+  const vitest = join(root, "node_modules/.bin/vitest");
+  const engine = join(copy, "packages/engine");
+  await run(engine, vitest, "run", "--reporter=json", `--outputFile=${report}`, ...options);
+  type Report = { success: boolean; testResults: { name: string; status: string }[] };
+  const { success, testResults }: Report = JSON.parse(readFileSync(report, "utf8"));
+  const failed = testResults.flatMap(({ name, status }) =>
+    status === "failed" ? [basename(name)] : [],
+  );
+  // A run that fails without a failed test proves nothing about the bug.
+  if (!success && failed.length === 0) throw new Error(`Vitest failed without a failed test`);
+  return failed;
 }
 
 async function plant(copy: string, bug: Bug): Promise<Fate> {
@@ -258,15 +272,13 @@ async function scoreBugs(chosen: readonly Round[]): Promise<boolean> {
   );
   const areNew = new Set(texts).size === texts.length;
   console.log("\n3. Planted bugs");
-  console.log(
-    "   round  bugs  caught when first run  retired  caught now  now only by generated weeks",
-  );
+  console.log("   round  bugs  caught when first run  retired  caught now  now only by mass tests");
   let allCaught = areNew;
   for (const { round, bugs, survivedFirst } of chosen) {
     const own = bugs.flatMap((bug) => fateOf.get(bug) ?? []);
     const caught = own.filter((fate) => fate.caughtBy.length > 0);
     const onlyWeeks = caught.filter((fate) =>
-      fate.caughtBy.every((name) => WEEK_TESTS.includes(name)),
+      fate.caughtBy.every((name) => MASS_TESTS.includes(name)),
     );
     const cells = [
       round,
