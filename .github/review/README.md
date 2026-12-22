@@ -1,96 +1,84 @@
-# CodeRabbit coverage pilot
+# Review and merge a pull request
 
-Keep drafts quiet. Agents iterate on a draft and run the repository's checks before marking it ready.
+This folder is the same in [Rally](https://github.com/flwrenn/rally/tree/main/.github/review) and [Spore](https://github.com/flwrenn/spore/tree/main/.github/review). Change it in Rally first, then open the matching pull request in Spore on the same day. A new project copies it from Rally.
 
 ## Review routine
 
-[CodeRabbit](../../.coderabbit.yaml) reviews a pull request against its target branch, including a parent PR in a stack, only when asked. Every head needs one independent review before merging: CodeRabbit's, or a fallback review when CodeRabbit can't review it.
+Two reviews look at each of the owner's pull requests. A panel of AI reviewers from several model providers reads it early. CodeRabbit reads the version you want to merge, because it gives each person one review an hour in a repository.
 
-1. Mark the PR ready and comment `@coderabbitai review` on its own line.
-2. If CodeRabbit reviews it, fix or answer each finding, batching fixes into one push. Then request a review of the new changes the same way. CodeRabbit reviews from the last commit it reviewed itself, so its review also covers changes that a fallback review covered.
-3. If CodeRabbit can't review it, because it has no review available, its review fails, or a review request for that head gets no response within 15 minutes, use a [fallback review](#when-coderabbit-cannot-keep-up) instead of waiting.
-4. Before merging, [verify coverage locally](#verify-locally) for the current head and target, or confirm that a fallback review covers that head.
-5. Merging into `main` needs one approval. CodeRabbit gives it once it has reviewed the latest commit, its conversations are resolved and it rates the merge risk low or minimal. Otherwise the owner approves a contributor's PR after reading its review. Without CodeRabbit's approval, the owner merges their own PRs, and contributors' PRs they pushed to last, through the admin bypass, which skips only the approval. GitHub never lets an author approve their own PR, and here the last pusher can't approve either.
+1. Keep drafts quiet. Run the project's checks, then mark the pull request ready.
+2. Each of the owner's pull requests gets [a panel](#run-the-panel) once, when it is ready, even if it changes only text. The agent that marks it ready runs the panel in the same session. If the owner marks it ready by hand, the agent that is asked to merge it runs the panel first.
+3. Fix or answer each finding and resolve the conversations. Don't request a review for each push.
+4. When you want to merge, request CodeRabbit once for the current head. Post a new comment with exactly this text from the author's or the owner's account. The script ignores an edited one. Use `@coderabbitai full review` instead after a rebase, another history rewrite or a change of target branch.
 
-CodeRabbit's open-source plan allows one review per rolling hour in each repository for pull requests opened by the same account. Agents open pull requests as the owner, so they share that hour. CodeRabbit does not queue a refused request. It edits its summary comment on the PR to say when the next review frees up, and `@coderabbitai reviews remaining?` answers with the same wait.
+   ```text
+   @coderabbitai review
 
-## When CodeRabbit cannot keep up
+   - Head: `FULL_HEAD_SHA`
+   ```
 
-A fallback review stands in for CodeRabbit on the current head when CodeRabbit has no review available, when its review fails, or when a review request for that head gets no response within 15 minutes.
+5. [Check the answer](#check-the-answer) and follow it.
 
-1. On the PR, post CodeRabbit's stated wait, quoted from its summary comment or its answer to `@coderabbitai reviews remaining?`. Or link the failed check, or link this head's review request that got no response within 15 minutes. Each request supports one fallback only.
-2. Run the fallback review on the whole PR diff, from the merge base to the head. Reviewers from several model providers try to break the change, and only findings proven by a run count. The owner's agents use the `interrogate` skill for this. A contributor without write access comments `/fallback-review` on its own line, and the owner starts one.
-3. Post the result on the PR in a comment that starts with `Fallback review` and names the reviewed head SHA, the target branch and the merge base SHA. It counts only when the repository owner or an account with write access posts it. Give each verified finding its fix or answer, and resolve the conversations.
-4. A later push needs a new review: `@coderabbitai review` if CodeRabbit can review it, otherwise another fallback review of the whole PR diff.
+Merge a stack from the bottom. Request CodeRabbit for a layer only after it targets `main`.
 
-For that head, the posted fallback review stands in for a coverage **PASS**. The coverage check reports **BLOCKED** unless a CodeRabbit review later covers the head. It stays valid while the PR's head, target branch and merge base match the ones it names, and the PR's timeline shows no retarget or force push after the comment. In [Before merging](#before-merging), a fallback review counts wherever a coverage **PASS** is asked for, unless a step says otherwise.
+### If you are not the owner
 
-## Before merging
+Your pull request into `main` needs an approval from CodeRabbit or the owner. Follow steps 1 and 3 to 5. When the script answers `NEEDS_PANEL`, ask the owner to run one. When it answers `OWNER_DECIDES`, ask the owner to approve or to explain what to change. The owner can also approve without a panel. You can run a panel for yourself, but it doesn't count.
 
-Authors and agents must [verify coverage locally](#verify-locally) for the current head and target of every layer, unless a [fallback review](#when-coderabbit-cannot-keep-up) covers that head. **CodeRabbit coverage (pilot)** is advisory because a PR can change the workflow itself. It checks live reports only. If a walkthrough was overwritten, the trusted local verifier can also check archived reports. A green checks summary can include a [skipped review](https://docs.coderabbit.ai/pr-reviews/status-check).
+The hourly limit is counted for the person who opened the pull request, so you don't share the owner's. If CodeRabbit has no review available, you can also wait and request it again.
 
-- **PASS** means the bot completed a review covering the changes, possibly over several pushes. A verified report with no findings counts. A review that CodeRabbit dismissed itself still counts for the range it reviewed. CodeRabbit dismisses its own request for changes once the conversations are resolved. A review that anyone else dismissed does not count. Address or answer findings and resolve the conversations separately.
-- **BLOCKED** means evidence is missing, stale or incomplete. Check the job output. If a GitHub lookup failed, retry verification before requesting another review. If the head has no review, comment `@coderabbitai review`. If CodeRabbit is still working, wait for it. If CodeRabbit has no review available, its review failed, or a review request for that head got no response within 15 minutes, follow [When CodeRabbit cannot keep up](#when-coderabbit-cannot-keep-up). A size limit needs a smaller PR.
-- If the advisory job reports incomplete live evidence, run the trusted local verifier first. If it confirms coverage from archived reports, record that result. If coverage is still incomplete and no fallback review covers the head, request `@coderabbitai full review` on its own line. Re-run verification after the review completes. A rewritten history or changed target needs fresh evidence.
+## Check the answer
 
-Rally allows a skip only when the root `pnpm-lock.yaml` is the sole change since the last confirmed review, or across the whole PR if there was no review. Both the check and bot comment must confirm a path-filter skip on the same PR and commit. The comment must name the root lockfile.
-
-Rally includes nested lockfiles and the tracked test fixtures under `node_modules`. If CodeRabbit omits a required file, check its [default filters](https://docs.coderabbit.ai/pr-reviews/which-files#review-files-that-are-skipped-by-default). Override the exact pattern and request a full review. Coverage stays blocked until the file is reviewed.
-
-### Recover a mixed Rally change
-
-When code and the root lockfile change together, CodeRabbit must review every changed file. If it skips the lockfile, a later lockfile-only push cannot fill that gap.
-
-1. Save the intended lockfile update. In a new commit, restore just the root lockfile to its version at the PR merge base.
-2. Run `pnpm check`, push the code-only snapshot and request a full review. [Verify coverage locally](#verify-locally) and require **PASS** from CodeRabbit. A fallback review can't stand in here, because the later lockfile skip only counts on top of CodeRabbit's own coverage. If CodeRabbit can't review the snapshot, skip this recovery and run a fallback review on the final head instead. Never merge this intermediate snapshot.
-3. If the full review exists only in the walkthrough, wait for **Archive CodeRabbit evidence** to finish. Run the same command with `--archive-only` at the same head and target. Require **PASS** before the next push. A saved notice alone cannot prove recovery.
-4. Reapply the intended lockfile update. Verify that only the root lockfile changed, run `pnpm check`, push and comment `@coderabbitai review`. Confirm the path-filter skip and run normal verification for the new head.
-
-If you cannot split the change or preserve the review, keep the PR blocked until a full review covers every file. Rally's `!pnpm-lock.yaml` filter excludes the root lockfile. Removing it would change the policy for future PRs, so involve the owner before changing the filter.
-
-## Verify locally
-
-Use a separate, clean checkout of trusted `main`. Until the verifier lands on `main`, use an independently reviewed copy pinned to the exact commit you inspected. Never run untrusted PR code with your GitHub credentials.
-
-From that trusted checkout, use Python 3.11 or newer and GitHub CLI signed in to GitHub.com. Substitute the PR number, full head SHA, target branch and its current full SHA. Read the target tip from the [branch reference](https://docs.github.com/en/rest/git/refs#get-a-reference). The PR's recorded base can lag behind it. The verifier only reads GitHub data.
+Run the script from the project's `main` on GitHub, so that neither a pull request nor your clone can change the script that checks it. It only reads GitHub data. It needs Python 3.11 or newer and a signed-in GitHub CLI.
 
 ```sh
-python3 -B -m unittest discover -s .github/review
-python3 -B .github/review/report.py flwrenn/rally PR_NUMBER \
-  --head FULL_HEAD_SHA --target=TARGET_BRANCH --target-sha FULL_TARGET_SHA
+(set -o pipefail; gh api -H 'Accept: application/vnd.github.raw' 'repos/OWNER/REPO/contents/.github/review/approval.py?ref=refs/heads/main' | python3 -I -B - OWNER/REPO PR_NUMBER --head FULL_HEAD_SHA)
 ```
 
-Use the command as shown for merge decisions on a head that no fallback review covers. For a recovery test, add `--archive-only` to ignore live reviews and walkthroughs. A live review can list extra files. The archive stores a digest that must match the changed paths exactly, so the same review can pass live and fail this test.
+The script exits 0 only when the head has the review it needs. If it prints no answer, don't merge.
 
-## Direct merges only
+| Answer | Next step |
+|---|---|
+| `APPROVED` | CodeRabbit approved this head, or the owner approved a contributor's. [Merge](#merge). |
+| `PANEL_COUNTS` | CodeRabbit couldn't review this head, or it left files out of a commit in this pull request, and the panel covers the head. Post the printed line as a comment, then [merge](#merge) without another question. |
+| `NEEDS_PANEL` | The same, but no panel covers this head. [Run the panel](#run-the-panel) on it and check again. |
+| `OWNER_DECIDES` | Stop. Post the printed line as a comment from the owner's account, show it to the owner and wait for a decision, which covers only this head. CodeRabbit deletes its reason at the next push, so the script reads your comment. It asks the owner again for a new head that CodeRabbit can't review. |
+| `FINDINGS` | Fix or answer each finding, resolve the conversations and batch the fixes into one push. Then repeat step 4. Without a push, check again. If nothing is open, wait a few minutes and check once more, because CodeRabbit can approve shortly after its check ends. Then stop and ask the owner. |
+| `WAITING` | Check again in a few minutes. |
+| `NOT_ASKED` | Do step 4. |
+| `BLOCKED` | Fix what the message names and check again. |
 
-Proceed only if the target permits an immediate merge and the PR has no pending merge. Stop if either condition is uncertain. When a branch requires a queue, [GitHub CLI](https://cli.github.com/manual/gh_pr_merge) can enqueue the PR or enable auto-merge even without `--auto`. A later **BLOCKED** result cannot cancel either action.
+CodeRabbit has three minutes to start a review after the request. All of 64 past reviews started within that time. If none has started, CodeRabbit counts as unavailable, whatever the reason. So does a review that still runs after 30 minutes. If CodeRabbit has already reviewed the head, it isn't unavailable, and a panel can't replace its approval.
 
-GitHub's [merge API](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request) can pin only the PR head. Retargeting the PR or rewriting its history invalidates the review even if someone restores the original branch and commit.
+After a change of target branch, an old approval of the head no longer counts, but an old objection does.
 
-1. Before final verification, coordinate with everyone who can push to either branch or retarget the PR, including automation. Pause all updates to the PR head and the target branch, including force pushes, and keep the target fixed until GitHub confirms the merge result. Stop if you cannot maintain that pause.
-2. Require a fresh local **PASS** for the intended target branch and both SHAs. For a head covered by a [fallback review](#when-coderabbit-cannot-keep-up), confirm instead that the PR's head, target branch and merge base still match the ones the `Fallback review` comment names, that the owner or an account with write access posted it, and that the PR's timeline shows no retarget or force push after that comment. Recheck the target name and both branch tips immediately before submitting. If either branch changed or the PR was retargeted, stop and verify again, even if the current values match.
-3. For an authorized direct merge, pin the verified head with `expectedHeadSha` in T3 or `--match-head-commit` in GitHub CLI. Keep auto-merge off. If the result is uncertain, check the PR's state before releasing the pause or retrying.
+The script can't notice a file that CodeRabbit missed without saying so.
 
-## How the pilot checks coverage
+## Merge
 
-The [coverage job](../workflows/review-coverage.yml) runs with `--live-only`. It reads repository contents, [pull requests](https://docs.github.com/en/rest/pulls/reviews#list-reviews-for-a-pull-request) and [checks](https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference). These permissions apply across the repository. Pull request access also permits reading [comments](https://docs.github.com/en/rest/issues/comments#list-issue-comments) and [timeline events](https://docs.github.com/en/rest/issues/timeline#list-timeline-events-for-an-issue). The job requests no separate Issues or Actions permission.
+1. Merge only when the author asks for it. The project's required tests must pass and every conversation must be resolved.
+2. Pin the head that you checked. Pass it as `expectedHeadSha` in T3 or `--match-head-commit` in GitHub CLI. Keep auto-merge off. GitHub can't pin the target branch, so look at it again right before you merge. If the head or the target branch changed, go back to step 4 of the [routine](#review-routine).
 
-The verifier runs from `main` or, for the setup PR, a reviewed commit pinned in the workflow. The PR can still change the workflow and use its read permissions. Review the workflow, checkout ref and permissions before relying on its result. PR tests run separately with only repository contents read access.
+> [!WARNING]
+> The owner's merge skips the approval rule without a prompt, even when CodeRabbit objected. GitHub shows both cases as a missing approval. Always check the answer first.
 
-The check matches the CodeRabbit app's completed run with its review or walkthrough for this PR. It compares each selected file list against GitHub's diff for that exact commit range, starting at the merge base. The verifier ignores reports it cannot parse, ranges with skipped files and ranges whose file lists may be incomplete. A full review can still cover the PR when an older range is unusable. If the PR diff itself reaches GitHub's file limit, verification stops. Checking whether an older commit belongs to the target branch only requires the merge base.
+The owner can say "merge without review" for their own pull request. The required tests must still pass. Comment `Merged without review at the owner's request.` on the pull request, then merge.
 
-CodeRabbit can replace a clean review when it edits its walkthrough. The [evidence workflow](../workflows/review-evidence.yml) runs from `main` and never runs code from the PR. It saves the commit range, review time and a SHA-256 digest of the sorted file names in one GitHub Actions notice. The digest fits even when the file list would exceed the [runner's message limit](https://github.com/actions/runner/blob/v2.337.0/src/Runner.Worker/ExecutionContext.cs#L132).
+## Run the panel
 
-If a live report disappears, the trusted local verifier checks each saved report against the same PR and CodeRabbit run. It stops reading the archive as soon as coverage is complete. An unavailable job or annotation contributes no evidence. The saved file set must match the changed files exactly. Rewriting history or changing targets still invalidates old evidence.
+1. Have reviewers from at least two model providers try to break the whole diff, from the merge base to the head. Count only findings that a run proves. The owner's agents use the `interrogate` skill and ask each reviewer for a score out of 10.
+2. If a provider is unavailable, continue with the others and name the missing one. With fewer than two providers left, don't post a panel review. Ask the owner.
+3. Post the result as a new comment from the owner's account. Start the comment with these lines, then leave a blank line.
 
-Collection starts after this workflow reaches [the default branch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#issue_comment). It cannot recover reports already overwritten. The verifier looks for up to 25 matching runs in the latest 1,000 successful comment workflows on `main`. If evidence is missing or expired, request a full review and rerun the check. For a paused review, use `@coderabbitai resume` first.
+   ```text
+   Panel review
 
-The read-only job ends **BLOCKED** within a minute once CodeRabbit's check for the head completes, whether skipped or failed. When a failed check does not link to the PR, or CodeRabbit posts no check, the job waits its full 30 minutes and reports "Missing, stale or pending". Rerun the job after the requested review finishes. Before requiring the check on `main`, ensure that a PR cannot weaken the workflow or policy that checks it.
+   - Head: `FULL_HEAD_SHA`
+   - Target: `TARGET_BRANCH`
+   ```
 
-## Confirm archive recovery after rollout
+   The script reads the first line and the two fields exactly as written. Put a note about the agent below them.
 
-1. Use a ready PR whose first clean review appears only in the walkthrough. Wait for **Archive CodeRabbit evidence** to finish, then require a local `--archive-only` **PASS** for that PR and revision before pushing a second change.
-2. Push a second change, comment `@coderabbitai review` and wait for that review to replace the first report in the walkthrough. Keep the PR, head SHA, target branch, target SHA and trusted checkout fixed for the following checks.
-3. Add `--live-only` to the [local `report.py` command](#verify-locally). Continue only if it returns **BLOCKED** with `Live review evidence is incomplete`. A live **PASS** means the archive was unnecessary.
-4. Repeat without `--live-only` and require **PASS**. Repeat with `--live-only` to confirm the same incomplete result. If the reports or either branch changed during the test, start over.
+4. Name the reviewers. Give each proven finding its fix or answer. List a finding that no run proved as dropped. It doesn't weaken the review.
+
+A panel covers one head. After a push, run another only when the script answers `NEEDS_PANEL`.
