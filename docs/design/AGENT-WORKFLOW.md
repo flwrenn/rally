@@ -17,16 +17,16 @@ Reuse the existing components and their behavior. The YAML in [DESIGN.md](DESIGN
 
 ## Review a change
 
-Use invented records only. Run `pnpm demo` for current behavior. Its small fixture differs from the screenshots. Use a separate fictional fixture for the busy week. Freeze the date and clock for repeatable comparisons. Skip a check that needs session selection or the header summary until the app has them.
+Use invented records only. Run `pnpm demo` for current behavior. Its small fixture differs from the screenshots. Use a separate fictional fixture for the busy week. Freeze the date and clock for repeatable comparisons. Skip a check that needs a feature the app lacks, such as day or session selection, the details panel, the header summary or week totals.
 
 | Try | What should hold |
 |---|---|
-| Compare [desktop](desktop.png) and [phone](phone.png) with Wednesday 23 December 2026 selected | The header reports three sessions today. Hill repeats is second. Four of sixteen plans have logs. Changing the selected day leaves today's summary intact. |
+| Compare [desktop](desktop.png) and [phone](phone.png) with Wednesday 23 December 2026 selected | The header reports three sessions today. Hill repeats is second. Four of sixteen planned sessions have logs. Changing the selected day leaves today's summary intact. |
 | Select the two Friday Easy runs in turn | The 30 and 20 minute sessions stay distinct. Changing the tier of one leaves the other alone. A session can be both selected and logged. |
 | Try an empty day, a single session, six on Saturday and a seventh with a long session type | Every session remains reachable by keyboard and touch. Counts, selection and details agree. The empty day remains selectable. |
 | Log on a different day, then try a log with no plan and one with a plan outside the week | A matched pair stays on its planned day with the logged date visible. The other two cases have distinct labels. |
 | Try missing protein, 0 g fat and a failed nutrition request | Zero is visible. A missing total stays missing. The week still works when nutrition fails. |
-| Try loading, a failed save and a second attempt | Show progress and the outcome near the affected control. Keep the entered values and avoid duplicate saves. |
+| Try loading, a failed save and a second attempt | Show a pending state and the outcome near the affected control. Keep the entered values and avoid duplicate saves. |
 | Check daylight, a crescent, a full moon and no sky artwork | Labels stay clear of the ridge. Reduced motion gives a still scene. Decorative changes never move focus or announce the clock. |
 
 Check the affected states at 1440 × 900 and 390 × 844. Also test 320 CSS pixels wide and 200% text size. Tab through the week in both directions. Check visible focus, accessible names, selected and current states, and a usable alternative to dragging. Measure contrast on rendered surfaces. Report which checks ran and any gaps.
