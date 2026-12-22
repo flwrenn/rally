@@ -125,7 +125,7 @@ In rock, a fault is where a layer breaks and one side slides past the other. The
 
 The week is called **Strata**. Each session is a layer, as tall as it is long, stacked on its day. Every mark has one meaning. If a mark means nothing, remove it.
 
-**Design status, 22 December 2026.** The two images are the reference, with invented records. The app still uses its earlier styles, and it has no ground, no layers and no artwork yet. Build a part only when an issue asks for it. Product behavior comes from Rally's project docs and application code.
+**Design status, 22 December 2026.** The two images are the reference, with invented records. The app has the header, the stacked week, the colors, the type and the app icon. It has no ground and no moving sky yet, so sessions are logged in a list below the week. Build a part only when an issue asks for it. Product behavior comes from Rally's project docs and application code.
 
 ![Seven days of stacked sessions above a plum band that holds the open session](desktop.png)
 
@@ -211,13 +211,15 @@ Color never says good or bad. Effort grows wider, and no color marks a session a
 | Dashed outline and striped ledge | Entered, not saved yet |
 | Bar under a date | Today |
 
+The pale box follows the planned minutes and the pink follows the logged minutes, on the same scale. The ledge is as tall as the pink.
+
 A logged session shows the effort in its log. A logged effort of zero has no width, so the ground states it. A session with no log has no ledge until milestone 3 can work out its usual effort ([D14](../DECISIONS.md)).
 
 A log joins its plan by ID, so two Easy runs on one day stay apart. When both dates are in this week, the pair sits on the planned day and the ground names the other date. When they are in different weeks, each week shows its own half ([D70](../DECISIONS.md)).
 
 Write the numbers too: **35 of 40 min**, **30 min, no log this week**, **55 min, unplanned**. Shape alone never carries a fact. Keep **this week** in the middle one, because the log may be in another week.
 
-A short layer puts its name and numbers on one line and drops the words, such as **Mobility 12/15**. With no log, a layer for today or later shows only its planned minutes. The text equivalent of a layer always has the full wording.
+A short layer puts its name and numbers on one line and drops the words, such as **Mobility 12/15**. With no log, a layer for today or later shows only its planned minutes. When a log is too short for its words, they sit on the plan above it. The text equivalent of a layer always has the full wording.
 
 A 5-hour session makes the others short. Keep the scale true. When a layer is too short for its name, leave the name out and keep the session reachable from its day.
 
@@ -229,9 +231,9 @@ Layers, dates, the open day and the swatches in the key lean 4 degrees to the ri
 
 The week runs Monday to Sunday and never moves when something opens. The header is above it. The **ground** is the plum band below, and it holds whatever is open. The open day joins the ground.
 
-**Header.** It shows the dates of the week, the controls for the previous week, the next week and **This week**, and the time planned and logged. Logged time includes unplanned sessions. Show both years when a week spans two.
+**Header.** It shows the dates of the week, the controls for the previous week, the next week and **This week**, and the time planned and logged. Logged time includes unplanned sessions. Show both years when a week spans two, and the year of a week that is not in this one.
 
-**Days.** Above each day, desktop shows the time logged up to today, and the time planned after today.
+**Days.** Above each day, desktop shows the time logged up to today, and the time planned after today. A log counts on the day where its layer sits.
 
 | When | The ground shows |
 |---|---|
@@ -244,11 +246,11 @@ An open session shows its date, its place in the day, type, sport, planned minut
 
 The open day closes from its date, the close button or Escape. Focus stays on the date.
 
-**Phone.** Use the same week and the same ground. Session names move from the layers to the ground. The time planned and logged sits in a strip below the header. **This week** shows only when another week is open.
+**Phone.** Use the same week and the same ground. This layout also serves a window narrower than 1024px, or a wider one with large text. Session names move from the layers to the ground. The time planned and logged sits in a strip below the header. **This week** shows only when another week is open.
 
 ## Shapes
 
-Layers and dates have square corners. Controls have a small radius, except the square session tabs on a phone. Use flat fills and outlines, with no shadows and no gradients.
+Layers and dates have square corners. Controls have a small radius, except the square session tabs on a phone. The effort steps are square, like the session tabs on a phone. Use flat fills and outlines, with no shadows and no gradients.
 
 ## The mountain
 
