@@ -21,7 +21,7 @@ Use invented records only. Run `pnpm demo` for current behavior. Its small fixtu
 
 | Try | What should hold |
 |---|---|
-| Compare [desktop](desktop.png) and [phone](phone.png) with Wednesday 23 December 2026 selected | The header reports three sessions today. Hill repeats is second. Four of sixteen planned sessions have logs. Changing the selected day leaves today's summary intact. |
+| Set today to Wednesday 23 December 2026, select it and compare [desktop](desktop.png) and [phone](phone.png) | The header reports three sessions today. Hill repeats is second. Four of sixteen planned sessions have logs. Changing the selected day leaves today's summary intact. |
 | Select the two Friday Easy runs in turn | The 30 and 20 minute sessions stay distinct. Changing the tier of one leaves the other alone. A session can be both selected and logged. |
 | Try an empty day, a single session, six on Saturday and a seventh with a long session type | Every session remains reachable by keyboard and touch. Counts, selection and details agree. The empty day remains selectable. |
 | Log on a different day, then try a log with no plan and one with a plan outside the week | A matched pair stays on its planned day with the logged date visible. The other two cases have distinct labels. |
