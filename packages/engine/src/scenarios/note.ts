@@ -53,6 +53,32 @@ export const NOTE_SCENARIOS: readonly Scenario[] = [
     ],
   },
   {
+    id: "note-slot-lost-and-still-overlapping",
+    title: "The note takes away a slot that overlaps the long run",
+    request: week({
+      today: "wed",
+      slots: [
+        slot("tue-pm", "18:00", "19:30", gym),
+        slot("sat-am", "09:00", "12:00", run),
+        slot("sat-noon", "11:00", "13:00", gym),
+      ],
+      plan: [strength, longRun],
+      note: "The gym is shut on Saturday",
+    }),
+    expectations: ["Strength is dropped.", "The long run is kept."],
+    cases: [
+      propose(
+        "strength goes there anyway, at the time of the long run",
+        rejected("L3 strength", "L3 long-run"),
+        { assume: [without("sat-noon")], edits: [move("strength", "sat-noon")] },
+      ),
+      propose("strength is dropped", accepted(), {
+        assume: [without("sat-noon")],
+        edits: [drop("strength")],
+      }),
+    ],
+  },
+  {
     id: "note-gives-up-the-long-run",
     title: "The note gives up the long run",
     request: week({
