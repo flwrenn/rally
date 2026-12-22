@@ -270,3 +270,71 @@ test("P1 also reads an unplanned session that is not the first one logged that d
   });
   check(request, propose("nothing is said", rejected("P1 easy-run")));
 });
+
+test("L1 knows only the sessions of this week, not one from an earlier plan", () => {
+  const request = week({ today: "wed", plan: [longRun], past: [hardRuns] });
+  const [earlier] = request.earlierPlan;
+  if (earlier === undefined) throw new Error("the earlier plan is empty");
+  const broken = rejected(`L1 ${earlier.id}`);
+  check(
+    request,
+    propose("it is dropped", broken, { edits: [drop(earlier.id)] }),
+    propose("it is moved", broken, { edits: [move(earlier.id, "sun-am")] }),
+  );
+});
+
+test("a slot added a second time under its own ID is no longer one slot", () => {
+  const request = week({ today: "wed", plan: [strength], note: "Free on Friday evening" });
+  const friday = request.slots.find((each) => each.id === "fri-pm");
+  if (friday === undefined) throw new Error("the template has no Friday evening");
+  check(
+    request,
+    propose("the copy is the same in every field", rejected("L3 strength"), {
+      assume: [withSlot(friday)],
+      edits: [move("strength", "fri-pm")],
+    }),
+  );
+});
+
+test("P1 is broken when a logged session ran hours into the next one", () => {
+  const request = week({
+    today: "wed",
+    slots: [slot("wed-am", "06:00", "08:00", run), slot("wed-pm", "12:00", "13:30", gym)],
+    plan: [
+      session("easy-run", run, "wed-am", 60, "supporting"),
+      session("strength", gym, "wed-pm", 60, "supporting"),
+    ],
+    // From 06:00 to 16:00, four hours past the start of the gym session.
+    logged: [done("easy-run", { minutes: 600 })],
+  });
+  check(request, propose("nothing changes", rejected("P1 strength")));
+});
+
+test("a session that starts at midnight has a known start", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("sat-night", "00:00", "01:00", gym),
+      slot("sat-am", "05:00", "06:00", run),
+      slot("sun-night", "00:00", "01:00", gym),
+      slot("sun-am", "08:00", "09:00", run),
+    ],
+    plan: [
+      session("strength", gym, "sat-night", 60, "supporting"),
+      session("easy-run", run, "sat-am", 60, "supporting"),
+      session("circuit", gym, "sun-night", 60, "supporting"),
+      session("late-run", run, "sun-am", 60, "supporting"),
+    ],
+  });
+  check(request, propose("4 hours, then 7 hours", rejected("P1 circuit late-run")));
+});
+
+test("a rating of 0 is a rating, so the usual one does not stand in for it", () => {
+  const request = week({
+    today: "thu",
+    plan: [session("hill-run", run, "thu-pm", 60, "supporting")],
+    logged: [unplanned("long run", run, "wed", 60, { legs: 0 })],
+    past: [{ ...hardRuns, ratings: [...legs(9), ...legs(9)] }, hardHills],
+  });
+  check(request, propose("nothing changes", accepted()));
+});
