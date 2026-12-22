@@ -208,12 +208,17 @@ option { color: var(--ink); background: var(--canvas); }
   z-index: 2;
   bottom: 0;
   left: 0;
+  max-width: min(14rem, 40vw);
+  overflow: hidden;
   padding: 0.5rem 0.75rem;
   color: var(--canvas);
   font: var(--label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: var(--ink);
 }
-.skip:not(:focus) { clip-path: inset(50%); pointer-events: none; }
+.days > li:nth-child(n + 5) .skip { right: 0; left: auto; }
+.skip:not(:focus) { width: 1px; height: 1px; padding: 0; clip-path: inset(50%); pointer-events: none; }
 .box-planned, .box-logged, .box-unsaved, .ledge {
   position: absolute;
   bottom: 0;
@@ -322,6 +327,8 @@ main { display: flex; flex: 1; flex-direction: column; }
   background: var(--ink);
   color-scheme: dark;
 }
+/* A sport or a session type can be one long word. It breaks before it widens the page. */
+.ground h2, .what p, .choose button { overflow-wrap: anywhere; }
 .ground :focus-visible, .ground input[type="date"]:focus-within { outline-color: var(--primary); }
 .ground h2 {
   grid-area: title;
@@ -330,7 +337,6 @@ main { display: flex; flex: 1; flex-direction: column; }
   font: var(--title);
   letter-spacing: var(--title-tracking);
   text-transform: uppercase;
-  overflow-wrap: anywhere;
 }
 .ground h2:focus, .so-far p:focus { outline: 0; }
 .head { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; min-height: 2.75rem; }
@@ -341,13 +347,13 @@ main { display: flex; flex: 1; flex-direction: column; }
 .pager button { min-width: 2.75rem; padding: 0; }
 .ground button:disabled { opacity: 0.4; cursor: default; }
 .what { grid-area: what; display: flex; align-items: flex-start; gap: 0.75rem; }
-.what p { margin-right: auto; }
+.what p { min-width: 0; margin-right: auto; }
 .what p span { display: block; }
 .sport { flex: none; width: 1.625rem; margin-top: 0.375rem; fill: currentcolor; }
 .what select { flex-shrink: 0; max-width: 9rem; font: var(--label); }
 .said { grid-area: said; min-height: 1.35em; margin-top: 0.5rem; }
 [role="status"] { font: var(--label); }
-.work { grid-area: work; min-width: 0; padding-top: 0.75rem; }
+.work { grid-area: work; min-width: 0; padding-top: 0.75rem; container: work / inline-size; }
 .food { grid-area: food; width: 6.5rem; padding-top: 0.75rem; font: var(--small); }
 .food dl { display: grid; gap: 0.6rem; }
 .food dt { color: var(--on-dark-muted); }
@@ -409,18 +415,25 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
 .effort label:has(:focus-visible), .choices label:has(:focus-visible) { outline: 3px solid var(--primary); outline-offset: 2px; }
 .effort label:hover span { text-decoration: underline; text-underline-offset: 0.2em; }
 
-.log > fieldset { grid-template: "minutes effort effort" auto "date areas save" auto / 9.5rem minmax(0, 1fr) 15.5rem; align-items: start; }
+/* The card counts its own width, because the day beside it takes much of the window's. */
+.log > fieldset { grid-template: "minutes effort" auto "date areas" auto "date save" auto / 9.5rem minmax(0, 1fr); align-items: start; }
+@container work (width >= 42rem) {
+  .log > fieldset { grid-template: "minutes effort effort" auto "date areas save" auto / 9.5rem minmax(0, 1fr) 15.5rem; }
+}
 .log .minutes { grid-area: minutes; }
 .log .when { grid-area: date; }
 .log .effort { grid-area: effort; }
 .areas { grid-area: areas; }
 .areas summary { width: fit-content; padding: 0.8125rem 0; font: var(--label); cursor: pointer; }
 .areas label { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.5rem; }
-.areas label input { width: 4rem; margin: 0; }
+.areas label input:not([type="radio"]) { flex: none; width: min(4rem, 28vw); margin: 0; }
 .log button[type="submit"] { grid-area: save; margin-top: 1.1rem; }
 .log > [role="status"] { text-align: right; }
 
-.new-session > fieldset { grid-template: "sport minutes tier" auto "name date save" auto "type date save" auto / minmax(0, 1fr) 9.5rem minmax(0, 17rem); align-items: start; }
+.new-session > fieldset { grid-template: "sport minutes" auto "name date" auto "type date" auto "tier save" auto / minmax(0, 1fr) 11rem; align-items: start; }
+@container work (width >= 50rem) {
+  .new-session > fieldset { grid-template: "sport minutes tier" auto "name date save" auto "type date save" auto / minmax(0, 1fr) 9.5rem minmax(0, 17rem); }
+}
 .new-session .sport { grid-area: sport; width: auto; margin: 0; }
 .new-session .tier { grid-area: tier; }
 .new-session .minutes { grid-area: minutes; }
@@ -441,6 +454,7 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
 .facts.rated dd { font-size: 1.0625rem; }
 
 .choose { display: flex; flex-wrap: wrap; gap: 0.625rem; padding-top: 0.625rem; }
+.choose li { min-width: 0; max-width: 100%; }
 .choose button { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; padding: 0.5rem 0.875rem; text-align: left; }
 .choose b { font-weight: 700; }
 .ground.showing-day .choose button:not(:has(.icon)) { display: block; min-width: 9.25rem; }
@@ -470,8 +484,6 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
   .food { width: auto; padding-top: 1.25rem; }
   .food > dl { display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; }
   .food > dl div { display: flex; gap: 0.4rem; }
-  .log > fieldset { grid-template: "minutes effort" auto "date areas" auto "date save" auto / 9.5rem minmax(0, 1fr); }
-  .new-session > fieldset { grid-template: "sport minutes" auto "name date" auto "type date" auto "tier save" auto / minmax(0, 1fr) 11rem; }
 }
 
 @media (width < 64em) {
@@ -540,9 +552,9 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
   .new-session > fieldset { grid-template: "sport sport" auto "name name" auto "type type" auto "minutes date" auto "tier tier" auto "save save" auto / minmax(8rem, 9.5rem) minmax(9rem, 1fr); gap: 0.75rem; }
   .ground.showing-form { grid-template-areas: "title title close" "said said said" "work work work"; grid-template-rows: none; }
   .ground.showing-form h2 { margin: 0.625rem 0; }
-  .offer { width: 100%; }
+  .offer { min-width: 0; width: 100%; }
   .choose { flex-direction: column; }
-  .choose button { justify-content: space-between; width: 100%; }
+  .choose button, .ground.showing-day .choose button:not(:has(.icon)) { justify-content: space-between; min-width: 0; width: 100%; }
   .choose .icon { margin: 0; }
   .so-far p { margin: 0.375rem 0 0.75rem; }
   .so-far { display: block; }
@@ -560,10 +572,15 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
 
 /* A phone with text near twice its size. Two fields no longer fit side by side. */
 @media (width < 19em) {
-  .ground, .ground.showing-week { grid-template: ". add close" auto "head head head" auto "title title title" auto "what what what" auto "said said said" auto "far far far" auto "work work work" auto "food food food" auto / minmax(0, 1fr) auto auto; }
+  .ground, .ground.showing-week { grid-template: ". add close" auto "head head head" auto "title title title" auto "what what what" auto "said said said" auto "far far far" auto "work work work" auto "below below below" auto "food food food" auto / minmax(0, 1fr) auto auto; }
   .head { padding-top: 0.5rem; }
+  /* Its words need a row of their own. The plus beside the tabs does not. */
+  .ground .add { grid-area: below; margin-top: 1rem; }
+  .head:has(.tabs) ~ .add { grid-area: add; }
+  .offer, .new-session button, .choose button { max-width: 100%; }
   .what, .food > dl { flex-wrap: wrap; }
   .log > fieldset { grid-template: "minutes" auto "date" auto "effort" auto "areas" auto "save" auto / minmax(0, 1fr); }
   .new-session > fieldset { grid-template: "sport" auto "name" auto "type" auto "minutes" auto "date" auto "tier" auto "save" auto / minmax(0, 1fr); }
   button[type="submit"] { flex-wrap: wrap; gap: 0 0.75rem; }
+  button[type="submit"] small { white-space: normal; }
 }
