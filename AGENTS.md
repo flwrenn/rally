@@ -14,6 +14,7 @@ Read the document that matches the moment. Do not guess from this file.
 | Touching the replanner, a rule, or an eval scenario | `docs/RULES.md` |
 | Citing a study, a threshold, or a guideline band | `docs/EVIDENCE.md` |
 | Adding or changing a data source | `docs/DATA-SOURCES.md` |
+| Choosing which service to connect next | `docs/INTEGRATIONS.md` |
 | Touching the bridge endpoint, the shortcut, or the list of Health types | `docs/APPLE-HEALTH-BRIDGE.md` |
 | Touching consent, export, delete, hosting, or the model provider | `docs/PRIVACY-AND-HOSTING.md` |
 | Designing, implementing, or reviewing Rally UI | `docs/design/DESIGN.md` and `docs/design/AGENT-WORKFLOW.md` |
