@@ -1,6 +1,7 @@
 import type {
   CalendarDate,
   LoggedSession,
+  LoggedSessionId,
   PlannedSession,
   PlannedSessionId,
   Tier,
@@ -28,6 +29,18 @@ export type SaveLoggedSessionResult =
   | { readonly kind: "planned-session-not-usable" }
   /** Another logged session already carried out the planned session it names (D43). */
   | { readonly kind: "planned-session-already-logged" };
+
+export type MovePlanLinkResult =
+  /** The logged session carries out the planned session now, and may have done so before. */
+  | { readonly kind: "linked" }
+  /** The planned session is not one of this user's usable planned sessions. */
+  | { readonly kind: "planned-session-not-usable" }
+  /** No logged session carries out the planned session, so it has no link to move. */
+  | { readonly kind: "planned-session-not-logged" }
+  /** The logged session is not one of this user's. */
+  | { readonly kind: "logged-session-not-found" }
+  /** The logged session carries out another planned session, which would lose its log. */
+  | { readonly kind: "logged-session-linked-elsewhere" };
 
 // The name of the unique constraint in schema.ts.
 const ONE_LOG_PER_PLANNED_SESSION = "logged_sessions_planned_session_id_unique";
@@ -112,6 +125,59 @@ async function isUsable(db: Database, userId: UserId, id: PlannedSessionId): Pro
       .where(and(eq(plannedSessions.id, id), usablePlannedSessionsOf(userId))),
   );
   return rows.length > 0;
+}
+
+/**
+ * Moves a planned session's link from the log that holds it to another log, as
+ * from an aborted attempt to its redo (D43). Both logs stay.
+ */
+export async function movePlanLink(
+  db: Database,
+  userId: UserId,
+  plannedSessionId: PlannedSessionId,
+  loggedSessionId: LoggedSessionId,
+): Promise<MovePlanLinkResult> {
+  if (!isMintedId(plannedSessionId)) return { kind: "planned-session-not-usable" };
+  if (!isMintedId(loggedSessionId)) return { kind: "logged-session-not-found" };
+  return run(db, (driver) =>
+    driver.transaction(async (tx) => {
+      // Locking the plan makes a second move of it wait and then read the
+      // first one's result. Without the lock it finds the old link gone, not
+      // the new one.
+      const plans = await tx
+        .select({ id: plannedSessions.id })
+        .from(plannedSessions)
+        .where(and(eq(plannedSessions.id, plannedSessionId), usablePlannedSessionsOf(userId)))
+        .for("update");
+      if (plans.length === 0) return { kind: "planned-session-not-usable" };
+
+      // Locked too, so that a move of another plan cannot link this log in between.
+      const target = and(eq(loggedSessions.id, loggedSessionId), eq(loggedSessions.userId, userId));
+      const [log] = await tx
+        .select({ plannedSessionId: loggedSessions.plannedSessionId })
+        .from(loggedSessions)
+        .where(target)
+        .for("update");
+      if (log === undefined) return { kind: "logged-session-not-found" };
+      if (log.plannedSessionId === plannedSessionId) return { kind: "linked" };
+      if (log.plannedSessionId !== null) return { kind: "logged-session-linked-elsewhere" };
+
+      // The old link goes first, because the unique constraint is checked at each statement.
+      const cleared = await tx
+        .update(loggedSessions)
+        .set({ plannedSessionId: null })
+        .where(
+          and(
+            eq(loggedSessions.plannedSessionId, plannedSessionId),
+            eq(loggedSessions.userId, userId),
+          ),
+        )
+        .returning({ id: loggedSessions.id });
+      if (cleared.length === 0) return { kind: "planned-session-not-logged" };
+      await tx.update(loggedSessions).set({ plannedSessionId }).where(target);
+      return { kind: "linked" };
+    }),
+  );
 }
 
 export async function listPlannedSessions(
