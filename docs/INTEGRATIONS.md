@@ -21,7 +21,7 @@ This list is a recommendation. A new source still needs its terms recorded and i
 |---|---|---|---|---|---|
 | 1 | Apple Health bridge | Food from Yazio, steps, active energy | Once, with a shortcut on the iPhone | Done | It works for the owner. Each new user has to set up the shortcut. |
 | 2 | intervals.icu, with the owner's key | Suunto runs, and perhaps Hevy sessions | Once | Small | intervals.icu's own terms allow it. The trial in [#66](https://github.com/flwrenn/rally/issues/66) shows whether the data comes through. |
-| 3 | intervals.icu, for invited users | The same, plus Garmin, COROS, Polar, and Wahoo | Once | Medium | It needs a registered app and OAuth. First ask intervals.icu whether Suunto or Hevy limits onward use. Direct connections belong to milestone 8. |
+| 3 | intervals.icu, for invited users | The same, plus Garmin, COROS, Polar, and Wahoo | Once | Medium | It needs a registered app and OAuth. First ask intervals.icu which of these sources limits onward use. Direct connections belong to milestone 8. |
 
 If row 2 passes its trial and intervals.icu allows it for other users, row 3 could cover most of milestone 8 with one connection.
 
@@ -29,11 +29,11 @@ If row 2 passes its trial and intervals.icu allows it for other users, row 3 cou
 
 | # | Integration | Brings | Your work | Build | Where it stands |
 |---|---|---|---|---|---|
-| 4 | Files from Suunto, and a Strava archive | Runs, and past years | Every time | Medium | Both let users download their own data. Other watch brands are unchecked. Good for a one-time import of the past, not for each week. |
+| 4 | Files from Suunto, and a Strava archive | Runs, and past years | Every time | Medium | Both let users download their own data. Strava's Terms of Service are not fully read, and other watch brands are unchecked. Good for a one-time import of the past, not for each week. |
 | 5 | iPhone app that reads Apple Health | Workouts and food from most apps on the phone, MyFitnessPal and Cronometer included | Once | Large | Reading is allowed, with Apple's review. Whether the data may go to a model is unresolved. It replaces the bridge. It is on the roadmap, not numbered. |
-| 6 | Android app that reads Health Connect | The same for Android | Once | Large | Allowed, with Google's review. |
-| 7 | Hevy, directly | Gym sessions with sets | Once | Small for the owner's key, medium for others | Only if trial 2 fails for Hevy. The key is tried in [#58](https://github.com/flwrenn/rally/issues/58). An OAuth app for other users needs Hevy's approval. Whether they may enter their own key is unanswered ([#59](https://github.com/flwrenn/rally/issues/59)). |
-| 8 | COROS or Polar, directly | Runs from those watches | Once | Medium each | Open to solo developers. Worth it only for a user who does not want intervals.icu. |
+| 6 | Android app that reads Health Connect | Probably the same on Android. Which apps write to it is unchecked. | Once | Large | Reading is allowed, with Google's review. Google limits passing the data on, so whether it may go to a model is unresolved. |
+| 7 | Hevy, directly | Gym sessions with sets | Once | Small for the owner's key, medium for others | Only if the trial in row 2 brings no Hevy sessions. The key is tried in [#58](https://github.com/flwrenn/rally/issues/58). An OAuth app for other users needs Hevy's approval. Whether they may enter their own key is unanswered ([#59](https://github.com/flwrenn/rally/issues/59)). |
+| 8 | COROS or Polar, directly | Runs from those watches | Once | Medium each | Open to solo developers. Polar bars services that compete with its own and says nothing about AI. Worth it only for a user who does not want intervals.icu. |
 | 9 | Google Health API | Fitbit and Pixel Watch | Once | Medium | Its terms are unread. |
 
 ## Blocked, or not worth it
