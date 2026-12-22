@@ -44,6 +44,11 @@ typography:
     fontWeight: 600
     fontSize: 0.875rem
     lineHeight: 1.35
+  action:
+    fontFamily: Archivo
+    fontWeight: 700
+    fontSize: 1.0625rem
+    lineHeight: 1.35
   small:
     fontFamily: Archivo
     fontWeight: 400
@@ -103,6 +108,7 @@ components:
   primary-action:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.ink}"
+    typography: "{typography.action}"
     rounded: "{rounded.control}"
   primary-action-hover:
     backgroundColor: "{colors.action-hover}"
@@ -144,7 +150,7 @@ The **app icon** is the R alone. Ridge pink and Plum swap at the fault, so the b
 
 ## Sport icons
 
-Each icon is a solid shape on a 24-unit grid. A cut through a shape is 2 units wide, and a gap between two parts is at least 1.6. Keep the icons at 18px or larger, in one color, with the sport's name beside them.
+Each icon is a solid shape on a 24-unit grid. A cut through a shape is 2 units wide, and a gap between two parts is about 1.6 or wider. Keep the icons at 18px or larger, in one color, with the sport's name beside them.
 
 | Sport | Drawing |
 |---|---|
@@ -186,8 +192,11 @@ Color never says good or bad. Effort grows wider, and no color marks a session a
 | Dates of the week | `heading` | 25px | 18px |
 | Day numbers | `date` | 30px | 19px |
 | Details on the ground | `body` | 15px | 15px |
-| Session names, day names, controls | `label` | 14px | 12 to 14px |
-| Minutes, day totals, hour lines | `small` | 13px | 12 to 13px |
+| Main action | `action` | 17px | 17px |
+| Session names on a layer | `label` at weight 700 | 14px, or 12.5px on a short layer | Not on the layer |
+| Time above each day | `label` at weight 700 | 14px | Not shown |
+| Day names, other controls | `label` | 14 to 15px | 12 to 15px |
+| Minutes, captions, hour lines | `small` | 13px | 12 to 13px |
 
 ## The session
 
@@ -208,7 +217,7 @@ A log joins its plan by ID, so two Easy runs on one day stay apart. When both da
 
 Write the numbers too: **35 of 40 min**, **30 min, no log this week**, **55 min, unplanned**. Shape alone never carries a fact. Keep **this week** in the middle one, because the log may be in another week.
 
-A short layer keeps only its numbers, such as **12/15**. With no log, a layer for today or later shows only its planned minutes. The text equivalent of a layer always has the full wording.
+A short layer puts its name and numbers on one line and drops the words, such as **Mobility 12/15**. With no log, a layer for today or later shows only its planned minutes. The text equivalent of a layer always has the full wording.
 
 A 5-hour session makes the others short. Keep the scale true. When a layer is too short for its name, leave the name out and keep the session reachable from its day.
 
@@ -231,7 +240,7 @@ The week runs Monday to Sunday and never moves when something opens. The header 
 | The day has no sessions | **No sessions**. Today also shows the latest session with no log and the next planned one |
 | Nothing is open | The week, with the sessions so far that have no log |
 
-An open session shows its date, its place in the day, type, sport, planned minutes and tier. With no log it holds the logging card ([D45](../DECISIONS.md)). Minutes start at the plan, effort starts blank and one closed panel holds the body-area ratings. A blank effort lights no number, and a zero lights the 0. With a log it shows the logged minutes, effort and ratings instead. An unplanned session has no plan and no tier to show.
+An open session shows its date, its place in the day, type, sport, planned minutes and tier. With no log it holds the logging card ([D45](../DECISIONS.md)). Minutes start at the plan, effort starts blank and one closed panel holds the body-area ratings. A blank effort lights no number, and a zero lights the 0. With a log it shows the logged minutes, effort and ratings instead. A session with no plan in this week has no planned minutes and no tier to show.
 
 The open day closes from its date, the close button or Escape. Focus stays on the date.
 
@@ -239,7 +248,7 @@ The open day closes from its date, the close button or Escape. Focus stays on th
 
 ## Shapes
 
-Layers and dates have square corners. Controls have a small radius. Use flat fills and outlines, with no shadows and no gradients.
+Layers and dates have square corners. Controls have a small radius, except the square session tabs on a phone. Use flat fills and outlines, with no shadows and no gradients.
 
 ## The mountain
 
