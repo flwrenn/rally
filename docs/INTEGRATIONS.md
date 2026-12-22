@@ -2,7 +2,7 @@
 
 Which services rally could connect to, what each one takes, and the order to try them. The terms and the evidence are in [`docs/DATA-SOURCES.md`](DATA-SOURCES.md).
 
-This list is a recommendation. Each source still needs its own trial and its own decision entry (D74), and the [roadmap](ROADMAP.md) decides when work starts.
+This list is a recommendation. A new source still needs its terms recorded and its own decision entry (D74), and the [roadmap](ROADMAP.md) decides when work starts.
 
 ## What rally needs from a service
 
@@ -20,7 +20,7 @@ This list is a recommendation. Each source still needs its own trial and its own
 | # | Integration | Brings | Your work | Build | Where it stands |
 |---|---|---|---|---|---|
 | 1 | Apple Health bridge | Food from Yazio, steps, active energy | Once, with a shortcut on the iPhone | Done | It works for the owner. Each new user has to set up the shortcut. |
-| 2 | intervals.icu, with the owner's key | Suunto runs, and perhaps Hevy sessions | Once | Small | The terms allow it. The trial in [#66](https://github.com/flwrenn/rally/issues/66) shows whether the data comes through. |
+| 2 | intervals.icu, with the owner's key | Suunto runs, and perhaps Hevy sessions | Once | Small | intervals.icu's own terms allow it. The trial in [#66](https://github.com/flwrenn/rally/issues/66) shows whether the data comes through. |
 | 3 | intervals.icu, for invited users | The same, plus Garmin, COROS, Polar, and Wahoo | Once | Medium | It needs a registered app and OAuth. First ask intervals.icu whether Suunto or Hevy limits onward use. Direct connections belong to milestone 8. |
 
 If row 2 passes its trial and intervals.icu allows it for other users, row 3 could cover most of milestone 8 with one connection.
@@ -40,12 +40,12 @@ If row 2 passes its trial and intervals.icu allows it for other users, row 3 cou
 
 | Integration | Why not |
 |---|---|
-| Strava's API | Its policy bars AI use, even when the user consents. |
+| Strava's API | Its policy bars AI use and names no exception for a user's consent. |
 | Yazio's private API | It needs the user's password. The bridge already brings the food. |
-| Oura | Its agreement bars sending data to an AI model. Rally has no use for sleep data now. |
+| Oura | Its agreement bars sending data from its API to an AI model. Rally has no use for sleep data now. |
 | WHOOP | Its terms bar permanent copies unless the data's owner authorizes them, and they do not say who that is. Rally has no use for recovery data now. |
 | Garmin, directly | A personal key covers one's own data only. Serving other users takes an application to Garmin, and individual developers may apply. intervals.icu could cover it. |
-| Suunto, directly | Companies only. A user can ask Suunto to share their data, but the process is unclear. intervals.icu could cover it. |
+| Suunto, directly | Companies and organizations only. A user can ask Suunto to share their data, but the process is unclear. intervals.icu could cover it. |
 | MyFitnessPal and Cronometer, directly | One accepts no requests, the other takes partners only. Both write to Apple Health, so row 5 covers them. |
 | Climbing gym apps | No franchise app that was checked has an API or an export. Bouldering stays manual. |
 | Paid aggregators | From $300 a month. |
