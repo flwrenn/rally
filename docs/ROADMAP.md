@@ -61,13 +61,13 @@ The deterministic engine, the "propose edits" function, and about 30 eval scenar
 - The engine implements every rule in `docs/RULES.md`, and each rule carries its ID, kind, grade, and citation in code.
 - About 30 scenarios exist, each one week with automatic limit checks and two or three written expectations. The scenarios in the repo are invented. The owner also runs retold versions of real missed weeks, which stay out of the repo (D69).
 - The rule tests run in `pnpm check`. The model scenario suite runs on demand and has saved a report in the repo that names the model.
-- The user can ask for a replan of the current week with an optional note, see the week before and after with a reason per change, and accept or reject the whole proposal.
+- The user can ask for a replan of the current week with an optional note, see the week before and after with a reason per change for each proposal, and accept one whole proposal or reject them all (D75).
 
 *Order:* write the scenarios before the code they judge.
 
 *Decide here:* T6 (the AI SDK), T7 (the Claude model tier).
 
-*Settle first:* O4, O13, and O14.
+*Settle first:* O4, O13, O14, and O15.
 
 *Settled:* O2, O3, O5, O6, and O10, on 2026-12-21 (D64 to D68).
 
