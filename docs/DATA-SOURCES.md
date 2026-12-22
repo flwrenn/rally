@@ -152,7 +152,7 @@ D10 stores lifting as sets × reps × weight with reps in reserve. The logging c
 
 ### Recommendation
 
-The owner set the test on 2026-12-21: choose the route that costs the user the least each week. The owner then ruled out the CSV file as a long-run route (D71).
+The owner set the test on 2026-12-21: choose the route that costs the user the least each week. The owner then ruled out the CSV file (D71).
 
 | Route | What the user does | What stands in the way |
 |---|---|---|
