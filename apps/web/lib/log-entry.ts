@@ -45,7 +45,7 @@ async function refusal(response: Response): Promise<string> {
 
 /**
  * Logs the session that carried out `plan`, from the fields of the logging card.
- * The plan gives the sport and session type, and the card gives the date (D57).
+ * The plan gives the sport and session type, and the card gives the date (D70).
  * An unanswered rating is left out of the request, and a blank effort sends nothing.
  */
 export async function saveLog(
