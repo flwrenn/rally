@@ -25,7 +25,7 @@ An optional rating of breathing, legs, or upper body for one session. Every spor
 _Avoid_: stress level, body-system score
 
 **Expected profile**:
-The ratings a planned session is expected to get, learned from the user's past sessions of the same session type. A body area's rating is known once three logged sessions of the type have that rating. Until then, the replanner estimates it from three rated sessions of the same sport and tier, or makes no estimate and says so (D65).
+The ratings a planned session is expected to get, learned from the user's past sessions of the same session type. A body area's rating is known once three logged sessions of the type have that rating. Until then, the replanner estimates it from at least three rated sessions of the same sport and tier, or makes no estimate and says so (D65).
 _Avoid_: session profile table, default profile
 
 ## Plan and sessions
@@ -67,7 +67,7 @@ The unit the replanner works on. The replanner places only the sessions of the w
 ## Replanner
 
 **Replan**:
-Restructuring the current week on request after sessions are missed. Runs only when the user asks.
+Restructuring the current week on request, such as after a missed session or a change in availability. Runs only when the user asks.
 _Avoid_: reschedule, regenerate, auto-adjust
 
 **Note**:
