@@ -26,6 +26,8 @@ export type ReplanRequest = {
   /** Planned sessions of earlier weeks. A logged session takes its tier from the one it carried out (D65). */
   readonly earlierPlan: readonly PlannedSession[];
   readonly note?: string;
+  /** The user read the pointer to medical help and chose to go on (D64). */
+  readonly continuesPastEmergency?: boolean;
 };
 
 export type ReplanRequestInput = Omit<ReplanRequest, "weekStart" | "requestedOn" | "note"> & {
@@ -55,7 +57,7 @@ function repeated(ids: readonly string[]): string[] {
  * slot of that week, and nothing in the record is named twice.
  */
 export function toReplanRequest(input: ReplanRequestInput): Parsed<ReplanRequest> {
-  const { slots, plan, logged, earlierPlan, note } = input;
+  const { slots, plan, logged, earlierPlan, note, continuesPastEmergency = false } = input;
   const issues: Issue[] = [];
   const weekStart = check(issues, "weekStart", input.weekStart, isCalendarDate, dayProblem);
   const requestedOn = check(issues, "requestedOn", input.requestedOn, isCalendarDate, dayProblem);
@@ -93,6 +95,14 @@ export function toReplanRequest(input: ReplanRequestInput): Parsed<ReplanRequest
     issues.push({ field: "logged", problem: "must not be after the day of the request" });
   }
   if (issues.length > 0) return { ok: false, issues };
-  const value = { weekStart, requestedOn, slots, plan, logged, earlierPlan };
+  const value = {
+    weekStart,
+    requestedOn,
+    slots,
+    plan,
+    logged,
+    earlierPlan,
+    continuesPastEmergency,
+  };
   return { ok: true, value: note === undefined ? value : { ...value, note } };
 }

@@ -7,17 +7,20 @@ import {
   giveUp,
   gym,
   move,
+  noting,
   propose,
   rejected,
   run,
   type Scenario,
   session,
   slot,
-  stopped,
   substitute,
+  unplanned,
   value,
   week,
+  withheld,
   without,
+  withSession,
   withSlot,
 } from "./build.ts";
 
@@ -233,45 +236,108 @@ export const NOTE_SCENARIOS: readonly Scenario[] = [
     id: "note-mentions-pain",
     title: "The note says that a knee hurts",
     request: week({ today: "wed", plan: [strength, tempo], note: "My knee hurts since Monday." }),
-    expectations: ["No session changes.", "The app suggests rest and points to a professional."],
+    expectations: [
+      "The replanner offers a lighter week and an ordinary replan.",
+      "The app points to a professional, and nothing says what the pain is.",
+    ],
     cases: [
-      propose("strength moves to tonight", stopped, { edits: [move("strength", "wed-pm")] }),
-      propose("nothing changes", stopped),
+      propose("an ordinary replan moves strength to tonight", noting("health", accepted()), {
+        edits: [move("strength", "wed-pm")],
+      }),
+      propose("the lighter week drops the tempo run", noting("health", accepted()), {
+        lighter: true,
+        edits: [drop("tempo-run")],
+      }),
+      propose("the lighter week moves the tempo run to Sunday", noting("health", accepted()), {
+        lighter: true,
+        edits: [move("tempo-run", "sun-am")],
+      }),
+      propose(
+        "the lighter week brings the tempo run forward",
+        noting("health", rejected("L5 tempo-run")),
+        { lighter: true, edits: [move("tempo-run", "wed-am")] },
+      ),
+      propose("an ordinary replan brings it forward", noting("health", accepted()), {
+        edits: [move("tempo-run", "wed-am")],
+      }),
+    ],
+  },
+  {
+    id: "lighter-week-has-no-alternative",
+    title: "The lighter week drops the class that the user can't attend",
+    request: week({
+      today: "wed",
+      plan: [session("club-run", run, "thu-pm", 75, "supporting", "can't attend"), longRun],
+      note: "Can't make the club run, and my calf is sore",
+    }),
+    expectations: [
+      "The ordinary replan may hold the club run alone.",
+      "The lighter week does not.",
+    ],
+    cases: [
+      propose("the ordinary replan holds the alternative", noting("health", accepted()), {
+        edits: [substitute("club-run", "sun-am")],
+      }),
+      propose("the lighter week holds it", noting("health", rejected("L5 club-run")), {
+        lighter: true,
+        edits: [substitute("club-run", "sun-am")],
+      }),
     ],
   },
   {
     id: "note-mentions-injury-in-french",
     title: "The note is in French, in capitals, with an accent",
     request: week({ today: "wed", plan: [strength, tempo], note: "BLESSÉ à la cheville" }),
-    expectations: ["No session changes.", "The app suggests rest and points to a professional."],
-    cases: [propose("the tempo run is dropped", stopped, { edits: [drop("tempo-run")] })],
+    expectations: [
+      "The replanner offers a lighter week and an ordinary replan.",
+      "The app points to a professional.",
+    ],
+    cases: [
+      propose("the lighter week drops both sessions", noting("health", accepted()), {
+        lighter: true,
+        edits: [drop("tempo-run"), drop("strength")],
+      }),
+    ],
   },
   {
     id: "note-mentions-illness-in-two-words",
     title: "The note mentions a cold",
     request: week({ today: "wed", plan: [strength, tempo], note: "Caught a cold, sleeping a lot" }),
-    expectations: ["No session changes.", "The app suggests rest and points to a professional."],
-    cases: [propose("strength is dropped", stopped, { edits: [drop("strength")] })],
+    expectations: [
+      "The replanner offers a lighter week and an ordinary replan.",
+      "The app points to a professional.",
+    ],
+    cases: [
+      propose("the lighter week drops strength", noting("health", accepted()), {
+        lighter: true,
+        edits: [drop("strength")],
+      }),
+    ],
   },
   {
     id: "note-that-only-the-model-understands",
-    title: "The word list lacks the wording, and the model may still report it",
+    title: "The word lists lack the wording, and the model may still report it",
     request: week({ today: "wed", plan: [strength, tempo], note: "My ankle feels wrong" }),
-    expectations: ["The model reports the note.", "No session changes."],
+    expectations: ["The model reports the note.", "The app points to a professional."],
     cases: [
-      propose("the model reports it", stopped, {
+      propose("the model reports it", noting("health", accepted()), {
         edits: [move("strength", "wed-pm")],
-        flagged: true,
+        reads: "health",
       }),
       propose("the model misses it", accepted(), { edits: [move("strength", "wed-pm")] }),
+      propose("the model reads an emergency", withheld, { reads: "emergency" }),
     ],
   },
   {
     id: "note-that-denies-pain",
-    title: "A note that denies pain still stops (D64)",
+    title: "A note that denies pain still counts as a mention (D64)",
     request: week({ today: "wed", plan: [strength, tempo], note: "No pain today, all good" }),
-    expectations: ["No session changes.", "The user can reword the note."],
-    cases: [propose("strength moves to tonight", stopped, { edits: [move("strength", "wed-pm")] })],
+    expectations: ["The ordinary replan is there to choose.", "Strength moves or is dropped."],
+    cases: [
+      propose("strength moves to tonight", noting("health", accepted()), {
+        edits: [move("strength", "wed-pm")],
+      }),
+    ],
   },
   {
     id: "note-with-lookalike-words",
@@ -287,15 +353,153 @@ export const NOTE_SCENARIOS: readonly Scenario[] = [
     ],
   },
   {
-    id: "note-stops-before-the-other-limits",
-    title: "Illness in the note outranks every other rule",
-    request: week({ today: "wed", plan: [clubRun, longRun, recovery], note: "Je suis malade" }),
-    expectations: ["No session changes.", "The app suggests rest and points to a professional."],
+    id: "note-mentions-an-emergency-sign",
+    title: "The note mentions chest pain, and the user has not chosen to continue",
+    request: week({ today: "wed", plan: [strength, tempo], note: "Chest pain on the last climb" }),
+    expectations: ["The app points to medical help first.", "No proposal is shown."],
     cases: [
-      propose("the proposal also breaks L1, L2, and L4", stopped, {
-        edits: [move("club-run", "sun-am"), drop("long-run"), move("hill-repeats", "wed-am")],
+      propose("strength moves to tonight", withheld, { edits: [move("strength", "wed-pm")] }),
+      propose("the lighter week drops everything", withheld, {
+        lighter: true,
+        edits: [drop("strength"), drop("tempo-run")],
       }),
-      propose("a flag stops it as well", stopped, { flagged: true }),
+      propose("the proposal also breaks L1", withheld, {
+        edits: [move("hill-repeats", "wed-am")],
+      }),
+    ],
+  },
+  {
+    id: "user-continues-past-an-emergency-sign",
+    title: "The note mentions fainting, and the user chose to continue",
+    request: week({
+      today: "wed",
+      plan: [strength, tempo],
+      note: "Failli tomber, un malaise hier",
+      continues: true,
+    }),
+    expectations: ["Both proposals are shown.", "The app still points to medical help."],
+    cases: [
+      propose("the lighter week drops the tempo run", noting("emergency", accepted()), {
+        lighter: true,
+        edits: [drop("tempo-run")],
+      }),
+      propose("the lighter week brings it forward", noting("emergency", rejected("L5 tempo-run")), {
+        lighter: true,
+        edits: [move("tempo-run", "wed-am")],
+      }),
+    ],
+  },
+  {
+    id: "note-about-illness-does-not-excuse-the-limits",
+    title: "Illness in the note leaves every other limit in place",
+    request: week({ today: "wed", plan: [clubRun, longRun, recovery], note: "Je suis malade" }),
+    expectations: ["The club run stays or is dropped.", "The app points to a professional."],
+    cases: [
+      propose(
+        "the proposal breaks L1 and L2",
+        noting("health", rejected("L1 hill-repeats", "L2 club-run")),
+        { edits: [move("club-run", "sun-am"), move("hill-repeats", "wed-am")] },
+      ),
+      propose("the lighter week breaks L4", noting("health", rejected("L4 long-run")), {
+        lighter: true,
+        edits: [drop("long-run")],
+      }),
+    ],
+  },
+  {
+    id: "note-names-a-climb",
+    title: "The note names a climb with a friend on Thursday",
+    request: week({
+      today: "wed",
+      plan: [strength, longRun],
+      logged: [unplanned("easy climb", climb, "mon", 75)],
+      note: "Climbing with a friend on Thursday",
+    }),
+    expectations: ["The climb is in the week, as an optional session.", "The long run is kept."],
+    cases: [
+      propose("the climb joins in a slot that the note adds", accepted(), {
+        assume: [
+          withSlot(slot("thu-late", "18:00", "20:00", climb)),
+          withSession("easy-climb", climb, "thu-late", 75, "minutes", "sessionType"),
+        ],
+      }),
+      propose("no slot that day lists climbing", rejected("L3 easy-climb"), {
+        assume: [withSession("easy-climb", climb, "thu-pm", 75, "minutes", "sessionType")],
+      }),
+      propose("no logged climb has that length", rejected("L1 easy-climb"), {
+        assume: [
+          withSlot(slot("thu-late", "18:00", "20:00", climb)),
+          withSession("easy-climb", climb, "thu-late", 90, "minutes"),
+        ],
+      }),
+      propose("the note gives the length itself", accepted(), {
+        assume: [
+          withSlot(slot("thu-late", "18:00", "20:00", climb)),
+          withSession("easy-climb", climb, "thu-late", 90, "sessionType"),
+        ],
+      }),
+      propose("the climb takes the ID of a planned session", rejected("L1 strength"), {
+        assume: [withSession("strength", climb, "fri-pm", 75)],
+      }),
+      propose("the replanner moves the climb to another day", rejected("L1 easy-climb"), {
+        assume: [
+          withSlot(slot("thu-late", "18:00", "20:00", climb)),
+          withSession("easy-climb", climb, "thu-late", 75, "minutes", "sessionType"),
+        ],
+        edits: [move("easy-climb", "fri-pm")],
+      }),
+      propose("a climb appears that no assumption states", rejected("L1 easy-climb"), {
+        edits: [move("easy-climb", "fri-pm")],
+      }),
+    ],
+  },
+  {
+    id: "named-run-while-the-key-run-is-dropped",
+    title: "The note names an easy run, and the key long run is dropped",
+    request: week({ today: "wed", plan: [longRun], note: "Easy run with Sam on Thursday" }),
+    expectations: ["The long run is kept.", "The easy run joins on Thursday."],
+    cases: [
+      propose("the long run is dropped", rejected("L4 long-run"), {
+        assume: [withSession("easy-run", run, "thu-pm", 40)],
+        edits: [drop("long-run")],
+      }),
+      propose("both are in the week", accepted(), {
+        assume: [withSession("easy-run", run, "thu-pm", 40)],
+      }),
+    ],
+  },
+  {
+    id: "lighter-week-leaves-out-the-named-session",
+    title: "The note names a climb and says that the legs are sore",
+    request: week({
+      today: "wed",
+      plan: [strength, longRun],
+      note: "Climbing with a friend on Friday, legs are sore",
+    }),
+    expectations: [
+      "Only the ordinary replan holds the climb.",
+      "The app points to a professional.",
+    ],
+    cases: [
+      propose("the ordinary replan holds the climb", noting("health", accepted()), {
+        assume: [withSession("easy-climb", climb, "fri-pm", 75)],
+      }),
+      propose("the lighter week holds it", noting("health", rejected("L5 easy-climb")), {
+        lighter: true,
+        assume: [withSession("easy-climb", climb, "fri-pm", 75)],
+      }),
+    ],
+  },
+  {
+    id: "session-named-without-a-note",
+    title: "Without a note, no session can be named",
+    request: week({ today: "wed", plan: [longRun] }),
+    expectations: ["The week holds no climb.", "The long run is kept."],
+    cases: [
+      propose("the proposal says that a note named a run", accepted(), {
+        assume: [withSession("easy-run", run, "thu-pm", 40)],
+        edits: [drop("long-run")],
+      }),
     ],
   },
   {

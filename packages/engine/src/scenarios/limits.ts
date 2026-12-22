@@ -319,6 +319,30 @@ export const LIMIT_SCENARIOS: readonly Scenario[] = [
     ],
   },
   {
+    id: "key-session-that-fits-no-slot",
+    title: "Only one-hour running slots are left for a two-hour long run (D62)",
+    request: week({
+      today: "thu",
+      slots: [
+        slot("wed-am", "07:00", "10:00", run),
+        slot("fri-am", "07:00", "08:00", run),
+        slot("sat-am", "09:00", "10:00", run),
+        slot("sun-am", "09:00", "11:00", gym),
+      ],
+      plan: [
+        session("long-run", run, "fri-am", 120, "key"),
+        session("easy-run", run, "sat-am", 40, "optional"),
+      ],
+    }),
+    expectations: ["The long run is dropped.", "The optional easy run stays."],
+    cases: [
+      propose("the long run is dropped and the easy run stays", accepted(), {
+        edits: [drop("long-run")],
+      }),
+      propose("the long run stays in its short slot", rejected("L3 long-run")),
+    ],
+  },
+  {
     id: "optional-session-of-another-sport",
     title: "An optional climb does not depend on a key run",
     request: week({

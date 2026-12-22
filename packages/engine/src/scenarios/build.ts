@@ -9,10 +9,11 @@ import {
   toLoggedSession,
   toPlannedSession,
 } from "../index.ts";
-import type { Assumption, Edit, Exception, Proposal } from "../replan/proposal.ts";
+import type { CalendarDate } from "../record/time.ts";
+import type { Assumption, Edit, Exception, NamedSession, Proposal } from "../replan/proposal.ts";
 import { type ReplanRequest, toReplanRequest, type WeekSession } from "../replan/request.ts";
 import { isSlotId, type Slot, type SlotId, toSlot } from "../replan/slot.ts";
-import type { Break, PreferenceId, RuleId, Verdict } from "../replan/verdict.ts";
+import type { Break, NoteMention, PreferenceId, RuleId, Verdict } from "../replan/verdict.ts";
 
 /** One proposal for the week, with the verdict that the rules give it. */
 export type ScenarioCase = {
@@ -208,6 +209,7 @@ export function week(input: {
   logged?: readonly Log[];
   past?: readonly Past[];
   note?: string;
+  continues?: boolean;
 }): ReplanRequest {
   const past = (input.past ?? []).map(toPast);
   return value(
@@ -222,6 +224,7 @@ export function week(input: {
       ],
       earlierPlan: past.flatMap(({ plan }) => plan),
       note: input.note,
+      continuesPastEmergency: input.continues ?? false,
     }),
   );
 }
@@ -253,6 +256,26 @@ export function withSlot(added: Slot): Assumption {
   return { kind: "add-slot", slot: added };
 }
 
+/** A session that the note names, in a slot of the day that the note gives. */
+export function withSession(
+  name: string,
+  sport: SessionSport,
+  at: string,
+  minutes: number,
+  ...fromLogs: NamedSession["fromLogs"]
+): Assumption {
+  const { sessionType, minutes: length } = session(name, sport, "mon-any", minutes, "optional");
+  const id = sessionId(name);
+  return {
+    kind: "add-session",
+    session: { ...sport, id, slotId: slotId(at), sessionType, minutes: length, fromLogs },
+  };
+}
+
+export function first(kind: "strength" | "endurance", day: Day): Assumption {
+  return { kind: "order", date: DAYS[day] as string as CalendarDate, first: kind };
+}
+
 export function because(rule: PreferenceId, name: string, why = "Invented reason."): Exception {
   return { rule, sessionId: sessionId(name), why };
 }
@@ -264,14 +287,23 @@ function toBreak(text: `${RuleId} ${string}`): Break {
 }
 
 export function rejected(...breaks: `${RuleId} ${string}`[]): Verdict {
-  return { kind: "rejected", breaks: breaks.map(toBreak) };
+  return { kind: "rejected", noteMentions: "nothing", breaks: breaks.map(toBreak) };
 }
 
 export function accepted(...breaks: `${PreferenceId} ${string}`[]): Verdict {
-  return { kind: "accepted", breaks: breaks.map(toBreak) };
+  return { kind: "accepted", noteMentions: "nothing", breaks: breaks.map(toBreak) };
 }
 
-export const stopped: Verdict = { kind: "stopped", breaks: [{ rule: "L5", sessionIds: [] }] };
+export const withheld: Verdict = {
+  kind: "withheld",
+  noteMentions: "emergency",
+  breaks: [{ rule: "L5", sessionIds: [] }],
+};
+
+/** The same verdict, for a note that mentions pain, injury, illness, or an emergency sign. */
+export function noting(noteMentions: NoteMention, verdict: Verdict): Verdict {
+  return { ...verdict, noteMentions };
+}
 
 export function propose(
   title: string,
@@ -280,14 +312,17 @@ export function propose(
     edits?: readonly Edit[];
     assume?: readonly Assumption[];
     because?: readonly Exception[];
-    flagged?: boolean;
+    lighter?: boolean;
+    /** What the model reads in the note. */
+    reads?: NoteMention;
   } = {},
 ): ScenarioCase {
-  const proposal = {
+  const proposal: Proposal = {
+    week: parts.lighter ? "lighter" : "ordinary",
     assumptions: parts.assume ?? [],
     edits: parts.edits ?? [],
     exceptions: parts.because ?? [],
-    noteMentionsHealth: parts.flagged ?? false,
+    noteMentions: parts.reads ?? "nothing",
   };
   return { title, proposal, expected };
 }
