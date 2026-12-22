@@ -9,15 +9,15 @@ Paths below start at the repository root.
 | Question | Where to look |
 |---|---|
 | Which terms, choices and copy rules apply? | `docs/GLOSSARY.md`, `docs/DECISIONS.md` and the interface copy section of `docs/CONVENTIONS.md` |
-| Which components already own the week? | `apps/web/app/page.tsx`, `week-entries.tsx`, `logging-card.tsx`, `day-nutrition.tsx` and `session-form.tsx` in the same folder |
-| Which states can a session have? | `WeekEntry` and `compareWeek` in `apps/web/lib/week-record.ts` |
-| Where do live styles come from? | `apps/web/app/plan.css`. The current blue palette and Avenir Next predate Fault Line. |
+| Which components already own the week? | `apps/web/app/page.tsx`, and `masthead.tsx`, `week-stack.tsx`, `week-entries.tsx`, `logging-card.tsx`, `day-nutrition.tsx` and `session-form.tsx` in the same folder |
+| Which states can a session have? | `WeekEntry` and `compareWeek` in `apps/web/lib/week-record.ts`. `week-stack.ts` beside it holds the minutes and the words of a layer. |
+| Where do live styles come from? | `apps/web/app/tokens.css` holds the tokens of the guide. `plan.css` beside it uses them and holds no color of its own. |
 
-Reuse the existing components and their behavior. The YAML in [DESIGN.md](DESIGN.md) names the intended visual roles. When implementing a role, map it to a shared CSS custom property. Check existing uses before changing a global token such as `--ink`. Keep literal values out of individual components.
+Reuse the existing components and their behavior. The YAML in [DESIGN.md](DESIGN.md) names the intended visual roles. When implementing a role, map it to a shared CSS custom property in `tokens.css`. Check existing uses before changing a global token such as `--ink`. Keep literal values out of individual components.
 
 ## Review a change
 
-Use invented records only. Run `pnpm demo` for current behavior. Its small fixture differs from the screenshots. Use a separate fictional fixture for the busy week. Freeze the date and clock for repeatable comparisons. Skip a check that needs a feature the app lacks, such as opening a session on the ground, the effort ledge, the header totals or the sky.
+Use invented records only. Run `pnpm demo` for current behavior. Its small fixture differs from the screenshots. Use a separate fictional fixture for the busy week. Freeze the date and clock for repeatable comparisons. Skip a check that needs a feature the app lacks, such as opening a session on the ground, an effort that is not saved yet or the moving sky.
 
 | Try | What should hold |
 |---|---|
