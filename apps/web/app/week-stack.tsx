@@ -80,7 +80,11 @@ export function WeekStack({ days, today, entries, open, adding, unsavedOf, ...on
             preview={
               adding?.date === day &&
               added > 0 && (
-                <Preview minutes={added} name={adding.sessionType.trim() || "New session"} />
+                <Preview
+                  height={added}
+                  minutes={Number(adding.minutes)}
+                  name={adding.sessionType.trim() || "New session"}
+                />
               )
             }
           >
@@ -233,12 +237,14 @@ function Words({ name, short, minutes, note }: WordsProps) {
   );
 }
 
-function Preview({ minutes, name }: { minutes: number; name: string }) {
+type PreviewProps = { height: number; minutes: number; name: string };
+
+function Preview({ height, minutes, name }: PreviewProps) {
   return (
     <li
       className="layer preview"
       aria-hidden="true"
-      style={measure({ "--planned-minutes": minutes, "--logged-minutes": 0 })}
+      style={measure({ "--planned-minutes": height, "--logged-minutes": 0 })}
     >
       <span className="box-planned">
         <Words name={name} short={`${minutes}`} minutes={`${minutes} min`} />
