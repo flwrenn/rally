@@ -1,125 +1,369 @@
-:root {
-  --ink: #172942;
-  --muted: #566a82;
-  --line: #d3deec;
-  --action: #174fbc;
-  --paper: #eff5ff;
-  font: 1rem/1.4 "Avenir Next", system-ui, sans-serif;
-  color: var(--ink);
-}
-
+:root { --margin: 3.1875rem; }
 * { box-sizing: border-box; }
-body, h1, h2, fieldset { margin: 0; }
-main { max-width: 67rem; padding: 1.5rem 4% 5rem; margin: auto; }
-header, .toolbar, nav, .session { display: flex; align-items: center; }
-header { gap: 1.5rem; }
-.brand {
-  color: var(--action);
-  font: italic 900 2.3rem/1 "Arial Black", system-ui, sans-serif;
-  letter-spacing: -0.09em;
+body, h1, h2, p, dl, dd, ol, fieldset { margin: 0; }
+ol { padding: 0; list-style: none; }
+body {
+  color: var(--ink);
+  font: var(--body);
+  font-variant-numeric: tabular-nums;
+  word-spacing: 0.08em;
+  background: var(--canvas);
 }
-.brand::before {
-  display: inline-block;
-  content: "";
-  width: 0.3rem;
-  height: 1.45rem;
-  margin-right: 1.1rem;
-  transform: skew(-20deg);
-  background: currentColor;
-  box-shadow: 0.48rem 0, 0.96rem 0;
-}
-h1 { font-size: 1.2rem; }
-h2 { font-size: 1.35rem; letter-spacing: -0.03em; }
-.toolbar { gap: 1rem; flex-wrap: wrap; justify-content: space-between; margin: 2rem 0 1.5rem; }
-.toolbar h2 { font-size: clamp(1.45rem, 3.5vw, 2rem); }
-nav { gap: 0.4rem; }
+h1, h2 { font: var(--heading); letter-spacing: var(--heading-tracking); word-spacing: 0; }
+:focus-visible { outline: 3px solid var(--berry); outline-offset: 2px; }
+:disabled { cursor: wait; }
+
 button, select, input {
-  border: 1px solid #aebed3;
-  border-radius: 0.5rem;
+  border: 1px solid currentcolor;
+  border-radius: var(--control-radius);
   color: inherit;
   font: inherit;
-  background: white;
+  word-spacing: inherit;
+  background: transparent;
   min-width: 0;
   min-height: 2.75rem;
   padding: 0.4rem 0.65rem;
 }
-button, select, input[type="radio"] { cursor: pointer; }
-button { font-weight: 650; color: var(--action); }
-button:hover, select:hover { border-color: var(--action); }
-:focus-visible { outline: 3px solid var(--action); outline-offset: 3px; }
-:disabled { cursor: wait; }
-nav [aria-label] { width: 2.75rem; font: 1.6rem/1 system-ui; }
+button, select, input[type="radio"], summary { cursor: pointer; }
+button { font: var(--label); }
+/* Safari keeps its own select about 20px tall, and draws a radio almost without an edge on Bone. */
+select, input[type="radio"] { appearance: none; }
+select { padding-right: 2rem; background: url("./artwork/select-arrow.svg") right 0.65rem center / 0.75rem no-repeat; }
+option { color: var(--ink); background: var(--canvas); }
 
-.plan {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(21rem, 39%);
-  gap: clamp(1.5rem, 5vw, 4rem);
-  align-items: start;
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-form { padding: 1.5rem; background: var(--paper); border-radius: 1.1rem; grid-column: 2; }
-fieldset { min-width: 0; padding: 0; border: 0; }
-form > fieldset { display: grid; gap: 1rem; margin-top: 1.25rem; }
-label, legend { padding: 0; font-size: 0.9rem; font-weight: 600; }
-label { display: grid; gap: 0.3rem; }
-label input, label select { font-size: 1rem; font-weight: 450; width: 100%; }
-.pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.75rem; }
-.tiers { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.6rem; }
-.tiers label { display: flex; align-items: center; cursor: pointer; min-height: 2.75rem; }
-.tiers input { width: 1rem; height: 1rem; min-height: 0; margin: 0; accent-color: var(--action); }
-button[type="submit"] { background: var(--action); color: white; border: none; min-height: 3rem; }
-button[type="submit"]:hover { background: #103f98; }
-summary {
-  width: fit-content;
-  padding: 0.55rem 0;
-  cursor: pointer;
-  color: var(--action);
-  font-size: 0.9rem;
-  font-weight: 650;
-}
+@media (width < 64em) { .wide { display: none; } }
+@media (width >= 64em) { .narrow { display: none; } }
 
-section { grid-area: 1 / 1; }
-.day {
-  display: grid;
-  grid-template-columns: 3.25rem minmax(0, 1fr);
-  align-items: center;
-  gap: 1.15rem;
-  padding: 0.7rem 0;
-  border-top: 1px solid var(--line);
-}
-time { text-align: center; font-size: 0.85rem; padding: 0.25rem; color: var(--muted); }
-time strong { display: block; font-size: 1.25rem; line-height: 1.15; color: var(--ink); }
-time[aria-current] { background: var(--action); color: white; border-radius: 0.6rem; }
-time[aria-current] strong { color: inherit; }
-.session { justify-content: space-between; gap: 0.75rem; overflow-wrap: anywhere; }
-.session + .session { margin-top: 1rem; }
-.session span, .empty { color: var(--muted); font-size: 0.9rem; display: block; }
-.session select { flex-shrink: 0; font-size: 0.9rem; }
-.session .outcome { color: var(--ink); font-weight: 600; }
-.nutrition, .facts {
+/* The header. On a phone the totals leave the plum band for a strip below it. */
+.masthead { position: relative; min-height: 9.375rem; color: var(--canvas); background: var(--ink); }
+.masthead :focus-visible { outline-color: var(--primary); }
+.band {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.15rem 1rem;
-  margin: 0.6rem 0 0;
-  color: var(--muted);
-  font-size: 0.85rem;
+  align-items: center;
+  gap: 0.75rem 1.4rem;
+  padding: 1.375rem var(--margin) 0;
 }
+.wordmark { position: relative; width: 10.5rem; fill: var(--primary); }
+.masthead h1, .masthead nav { position: relative; }
+.masthead nav { display: flex; gap: 0.375rem; }
+.masthead button { min-width: 2.75rem; background: var(--ink); }
+.masthead button:hover:enabled { border-color: var(--primary); color: var(--primary); }
+.chevron { display: block; width: 1.15rem; margin: auto; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The sun stays behind the ridge. Its place is a share of the drawing, so both scale together. */
+.mountain { position: absolute; right: 0; bottom: 0; height: 9.375rem; aspect-ratio: 880 / 210; overflow: hidden; }
+.mountain::before {
+  position: absolute;
+  top: 4.8%;
+  left: 52.8%;
+  width: 9.8%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  content: "";
+  background: var(--primary);
+}
+.mountain::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: url("./artwork/mountain.svg") 100% 100% / contain no-repeat;
+}
+/* The full ridge would reach the week controls, and the days need the room for names. */
+@media (width < 75em) {
+  :root { --margin: 1.25rem; }
+  .mountain { height: 6rem; }
+}
+
+.key {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.6rem;
+  padding: 1.25rem var(--margin) 1rem;
+  color: var(--on-dark-muted);
+  font: var(--label);
+  font-weight: 400;
+}
+.key div, .key dt { display: flex; align-items: center; gap: 0.5rem; }
+.key dd { color: var(--canvas); font-weight: 700; }
+.key .swatch-effort + dd { color: inherit; font: var(--small); }
+.key dt::before {
+  width: 1.625rem;
+  height: 1rem;
+  border: 1.5px solid var(--planned-edge);
+  transform: skewX(calc(-1 * var(--lean)));
+  content: "";
+  background: var(--planned);
+}
+.key .swatch-logged::before { border-color: var(--ink); background: var(--primary); }
+.key .swatch-effort::before {
+  border-color: var(--on-dark-muted);
+  background: var(--primary);
+  box-shadow: inset -0.75rem 0 var(--berry);
+}
+
+/*
+ * The week. Every height is minutes × --minute, so one scale holds for all seven days.
+ * --reach is the room a ledge has at effort 10.
+ */
+.week {
+  --plot: 24.5rem;
+  --head: 2.875rem;
+  --foot: 0.375rem;
+  --date-height: 3.875rem;
+  --edge: 1.5px;
+  --log-inset: 0.375rem;
+  --reach: min(2.75rem, 50%);
+  --minute: calc((var(--plot) - var(--head)) / var(--tallest));
+
+  position: relative;
+  margin: 1.375rem calc(var(--margin) + 1.4375rem) 0 calc(var(--margin) + 4.25rem);
+}
+.message { min-height: calc(var(--plot) + var(--foot) + var(--date-height)); }
+@media (width < 75em) { .week { --reach: min(2.25rem, 50%); } }
+
+.hours { position: absolute; inset: 0 -1.5rem calc(var(--foot) + var(--date-height)) -4.25rem; }
+.hours span {
+  position: absolute;
+  inset: auto 0 calc(var(--hour) * 60 * var(--minute));
+  display: flex;
+  align-items: center;
+  height: 0;
+  color: var(--muted);
+  font: var(--small);
+}
+.hours span::after { flex: 1; margin-left: 0.5rem; border-top: 1px solid var(--rule); content: ""; }
+
+.days { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--gap); }
+.days > li {
+  display: flex;
+  flex-direction: column-reverse;
+  height: calc(var(--plot) + var(--foot) + var(--date-height));
+  transform: skewX(calc(-1 * var(--lean)));
+  transform-origin: 0 100%;
+}
+.days a { color: inherit; text-decoration: none; }
+.upright, .time > *, .none, .words > * { transform: skewX(var(--lean)); }
+
+.date {
+  position: relative;
+  flex: none;
+  height: var(--date-height);
+  margin-top: var(--foot);
+  padding: 0 0.65rem;
+  border: var(--edge) solid var(--ink);
+  font: var(--label);
+}
+.date .upright { display: flex; align-items: baseline; gap: 0.4rem; }
+.date strong { font: var(--date); line-height: 3.5rem; letter-spacing: var(--date-tracking); word-spacing: 0; }
+.date[aria-current]::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.3125rem;
+  content: "";
+  background: var(--berry);
+}
+.days a:hover strong, .days a:hover b { text-decoration: underline; text-underline-offset: 0.15em; }
+
+.time { padding-bottom: 0.45rem; font: var(--small); }
+.time > * { display: table; padding-right: 0.25rem; background: var(--canvas); }
+.time strong { font: var(--label); font-weight: 700; }
+.none { padding-bottom: 0.4rem; color: var(--muted); }
+
+.days li > ol { display: flex; flex-direction: column-reverse; }
+.layer {
+  flex: none;
+  position: relative;
+  height: calc(max(var(--planned-minutes), var(--logged-minutes)) * var(--minute));
+  container: layer / size;
+}
+.layer:focus-within { z-index: 1; }
+.layer a { position: absolute; inset: 0; }
+.box-planned, .box-logged, .ledge {
+  position: absolute;
+  bottom: 0;
+  height: calc(var(--logged-minutes) * var(--minute));
+  border: var(--edge) solid var(--ink);
+}
+.box-planned, .box-logged { container: box / size; }
+.box-planned {
+  left: 0;
+  width: calc(100% - var(--reach));
+  height: calc(var(--planned-minutes) * var(--minute));
+  border-color: var(--planned-edge);
+  background: var(--planned);
+}
+.box-logged {
+  left: var(--log-inset);
+  width: calc(100% - var(--reach) - var(--log-inset));
+  background: var(--primary);
+}
+.ledge {
+  left: calc(100% - var(--reach));
+  width: calc(var(--effort) * var(--reach) / 10);
+  border-left: 0;
+  background: var(--berry);
+}
+
+/*
+ * The words sit in the log's box, or in the plan's when there is no log, and say as much as that
+ * box has room for. The link of the layer always says everything.
+ */
+.words { display: none; }
+@media (width >= 64em) {
+  .words {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.35rem;
+    height: 100%;
+    padding: 0 0.35rem 0 0.6rem;
+    font: var(--small);
+    line-height: 1.22;
+  }
+  .box-logged .words { padding-inline: 0.3rem 0.2rem; }
+  .words > * {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+    font-size: 0.78125rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+  }
+  .words b { font-weight: 700; letter-spacing: -0.02em; }
+  .words .short { flex: none; }
+  .words .full, .words .note { display: none; }
+
+  /* No room for one line. A log then leaves its words on the plan above it, when that has the room. */
+  @container box (height < 0.9375rem) { .words { display: none; } }
+  @container layer (height >= 2.5rem) {
+    @container box (height < 0.9375rem) {
+      .box-planned + .box-logged .words { bottom: calc(100% + 0.2rem); display: flex; height: auto; }
+    }
+  }
+  /* A name with its minutes below. In a narrow box the minutes can take two lines. */
+  @container box ((width >= 6.625rem) and (height >= 2.1875rem)) or (height >= 2.75rem) {
+    .words { display: block; height: auto; padding-bottom: 0.25rem; line-height: 1.12; }
+    .words .short { display: none; }
+    .words .full { display: -webkit-box; font-size: 0.75rem; -webkit-line-clamp: 2; }
+  }
+  @container box ((width >= 6.625rem) and (height >= 2.9375rem)) or (height >= 3.5rem) {
+    .words { padding-bottom: 0.4rem; line-height: 1.22; }
+    .words b { font-size: 0.875rem; }
+    .words .full { font-size: 0.8125rem; }
+  }
+  /* A cut note could mislead, so it waits for the room its longest wording needs. */
+  @container box (width >= 7rem) and (height >= 3.4375rem) { .words .note { display: inline; } }
+  @container box (height >= 5.5625rem) {
+    .words .full { -webkit-line-clamp: 4; }
+    .words .note { display: inline; }
+  }
+  @container box (height >= 6.5625rem) { .words b { -webkit-line-clamp: 2; } }
+}
+
+/* Below the week: the session list and the new session form. */
+.plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(21rem, 36%);
+  gap: clamp(1.5rem, 5vw, 4rem);
+  align-items: start;
+  max-width: 90rem;
+  padding: 3rem calc(var(--margin) + 1.4375rem) 5rem var(--margin);
+}
+.plan section { grid-area: 1 / 1; }
+form { grid-column: 2; }
+fieldset { min-width: 0; padding: 0; border: 0; }
+form > fieldset { display: grid; gap: 1rem; margin-top: 1.25rem; }
+label, legend { padding: 0; font: var(--label); }
+label { display: grid; gap: 0.3rem; }
+label input, label select { width: 100%; font: var(--body); font-size: 1rem; }
+.pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.75rem; }
+.tiers { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.6rem; }
+.tiers label { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; }
+.tiers input { width: 1.25rem; height: 1.25rem; min-height: 0; margin: 0; padding: 0; border-radius: 50%; }
+.tiers input:checked { border-width: 0.375rem; }
+button[type="submit"] { min-height: 3.25rem; border-color: var(--ink); font: var(--action); background: var(--primary); }
+button[type="submit"]:hover:enabled { background: var(--action-hover); }
+summary { width: fit-content; padding: 0.8125rem 0; font: var(--label); }
+
+.day {
+  display: grid;
+  grid-template-columns: 4.25rem minmax(0, 1fr);
+  padding-bottom: 2.25rem;
+}
+.day time { width: fit-content; height: fit-content; font: var(--label); }
+.day time strong { display: block; font: var(--date); letter-spacing: var(--date-tracking); word-spacing: 0; }
+.day time[aria-current]::after { display: block; height: 0.3125rem; content: ""; background: var(--berry); }
+.session { display: flex; justify-content: space-between; gap: 0.75rem; overflow-wrap: anywhere; }
+.day, .session, .session > div { scroll-margin-top: var(--inset); }
+.session + .session, .log + .session { margin-top: 1.25rem; }
+.session strong { font-size: 1.0625rem; }
+.session span { display: block; }
+.session span, .empty { color: var(--muted); }
+.session .outcome { color: var(--ink); font-weight: 600; }
+.session select { flex-shrink: 0; align-self: start; font: var(--label); }
+.nutrition, .facts { display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; color: var(--muted); font: var(--small); }
+.nutrition { margin-top: 0.75rem; }
 .nutrition div, .facts div { display: flex; gap: 0.3rem; }
 .nutrition dt, .facts dt { font-weight: 600; }
-.nutrition dd, .facts dd { margin: 0; overflow-wrap: anywhere; }
-.day:has(.log[open]) { align-items: start; }
-.log + .session { margin-top: 1rem; }
-.log form { padding: 1rem; }
-.log .facts { margin: 0; }
+.nutrition dd, .facts dd { overflow-wrap: anywhere; }
+.log form { padding: 1rem; border: 1px solid var(--ink); border-radius: var(--control-radius); }
 .log details label + label { margin-top: 0.7rem; }
-[role="status"] { margin: 0; color: var(--action); font-size: 0.9rem; }
+[role="status"] { font-weight: 600; }
 form [role="status"]:not(:empty) { margin-top: 0.75rem; }
 
-@media (max-width: 49rem) {
-  main { max-width: 35rem; padding-top: 1rem; }
-  .toolbar { margin: 1.25rem 0; gap: 0.7rem; }
-  .plan { display: flex; flex-direction: column; align-items: stretch; }
-  form { padding: 1rem; }
-  form > fieldset { gap: 0.7rem; margin-top: 0.9rem; }
-  .day { gap: 0.6rem; }
+@media (width < 64em) {
+  .masthead { min-height: 0; }
+  .band { position: relative; gap: 0.75rem 0.6rem; min-height: 6.625rem; padding: 0.95rem var(--inset) 0.75rem; }
+  .wordmark { width: 7rem; margin-right: calc(100% - 7rem); }
+  .mountain { height: min(6.625rem, 27.2vw); aspect-ratio: 320 / 210; }
+  .mountain::before { top: 4.1%; left: 30.4%; width: 26.9%; }
+  .mountain::after { background-image: url("./artwork/mountain-phone.svg"); }
+  .key { justify-content: space-between; gap: 0.25rem 0.75rem; padding: 0.7rem var(--inset) 0; color: var(--muted); font: var(--small); background: var(--canvas); }
+  .key dt, .key div { gap: 0.3rem; }
+  .key dd { color: var(--ink); }
+  .key dt::before { width: 1rem; height: 0.75rem; }
+  .key .swatch-effort::before { width: 1.5rem; border-color: var(--ink); }
+
+  .week {
+    --plot: 12.875rem;
+    --head: 0.5rem;
+    --foot: 0.25rem;
+    --date-height: 3.25rem;
+    --reach: min(1.375rem, 50%);
+    --edge: 1px;
+    --log-inset: 0.1875rem;
+
+    /* A pixel that grows with the text only while seven days still fit across the screen. */
+    --fit: min(0.0625rem, 0.3125vw);
+
+    /* Sunday leans past its column by up to 1.2rem. */
+    margin: 0.5rem max(1.25rem, 28 * var(--fit)) 0 calc(38 * var(--fit));
+  }
+  .message { margin-inline: var(--inset); padding-top: var(--inset); }
+  .hours { right: calc(-12 * var(--fit)); left: calc(-24 * var(--fit)); }
+  .hours span { font-size: calc(12 * var(--fit)); }
+  .hours span::after { margin-left: calc(3 * var(--fit)); }
+  .days { gap: calc(4 * var(--fit)); }
+  .date { padding: 0.25rem 0; text-align: center; }
+  .date .upright { display: block; font-size: calc(12 * var(--fit)); }
+  .date strong { display: block; font-size: calc(19 * var(--fit)); line-height: 1.1; }
+  .time { display: none; }
+  .none { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .plan { display: flex; flex-direction: column; align-items: stretch; max-width: none; padding: 2rem var(--inset) 4rem; }
+  .day { grid-template-columns: 3.25rem minmax(0, 1fr); }
   .session { flex-wrap: wrap; }
 }
