@@ -158,7 +158,7 @@ option { color: var(--ink); background: var(--canvas); }
   transform-origin: 0 100%;
 }
 /* The skip link is wider than its day, so the next days would cover it. */
-.days > li:focus-within { z-index: 1; }
+.days > li:is(:focus-within, :active) { z-index: 1; }
 .days button { min-height: 0; padding: 0; border: 0; border-radius: 0; text-align: left; }
 .upright, .time > *, .none, .words > * { transform: skewX(var(--lean)); }
 
@@ -196,7 +196,7 @@ option { color: var(--ink); background: var(--canvas); }
   height: calc(max(var(--planned-minutes), var(--logged-minutes)) * var(--minute));
   container: layer / size;
 }
-.layer:focus-within { z-index: 1; }
+.layer:is(:focus-within, :active) { z-index: 1; }
 .layer button { position: absolute; inset: 0; width: 100%; }
 /* The thick outline of the open session. */
 .layer button[aria-current]::after {
@@ -220,7 +220,8 @@ option { color: var(--ink); background: var(--canvas); }
   background: var(--ink);
 }
 .days > li:nth-child(n + 5) .skip { right: 0; left: auto; }
-.skip:not(:focus) { width: 1px; height: 1px; padding: 0; clip-path: inset(50%); pointer-events: none; }
+/* Safari takes the focus away at the press, and the link must last until the click. */
+.skip:not(:focus, :active) { width: 1px; height: 1px; padding: 0; clip-path: inset(50%); pointer-events: none; }
 .box-planned, .box-logged, .box-unsaved, .ledge {
   position: absolute;
   bottom: 0;
