@@ -37,7 +37,7 @@ Milestone 1 tested what Suunto and Yazio deliver through the Apple Health bridge
 
 ## Strava
 
-Strava cannot be a data source for rally. The research agent read the primary sources, and the design agent read the API Policy itself.
+Strava's API cannot be a data source for rally. The research agent read the primary sources, and the design agent read the API Policy itself.
 
 Source: [Strava API Policy](https://www.strava.com/legal/api_policy), effective 2026-06-01.
 
@@ -237,14 +237,15 @@ None lists Hevy or Yazio as a source. All five need a native SDK for Apple Healt
 
 ## Climbing apps
 
-No franchise app that was checked offers an API or an export.
+No franchise app that was checked offers an API. Griptonite offers an export.
 
 - **Oblyk**: an open API with a key for personal or open-source projects [P]. Whether it exposes personal ascent logs is unverified [U].
 - **TopLogger**: no official API found [S].
 - **Vertical-Life and 8a.nu**: an official logbook export [S].
 - **KAYA**: only CSV import is documented [P].
 - **Arkose**: its own Arkose+ app, with no API found [P].
-- Griptonite, Stōkt, Boulderwelt, Boulderbar, Climb Up, Block'Out, and Vertical'Art: no API or export documentation found [U].
+- **Griptonite**: with Griptonite Pro, a climber [exports](https://griptonite.io/climbers/docs/data-export/) sessions, routes, and attempts as XLSX, CSV, or JSON. A session has its date, its gym, and its attempts, and no duration. An API is planned. [P 2026-12-22]
+- Stōkt, Boulderwelt, Boulderbar, Climb Up, Block'Out, and Vertical'Art: no API or export documentation found [U].
 
 ## intervals.icu
 
