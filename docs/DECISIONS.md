@@ -153,7 +153,7 @@ Do not install or commit to these before the milestone that needs them. Prototyp
 | T1 | What the Apple Health bridge delivers, how reliable it is, and how to deduplicate it. Trial done at milestone 1: the recommendation is in `docs/APPLE-HEALTH-BRIDGE.md`. | 1 |
 | T2 | The private-access tool that lets the phone reach the laptop. Decided at milestone 1: D44. | 1 |
 | T3 | Whether the Apple Health export parses acceptably in the browser. Parked by D72. | With the mobile app |
-| T4 | What the Hevy export file contains, to decide the gym route. Trial done at milestone 2: the findings and the recommendation are in `docs/DATA-SOURCES.md`. D71 rules out the CSV file. The personal API key is the candidate, and the route stays undecided until it has its own trial. Gym sessions are entered by hand until then. (Q68) | 2 |
+| T4 | What the Hevy export file contains, to decide the gym route. Trial done at milestone 2: the findings and the recommendation are in `docs/DATA-SOURCES.md`. D71 rules out the CSV file. Two candidates are left: intervals.icu ([#66](https://github.com/flwrenn/rally/issues/66)) and the personal API key ([#58](https://github.com/flwrenn/rally/issues/58)). The route stays undecided until one passes its own trial. Gym sessions are entered by hand until then. (Q68) | 2 |
 | T5 | Drizzle, by a short trial. Database access stays in `packages/db`. (Q73, Q75) Decided at milestone 2: D41. | 2 |
 | T6 | The AI SDK, by a short trial. Model calls stay behind one "propose edits" function. (Q73, Q75) | 3 |
 | T7 | Which Claude model tier passes the first ten scenarios reliably | 3 |

@@ -157,12 +157,15 @@ The owner set the test on 2026-12-21: choose the route that costs the user the l
 | Route | What the user does | What stands in the way |
 |---|---|---|
 | Personal API key | Enters the key once. Rally then asks Hevy for new, changed, and deleted workouts. | The key is a new data source, so it needs its own trial and its own decision entry (D71). It reads one account, and that account needs Hevy Pro. Rally has to store a secret. No one has called the API. |
+| [intervals.icu](#intervalsicu) | Connects Hevy there once. The same connection can bring Suunto runs. | Its own trial and decision entry. Whether its API passes Hevy data on is unknown. One more company holds the user's data. |
 | CSV file | Exports the whole history from Hevy and uploads the file, every time. | D71 rules it out. It would also need a rule for duplicates on `start_time`. |
 | OAuth app | Connects a Hevy account once. | Hevy's approval, which clause 5 calls "generally less likely" for an import into another tracker. |
 
-- **For the owner: the personal API key.** It has the fewest steps each week, and it supplies the identifier and the deletions that the file lacks. Two things come before any code. The owner runs a short trial with the key. A decision entry records the source.
+- **Try intervals.icu first ([#66](https://github.com/flwrenn/rally/issues/66)).** It costs the user nothing each week, it can cover Suunto as well, and an approved integration needs no Hevy Pro (clause 4 of the developer terms).
+- **Otherwise, for the owner: the personal API key ([#58](https://github.com/flwrenn/rally/issues/58)).** It costs nothing each week either, and it supplies the identifier and the deletions that the file lacks.
+- **Two things come before any code on either route.** The owner runs a short trial. A decision entry records the source.
 - **Ruled out: the CSV file (D71).** The columns above stay as the record of what the file holds.
-- **For an invited user, later: an OAuth app.** It is the only route that was read that serves another account without a file. It needs Hevy's approval, which clause 5 calls "generally less likely" for an import into another tracker. Ask Hevy before rally serves invited users. Whether an invited user may enter their own personal key instead is not answered by the terms that were read [U].
+- **For an invited user, later: intervals.icu or an OAuth app at Hevy.** The first depends on the answer to the question in its section. The second needs Hevy's approval, which clause 5 calls "generally less likely" for an import into another tracker. Ask both before rally serves invited users. Whether an invited user may enter their own personal key instead is not answered by the terms that were read [U].
 
 ### Not checked
 
