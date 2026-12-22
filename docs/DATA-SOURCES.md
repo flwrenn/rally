@@ -136,7 +136,7 @@ These points come from the specification. No one called the API.
 
 ### Against the gym record
 
-D10 stores lifting as sets × reps × weight with reps in reserve. D38 requires effort for every logged session.
+D10 stores lifting as sets × reps × weight with reps in reserve. The logging card requires effort (D45), stored as a whole number from 0 to 10 (D38).
 
 | The record needs | CSV export | API |
 |---|---|---|
