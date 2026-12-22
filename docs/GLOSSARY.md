@@ -52,7 +52,7 @@ The value of a planned session. The user chooses key, supporting, or optional fo
 _Avoid_: priority, A/B/C
 
 **Fixed session**:
-A planned session that cannot move, such as group training. Its content may be unknown until the day, but it carries a session type and a tier. The user can mark it "can't attend", which allows one alternative: the same session done alone, on another slot (D58).
+A planned session that cannot move, such as group training. Its content may be unknown until the day, but it carries a session type and a tier. The user can mark it "can't attend", which allows one alternative: the same session done alone, in a free slot (D58).
 _Avoid_: locked session, group session as a synonym
 
 **Missed session**:
