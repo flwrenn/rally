@@ -87,7 +87,7 @@ The recording layer can use published units. The decision layer cannot claim tri
 - **Schumann, 43 studies.** Maximal strength SMD −0.06 and hypertrophy −0.01, both non-significant. Explosive strength −0.28. The explosive loss was worse in the same session than with at least 3 hours between [42 A].
 - **Petré.** Trained lifters −0.35, driven by same-session work: −0.66 against −0.10 on different sessions [43 A].
 - **Sex.** Lower-body interference appeared in males only [44 A].
-- **Order.** Strength first helps lower-body dynamic strength, with no cost to VO2max [45 A, 46 A].
+- **Order.** Strength first helps lower-body dynamic strength, with no cost to VO2max [45 A, 46 A]. Both reviews compare the two orders within one session.
 - **Spacing.** One trial (n = 58) found under 6 hours suboptimal and 24 hours best [47 A].
 - **Supported.** Separate sessions by at least 3 to 6 hours when strength or power is the priority, and lift first if they are combined.
 - **Unsupported.** Generic rules such as "48 hours between hard sessions".
