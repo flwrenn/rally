@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { totalsResponse } from "../lib/week-record";
-import { DayNutrition } from "./day-nutrition";
+import { DayNutrition, WeekNutrition } from "./day-nutrition";
 
 const DAY = "2026-12-15";
 
@@ -72,5 +72,19 @@ test("a day still to come shows nothing until it has a total", () => {
   expect(renderDay(true, [])).toBe("");
   expect(text(renderDay(true, [["Protein", "40", "g"]]))).toBe(
     "Calories no total Carbohydrate no total Protein 40 g Fat no total",
+  );
+});
+
+test("the week shows each day up to today, and a later day only when it has a total", () => {
+  const { totals } = totalsResponse.parse({
+    totals: [{ type: "Protein", day: "2026-12-18", value: "40", unit: "g" }],
+  });
+  const days = ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"];
+  const markup = renderToStaticMarkup(
+    createElement(WeekNutrition, { days, today: "2026-12-16", totals }),
+  );
+  expect(text(markup)).toBe(
+    "Tue 15 No nutrition totals Wed 16 No nutrition totals " +
+      "Fri 18 Calories no total Carbohydrate no total Protein 40 g Fat no total",
   );
 });

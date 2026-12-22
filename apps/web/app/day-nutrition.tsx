@@ -42,18 +42,18 @@ export function DayNutrition({ day, totals, upcoming }: NutritionProps) {
 
 type WeekProps = { days: readonly string[]; today: string; totals: readonly ListedTotal[] };
 
-/** The totals of each day up to today. */
+/** The totals of each day, below its column. A day after today shows only when it has some. */
 export function WeekNutrition({ days, today, totals }: WeekProps) {
   return (
     <ul className="week-nutrition">
-      {days
-        .filter((day) => day <= today)
-        .map((day) => (
-          <li key={day}>
+      {days.map((day, index) =>
+        day > today && nutritionOf(totals, day).kind === "none" ? null : (
+          <li key={day} style={{ gridColumn: index + 1 }}>
             <p>{dayName(day)}</p>
             <DayNutrition day={day} totals={totals} upcoming={false} />
           </li>
-        ))}
+        ),
+      )}
     </ul>
   );
 }
