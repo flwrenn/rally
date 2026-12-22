@@ -589,6 +589,8 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
   .what, .food > dl { flex-wrap: wrap; }
   .log > fieldset { grid-template: "minutes" auto "date" auto "effort" auto "areas" auto "save" auto / minmax(0, 1fr); }
   .new-session > fieldset { grid-template: "sport" auto "name" auto "type" auto "minutes" auto "date" auto "tier" auto "save" auto / minmax(0, 1fr); }
+  /* Room for a 10 beside the browser's own arrows. */
+  .areas label input:not([type="radio"]) { padding-inline: 0.3rem; }
   button[type="submit"] { flex-wrap: wrap; gap: 0 0.75rem; }
   button[type="submit"] small { white-space: normal; }
 }
