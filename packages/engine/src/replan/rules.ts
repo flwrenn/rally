@@ -4,7 +4,7 @@ import type { Break, RuleId } from "./verdict.ts";
 import type { ReplanWeek } from "./week.ts";
 
 /** The order in which the engine judges. A group is judged only when the ones before it hold. */
-export const GROUPS = ["note", "edits", "week", "preferences"] as const;
+export const GROUPS = ["edits", "week", "preferences"] as const;
 
 /** One rule of docs/RULES.md: its row in the table there, and its check. */
 export type Rule = {
@@ -22,7 +22,7 @@ export type Rule = {
 export const RULES: Readonly<Record<RuleId, Rule>> = {
   L1: {
     kind: "limit",
-    text: "The replanner never adds a session. Every session in the week after is one of the week's planned sessions, or the alternative that L2 allows. The replanner may drop, move, or substitute.",
+    text: "The replanner never adds a session on its own. Every session in the week after is one of the week's planned sessions, the alternative that L2 allows, or a session that the note names. The replanner may drop, move, or substitute.",
     grade: "Convention",
     citation: "None",
     group: "edits",
@@ -30,7 +30,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
   },
   L2: {
     kind: "limit",
-    text: 'A fixed session does not move. When the user marks it "can\'t attend", the replanner may propose one alternative: the same session done alone, on another slot.',
+    text: 'A fixed session does not move. When the user marks it "can\'t attend", the replanner may propose one alternative: the same session done alone, in a free slot. The proposal labels it as the alternative.',
     grade: "Convention",
     citation: "None",
     group: "edits",
@@ -54,17 +54,17 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
   },
   L5: {
     kind: "limit",
-    text: "A note that mentions pain, injury, or illness stops all changes. The app suggests rest and points to a professional.",
+    text: "When the note mentions pain, injury, or illness, the replanner offers a lighter week beside an ordinary replan, and the app points to a professional. The lighter week starts from the planned week and only drops sessions or moves them to a later day, so a session that the note names is only in the ordinary replan. When the note mentions an emergency sign, the app points to medical help first, and shows proposals only if the user continues.",
     grade: "Convention",
     citation: "None",
-    group: "note",
+    group: "edits",
     breaks: breaksOfL5,
   },
   P1: {
     kind: "preference",
-    text: "Strength and endurance sessions on the same day sit 3 to 6 hours apart. Strength goes first when strength is the priority.",
+    text: "Strength and endurance sessions on the same day sit 3 to 6 hours apart. The session in the higher tier goes first.",
     grade: "Trial evidence",
-    gradeScope: "lower body only",
+    gradeScope: "lower body only. Endurance first is a convention.",
     citation: "Spacing [42 A], [43 A], [47 A]. Order [45 A], [46 A].",
     group: "preferences",
     breaks: breaksOfP1,

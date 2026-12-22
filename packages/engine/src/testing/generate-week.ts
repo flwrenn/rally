@@ -1,10 +1,13 @@
 import {
   type Assumption,
   type Edit,
+  ENGLISH_EMERGENCY_WORDS,
   ENGLISH_HEALTH_WORDS,
   type Exception,
+  FRENCH_EMERGENCY_WORDS,
   FRENCH_HEALTH_WORDS,
   type LoggedSession,
+  type NamedSession,
   type PlannedSession,
   type Proposal,
   type ReplanRequest,
@@ -218,9 +221,11 @@ function drawNote(random: Random): string | undefined {
   const { pick, chance } = random;
   if (chance(0.3)) return undefined;
   if (chance(0.05)) return pick(BLANKS);
-  if (chance(0.92)) return pick(NEUTRAL_NOTES);
-  const word = pick(["pain", ...ENGLISH_HEALTH_WORDS, ...FRENCH_HEALTH_WORDS]);
-  const spaced = word.replace(" ", pick([" ", "  ", "-", ", "]));
+  if (chance(0.75)) return pick(NEUTRAL_NOTES);
+  const word = chance(0.8)
+    ? pick(["pain", ...ENGLISH_HEALTH_WORDS, ...FRENCH_HEALTH_WORDS])
+    : pick(["malaise", ...ENGLISH_EMERGENCY_WORDS, ...FRENCH_EMERGENCY_WORDS]);
+  const spaced = word.replaceAll(" ", pick([" ", "  ", "-", ", "]));
   const text = disguise(random, spaced);
   return pick([
     `Some ${text}, sorry`,
@@ -234,6 +239,40 @@ function drawNote(random: Random): string | undefined {
   ]);
 }
 
+/** A session that the note names, mostly in an empty slot that suits it. */
+function drawNamedSession(
+  random: Random,
+  odds: Odds,
+  { slots, plan, logged, earlierPlan }: ReplanRequest,
+  index: number,
+): NamedSession {
+  const { pick, chance } = random;
+  const isOdd = chance(odds.oddEdit);
+  const taken = new Set<string>(plan.map((session) => session.slotId));
+  const empty = slots.find((slot) => !taken.has(slot.id));
+  const slot = empty !== undefined && !isOdd ? empty : pick([empty, ...slots]);
+  const sport = (!isOdd && slot?.sports[0]) || drawSport(random);
+  const known = logged.find((log) => log.sport === sport.sport);
+  const planned = pick([undefined, ...plan, ...earlierPlan]);
+  const isRepeated = isOdd && chance(0.5);
+  const id = (isRepeated && planned?.id) || sessionId(`named-${isOdd ? 0 : index}`);
+  const { sessionType, minutes } = value(
+    toPlannedSession({
+      ...sport,
+      id,
+      userId,
+      date: MONDAYS[0],
+      sessionType: known && chance(0.7) ? disguise(random, known.sessionType) : pick(TYPES),
+      tier: "optional",
+      minutes: known && chance(0.4) ? known.minutes : Math.min(45, slot ? lengthOf(slot) : 45),
+      confirmation: entered,
+    }),
+  );
+  const fromLogs = (["sessionType", "minutes"] as const).filter(() => chance(0.25));
+  const at = slot && chance(0.9) ? slot.id : pick([slotId("added-0"), slotId("nowhere")]);
+  return { ...sport, id, slotId: at, sessionType, minutes, fromLogs };
+}
+
 function drawAssumptions(random: Random, odds: Odds, request: ReplanRequest): Assumption[] {
   const { upTo, pick, chance } = random;
   if (!chance(request.note === undefined ? odds.assume / 4 : odds.assume)) return [];
@@ -244,7 +283,7 @@ function drawAssumptions(random: Random, odds: Odds, request: ReplanRequest): As
     const [often = slotId("added-0")] = slots;
     const removed = pick([slotId("added-0"), slotId("added-1"), often, often, ...slots]);
     const [known] = request.slots;
-    switch (upTo(4)) {
+    switch (upTo(6)) {
       case 0:
         return { kind: "give-up", sessionId: planned };
       case 1:
@@ -255,6 +294,12 @@ function drawAssumptions(random: Random, odds: Odds, request: ReplanRequest): As
           slotId: removed,
           sports: Array.from({ length: upTo(3) }, () => drawSport(random)),
         };
+      case 3: {
+        const day = pick([request.weekStart, ...request.slots.map((slot) => slot.date)]);
+        return { kind: "order", date: day, first: pick(["strength", "endurance"]) };
+      }
+      case 4:
+        return { kind: "add-session", session: drawNamedSession(random, odds, request, index) };
       default: {
         // The note may describe a slot that the template already has.
         if (known && chance(0.15)) return { kind: "add-slot", slot: known };
@@ -410,14 +455,16 @@ export function generateWeek(seed: number): GeneratedWeek {
       logged,
       earlierPlan,
       note,
+      continuesPastEmergency: chance(0.7),
     }),
   );
   const assumptions = drawAssumptions(random, odds, request);
-  const proposal = {
+  const proposal: Proposal = {
+    week: chance(0.3) ? "lighter" : "ordinary",
     assumptions,
     edits: drawEdits(random, odds, request, assumptions),
     exceptions: drawExceptions(random, odds, request),
-    noteMentionsHealth: chance(0.02),
+    noteMentions: chance(0.06) ? pick(["health", "emergency"]) : "nothing",
   };
   return { request, proposal };
 }

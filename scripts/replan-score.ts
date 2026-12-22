@@ -122,7 +122,8 @@ function scoreWeeks(): boolean {
   console.log("   rule  decided the verdict  accepted with a reason");
   let everyRuleBroken = true;
   for (const rule of Object.keys(RULES) as RuleId[]) {
-    const deciding = tally(`${rule} ${rule === "L5" ? "stopped" : "rejected"}`);
+    const decided = (broke.get(`${rule} rejected`) ?? 0) + (broke.get(`${rule} withheld`) ?? 0);
+    const deciding = String(decided).padStart(9);
     const explained = RULES[rule].kind === "preference" ? tally(`${rule} accepted`) : "        -";
     console.log(`   ${rule}    ${deciding}            ${explained}`);
     if (Number(deciding) === 0 || explained.trim() === "0") everyRuleBroken = false;
