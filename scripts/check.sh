@@ -39,6 +39,21 @@ for case_dir in scripts/fixtures/purity-violation/*/src; do
 	echo "rejected: $case_dir"
 done
 
+step "Rule table"
+node scripts/check-rule-table.ts
+
+step "Rule table gate rejects a changed rule"
+changed_rules=$(mktemp)
+sed 's/| Convention | Coaching convention | None |/| Trial evidence | Coaching convention | None |/' docs/RULES.md >"$changed_rules"
+code=0
+node scripts/check-rule-table.ts "$changed_rules" >/dev/null 2>&1 || code=$?
+rm -f "$changed_rules"
+if [ "$code" -ne 1 ]; then
+	echo "The rule table gate exited $code for a document with a raised grade. It must exit 1." >&2
+	exit 1
+fi
+echo "rejected: a raised evidence grade"
+
 step "Dependency direction"
 node scripts/check-dependency-direction.ts
 
