@@ -130,3 +130,11 @@ test("words close to a listed one do not count", () => {
   }
   expect(mentionIn("chest and pain")).toBe("health");
 });
+
+test("no part of the note is skipped or joined up", () => {
+  expect(mentionIn("Pace < 5:00, sore calf, effort > 7")).toBe("health");
+  expect(mentionIn("<b>sick</b>")).toBe("health");
+  expect(mentionIn("sore-\nish legs")).toBe("health");
+  expect(mentionIn("so-\nre legs")).toBe("nothing");
+  expect(mentionIn("(sick) [flu] {pain}")).toBe("health");
+});

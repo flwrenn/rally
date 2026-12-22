@@ -31,6 +31,7 @@ import {
 import { verdictText } from "../testing/verdict-text.ts";
 import { checkProposal } from "./check-proposal.ts";
 import { type ReplanRequest, toReplanRequest } from "./request.ts";
+import type { PreferenceId } from "./verdict.ts";
 
 // Cases that say little to a planner, so they are not scenarios. Many of them
 // were once a planted bug that no test caught (packages/engine/proof).
@@ -1027,4 +1028,55 @@ test("two session types are one only when case and accents are all that differs"
       ),
     );
   }
+});
+
+test("a session that is not key may not take the time that a key one leaves of a dropped slot", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("mon-pm", "18:00", "20:00", run),
+      slot("tue-pm", "18:00", "20:00", run),
+      slot("sat-day", "09:00", "13:00", run),
+      slot("sat-one", "09:00", "10:30", run),
+      slot("sat-two", "11:00", "12:30", run),
+    ],
+    plan: [
+      session("tempo-run", run, "mon-pm", 60, "key"),
+      session("track-run", run, "tue-pm", 60, "supporting"),
+      session("easy-run", run, "sat-day", 120, "supporting"),
+    ],
+  });
+  const edits = [move("tempo-run", "sat-one"), move("track-run", "sat-two"), drop("easy-run")];
+  check(request, propose("both move there", rejected("L3 track-run"), { edits }));
+});
+
+test("the Sunday and the Monday around a new year are consecutive", () => {
+  const request = week({
+    today: "mon",
+    plan: [session("hill-run", run, "mon-pm", 60, "supporting")],
+    logged: [unplanned("race", run, "2026-03-01", 60, { legs: 9 })],
+    past: [hardHills],
+  });
+  for (const monday of ["2027-01-04", "2028-01-03", "2029-01-01", "2024-01-01", "2025-01-06"]) {
+    const days = (Date.parse(monday) - Date.parse("2026-03-02")) / 86_400_000;
+    check(later(request, days), propose(monday, rejected("P2 hill-run")));
+  }
+});
+
+test("a reason never excuses a limit, even when an untyped caller names one", () => {
+  const request = week({
+    today: "wed",
+    plan: [longRun, session("easy-run", run, "sun-am", 40, "optional")],
+  });
+  const reasons = ["L4", "P1", "P2", "P3"].map((rule) => ({
+    ...because("P1", "long-run"),
+    rule: rule as PreferenceId,
+  }));
+  check(
+    request,
+    propose("the long run is dropped", rejected("L4 long-run"), {
+      edits: [drop("long-run")],
+      because: reasons,
+    }),
+  );
 });

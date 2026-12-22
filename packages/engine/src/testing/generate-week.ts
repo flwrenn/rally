@@ -100,6 +100,9 @@ const MONDAYS = [
   // A century year has 29 February only when 400 divides it.
   "2000-02-28",
   "2100-03-01",
+  // The first Monday after a year of 53 weeks, and after one of 52.
+  "2027-01-04",
+  "2028-01-03",
   "2027-02-22",
   // The clocks change in Europe on the Sunday of the first week, and before the Monday of the second.
   "2026-03-23",
@@ -182,7 +185,7 @@ const PLAIN = [
 ];
 const SEPARATORS = [
   ...[" ", " ", " ", " ", " ", " ", "  ", "\t", "\n", "\r\n", "-", ", ", ". ", "' ", "\u2019"],
-  ...[",", ".", "/", ":", "+", "_", "\u2026", "\u{1f912}", " 2 ", ""],
+  ...[",", ".", "/", ":", "+", "_", "\u2026", "\u{1f912}", " 2 ", "", " < ", " > ", "-\n"],
 ] as const;
 
 function addDays(date: string, days: number): string {
