@@ -18,6 +18,7 @@ import {
   listLoggedSessions,
   listPlannedSessions,
   migrateDatabase,
+  movePlanLink,
   newLoggedSessionId,
   newPlannedSessionId,
   saveLoggedSession,
@@ -406,6 +407,168 @@ describe("logged sessions", () => {
 
     expect(result).toStrictEqual({ kind: "planned-session-not-usable" });
     expect(await listLoggedSessions(database.db, userId, week)).toStrictEqual([]);
+  });
+});
+
+describe("moving a planned session's link to another log", () => {
+  function linkedTo(plan: PlannedSession, session: LoggedSession): LoggedSession {
+    return { ...session, plannedSessionId: plan.id };
+  }
+
+  /** Tuesday's planned run, stopped after ten minutes, and Wednesday's redo, logged as unplanned. */
+  async function abortedAndRedone(userId = newUser()) {
+    const plan = planned({ userId, date: "2026-01-06" });
+    const aborted = logged({ userId, date: "2026-01-06", minutes: 10, effort: 2 });
+    const redo = logged({ userId, date: "2026-01-07", ratings: { legs: 0 } });
+    await savePlannedSession(database.db, plan);
+    await saveLoggedSession(database.db, linkedTo(plan, aborted));
+    await saveLoggedSession(database.db, redo);
+    return { userId, plan, aborted, redo };
+  }
+
+  function logsOf(userId: UserId) {
+    return listLoggedSessions(database.db, userId, week);
+  }
+
+  test("links the redo and keeps the aborted attempt as an unplanned log", async () => {
+    const { userId, plan, aborted, redo } = await abortedAndRedone();
+
+    const result = await movePlanLink(database.db, userId, plan.id, redo.id);
+
+    expect(result).toStrictEqual({ kind: "linked" });
+    expect(await logsOf(userId)).toStrictEqual([aborted, linkedTo(plan, redo)]);
+    expect(await listPlannedSessions(database.db, userId, week)).toStrictEqual([plan]);
+  });
+
+  test("changes nothing when that log already holds the link", async () => {
+    const { userId, plan, aborted, redo } = await abortedAndRedone();
+
+    const result = await movePlanLink(database.db, userId, plan.id, aborted.id);
+
+    expect(result).toStrictEqual({ kind: "linked" });
+    expect(await logsOf(userId)).toStrictEqual([linkedTo(plan, aborted), redo]);
+  });
+
+  test("refuses a plan that is unknown, unconfirmed or another user's", async () => {
+    const { userId, redo } = await abortedAndRedone();
+    const theirs = await abortedAndRedone();
+    const unconfirmed = planned({ userId });
+    await database.plantUnconfirmed(unconfirmed);
+    const before = await logsOf(userId);
+    const theirsBefore = await logsOf(theirs.userId);
+
+    const unminted = planned({ userId, id: "plan-1" });
+    for (const { id } of [planned({ userId }), unminted, unconfirmed, theirs.plan]) {
+      const result = await movePlanLink(database.db, userId, id, redo.id);
+      expect(result).toStrictEqual({ kind: "planned-session-not-usable" });
+    }
+
+    expect(await logsOf(userId)).toStrictEqual(before);
+    expect(await logsOf(theirs.userId)).toStrictEqual(theirsBefore);
+  });
+
+  test("refuses a log that is unknown or another user's", async () => {
+    const { userId, plan } = await abortedAndRedone();
+    const theirs = await abortedAndRedone();
+    const before = await logsOf(userId);
+    const theirsBefore = await logsOf(theirs.userId);
+
+    const unminted = logged({ userId, id: "log-1" });
+    for (const { id } of [logged({ userId }), unminted, theirs.redo, theirs.aborted]) {
+      const result = await movePlanLink(database.db, userId, plan.id, id);
+      expect(result).toStrictEqual({ kind: "logged-session-not-found" });
+    }
+
+    expect(await logsOf(userId)).toStrictEqual(before);
+    expect(await logsOf(theirs.userId)).toStrictEqual(theirsBefore);
+  });
+
+  test("refuses a log that carries out another planned session", async () => {
+    const tuesday = await abortedAndRedone();
+    const other = await abortedAndRedone(tuesday.userId);
+    const before = await logsOf(tuesday.userId);
+
+    const { db } = database;
+    const result = await movePlanLink(db, tuesday.userId, tuesday.plan.id, other.aborted.id);
+
+    expect(result).toStrictEqual({ kind: "logged-session-linked-elsewhere" });
+    expect(await logsOf(tuesday.userId)).toStrictEqual(before);
+  });
+
+  test("refuses a plan that no log carries out", async () => {
+    const userId = newUser();
+    const plan = planned({ userId });
+    const unplanned = logged({ userId });
+    await savePlannedSession(database.db, plan);
+    await saveLoggedSession(database.db, unplanned);
+
+    const result = await movePlanLink(database.db, userId, plan.id, unplanned.id);
+
+    expect(result).toStrictEqual({ kind: "planned-session-not-logged" });
+    expect(await logsOf(userId)).toStrictEqual([unplanned]);
+  });
+
+  test("leaves the first link in place when the second half of the move fails", async () => {
+    const { userId, plan, aborted, redo } = await abortedAndRedone();
+    // The table accepts the redo as it stands, and refuses it with any link.
+    await database.execute(
+      `alter table logged_sessions add constraint planted_failure
+        check (id <> '${redo.id}' or planned_session_id is null)`,
+    );
+
+    const failure: unknown = await movePlanLink(database.db, userId, plan.id, redo.id).catch(
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBeInstanceOf(DatabaseError);
+    expect(failure).toMatchObject({ constraint: "planted_failure" });
+    expect(await logsOf(userId)).toStrictEqual([linkedTo(plan, aborted), redo]);
+  });
+
+  // PGlite runs one transaction at a time, so these two only race on a server.
+  // There the pool opens its second connection in the first round, and the
+  // later rounds overlap: without either lock, they failed.
+  const rounds = [1, 2, 3];
+
+  test.each(rounds)("two moves of one plan at once leave one link, round %i", async () => {
+    const { userId, plan, aborted, redo } = await abortedAndRedone();
+    const third = logged({ userId, date: "2026-01-08" });
+    await saveLoggedSession(database.db, third);
+
+    const results = await Promise.all(
+      [redo, third].map(({ id }) => movePlanLink(database.db, userId, plan.id, id)),
+    );
+
+    expect(results).toStrictEqual([{ kind: "linked" }, { kind: "linked" }]);
+    expect([
+      [aborted, linkedTo(plan, redo), third],
+      [aborted, redo, linkedTo(plan, third)],
+    ]).toContainEqual(await logsOf(userId));
+  });
+
+  test.each(rounds)("two plans moved to one log at once keep a log each, round %i", async () => {
+    const userId = newUser();
+    const [first, second] = [await abortedAndRedone(userId), await abortedAndRedone(userId)];
+
+    const results = await Promise.all(
+      [first, second].map(({ plan }) => movePlanLink(database.db, userId, plan.id, first.redo.id)),
+    );
+
+    expect(results).toHaveLength(2);
+    expect(results).toContainEqual({ kind: "linked" });
+    expect(results).toContainEqual({ kind: "logged-session-linked-elsewhere" });
+    const firstWon = results[0]?.kind === "linked";
+    const [winner, loser] = firstWon ? [first, second] : [second, first];
+    const logs = await logsOf(userId);
+    expect(logs).toHaveLength(4);
+    expect(logs).toEqual(
+      expect.arrayContaining([
+        winner.aborted,
+        linkedTo(winner.plan, first.redo),
+        linkedTo(loser.plan, loser.aborted),
+        second.redo,
+      ]),
+    );
   });
 });
 

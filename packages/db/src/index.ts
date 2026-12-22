@@ -12,6 +12,8 @@ export {
   type DateRange,
   listLoggedSessions,
   listPlannedSessions,
+  type MovePlanLinkResult,
+  movePlanLink,
   type SaveLoggedSessionResult,
   saveLoggedSession,
   savePlannedSession,
