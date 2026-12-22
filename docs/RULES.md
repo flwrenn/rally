@@ -41,7 +41,7 @@ Notes on the limits:
 - **L1 covers what the replanner does, not what the user did.** No edit makes a session longer (D57, D58). A session that the user logged beyond the plan does not make the replanner drop another (D59).
 - **The alternative in L2 is the only substitute.** It has the sport, session type, tier, and minutes of the fixed session (D58). A fixed session carries a type and a tier, even when its content is unknown until the day.
 - **L3 reads the weekly template.** A slot has a day, a start time, an end time, and the sports the user can do then (D60). The note can remove or add availability, and the engine checks each edit against the adjusted slots (D63).
-- **L4 leaves alone a key session that is already lost.** A key session that is missed, marked "can't attend", or given up in the note does not cost the user an optional session of the same sport (D62).
+- **L4 leaves alone a key session that is already lost.** A key session that is missed, marked "can't attend", given up in the note, or left with no slot that fits it does not cost the user an optional session of the same sport (D62).
 - **L5 has two detectors, and either one stops all changes.** The engine holds a word list in English and French. The model reports whether the note mentions pain, injury, or illness (D64).
 - **L5 is also where provider policy sits.** Model providers restrict medical guidance without a qualified person (`docs/PRIVACY-AND-HOSTING.md`).
 
