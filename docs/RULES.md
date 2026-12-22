@@ -78,17 +78,17 @@ The engine answers with one verdict and the breaks that led to it. A break names
 | Rejected | A limit is broken, or a preference is broken and the proposal does not say why | Every break that led to the rejection |
 | Accepted | Otherwise | The preferences that the proposal breaks and says why |
 
-The engine judges in four groups and stops at the first group with a break that leads to a verdict: L5, then L1 and L2, then L3 and L4, then the preferences. A later group reads the week that the earlier groups have found to be sound. Within a group, the engine reports every break.
+The engine judges in four groups and stops at the first group with a break that leads to a verdict: L5, then L1 and L2, then L3 and L4, then the preferences. A later group reads the week that the earlier groups have found to be sound. Within a group, the engine reports every break that led to the verdict.
 
 ### The week before and the week after
 
 - **The week** runs from Monday to Sunday.
 - **The note's assumptions apply first.** They give up a session, take away a slot or some of its sports, or add a slot. Without a note, or with a blank one, they change nothing, because there is nothing to take them from (D63).
-- **A slot ID names one slot.** When an added slot reuses an ID, no slot with that ID is available. Taking a slot away wins over adding it.
+- **A slot ID names one slot.** When an added slot reuses an ID, no slot with that ID is available. Taking a slot away wins over adding it. A slot that is not available keeps its day and its hours, so a session that is placed there still clashes with others. A reused ID then stands for the slot that had it first.
 - **A planned session is in one state.** It is *done* when a logged session carries it out. Otherwise it is *given up* when an assumption gives it up. Otherwise it is *missed* when its day is before the day of the request, and *ahead* when it is not (D62).
 - **An available slot** is in the adjusted template, on a day of the week, and not before the day of the request. A slot today is still available (D62).
 - **Two slots clash** when they are the same slot, or are on the same day and their times overlap. One slot that starts when another ends does not clash with it.
-- **A session holds its slot** when it is ahead and the proposal does not edit it. A session marked "can't attend" holds its slot too. A done session holds its slot when it was logged on the day of that slot.
+- **A session holds its slot** when it is ahead and the proposal does not edit it. This includes a session marked "can't attend". A done session holds its slot when it was logged on the day of that slot.
 - **The week after** holds each session that is ahead, not marked "can't attend", and not edited, in its own slot. It also holds each session that a move or a substitute places, in the new slot.
 
 ### The limits
@@ -103,10 +103,10 @@ Sports are the same when they are the same sport of rally's list, or have the sa
 
 ### The preferences
 
-A preference judges pairs or sessions in the week after. A pair needs at least one session in the week after, because the proposal cannot change two sessions that are done. A break names only the sessions in the week after. It is explained when the proposal gives a reason for that rule that names one of those sessions, and the reason is not blank.
+A preference judges pairs or sessions in the week after. A pair is one break of a preference, however many ways it breaks it. A pair needs at least one session in the week after, because the proposal cannot change two sessions that are done. A break names only the sessions in the week after. It is explained when the proposal gives a reason for that rule that names one of those sessions, and the reason is not blank.
 
 - **P1** pairs a gym session and a trail-running session on the same day. It is broken when fewer than 180 or more than 360 minutes lie between the end of the earlier session and the start of the later one. It is broken when the gym session has the higher tier and starts second. A session in the week after starts with its slot and lasts its planned minutes. A logged session counts on the day it was logged. It starts with the slot of the planned session it carries out, when that slot is on that day, and lasts its logged minutes. Any other logged session has no known start, and its pair is broken.
-- **P2** pairs two sessions on consecutive days. It is broken when both rate high on the same body area. A session in the week after rates what it is expected to rate. A logged session rates what it was rated, and what it is expected to rate for an area with no rating. The expected rating of an area is the average over the logged sessions of the same sport and session type that have a rating for it, when there are at least three. Otherwise it is the average over the logged sessions of the same sport and tier, when there are at least three. Otherwise there is none, and the area is not high. High is an average of 7 or more, with no rounding (D65, D66). A logged session has the tier of the planned session it carries out.
+- **P2** pairs two sessions on consecutive days. It is broken when both rate high on the same body area. A session in the week after rates what it is expected to rate. A logged session rates what it was rated, and what it is expected to rate for an area with no rating. The expected rating of an area is the average over the logged sessions of the same sport and session type that have a rating for it, when there are at least three. Otherwise it is the average over the logged sessions of the same sport and tier that have a rating for it, when there are at least three. Otherwise there is none, and the area is not high. High is an average of 7 or more, with no rounding (D65, D66). A logged session has the tier of the planned session it carries out.
 - **P3** judges each missed supporting or optional session that a move or a substitute places. It is broken when no free slot fitted the session before the edits. A free slot is available and clashes with no slot that a session held before the edits. It fits when it lists the session's sport and is at least as long as its minutes.
 
 ### Words for L5
