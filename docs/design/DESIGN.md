@@ -109,7 +109,7 @@ components:
 | [Phone study, 390 × 844](phone.png) | All seven dates and one day's sessions above the details |
 | [Rally wordmark](rally.svg) | A single-color mark with the ridge and lettering in fixed proportions |
 
-Both screenshots use the same fictional week. Their skies are illustrative, and the phone's crescent does not match its date. The phone study also gives sessions without a log the logged color. Follow the desktop there. The [agent workflow](AGENT-WORKFLOW.md) covers implementation and review.
+Both screenshots use the same fictional week. Their skies are illustrative, and the phone's crescent does not match its date. The phone study also omits the week arrows and gives sessions without a log the logged color. Follow the desktop for both. The [agent workflow](AGENT-WORKFLOW.md) covers implementation and review.
 
 ## Colors
 
@@ -167,10 +167,10 @@ The app has no session selection, details panel or week totals yet. Build one on
 | Element | Intended treatment |
 |---|---|
 | Header | Summarize today even when another date is selected. What it shows while another week is open is undecided, because the app loads only the visible week. Keep text readable without artwork. Use the wordmark in Ridge pink on Plum or Plum on Bone. |
-| Week controls | Show the date range, previous and next week, **This week** and **Add session**. The concept labels **This week** as **Today**. Keep the app's label. Retain the year at a year boundary. |
+| Week controls | Show the date range, previous and next week and **This week**. The concept labels **This week** as **Today**. Keep the app's label. Its **Add session** button stands in for the app's New session form. Retain the year at a year boundary. |
 | Date bib | Distinguish today from the selected date. Include a text or underline cue for today. Expose both states to assistive technology. Small bars represent planned minutes by session. A count can replace crowded bars. |
-| Session tile | Show the session type, sport and minutes. A logged session shows a check and actual minutes. Selection uses Plum and an explicit selected state. Selection preserves the log status. |
-| Details | Show date, position within the day, sport, session type and logged minutes. Show planned minutes and tier only when the plan is in the week. Show effort only for a session with a log. The concept's **Unrated** effort and bare **No log** are not product copy. Change sessions with named previous and next controls. |
+| Session tile | Show the session type, sport and minutes. A logged session shows a check and actual minutes. Keep effort on the tile until a details panel exists. Selection uses Plum and an explicit selected state. Selection preserves the log status. |
+| Details | Show date, position within the day, sport and session type. Show planned minutes and tier only when the plan is in the week, and logged minutes and effort only for a session with a log. The concept's **Unrated** effort and bare **No log** are not product copy. Change sessions with named previous and next controls. |
 | Logging | Follow D45 in [DECISIONS.md](../DECISIONS.md). Minutes start at the planned duration, effort starts blank and is required, and one collapsed panel holds the optional body-area ratings. Keep entries on save failure. |
 | Week totals | Pair counts and durations with labels. The segmented bar supplements the numbers. Never imply that unplanned logs complete a planned session. |
 
