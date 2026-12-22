@@ -1,0 +1,147 @@
+{
+  "round": 2,
+  "testsAt": "0314514",
+  "survivedFirst": ["r2-03", "r2-05", "r2-13", "r2-14"],
+  "bugs": [
+    {
+      "id": "r2-01",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "const state = log ? \"done\" : givenUp.has(session.id) ? \"given up\" : unlogged;",
+      "replace": "const state = givenUp.has(session.id) ? \"given up\" : log ? \"done\" : unlogged;",
+      "change": "A session that is done and that the note also gives up counts as given up, so the proposal may drop a session that already happened."
+    },
+    {
+      "id": "r2-02",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "    const removed = removals.filter((each) => each.slotId === slot.id);",
+      "replace": "    const addedAt = assumptions.findIndex((each) => each.kind === \"add-slot\" && each.slot === slot);\n    const removed = removals.filter(\n      (each) => each.slotId === slot.id && assumptions.indexOf(each) > addedAt,\n    );",
+      "change": "Assumptions apply in the order they are listed, so a removal that comes before the addition of the same slot does not take the added slot away."
+    },
+    {
+      "id": "r2-03",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "slots.filter((other) => other.id === slot.id).length === 1;",
+      "replace": "slots.every(\n      (other) =>\n        other.id !== slot.id ||\n        (other.date === slot.date && other.start === slot.start && other.end === slot.end),\n    );",
+      "change": "An added slot that reuses an ID with the same day and hours as the first slot counts as the same slot, so the ID stays available although two slots have it."
+    },
+    {
+      "id": "r2-04",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "log?.date === ownSlot.date;",
+      "replace": "log?.date === request.requestedOn;",
+      "change": "A session done today ahead of its planned day still holds its later slot, because the day of the log is compared with today and not with the day of the slot."
+    },
+    {
+      "id": "r2-05",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "export function breaksOfL1({ entries, proposal }: ReplanWeek): Break[] {\n  const edited = new Set(proposal.edits.map((edit) => edit.sessionId));\n  return [...edited].flatMap((id) => {\n    const entry = entries.find(({ session }) => session.id === id);\n    return entry && mayBeEdited(entry) ?",
+      "replace": "export function breaksOfL1({ entries, proposal, request }: ReplanWeek): Break[] {\n  const edited = new Set(proposal.edits.map((edit) => edit.sessionId));\n  return [...edited].flatMap((id) => {\n    const entry = entries.find(({ session }) => session.id === id);\n    const isPast = request.earlierPlan.some((session) => session.id === id);\n    return isPast || (entry && mayBeEdited(entry)) ?",
+      "change": "L1 lets an edit name a planned session of an earlier week, which is not a session of this week."
+    },
+    {
+      "id": "r2-06",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "if (edit.kind === \"move\") return session.fixed;",
+      "replace": "if (edit.kind === \"move\") return session.fixed && edit.slotId !== session.slotId;",
+      "change": "L2 accepts a move of a fixed session when the move names the slot that the session already has."
+    },
+    {
+      "id": "r2-07",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "entry.session.tier === \"key\" && other.session.tier !== \"key\";",
+      "replace": "\n    entry.edits[0]?.kind === \"move\" && entry.session.tier === \"key\" && other.session.tier !== \"key\";",
+      "change": "The alternative for a fixed key session may not take the slot of a dropped session of a lower tier, because only a move may push another session out."
+    },
+    {
+      "id": "r2-08",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "after.filter(({ entry }) => entry.session.tier === \"optional\");",
+      "replace": "after.filter(\n    ({ entry: { session } }) =>\n      session.tier === \"optional\" && !(session.fixed && session.cantAttend),\n  );",
+      "change": "L4 does not count an optional session as kept when the user can't attend it, even when a substitute places its alternative in the week."
+    },
+    {
+      "id": "r2-09",
+      "file": "packages/engine/src/replan/rules.ts",
+      "find": "    group: \"week\",\n    breaks: breaksOfL4,",
+      "replace": "    group: \"edits\",\n    breaks: breaksOfL4,",
+      "change": "L4 is judged with L1 and L2, so a break of L4 hides the breaks of L3 and appears next to a break of L1 or L2."
+    },
+    {
+      "id": "r2-10",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "  const words = foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];\n  const text = ` ${words.join(\" \")} `;",
+      "replace": "  const words = note.match(/[\\p{L}\\p{N}]+/gu) ?? [];\n  const text = ` ${foldLabel(words.join(\" \"))} `;",
+      "change": "L5 splits the note into words before it removes the accents, so a word typed with separate combining accents breaks in two and is missed."
+    },
+    {
+      "id": "r2-11",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "sameSport.filter(({ tier }) => tier === session.tier),",
+      "replace": "sameSport.filter(\n      ({ log, tier }) => tier === session.tier && foldLabel(log.sessionType) !== type,\n    ),",
+      "change": "The average for the sport and tier leaves out the sessions of the same session type, so one or two of them no longer count towards the three."
+    },
+    {
+      "id": "r2-12",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "const type = foldLabel(session.sessionType);",
+      "replace": "const type = session.sessionType.toLowerCase();",
+      "change": "The accents stay in the session type that is looked up and are removed from the logged ones, so a type with an accent never finds its own history."
+    },
+    {
+      "id": "r2-13",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;",
+      "replace": "  const apart = Math.abs(gap);\n  if (apart < HOURS_APART.least || apart > HOURS_APART.most) return false;",
+      "change": "P1 reads an overlap of 3 to 6 hours as a gap of 3 to 6 hours, which happens when a logged session ran far past the start of the next slot."
+    },
+    {
+      "id": "r2-14",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "if (strength.start === undefined || endurance.start === undefined) return false;",
+      "replace": "if (!strength.start || !endurance.start) return false;",
+      "change": "P1 treats a session that starts at 00:00 as one with no known start, so its pair is always broken."
+    },
+    {
+      "id": "r2-15",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "function toBouts({ entries, after }: ReplanWeek, history: readonly TieredLog[]): Bout[] {\n  const done = history.map((",
+      "replace": "function toBouts(\n  { entries, after, request }: ReplanWeek,\n  history: readonly TieredLog[],\n): Bout[] {\n  const thisWeek = history.filter(({ log }) => log.date >= request.weekStart);\n  const done = thisWeek.map((",
+      "change": "P2 pairs only the logged sessions of this week, so a hard session last Sunday does not count against a hard session on Monday."
+    },
+    {
+      "id": "r2-16",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;",
+      "replace": "    const isRated = Object.keys(bout.ratings).length > 0;\n    const rating = isRated ? bout.ratings[area] : expectedRating(bout, area, history)?.average;",
+      "change": "A logged session that has a rating for one body area gets no expected rating for the areas that were left blank."
+    },
+    {
+      "id": "r2-17",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "({ entry: { session, state } }) => {\n    if (state !== \"missed\" || session.tier === \"key\") return [];",
+      "replace": "({ entry: { session, state, edits } }) => {\n    if (state !== \"missed\" || session.tier === \"key\" || edits[0]?.kind !== \"move\") return [];",
+      "change": "P3 judges only moves, so the alternative for a missed fixed session may go into a full week without a reason."
+    },
+    {
+      "id": "r2-18",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "held.entry.edits[0]?.kind === \"drop\" && clashes(held.slot, slot),",
+      "replace": "held.entry.edits[0]?.kind === \"drop\" && held.slot.id === slot.id,",
+      "change": "A session that is not key may take a slot that only overlaps the slot of a dropped session, because L3 looks for the very same slot and not for a clash."
+    },
+    {
+      "id": "r2-19",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "{ exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )\n  );",
+      "replace": "{ exceptions, edits }: Proposal): boolean {\n  const concerned = edits.map((edit) => edit.sessionId).filter((id) => sessionIds.includes(id));\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && concerned.includes(each.sessionId) && each.why.trim() !== \"\",\n    )\n  );",
+      "change": "A reason counts only when it names a session that the proposal edits, so a reason that names the untouched session of the pair is ignored."
+    },
+    {
+      "id": "r2-20",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "  return length >= session.minutes && slot.sports.some((sport) => isSameSport(sport, session));",
+      "replace": "  const listed = slot.sports.find(({ sport }) => sport === session.sport);\n  return length >= session.minutes && listed !== undefined && isSameSport(listed, session);",
+      "change": "When a slot lists two sports that are outside rally's list, a session fits only the first of them."
+    }
+  ]
+}
