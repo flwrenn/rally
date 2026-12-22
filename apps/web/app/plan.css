@@ -493,6 +493,8 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
   .band { position: relative; gap: 0.75rem 0.6rem; min-height: 6.625rem; padding: 0.95rem var(--inset) 0.75rem; }
   .wordmark { width: 7rem; margin-right: calc(100% - 7rem); }
   .mountain { height: min(6.625rem, 27.2vw); aspect-ratio: 320 / 210; }
+  /* The sun starts 1.06 drawing heights from the right edge. A week across two years would reach it. */
+  .masthead h1 { max-width: calc(100% + var(--inset) - 1.1 * min(6.625rem, 27.2vw)); text-wrap: balance; }
   .mountain::before { top: 4.1%; left: 30.4%; width: 26.9%; }
   .mountain::after { background-image: url("./artwork/mountain-phone.svg"); }
   .key { justify-content: space-between; gap: 0.25rem 0.75rem; padding: 0.7rem var(--inset) 0; color: var(--muted); font: var(--small); background: var(--canvas); }
