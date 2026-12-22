@@ -1,0 +1,147 @@
+{
+  "round": 20,
+  "testsAt": "d2b0a77",
+  "survivedFirst": ["r20-05", "r20-11", "r20-19"],
+  "bugs": [
+    {
+      "id": "r20-01",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "    const holds = state === \"ahead\" || log?.date === ownSlot.date;",
+      "replace": "    // The slots of the days before are over, so only one of today can still be taken.\n    const holds = state === \"ahead\" || (log !== undefined && ownSlot.date === request.requestedOn);",
+      "change": "A session planned for today that was already done on an earlier day still holds its slot of today, so another session placed there breaks L3."
+    },
+    {
+      "id": "r20-02",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "    const isAhead = isInWeek(weekStart, slot.date) && slot.date >= requestedOn;",
+      "replace": "    const isAdded = assumptions.some((each) => each.kind === \"add-slot\" && each.slot === slot);\n    const isAhead =\n      isInWeek(weekStart, slot.date) &&\n      (isAdded ? slot.date > requestedOn : slot.date >= requestedOn);",
+      "change": "A slot that the note adds for today does not count as available, although a slot of the template today does."
+    },
+    {
+      "id": "r20-03",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "tier: \"optional\" }",
+      "replace": "tier: request.earlierPlan.find(\n          (each) => isSameSport(each, session) && each.sessionType === session.sessionType,\n        )?.tier ?? \"optional\" }",
+      "change": "A session that the note names takes the tier that a session of the same sport and type had in an earlier week, and is optional only when there was none."
+    },
+    {
+      "id": "r20-04",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "      return takesPlace ? [{ session, wasMissed, isNew: false, slot: ownSlot }] : [];",
+      "replace": "      // New hours that the note gives for the day replace the slot that it takes away there.\n      const isOpen = available.some(({ id }) => id === ownSlot.id);\n      const newHours = available.find(\n        ({ id, date }) => date === ownSlot.date && !request.slots.some((each) => each.id === id),\n      );\n      const slot = isOpen ? ownSlot : (newHours ?? ownSlot);\n      return takesPlace ? [{ session, wasMissed, isNew: false, slot }] : [];",
+      "change": "When the note takes a slot away and adds another one on the same day, the untouched session of the old slot counts as placed in the new one, so L3 does not report it."
+    },
+    {
+      "id": "r20-05",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "  const orders = assumptions.filter((each) => each.kind === \"order\");",
+      "replace": "  const orders = assumptions\n    .filter((each) => each.kind === \"order\")\n    .filter((order) => request.plan.some(({ date }) => date === order.date));",
+      "change": "An order that the note asks for on a day where the plan has no session is dropped, although the proposal can move both sessions to that day."
+    },
+    {
+      "id": "r20-06",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "    const sports = slot.sports.filter((sport) => !lost.some((each) => isSameSport(each, sport)));",
+      "replace": "    const sports = slots\n      .filter(({ date, start, end }) => date === slot.date && start === slot.start && end === slot.end)\n      .flatMap((same) => same.sports)\n      .filter((sport) => !lost.some((each) => isSameSport(each, sport)));",
+      "change": "Two slots with the same day and hours share their sports, so a session fits a slot that does not list its sport when the note adds another slot at that time that does."
+    },
+    {
+      "id": "r20-07",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "    return canTakePlace && kept.some((other) => isSameSport(other.session, session));",
+      "replace": "    // The optional sessions of the sport went first.\n    const gaveWay = entries.some(\n      (other) =>\n        other.session.tier === \"optional\" &&\n        isSameSport(other.session, session) &&\n        other.edits.some((edit) => edit.kind === \"drop\"),\n    );\n    return canTakePlace && !gaveWay && kept.some((other) => isSameSport(other.session, session));",
+      "change": "L4 is content once the proposal drops one optional session of the sport, so a key session may be dropped while a second optional session of that sport is kept."
+    },
+    {
+      "id": "r20-08",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "state === \"ahead\" && !isMarkedAway(session)",
+      "replace": "state !== \"missed\" && !isMarkedAway(session)",
+      "change": "L4 counts a key session that the note gave up as one that can still take place, so a proposal that also drops it may not keep an optional session of the same sport."
+    },
+    {
+      "id": "r20-09",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "kept.some((other) => isSameSport(other.session, session))",
+      "replace": "kept.some(\n      (other) => isSameSport(other.session, session) && other.slot?.date !== session.date,\n    )",
+      "change": "L4 does not count an optional session on the same day as the dropped key session as kept, so the proposal may drop the key one and keep the optional one."
+    },
+    {
+      "id": "r20-10",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "week.entries.find((entry) => entry.session.id === edit.sessionId)?.session;",
+      "replace": "week.entries.find(\n      (entry) => entry.session.id === edit.sessionId && entry.state !== \"done\",\n    )?.session;",
+      "change": "L2 does not know a session that is already done, so a move of a done fixed session is reported under L1 only, and an alternative for one is reported under L2 too."
+    },
+    {
+      "id": "r20-11",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "  if (known.filter(({ id }) => id === session.id).length > 1) return false;",
+      "replace": "  if (known.filter(({ id }) => id === session.id).length > 1) return false;\n  if (request.logged.some((log) => log.plannedSessionId === session.id)) return false;",
+      "change": "L1 also refuses a session that the note names when its ID is one that a logged session says it carried out, although no planned session of the request has that ID."
+    },
+    {
+      "id": "r20-12",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "function mayBeEdited({ state, edits }: Entry): boolean {\n  if (state === \"done\" || edits.length > 1) return false;\n  return state !== \"given up\" || edits.every((edit) => edit.kind === \"drop\");",
+      "replace": "function mayBeEdited({ session, state, edits }: Entry): boolean {\n  if (state === \"done\" || edits.length > 1) return false;\n  // An edit that leaves the session where it was changes nothing.\n  const changesNothing = (edit: Edit) => edit.kind === \"drop\" || edit.slotId === session.slotId;\n  return state !== \"given up\" || edits.every(changesNothing);",
+      "change": "L1 lets a move put a session that the note gave up back into its own slot, as if that move changed nothing."
+    },
+    {
+      "id": "r20-13",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "    return session && slot && daysBetween(session.date, slot.date) <= 0;",
+      "replace": "    if (session === undefined || slot === undefined) return false;\n    return slot.date < request.requestedOn || daysBetween(session.date, slot.date) <= 0;",
+      "change": "In a lighter week, a move of a missed session to a later day that is itself already past is reported under L5 and not under L3."
+    },
+    {
+      "id": "r20-14",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "    (held) => isDropped(held) && clashes(held.slot, offered),",
+      "replace": "    (held) =>\n      isDropped(held) &&\n      clashes(held.slot, offered) &&\n      (held.slot.id !== offered.id || fits(held.session, offered)),",
+      "change": "When the note takes the sport of a dropped session away from its slot, L3 lets a session that is not key take that slot, because the dropped one no longer fits there."
+    },
+    {
+      "id": "r20-15",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "foldLabel(note)",
+      "replace": "foldLabel(note).replace(/\\b(?:if|si)\\b[^,;.!?\\n]*/g, \" \")",
+      "change": "A clause that starts with if or si is taken out of the note as a mere possibility, so a health word in it is missed, as in If my knee hurts again."
+    },
+    {
+      "id": "r20-16",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "foldLabel(note)",
+      "replace": "foldLabel(note.replace(/(?<=\\p{Ll} )\\p{Lu}\\p{Ll}+/gu, \" \"))",
+      "change": "A word with a capital in the middle of a sentence is taken for a name and left out, so a health word that is written that way is missed, as in still a bit Sore."
+    },
+    {
+      "id": "r20-17",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "/[\\p{L}\\p{N}]+/gu",
+      "replace": "/[\\p{L}\\p{N}]+(?:-[\\p{L}\\p{N}]+)*/gu",
+      "change": "A compound with a hyphen is read as one word, so the health word in flu-like or knee-pain is missed."
+    },
+    {
+      "id": "r20-18",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];",
+      "replace": "(foldLabel(note).match(/[\\s\\S]{1,1000}/g) ?? []).flatMap(\n    (part) => part.match(/[\\p{L}\\p{N}]+/gu) ?? [],\n  );",
+      "change": "A long note is read in pieces of 1000 characters, so a health word that lies across the end of a piece is cut in two and missed."
+    },
+    {
+      "id": "r20-19",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "words.join(\" \")",
+      "replace": "words.filter((word, index) => word !== words[index - 1]).join(\" \")",
+      "change": "A word that is typed twice in a row counts once, so pain in my my chest reads as an emergency sign, although only the whole phrase may match."
+    },
+    {
+      "id": "r20-20",
+      "file": "packages/engine/src/replan/request.ts",
+      "find": "  return (Date.parse(to) - Date.parse(from)) / 86_400_000;",
+      "replace": "  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;\n  // A date past the next seven days has no day in the week.\n  return days > 7 ? -1 : days;",
+      "change": "A date more than seven days later counts as one day earlier, so in a lighter week a move to a slot that the note adds far in the next week is reported under L5 and not under L3."
+    }
+  ]
+}
