@@ -202,7 +202,7 @@ Every sample carries `value`, `unit`, `start`, `end`, `duration`, `source`, and 
 
 **Yazio writes per logged entry, not per day.** A day held up to 13 entries with distinct times. Entries arrive seconds apart, for example three within 45 seconds, which fits one sample per added item and not one per meal. Eight of eleven entries stamped on 2026-12-06 and 2026-12-07 reached the laptop one to sixteen minutes after their stamp, so the stamp follows the moment of entry. Three entries first arrived at the same clock time as their stamp, a day later, which fits the diary day combined with the clock time of entry. Both readings come from the pattern of times. On 2026-12-07 the user confirmed the habit behind the second one: they often log a day's food the day after. So a day's nutrition can arrive a day late, the date of a stamp is likely the diary day, and its time of day is not the meal time. The user logs mostly through a client of their own, described below, and keeps no record of the entries, so one item per sample rests on the times alone. An entry made in the Yazio app itself has not been observed with notes.
 
-The user also logs through a client of their own that is not the Yazio app, and reports that such entries behave differently from the app's Quick Add. rally does not use that route (D7). The bridge sees only what the Yazio app writes to Apple Health.
+The user also logs through a client of their own that is not the Yazio app, and reports that such entries behave differently from the app's Quick Add. rally does not use that route (D74). The bridge sees only what the Yazio app writes to Apple Health.
 
 ### Expected fields that did not arrive
 

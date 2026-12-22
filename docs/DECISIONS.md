@@ -24,7 +24,9 @@ A settled entry stays settled. Reopen it only with new evidence, such as a faile
 
 ## Data
 
-**D7. Clean sources only.** Data comes from Apple Health, file imports, and APIs whose terms allow AI use. No Strava API. No unofficial Yazio API, including for the user's own data. See `docs/DATA-SOURCES.md`. (Q12, Q33, Q49)
+**D7. Clean sources only.** Data comes from Apple Health, file imports, and APIs whose terms allow AI use. No Strava API. No unofficial Yazio API, including for the user's own data. See `docs/DATA-SOURCES.md`. D74 supersedes this entry. (Q12, Q33, Q49)
+
+**D74. A user may bring their own data when no term forbids it.** This supersedes D7, which counted a platform's silence about AI as a no. Data comes from Apple Health, file imports, and APIs. An API that rally connects to for its users needs terms that allow that route. When users bring their own key or file, it is enough that the terms do not forbid it. The user agrees to each source before rally reads it. When a source's terms rule out AI, its data never reaches the model. Rally never asks for another app's password and never uses a private API. The two bans in D7 stand. Strava's policy refuses AI use "even if a user of your Developer Application consents", because a user's consent does not change what rally agrees to with a platform. The unofficial Yazio API needs the user's password. What reopened D7: Hevy's terms, read in full, say nothing about AI for a user's own key. The owner wants connected data so that nobody logs a session twice. A new source still needs its terms recorded in `docs/DATA-SOURCES.md` and its own entry. (The owner chose this in the Hevy trial thread on 2026-12-22.)
 
 **D8. The Apple Health bridge.** A daily automation in the iOS Shortcuts app sends Apple Health data to the server, labelled by source app. The Apple Health export file is read in the browser, and only the extracted records go to the server. (Q26, Q47)
 
