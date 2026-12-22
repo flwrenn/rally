@@ -16,7 +16,7 @@ type PlannedSessionFields = {
   readonly date: CalendarDate;
   readonly sessionType: SessionType;
   readonly tier: Tier;
-  /** Required, so that the week as planned has a load to compare with (L1, D40). */
+  /** Required, because a session must fit its slot whole (D40, D60). */
   readonly minutes: Minutes;
 } & SessionSport;
 
