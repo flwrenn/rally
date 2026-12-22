@@ -84,6 +84,13 @@ test("changed minutes are unsaved before an effort is chosen", () => {
   });
 });
 
+test("a plan longer than the tallest draft keeps its own height", () => {
+  const long = { ...core, minutes: 780 };
+  const drawn = (minutes: string) => unsavedIn({ ...emptyDraft(long), minutes, effort: "5" }, long);
+  expect(drawn("780")?.minutes).toBe(780);
+  expect(drawn("7800")?.minutes).toBe(780);
+});
+
 test.each([{ date: "2026-12-24" }, { legs: "0" }])("%j alone is unsaved", (entered) => {
   expect(unsavedIn({ ...emptyDraft(core), ...entered }, core)).toEqual({ minutes: 20, effort: 0 });
 });

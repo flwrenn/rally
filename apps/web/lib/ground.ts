@@ -60,12 +60,13 @@ export function emptyDraft(plan: ListedPlan): LogDraft {
 /** What a layer draws of entries that are not saved. */
 export type Unsaved = { minutes: number; effort: number };
 
-/** Ten hours. A slip of the keyboard must not flatten the rest of the week while it is typed. */
+/** Ten hours, or the plan. A slip of the keyboard must not flatten the rest of the week while it is typed. */
 const TALLEST_DRAFT = 600;
 
-export function drawnMinutes(text: string): number {
+export function drawnMinutes(text: string, planned = 0): number {
   const minutes = Number(text);
-  return Number.isInteger(minutes) && minutes > 0 ? Math.min(minutes, TALLEST_DRAFT) : 0;
+  const tallest = Math.max(planned, TALLEST_DRAFT);
+  return Number.isInteger(minutes) && minutes > 0 ? Math.min(minutes, tallest) : 0;
 }
 
 /** Undefined while the card holds only what it started with. */
@@ -74,7 +75,7 @@ export function unsavedIn(draft: LogDraft | undefined, plan: ListedPlan): Unsave
   const start = emptyDraft(plan);
   const fields = Object.keys(start) as (keyof LogDraft)[];
   if (fields.every((field) => draft[field] === start[field])) return undefined;
-  return { minutes: drawnMinutes(draft.minutes), effort: Number(draft.effort) };
+  return { minutes: drawnMinutes(draft.minutes, plan.minutes), effort: Number(draft.effort) };
 }
 
 /** What the New session form holds. Every value is the text of its field. */
