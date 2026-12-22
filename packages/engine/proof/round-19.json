@@ -1,0 +1,147 @@
+{
+  "round": 19,
+  "testsAt": "d457337",
+  "survivedFirst": ["r19-07"],
+  "bugs": [
+    {
+      "id": "r19-01",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": ".filter((second) => daysBetween(first.bout.date, second.bout.date) === 1)",
+      "replace": ".filter(({ bout }) => {\n        const laterInTheDay = (bout.start ?? 0) - (first.bout.start ?? 24 * 60);\n        return daysBetween(first.bout.date, bout.date) === 1 && laterInTheDay <= 12 * 60;\n      })",
+      "change": "P2 no longer takes two days as consecutive when more than 36 hours lie between the starts of the sessions, so a hard early morning and a hard evening on the next day need no reason."
+    },
+    {
+      "id": "r19-02",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    if (free.some((slot) => fits(session, slot))) return [];",
+      "replace": "    const room = free\n      .filter((slot) => fits({ ...session, minutes: 1 as typeof session.minutes }, slot))\n      .reduce((sum, slot) => sum + minuteOfDay(slot.end) - minuteOfDay(slot.start), 0);\n    if (room >= session.minutes) return [];",
+      "change": "P3 adds up the length of all free slots that list the sport, so two short free slots count as room for a missed session that fits in neither."
+    },
+    {
+      "id": "r19-03",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
+      "replace": "export function breaksOfP3({ request, after, available, heldBefore }: ReplanWeek): Break[] {\n  const unplanned = request.logged.filter((log) => log.plannedSessionId === undefined);\n  const free = available.filter(\n    (slot) =>\n      !heldBefore.some((held) => clashes(held.slot, slot)) &&\n      !unplanned.some((log) => log.date === slot.date),\n  );",
+      "change": "P3 takes the slots of today as used once the user logged a session today that was not planned, so the week looks full when today's slot is the only free one that fits."
+    },
+    {
+      "id": "r19-04",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  return BODY_AREAS.filter((area) => {\n    const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;\n    return rating !== undefined && rating >= HIGH;\n  });",
+      "replace": "  const ratings = BODY_AREAS.map(\n    (area) => bout.ratings[area] ?? expectedRating(bout, area, history)?.average ?? 0,\n  );\n  const highest = Math.max(HIGH, ...ratings);\n  return BODY_AREAS.filter((_, index) => ratings[index] === highest);",
+      "change": "P2 looks only at the area that a session strains most, so a session with breathing 9 and legs 7 does not count as high on the legs."
+    },
+    {
+      "id": "r19-05",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "      .flatMap((second) => breakOf(\"P2\", first.bout, second.bout)),",
+      "replace": "      .slice(0, 1)\n      .flatMap((second) => breakOf(\"P2\", first.bout, second.bout)),",
+      "change": "P2 reports a hard session against one hard session of the next day only, so when the next day has two, the second pair needs no reason."
+    },
+    {
+      "id": "r19-06",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "        .filter((endurance) => endurance.date === strength.date)",
+      "replace": "        .filter((endurance) => endurance.date === strength.date)\n        .filter((endurance) => {\n          const pair = [strength.aheadId, endurance.aheadId];\n          return !pair.every((aheadId) => week.named.some(({ id }) => id === aheadId));\n        })",
+      "change": "P1 does not judge a gym session and a run on the same day when the note names both of them, as if the user had asked for that pair."
+    },
+    {
+      "id": "r19-07",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    .filter(({ sport }) => sport === \"gym\")",
+      "replace": "    .filter(({ sport, sessionType }) => sport === \"gym\" && !/upper body/i.test(sessionType))",
+      "change": "P1 leaves out a gym session whose type names the upper body, because the trials behind the rule cover the lower body only."
+    },
+    {
+      "id": "r19-08",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": ".filter((endurance) => endurance.date === strength.date)",
+      "replace": ".filter((endurance) => endurance.date === strength.date)\n        .sort((a, b) => {\n          const [near, far] = [a, b].map(({ start }) =>\n            Math.abs((start ?? strength.start ?? 0) - (strength.start ?? 0)),\n          );\n          return (near ?? 0) - (far ?? 0);\n        })\n        .slice(0, 1)",
+      "change": "P1 compares a gym session only with the run that starts nearest to it, so a second run on that day may lie more than 6 hours away."
+    },
+    {
+      "id": "r19-09",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": ".filter((endurance) => !sitsWell(strength, endurance, week.orders))",
+      "replace": ".filter((endurance) => {\n          const joins = week.named.some(({ id }) => id === strength.aheadId || id === endurance.aheadId);\n          return !sitsWell(strength, endurance, joins ? [] : week.orders);\n        })",
+      "change": "The order that the note asks for on a day does not count for a session that the note itself names, so P1 judges that pair by the tiers."
+    },
+    {
+      "id": "r19-10",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    if (free.some((slot) => fits(session, slot))) return [];",
+      "replace": "export function breaksOfP3({ request, after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  const added = free.filter((slot) => !request.slots.some(({ id }) => id === slot.id));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    if (added.length > 0 || free.some((slot) => fits(session, slot))) return [];",
+      "change": "P3 takes the week as not full as soon as the note adds a free slot, even one that is too short for the missed session or does not list its sport."
+    },
+    {
+      "id": "r19-11",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  return ratings.reduce((sum: number, rating) => sum + rating, 0) / ratings.length;",
+      "replace": "  const sorted = [...ratings].sort((a, b) => a - b);\n  const typical = sorted.length < 5 ? sorted : sorted.slice(1, -1);\n  return typical.reduce((sum: number, rating) => sum + rating, 0) / typical.length;",
+      "change": "Once there are five ratings, the average leaves out the lowest and the highest one, so one very easy day no longer pulls it below 7."
+    },
+    {
+      "id": "r19-12",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  return ratings.reduce((sum: number, rating) => sum + rating, 0) / ratings.length;",
+      "replace": "  const values = [...new Set(ratings)];\n  return values.reduce((sum: number, rating) => sum + rating, 0) / values.length;",
+      "change": "The average counts each different rating once, so 9, 9 and 3 average 6 and not 7."
+    },
+    {
+      "id": "r19-13",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  if (ratings.length < RATINGS_NEEDED) return undefined;",
+      "replace": "  if (ratings.length < Math.max(RATINGS_NEEDED, history.length / 2)) return undefined;",
+      "change": "The engine makes no estimate from three or more ratings when more than half of the logged sessions it averages over left the area blank."
+    },
+    {
+      "id": "r19-14",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  const type = foldLabel(session.sessionType);\n  const byType = average(\n    sameSport.filter(({ log }) => foldLabel(log.sessionType) === type),",
+      "replace": "  const typeOf = (label: SessionType) => foldLabel(label).replace(/ \\(.*\\)$/, \"\");\n  const type = typeOf(session.sessionType);\n  const byType = average(\n    sameSport.filter(({ log }) => typeOf(log.sessionType) === type),",
+      "change": "What a session type says in brackets at its end does not count, so intervals (hills) and intervals (flat) are one type and share their ratings."
+    },
+    {
+      "id": "r19-15",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )",
+      "replace": "    exceptions.filter(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    ).length === 1",
+      "change": "A break counts as explained only when exactly one reason fits it, so a pair with a good reason for each of its two sessions leads to a rejection."
+    },
+    {
+      "id": "r19-16",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )",
+      "replace": "function isExplained({ rule, sessionIds }: Break, { edits, exceptions }: Proposal): boolean {\n  const said = [\"\", ...edits.map((edit) => edit.reason.trim())];\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) =>\n        each.rule === rule && sessionIds.includes(each.sessionId) && !said.includes(each.why.trim()),\n    )",
+      "change": "A reason for breaking a preference does not count when it has the same words as the reason of an edit."
+    },
+    {
+      "id": "r19-17",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": ".filter((rule) => rule.group === group)",
+      "replace": ".filter((rule) => rule.group === group)\n      .filter((rule) => rule !== RULES.L5 || noteMentions !== \"nothing\")",
+      "change": "L5 judges the lighter week only when the note mentions health or an emergency sign, so without a mention a lighter week may move a session to an earlier day."
+    },
+    {
+      "id": "r19-18",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "found.filter((each) => !isExplained(each, proposal));",
+      "replace": "found.filter(\n      (each) => noteMentions !== \"nothing\" || !isExplained(each, proposal),\n    );",
+      "change": "When the note mentions pain, illness, or an emergency sign, a reason no longer explains a broken preference, although the week is an ordinary one."
+    },
+    {
+      "id": "r19-19",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "  return a.date === b.date && a.start < b.end && b.start < a.end;",
+      "replace": "  if (a.date !== b.date) return false;\n  const startsInside = a.start <= b.start && b.start < a.end;\n  const endsInside = a.start < b.end && b.end < a.end;\n  const reachesAcross = b.start < a.start && a.end < b.end;\n  return startsInside || endsInside || reachesAcross;",
+      "change": "Two slots that end at the same minute do not clash when the second one starts earlier than the first."
+    },
+    {
+      "id": "r19-20",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "  return foldLabel(a.sportName) === foldLabel(b.sportName);",
+      "replace": "  return foldLabel(a.sportName).slice(0, 20) === foldLabel(b.sportName).slice(0, 20);",
+      "change": "The names of sports outside the list are compared by their first 20 characters only, so cross-country skiing classic and cross-country skiing skate are one sport."
+    }
+  ]
+}
