@@ -1,7 +1,7 @@
 import { invalidEntry } from "./planned-session";
 import { type ListedLog, type ListedPlan, listedLog } from "./week-record";
 
-const RATINGS = ["breathing", "legs", "upperBody"] as const;
+export const AREAS = ["breathing", "legs", "upperBody"] as const;
 
 /** `log` is absent when the saved session came back in a shape the week cannot show. */
 type SavedLog = { kind: "saved"; date: string; log: ListedLog | undefined };
@@ -86,7 +86,7 @@ export async function saveLog(
   if (typeof date !== "string" || date === "") {
     return { kind: "not-saved", text: "The date was blank." };
   }
-  const answered = RATINGS.flatMap((area) => {
+  const answered = AREAS.flatMap((area) => {
     const rating = answer(form, area);
     return rating === undefined ? [] : [[area, rating] as const];
   });
