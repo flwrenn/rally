@@ -28,6 +28,8 @@ A settled entry stays settled. Reopen it only with new evidence, such as a faile
 
 **D8. The Apple Health bridge.** A daily automation in the iOS Shortcuts app sends Apple Health data to the server, labelled by source app. The Apple Health export file is read in the browser, and only the extracted records go to the server. (Q26, Q47)
 
+**D72. The Apple Health export trial is parked until the mobile app is planned.** T3 and the import of Suunto workouts leave milestone 2, and the user logs those workouts by hand. The trial has not run on a real export, so whether the file parses and what it holds for a Suunto workout stay unknown. The trial can wait for three reasons. An export is a manual step every time, so it cannot keep the record current by itself. A logged session needs an effort rating, and whether the export holds one is untested, so the user may still have to type it. Load is effort × minutes (D13), so finer heart rate would not change it. Run the trial when the mobile app is planned, because it shows what Suunto leaves in Apple Health for an app to read. That last point is an inference. An offline trial page that passes its checks on invented data is ready, and the owner keeps it outside the repo. D8 still says how rally reads an export. O11 stays open. (The owner chose this for issue #14 on 2026-12-22.)
+
 **D9. Trust and confirmation.** Imported data is trusted on arrival. Anything the AI extracted needs one confirmation from the user before the app uses it. The AI acts only on data it already has and that is confirmed. (Q13, Q25)
 
 **D10. Standard units in storage.** Effort ratings on the 0 to 10 scale. Lifting as sets × reps × weight with reps in reserve. Climbing grades on the IRCRA scale, shown in the user's own grading system. Endurance intensity in the three-zone model when heart-rate data exists. The default view asks only for effort and minutes. An advanced panel exposes the rest, and none of it is required. (Q38, Q43. The brief does not restate this entry.)
@@ -146,7 +148,7 @@ Do not install or commit to these before the milestone that needs them. Prototyp
 |---|---|---|
 | T1 | What the Apple Health bridge delivers, how reliable it is, and how to deduplicate it. Trial done at milestone 1: the recommendation is in `docs/APPLE-HEALTH-BRIDGE.md`. | 1 |
 | T2 | The private-access tool that lets the phone reach the laptop. Decided at milestone 1: D44. | 1 |
-| T3 | Whether the Apple Health export parses acceptably in the browser | 2 |
+| T3 | Whether the Apple Health export parses acceptably in the browser. Parked by D72. | With the mobile app |
 | T4 | What the Hevy export file contains, to decide the gym route. Gym sessions are entered by hand until then. (Q68) | 2 |
 | T5 | Drizzle, by a short trial. Database access stays in `packages/db`. (Q73, Q75) Decided at milestone 2: D41. | 2 |
 | T6 | The AI SDK, by a short trial. Model calls stay behind one "propose edits" function. (Q73, Q75) | 3 |
@@ -178,4 +180,4 @@ No one has decided these. Each needs an answer before the milestone that depends
 | O5 | How does the engine recognise a note about pain, injury, or illness for limit L5? | Milestone 3 |
 | O6 | Are the evidence grade definitions in `docs/RULES.md` right? They were written at setup. The thread used the three names without defining them. | Milestone 3 |
 | O10 | Does the lookup of a session type ignore letter case? A session type is stored as typed, with its spaces collapsed, so "Easy run" and "easy run" are two types today (D14). | Milestone 3 |
-| O11 | Which time zone places an imported workout on a calendar date? A calendar date in the record has no zone, and no doc records the user's. | Workout import (T3), milestone 2 |
+| O11 | Which time zone places an imported workout on a calendar date? A calendar date in the record has no zone, and no doc records the user's. | The first workout import, from any source |
