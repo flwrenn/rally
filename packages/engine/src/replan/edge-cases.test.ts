@@ -1051,3 +1051,75 @@ test("a reason never excuses a limit, even when an untyped caller names one", ()
     }),
   );
 });
+
+test("a slot that the note adds can be the one that keeps a key session possible", () => {
+  const request = week({
+    today: "wed",
+    slots: [slot("sat-am", "09:00", "10:00", run), slot("sun-am", "09:00", "10:00", run)],
+    plan: [
+      session("long-run", run, "sat-am", 120, "key"),
+      session("easy-run", run, "sun-am", 40, "optional"),
+    ],
+    note: "Free on Friday",
+  });
+  const edits = [drop("long-run")];
+  check(
+    request,
+    propose("only short slots", accepted(), { edits }),
+    propose("a long one on Friday", rejected("L4 long-run"), {
+      edits,
+      assume: [withSlot(slot("fri-am", "08:00", "10:00", run))],
+    }),
+  );
+});
+
+test("a session that loses its slot to the note is ahead and not missed", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("thu-pm", "18:00", "19:30", gym),
+      slot("fri-pm", "18:00", "19:30", gym, climb),
+      slot("sat-am", "09:00", "12:00", climb),
+    ],
+    plan: [
+      session("strength", gym, "thu-pm", 60, "supporting"),
+      session("boulder", climb, "fri-pm", 60, "supporting"),
+    ],
+    note: "Busy on Thursday",
+  });
+  check(
+    request,
+    propose("the week has no free slot for it", accepted(), {
+      assume: [without("thu-pm")],
+      edits: [move("boulder", "sat-am"), move("strength", "fri-pm")],
+    }),
+  );
+});
+
+test("P1 pairs any gym session with any run, whatever their types are called", () => {
+  for (const type of [
+    "upper body",
+    "legs",
+    "yoga",
+    "stretching",
+    "rest",
+    "warm-up",
+    "run",
+    "easy",
+  ]) {
+    const [lift, jog] = [
+      session("lift", gym, "sat-pm", 60, "supporting"),
+      session("jog", run, "sat-am", 180, "supporting"),
+    ];
+    const plan = [
+      { ...lift, sessionType: type as SessionType },
+      { ...jog, sessionType: type as SessionType },
+    ];
+    const request = week({
+      today: "wed",
+      slots: [slot("sat-am", "09:00", "12:00", run), slot("sat-pm", "14:00", "16:00", gym)],
+      plan,
+    });
+    check(request, propose(type, rejected("P1 lift jog")));
+  }
+});
