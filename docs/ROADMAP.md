@@ -36,11 +36,13 @@ An automation in the iOS Shortcuts app sends Apple Health data to the server, la
 
 [Pick a task from the milestone 2 work queue](MILESTONE-2.md).
 
-Log by hand with ratings, import workouts and daily nutrition totals, and see the week as planned against done.
+Log by hand with ratings, import daily nutrition totals, and see the week as planned against done.
 
 *Done when:* the user runs a real training week on it. Sessions are entered or imported, rated, and shown against the plan. Daily nutrition totals from the bridge are stored and visible.
 
-*Decide here:* T3 (Apple Health export in the browser), T4 (the Hevy export and the gym route), T5 (Drizzle).
+*Decide here:* T4 (the Hevy export and the gym route), T5 (Drizzle).
+
+*Parked:* T3 (Apple Health export in the browser) and the import of Suunto workouts, until the mobile app is planned (D72).
 
 *Decided:* The logging card groups the three optional ratings in one expandable panel (U1, D45). The user chooses a tier for each planned session, with no default, and can correct it in the week view (U2, D46).
 
@@ -108,7 +110,7 @@ Garmin, COROS, and MyFitnessPal through the same bridge, each tested by someone 
 ## Later, not numbered
 
 - Public sign-up, once a spending cap per user, the legal documents, and a coach's review exist (D34).
-- The mobile app. It reads Apple Health directly and replaces the bridge.
+- The mobile app. It reads Apple Health directly and replaces the bridge. Run the parked export trial (T3, D72) when planning it.
 - In-effort fueling as one optional field on long sessions.
 - Editable rules and a coach view.
 - Partial acceptance of a proposal.
