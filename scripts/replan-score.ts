@@ -25,7 +25,17 @@ import { generateWeek } from "../packages/engine/src/testing/generate-week.ts";
 import { verdictText } from "../packages/engine/src/testing/verdict-text.ts";
 
 /** One change to one line of the engine, which `find` names by its exact text. */
-type Bug = { id: string; file: string; find: string; replace: string; change: string };
+type Bug = {
+  id: string;
+  file: string;
+  find: string;
+  replace: string;
+  change: string;
+  /** The same mistake in the code as it stands now, when that code was rewritten since. */
+  ported?: { find: string; replace: string };
+  /** Why the mistake can no longer be made, when the rule it broke has changed. */
+  retired?: string;
+};
 type Round = {
   round: number;
   /** The commit whose tests met these bugs for the first time. */
@@ -190,12 +200,13 @@ async function failures(copy: string): Promise<{ caughtBy: string[]; problem?: s
 async function plant(copy: string, bug: Bug): Promise<Fate> {
   const path = join(copy, bug.file);
   const original = readFileSync(path, "utf8");
-  if (original.split(bug.find).length !== 2) {
+  const { find, replace } = bug.ported ?? bug;
+  if (original.split(find).length !== 2) {
     return { bug, caughtBy: [], problem: "names text that is not in the file exactly once" };
   }
   writeFileSync(
     path,
-    original.replace(bug.find, () => bug.replace),
+    original.replace(find, () => replace),
   );
   try {
     return { bug, ...(await failures(copy)) };
@@ -229,14 +240,18 @@ async function plantAll(bugs: readonly Bug[]): Promise<Fate[]> {
 }
 
 async function scoreBugs(chosen: readonly Round[]): Promise<boolean> {
-  const fates = await plantAll(chosen.flatMap((round) => round.bugs));
+  const fates = await plantAll(
+    chosen.flatMap((round) => round.bugs.filter((bug) => bug.retired === undefined)),
+  );
   const fateOf = new Map(fates.map((fate) => [fate.bug, fate]));
   const texts = rounds.flatMap(({ bugs }) =>
     bugs.map(({ file, find, replace }) => `${file}\n${find}\n${replace}`),
   );
   const areNew = new Set(texts).size === texts.length;
   console.log("\n3. Planted bugs");
-  console.log("   round  bugs  caught when first run  caught now  now only by generated weeks");
+  console.log(
+    "   round  bugs  caught when first run  retired  caught now  now only by generated weeks",
+  );
   let allCaught = areNew;
   for (const { round, bugs, survivedFirst } of chosen) {
     const own = bugs.flatMap((bug) => fateOf.get(bug) ?? []);
@@ -248,10 +263,11 @@ async function scoreBugs(chosen: readonly Round[]): Promise<boolean> {
       round,
       bugs.length,
       bugs.length - survivedFirst.length,
+      bugs.length - own.length,
       caught.length,
       onlyWeeks.length,
     ];
-    const widths = [5, 6, 23, 12, 29];
+    const widths = [5, 6, 23, 9, 12, 29];
     console.log(
       `   ${cells.map((cell, index) => String(cell).padStart(widths[index] ?? 0)).join("")}`,
     );
@@ -259,7 +275,7 @@ async function scoreBugs(chosen: readonly Round[]): Promise<boolean> {
       if (caughtBy.length === 0)
         console.log(`   not caught: ${bug.id}, ${bug.change} ${problem ?? ""}`);
     }
-    allCaught &&= caught.length === bugs.length && bugs.length >= 20;
+    allCaught &&= caught.length === own.length && bugs.length >= 20;
   }
   if (!areNew) console.log("   two rounds plant the same bug");
   const lastTwo = rounds.slice(-2).every((round) => round.survivedFirst.length === 0);

@@ -54,16 +54,15 @@ function mayJoin(session: NamedSession, { request, named }: ReplanWeek): boolean
 }
 
 export function breaksOfL2(week: ReplanWeek): Break[] {
-  const broken = week.entries.filter(({ session, edits }) =>
-    edits.some((edit) => {
-      if (edit.kind === "drop") return false;
-      if (edit.kind === "move") return session.fixed;
-      return !isMarkedAway(session) || !isFreeFor(session, edit, week);
-    }),
-  );
+  const broken = week.proposal.edits.filter((edit) => {
+    if (edit.kind === "drop") return false;
+    const session = week.entries.find((entry) => entry.session.id === edit.sessionId)?.session;
+    if (edit.kind === "move") return session?.fixed;
+    return !session || !isMarkedAway(session) || !isFreeFor(session, edit, week);
+  });
   return breaksOf(
     "L2",
-    broken.map(({ session }) => session.id),
+    broken.map((edit) => edit.sessionId),
   );
 }
 

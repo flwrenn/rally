@@ -29,8 +29,8 @@
       "replace": "  return entries.flatMap(({ session, edits: [edit] }) => {\n    if (edit === undefined || edit.kind === \"drop\") return [];\n    const isBroken =\n      edit.kind === \"move\"\n        ? session.fixed\n        : !(session.fixed && session.cantAttend) || edit.slotId === session.slotId;\n    return isBroken ?",
       "change": "L2 judges only the first edit of a session, so a second edit that moves a fixed session is reported under L1 but not under L2.",
       "ported": {
-        "find": "    edits.some((edit) => {\n      if (edit.kind === \"drop\") return false;\n      if (edit.kind === \"move\") return session.fixed;",
-        "replace": "    edits.slice(0, 1).some((edit) => {\n      if (edit.kind === \"drop\") return false;\n      if (edit.kind === \"move\") return session.fixed;"
+        "find": "  const broken = week.proposal.edits.filter((edit) => {\n    if (edit.kind === \"drop\") return false;",
+        "replace": "  const { edits } = week.proposal;\n  const broken = edits.filter((edit, index) => {\n    if (edits.findIndex((each) => each.sessionId === edit.sessionId) < index) return false;\n    if (edit.kind === \"drop\") return false;"
       }
     },
     {

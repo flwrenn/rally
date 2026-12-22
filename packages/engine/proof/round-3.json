@@ -17,8 +17,8 @@
       "replace": "return entries.flatMap(({ session, state, edits }) => {\n    // The appointment of a missed session is over.\n    if (state === \"missed\") return [];",
       "change": "L2 does not judge a missed session, so a fixed session whose day has passed may be moved to a later slot.",
       "ported": {
-        "find": "week.entries.filter(({ session, edits }) =>\n    edits.some(",
-        "replace": "week.entries.filter(({ session, state, edits }) =>\n    state !== \"missed\" && edits.some("
+        "find": "    if (edit.kind === \"move\") return session?.fixed;",
+        "replace": "    if (session && session.date < week.request.requestedOn) return false;\n    if (edit.kind === \"move\") return session?.fixed;"
       }
     },
     {

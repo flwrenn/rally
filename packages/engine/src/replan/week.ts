@@ -82,8 +82,11 @@ export function toReplanWeek(request: ReplanRequest, proposal: Proposal): Replan
     if (edit.kind === "drop") return [];
     return [{ session, wasMissed, isNew: true, slot: slotNamed(slots, edit.slotId) }];
   });
+  const editsOf = (id: PlannedSessionId) => proposal.edits.filter((edit) => edit.sessionId === id);
   const holdsOf = (placements: readonly Placement[]) =>
-    placements.flatMap(({ session, slot }): Hold[] => (slot ? [{ session, slot, edits: [] }] : []));
+    placements.flatMap(({ session, slot }): Hold[] =>
+      slot ? [{ session, slot, edits: editsOf(session.id) }] : [],
+    );
 
   const heldByPlan = entries.flatMap(({ session, ownSlot, state, log, edits }): Hold[] => {
     const holds = state === "ahead" || log?.date === ownSlot.date;
