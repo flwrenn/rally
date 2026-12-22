@@ -25,7 +25,8 @@ Use invented records only. Run `pnpm demo` for current behavior. Its small fixtu
 | Open the two Friday Easy runs in turn | The 30 and 20 minute sessions stay distinct. Changing the tier of one leaves the other alone. A session can be both open and logged. |
 | Log 45 minutes at effort 3, at effort 9 and at effort 0 | The layers are equally tall. The ledge is three times wider at 9 than at 3. At 0 there is no ledge, and the ground still states the effort. |
 | Try an empty day, a single session, a 5-hour session, six on Saturday and a seventh with a long session type | Every session remains reachable by keyboard and touch, including a layer too short for its name. The layers and the ground agree. The empty day still opens. |
-| Log on a different day, then try a log with no plan and one with a plan outside the week | A matched pair stays on its planned day with the logged date visible. The other two look alike and have distinct labels. |
+| Log on another day of the same week, then on a day of the next week | In the same week, the pair stays on the planned day with the logged date visible. Across two weeks, the plan's week says **No log this week** and still offers the card. The log's week says that the plan is not shown there. |
+| Compare a log with no plan and a log whose plan is in another week | The two look alike and have distinct labels. |
 | Try missing protein, 0 g fat and a failed nutrition request | Zero is visible. A missing total stays missing. The week still works when nutrition fails. |
 | Try loading, a failed save and a second attempt | Show a pending state and the outcome near the affected control. Keep the entered values and avoid duplicate saves. |
 | Check daylight, a crescent, a full moon and no sky artwork | The wordmark, date and controls stay clear of the ridge. Reduced motion gives a still scene. Decorative changes never move focus or announce the clock. |

@@ -120,7 +120,7 @@ The wordmark is RALLY cut by one crack. The top slides right along it. The crack
 - Keep it at least 112px wide. Below that the crack closes, so use the app icon.
 - Use the drawing as it is. Do not type the word, move the crack or add an outline.
 
-The **app icon** is the R alone. Ridge pink and Plum swap at the fault, so the break still shows at 16px. Its crack rises 14 degrees because the line is short. The file is a full square, and each platform rounds its own corners. On Bone its pink half has a weak edge, so use the wordmark there.
+The **app icon** is the R alone. Ridge pink and Plum swap at the fault, so the break still shows at 16px. Its crack rises 14 degrees because the line is short. The file is a full square, and each platform rounds its own corners. On Bone its pink half has a weak edge, so use the wordmark there. Where the wordmark does not fit, give the icon a thin Plum outline.
 
 ## Sport icons
 
@@ -171,9 +171,9 @@ Color never says good or bad. Effort grows wider, and no color marks a session a
 | Dashed outline and striped ledge | Entered, not saved yet |
 | Bar under a date | Today |
 
-A session with no log has no ledge. A planned session shows none until milestone 3 can work out its usual effort ([D14](../DECISIONS.md)). A zero effort has no width, so the ground states it.
+A logged session shows the effort in its log. A logged effort of zero has no width, so the ground states it. A session with no log has no ledge until milestone 3 can work out its usual effort ([D14](../DECISIONS.md)).
 
-A log joins its plan by ID, so two Easy runs on one day stay apart. A plan and its log sit on the planned day. When the log has another date, the ground names it ([D70](../DECISIONS.md)).
+A log joins its plan by ID, so two Easy runs on one day stay apart. When both dates are in this week, the pair sits on the planned day and the ground names the other date. When they are in different weeks, each week shows its own half ([D70](../DECISIONS.md)).
 
 Write the numbers too: **35 of 40 min**, **30 min, no log this week**, **55 min, unplanned**. Shape alone never carries a fact. Keep **this week** in the middle one, because the log may be in another week.
 
