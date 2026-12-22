@@ -29,7 +29,7 @@ The citations point into `docs/EVIDENCE.md`. The letter after a reference number
 
 | ID | Rule | Grade | Basis, as recorded in the design thread | Citation |
 |---|---|---|---|---|
-| L1 | The replanner never adds a session. Every session in the week after is one of the week's planned sessions, or the alternative that L2 allows. The replanner may drop, move, or substitute. | Convention | Design choice | None |
+| L1 | The replanner never adds a session on its own. Every session in the week after is one of the week's planned sessions, the alternative that L2 allows, or a session that the note names. The replanner may drop, move, or substitute. | Convention | Design choice | None |
 | L2 | A fixed session does not move. When the user marks it "can't attend", the replanner may propose one alternative: the same session done alone, in a free slot. | Convention | Design choice | None |
 | L3 | A session goes only in an available slot that lists its sport and is long enough for it. | Convention | Design choice | None |
 | L4 | No optional session is kept while a key session of the same sport that can still take place is dropped. | Convention | Coaching convention | None |
@@ -38,7 +38,8 @@ The citations point into `docs/EVIDENCE.md`. The letter after a reference number
 Notes on the limits:
 
 - **L1 has this form because no threshold has support.** Load-spike ratios and the 10% rule failed their trials [29 A, 31 A, 32 A]. The design chose a rule that needs no threshold. That reasoning explains the form of the rule. It is not evidence that the rule is safe or sufficient.
-- **L1 covers what the replanner does, not what the user did.** No edit makes a session longer (D57, D58). A session that the user logged beyond the plan does not make the replanner drop another (D59).
+- **L1 covers what the replanner does, not what the user did.** No edit makes a session longer (D57, D58). A session that the user logged beyond the plan does not make the replanner drop another, unless the note asks for it (D59).
+- **A note names a session when it gives a sport and a day.** The session joins the week as an assumption, with the optional tier. A length or a type that the note leaves out comes from the user's logged sessions of that sport (D59).
 - **The alternative in L2 is the only substitute.** It has the sport, session type, tier, and minutes of the fixed session (D58). A fixed session carries a type and a tier, even when its content is unknown until the day.
 - **L3 reads the weekly template.** A slot has a day, a start time, an end time, and the sports the user can do then (D60). The note can remove or add availability, and the engine checks each edit against the adjusted slots (D63).
 - **L4 leaves alone a key session that is already lost.** A key session that is missed, marked "can't attend", given up in the note, or left with no slot that fits it does not cost the user an optional session of the same sport (D62).
