@@ -6,10 +6,12 @@ import {
   climb,
   done,
   drop,
+  first,
   giveUp,
   gym,
   move,
   named,
+  noting,
   propose,
   rejected,
   run,
@@ -17,9 +19,12 @@ import {
   session,
   slot,
   slotId,
+  substitute,
   unplanned,
   week,
+  withheld,
   without,
+  withSession,
   withSlot,
 } from "../scenarios/build.ts";
 import { verdictText } from "../testing/verdict-text.ts";
@@ -354,5 +359,250 @@ test("a session of this week that was carried out before Monday is done", () => 
     propose("its slot is free, and a missed session of another sport leaves it alone", accepted(), {
       edits: [move("strength", "sat-pm")],
     }),
+  );
+});
+
+test("the alternative needs a slot that was free before the edits, except a key one (D58, D76)", () => {
+  const slots = [
+    slot("thu-pm", "19:00", "20:30", run),
+    slot("fri-pm", "18:00", "19:30", run),
+    slot("sat-am", "09:00", "11:00", run),
+    slot("sat-pm", "14:00", "16:00", run),
+    slot("sun-am", "10:00", "12:00", run),
+  ];
+  const plan = (tier: "key" | "supporting") => [
+    session("club-run", run, "thu-pm", 60, tier, "can't attend"),
+    session("easy-run", run, "fri-pm", 45, "supporting"),
+    session("long-run", run, "sat-am", 90, "key"),
+  ];
+  const leave = [move("easy-run", "sat-pm"), substitute("club-run", "fri-pm")];
+  const dropEasy = [drop("easy-run"), substitute("club-run", "fri-pm")];
+  const dropLong = [drop("long-run"), substitute("club-run", "sat-am")];
+  const lost = rejected("L2 club-run");
+  check(
+    week({ today: "wed", slots, plan: plan("supporting") }),
+    propose("another session leaves it by a move", lost, { edits: leave }),
+    propose("another session is dropped for it", lost, { edits: dropEasy }),
+    propose("the slot was free", accepted(), { edits: [substitute("club-run", "sun-am")] }),
+    propose("no such slot exists", lost, { edits: [substitute("club-run", "nowhere")] }),
+  );
+  check(
+    week({ today: "wed", slots, plan: plan("key") }),
+    propose("another session leaves it by a move, for a key one", lost, { edits: leave }),
+    propose("a lower tier is dropped for a key one", accepted(), { edits: dropEasy }),
+    propose("a key session is dropped for a key one", lost, { edits: dropLong }),
+  );
+  check(
+    week({ today: "sat", slots, plan: plan("supporting") }),
+    propose("the slot is already past", lost, { edits: [substitute("club-run", "fri-pm")] }),
+  );
+});
+
+test("the alternative may not go in a slot that overlaps the session's own", () => {
+  const request = week({
+    today: "wed",
+    slots: [slot("thu-pm", "19:00", "20:30", run), slot("thu-late", "20:00", "22:00", run)],
+    plan: [session("club-run", run, "thu-pm", 60, "supporting", "can't attend")],
+  });
+  const edits = [substitute("club-run", "thu-late")];
+  check(request, propose("an hour later", rejected("L2 club-run"), { edits }));
+});
+
+test("L4 asks whether any available slot fits the key session, held or not", () => {
+  const plan = [
+    session("long-run", run, "fri-am", 90, "key"),
+    session("easy-run", run, "sun-am", 30, "optional"),
+  ];
+  const dropped = (length: "10:29" | "10:30", sport = run) =>
+    week({
+      today: "thu",
+      slots: [
+        slot("wed-am", "07:00", "10:00", run),
+        slot("fri-am", "07:00", "08:00", run),
+        slot("sun-am", "09:00", length, run),
+        slot("sun-pm", "13:00", "16:00", sport === run ? gym : sport),
+      ],
+      plan,
+      note: "Nothing on Sunday",
+    });
+  const edits = [drop("long-run")];
+  check(dropped("10:29"), propose("the longest is a minute short", accepted(), { edits }));
+  check(
+    dropped("10:30"),
+    propose("the slot of the optional run is just long enough", rejected("L4 long-run"), { edits }),
+    propose("the note takes running from it", rejected("L3 easy-run"), {
+      edits,
+      assume: [without("sun-am", run)],
+    }),
+    propose("the note adds a long slot next to a short one", rejected("L4 long-run"), {
+      edits,
+      assume: [withSlot(slot("sat-am", "08:00", "10:00", run))],
+    }),
+  );
+});
+
+test("the lighter week moves a session to a later day only", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("tue-pm", "18:00", "19:30", gym),
+      slot("wed-pm", "18:00", "19:30", gym),
+      slot("thu-am", "07:00", "08:30", gym),
+      slot("thu-pm", "18:00", "19:30", gym),
+      slot("fri-pm", "18:00", "19:30", gym),
+    ],
+    plan: [
+      session("strength", gym, "tue-pm", 60, "supporting"),
+      session("circuit", gym, "thu-am", 60, "supporting"),
+    ],
+    note: "Sore back",
+  });
+  const lighter = (
+    title: string,
+    expected: ReturnType<typeof accepted>,
+    to: string,
+    name = "circuit",
+  ) => propose(title, noting("health", expected), { lighter: true, edits: [move(name, to)] });
+  check(
+    request,
+    lighter("a day later", accepted(), "fri-pm"),
+    lighter("later on the same day", rejected("L5 circuit"), "thu-pm"),
+    lighter("a day earlier", rejected("L5 circuit"), "wed-pm"),
+    lighter("a missed session comes back on a later day", accepted(), "wed-pm", "strength"),
+    lighter("a slot that does not exist", rejected("L3 circuit"), "nowhere"),
+    lighter("a day earlier, in a slot already past", rejected("L5 circuit"), "tue-pm"),
+    propose("an ordinary replan may bring it forward", noting("health", accepted()), {
+      edits: [move("circuit", "wed-pm")],
+    }),
+  );
+  check(
+    week({ today: "wed", plan: [strength, session("circuit", gym, "fri-pm", 60, "supporting")] }),
+    propose("the lighter week is judged without a note too", rejected("L5 circuit"), {
+      lighter: true,
+      edits: [move("circuit", "wed-pm")],
+    }),
+  );
+});
+
+test("the more serious of the note and the model's reading counts", () => {
+  const plan = [strength, longRun];
+  const sore = week({ today: "wed", plan, note: "Sore legs" });
+  const chest = week({ today: "wed", plan, note: "Chest pain" });
+  const goesOn = week({ today: "wed", plan, note: "Chest pain", continues: true });
+  const silent = week({ today: "wed", plan });
+  check(sore, propose("the model reads nothing", noting("health", accepted())));
+  check(sore, propose("the model reads more", withheld, { reads: "emergency" }));
+  check(chest, propose("the model reads less", withheld, { reads: "health" }));
+  check(goesOn, propose("the user goes on", noting("emergency", accepted()), { reads: "health" }));
+  check(
+    silent,
+    propose("the model reads pain in no note", noting("health", accepted()), { reads: "health" }),
+  );
+});
+
+test("an order that the note asks for replaces the tiers, and two opposite orders cannot both hold", () => {
+  const request = week({
+    today: "wed",
+    slots: [slot("sat-am", "08:00", "09:00", gym), slot("sat-pm", "13:00", "14:00", run)],
+    plan: [
+      session("strength", gym, "sat-am", 60, "key"),
+      session("easy-run", run, "sat-pm", 60, "optional"),
+    ],
+    note: "About Saturday",
+  });
+  const broken = rejected("P1 strength easy-run");
+  check(
+    request,
+    propose("the tiers agree", accepted()),
+    propose("the note asks for the run first", broken, { assume: [first("endurance", "sat")] }),
+    propose("the note asks for both orders", broken, {
+      assume: [first("strength", "sat"), first("endurance", "sat")],
+    }),
+    propose("the note asks for the same order twice", accepted(), {
+      assume: [first("strength", "sat"), first("strength", "sat")],
+    }),
+  );
+});
+
+test("a session that the note names is judged like any other in the week", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("tue-pm", "18:00", "19:30", gym),
+      slot("fri-pm", "18:00", "19:30", gym, climb),
+      slot("fri-late", "19:00", "20:30", gym, climb),
+      slot("sat-am", "09:00", "12:00", run, climb),
+    ],
+    plan: [strength, session("boulder", climb, "fri-pm", 60, "optional"), longRun],
+    note: "Climbing with a friend, day in the slot",
+  });
+  const climbAt = (at: string, name = "friend-climb") => withSession(name, climb, at, 60);
+  check(
+    request,
+    propose("its slot overlaps a planned one", rejected("L3 boulder", "L3 friend-climb"), {
+      assume: [climbAt("fri-late")],
+    }),
+    propose("a planned session is dropped for it", rejected("L3 friend-climb"), {
+      assume: [climbAt("fri-late")],
+      edits: [drop("boulder")],
+    }),
+    propose("the note gives that session up", accepted(), {
+      assume: [climbAt("fri-late"), giveUp("boulder")],
+    }),
+    propose("two of them share an ID", rejected("L1 friend-climb"), {
+      assume: [climbAt("fri-late"), climbAt("sat-am")],
+    }),
+    propose(
+      "its slot is not free for a missed session",
+      rejected("L3 friend-climb", "L3 strength"),
+      {
+        assume: [climbAt("fri-late"), giveUp("boulder")],
+        edits: [move("strength", "fri-pm")],
+      },
+    ),
+  );
+});
+
+test("a missed session finds no free slot when the note names a session in the only one", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("tue-pm", "18:00", "19:30", gym),
+      slot("thu-pm", "18:00", "19:30", gym),
+      slot("fri-pm", "18:00", "19:30", gym, climb),
+      slot("sat-am", "09:00", "12:00", climb),
+    ],
+    plan: [strength, session("boulder", climb, "fri-pm", 60, "supporting")],
+    note: "Lifting with a friend on Thursday",
+  });
+  const edits = [move("boulder", "sat-am"), move("strength", "fri-pm")];
+  check(
+    request,
+    propose("Thursday is free without it", accepted(), { edits }),
+    propose("Thursday is taken by it", rejected("P3 strength"), {
+      edits,
+      assume: [withSession("friend-lift", gym, "thu-pm", 60)],
+    }),
+  );
+});
+
+test("a session that the note names can rate high next to a hard one", () => {
+  const request = week({
+    today: "wed",
+    plan: [longRun],
+    past: [hardRuns, hardHills],
+    note: "Hills",
+  });
+  const hills = (at: string) => withSession("hill-run", run, at, 60, "sessionType");
+  check(
+    request,
+    propose("the day after the long run", rejected("P2 hill-run long-run"), {
+      assume: [hills("sun-am")],
+    }),
+    propose("its reason names it", accepted("P2 hill-run long-run"), {
+      assume: [hills("sun-am")],
+      because: [because("P2", "hill-run")],
+    }),
+    propose("two days before", accepted(), { assume: [hills("thu-pm")] }),
   );
 });

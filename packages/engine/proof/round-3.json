@@ -15,35 +15,55 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "return entries.flatMap(({ session, edits }) => {",
       "replace": "return entries.flatMap(({ session, state, edits }) => {\n    // The appointment of a missed session is over.\n    if (state === \"missed\") return [];",
-      "change": "L2 does not judge a missed session, so a fixed session whose day has passed may be moved to a later slot."
+      "change": "L2 does not judge a missed session, so a fixed session whose day has passed may be moved to a later slot.",
+      "ported": {
+        "find": "week.entries.filter(({ session, edits }) =>\n    edits.some(",
+        "replace": "week.entries.filter(({ session, state, edits }) =>\n    state !== \"missed\" && edits.some("
+      }
     },
     {
       "id": "r3-03",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "function isWellPlaced({ entry, slot, isNew }: Placement, week: ReplanWeek): boolean {\n  // The note can take sports away from a slot, and only the available one says so.\n  const offered = week.available.find((each) => each.id === slot?.id);\n  if (slot === undefined || offered === undefined || !fits(entry.session, offered)) return false;\n  if (week.heldAfter.some((held) => held.entry !== entry && clashes(held.slot, slot))) return false;\n  const pushedOut = week.heldBefore.filter(\n    (held) => held.entry.edits[0]?.kind === \"drop\" && clashes(held.slot, slot),\n  );\n  // A key session may push out a session of a lower tier, and no other session may (D76).\n  const mayPushOut = (other: Entry) => entry.session.tier === \"key\" && other.session.tier !== \"key\";\n  return !isNew || pushedOut",
       "replace": "function isWellPlaced({ entry, slot }: Placement, week: ReplanWeek): boolean {\n  // The note can take sports away from a slot, and only the available one says so.\n  const offered = week.available.find((each) => each.id === slot?.id);\n  if (slot === undefined || offered === undefined || !fits(entry.session, offered)) return false;\n  if (week.heldAfter.some((held) => held.entry !== entry && clashes(held.slot, slot))) return false;\n  const pushedOut = week.heldBefore.filter(\n    (held) => held.entry.edits[0]?.kind === \"drop\" && clashes(held.slot, slot),\n  );\n  // A key session may push out a session of a lower tier, and no other session may (D76).\n  const mayPushOut = (other: Entry) => entry.session.tier === \"key\" && other.session.tier !== \"key\";\n  return pushedOut",
-      "change": "When two planned sessions sit in overlapping slots and the proposal drops one, L3 says that the untouched one took the slot of the dropped one."
+      "change": "When two planned sessions sit in overlapping slots and the proposal drops one, L3 says that the untouched one took the slot of the dropped one.",
+      "ported": {
+        "find": "return !isNew || pushedOut",
+        "replace": "return (isNew && pushedOut.length === 0) || pushedOut"
+      }
     },
     {
       "id": "r3-04",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "isSameSport(entry.session, session))) return [];",
       "replace": "isSameSport(entry.session, session) && entry.session.sessionType === session.sessionType)) return [];",
-      "change": "L4 compares the session type as well as the sport, so a key limit bouldering session may be dropped while an optional volume bouldering session is kept."
+      "change": "L4 compares the session type as well as the sport, so a key limit bouldering session may be dropped while an optional volume bouldering session is kept.",
+      "ported": {
+        "find": "isSameSport(other.session, session)",
+        "replace": "isSameSport(other.session, session) && other.session.sessionType === session.sessionType"
+      }
     },
     {
       "id": "r3-05",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "state === \"ahead\" && !(session.fixed && session.cantAttend);",
       "replace": "state === \"ahead\" && !session.fixed;",
-      "change": "L4 treats every fixed key session as lost, so the proposal may drop one that the user can attend and keep an optional session of the same sport."
+      "change": "L4 treats every fixed key session as lost, so the proposal may drop one that the user can attend and keep an optional session of the same sport.",
+      "ported": {
+        "find": "state === \"ahead\" && !isMarkedAway(session)",
+        "replace": "state === \"ahead\" && !session.fixed"
+      }
     },
     {
       "id": "r3-06",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "  const isMentioned = proposal.noteMentionsHealth",
       "replace": "  if (request.note?.trim() === \"\") return [];\n  const isMentioned = proposal.noteMentionsHealth",
-      "change": "L5 skips a blank note before it reads the model's flag, so a flag that comes with a blank note does not stop the proposal."
+      "change": "L5 skips a blank note before it reads the model's flag, so a flag that comes with a blank note does not stop the proposal.",
+      "ported": {
+        "find": "const signals = [mentionIn(request.note ?? \"\"), proposal.noteMentions];",
+        "replace": "const signals = [\n    mentionIn(request.note ?? \"\"),\n    request.note?.trim() === \"\" ? \"nothing\" : proposal.noteMentions,\n  ];"
+      }
     },
     {
       "id": "r3-07",
@@ -141,7 +161,8 @@
       "file": "packages/engine/src/replan/rules.ts",
       "find": "[\"note\", \"edits\", \"week\", \"preferences\"]",
       "replace": "[\"edits\", \"note\", \"week\", \"preferences\"]",
-      "change": "L1 and L2 are judged before L5, so a proposal that breaks one of them is rejected and not stopped when the note mentions pain."
+      "change": "L1 and L2 are judged before L5, so a proposal that breaks one of them is rejected and not stopped when the note mentions pain.",
+      "retired": "L5 is now judged in the same group as L1 and L2."
     }
   ]
 }

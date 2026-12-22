@@ -36,7 +36,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "export function breaksOfL1({ entries, proposal }: ReplanWeek): Break[] {\n  const edited = new Set(proposal.edits.map((edit) => edit.sessionId));\n  return [...edited].flatMap((id) => {\n    const entry = entries.find(({ session }) => session.id === id);\n    return entry && mayBeEdited(entry) ?",
       "replace": "export function breaksOfL1({ entries, proposal, request }: ReplanWeek): Break[] {\n  const edited = new Set(proposal.edits.map((edit) => edit.sessionId));\n  return [...edited].flatMap((id) => {\n    const entry = entries.find(({ session }) => session.id === id);\n    const isPast = request.earlierPlan.some((session) => session.id === id);\n    return isPast || (entry && mayBeEdited(entry)) ?",
-      "change": "L1 lets an edit name a planned session of an earlier week, which is not a session of this week."
+      "change": "L1 lets an edit name a planned session of an earlier week, which is not a session of this week.",
+      "ported": {
+        "find": "return entry === undefined || !mayBeEdited(entry);",
+        "replace": "return entry === undefined\n      ? !week.request.earlierPlan.some((each) => each.id === id)\n      : !mayBeEdited(entry);"
+      }
     },
     {
       "id": "r2-06",
@@ -50,14 +54,22 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "entry.session.tier === \"key\" && other.session.tier !== \"key\";",
       "replace": "\n    entry.edits[0]?.kind === \"move\" && entry.session.tier === \"key\" && other.session.tier !== \"key\";",
-      "change": "The alternative for a fixed key session may not take the slot of a dropped session of a lower tier, because only a move may push another session out."
+      "change": "The alternative for a fixed key session may not take the slot of a dropped session of a lower tier, because only a move may push another session out.",
+      "ported": {
+        "find": ".every((held) => isDropped(held) && mayPushOut(session, held.session));",
+        "replace": ".every((held) => isDropped(held) && mayPushOut(session, held.session) && edit.kind !== \"substitute\");"
+      }
     },
     {
       "id": "r2-08",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "after.filter(({ entry }) => entry.session.tier === \"optional\");",
       "replace": "after.filter(\n    ({ entry: { session } }) =>\n      session.tier === \"optional\" && !(session.fixed && session.cantAttend),\n  );",
-      "change": "L4 does not count an optional session as kept when the user can't attend it, even when a substitute places its alternative in the week."
+      "change": "L4 does not count an optional session as kept when the user can't attend it, even when a substitute places its alternative in the week.",
+      "ported": {
+        "find": "after.filter(({ session }) => session.tier === \"optional\")",
+        "replace": "after.filter(\n    ({ session }) =>\n      session.tier === \"optional\" &&\n      !entries.some((entry) => entry.session.id === session.id && isMarkedAway(entry.session)),\n  )"
+      }
     },
     {
       "id": "r2-09",
@@ -120,14 +132,19 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "({ entry: { session, state } }) => {\n    if (state !== \"missed\" || session.tier === \"key\") return [];",
       "replace": "({ entry: { session, state, edits } }) => {\n    if (state !== \"missed\" || session.tier === \"key\" || edits[0]?.kind !== \"move\") return [];",
-      "change": "P3 judges only moves, so the alternative for a missed fixed session may go into a full week without a reason."
+      "change": "P3 judges only moves, so the alternative for a missed fixed session may go into a full week without a reason.",
+      "retired": "L2 now refuses an alternative in a slot that is not free, so it never reaches P3."
     },
     {
       "id": "r2-18",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "held.entry.edits[0]?.kind === \"drop\" && clashes(held.slot, slot),",
       "replace": "held.entry.edits[0]?.kind === \"drop\" && held.slot.id === slot.id,",
-      "change": "A session that is not key may take a slot that only overlaps the slot of a dropped session, because L3 looks for the very same slot and not for a clash."
+      "change": "A session that is not key may take a slot that only overlaps the slot of a dropped session, because L3 looks for the very same slot and not for a clash.",
+      "ported": {
+        "find": "isDropped(held) && clashes(held.slot, offered)",
+        "replace": "isDropped(held) && held.slot.id === offered.id"
+      }
     },
     {
       "id": "r2-19",
