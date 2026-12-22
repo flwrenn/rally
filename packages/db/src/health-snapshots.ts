@@ -13,6 +13,10 @@ import { type Database, run } from "./database.ts";
 import { sampleColumns, sampleFromRow } from "./from-row.ts";
 import { healthReads, healthSamples } from "./schema.ts";
 
+// PostgreSQL binds at most 65535 parameters in one statement, and a sample
+// takes 10, so a read of a long history inserts in batches.
+const SAMPLES_PER_INSERT = 1000;
+
 function samplesOf(userId: UserId, type: string) {
   return and(eq(healthSamples.userId, userId), eq(healthSamples.type, type));
 }
@@ -81,9 +85,10 @@ export async function applyHealthSnapshot(
               .from(healthSamples)
               .where(and(scope, inArray(healthSamples.startedAt, starts)));
       const additions = missingHealthSamples(samples, retained.map(sampleFromRow));
-      if (additions.length > 0) {
+      for (let first = 0; first < additions.length; first += SAMPLES_PER_INSERT) {
+        const batch = additions.slice(first, first + SAMPLES_PER_INSERT);
         await tx.insert(healthSamples).values(
-          additions.map((sample) => ({
+          batch.map((sample) => ({
             ...sample,
             userId,
             type,
