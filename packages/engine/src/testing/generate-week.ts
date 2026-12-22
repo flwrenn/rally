@@ -80,6 +80,8 @@ type Setting = {
   readonly today: string;
   /** The few sports of the week, so that sessions often share one. Empty for any sport. */
   readonly sports: readonly SessionSport[];
+  readonly types: (typeof TYPE_SETS)[number];
+  readonly names: (typeof NAME_SETS)[number];
   /** The habit of rating, so that an average often lands near the threshold of 7. */
   readonly usualRating: number;
 };
@@ -101,23 +103,47 @@ const MONDAYS = [
   "2026-10-26",
 ] as const;
 
-// Some look alike and are not the same label, because only case and accents are ignored.
-const TYPES = ["easy", "easy", "easy", "easy", "seance tempo", "limit"] as const;
-const ODD_TYPES = [
-  "vo\u2082 max",
-  "vo2 max",
-  "vo2-max",
-  "debutant\u00b7e",
-  "debutante",
-  "s\u00f8vn",
-  "sovn",
-  "\ufb01t",
-  "fit",
+// Each week uses one of these sets. The labels of a set look alike, and only
+// letter case and accents make two spellings the same label.
+const TYPE_SETS = [
+  ["easy"],
+  ["easy", "seance tempo"],
+  ["easy", "easy hills"],
+  ["easy hills", "hills"],
+  ["hill-repeats", "hill repeats"],
+  ["interval", "intervals"],
+  ["zone 1", "zone 10"],
+  ["vo\u2082 max", "vo2 max"],
+  ["debutant\u00b7e", "debutante"],
+  ["s\u00f8vn", "sovn"],
+  ["\ufb01t", "fit"],
+  ["l'arret", "larret"],
+  ["easy", "e\u0430sy"],
+  ["easy", "easy (z2)"],
+  ["pain cave", "chest day"],
+  ["zone 1", "zone 01"],
+  ["\u0131l\u0131k", "ilik"],
+  ["\u03bf\u03b4\u03cc\u03c2", "\u03bf\u03b4\u03cc\u03c3"],
+  ["\u017fet", "set"],
 ] as const;
-const NAMES = ["padel", "padel", "squash", "fu\u00dfball", "fussball", "gym\u0301"] as const;
+const NAME_SETS = [
+  ["padel"],
+  ["padel", "squash"],
+  ["padel", "padel tennis"],
+  ["fu\u00dfball", "fussball"],
+  ["gym\u0301", "bouldering\u0301"],
+  ["ju-jitsu", "ju jitsu"],
+] as const;
 const MARKS = ["\u0301", "\u0327", "\u030a", "\u0308", "\u064e", "\u20dd"] as const;
 const BLANKS = ["", " ", "\n\t", "\u00a0", "\u3000"] as const;
-const REASONS = [reason, reason, "\u0423\u0441\u0442\u0430\u043b", "\u2026", "0"] as const;
+const REASONS = [
+  reason,
+  "Sore legs, some pain",
+  "Chest pain",
+  "\u0423\u0441\u0442\u0430\u043b",
+  "\u2026",
+  "0",
+] as const;
 
 const WORDS = [
   ...ENGLISH_HEALTH_WORDS,
@@ -190,13 +216,12 @@ function drawSport(setting: Setting): SessionSport {
   const { pick, chance } = random;
   const [usual, ...others] = sports;
   if (usual !== undefined && chance(0.85)) return pick([usual, ...others]);
-  if (chance(0.15)) return named(disguise(setting, pick(NAMES)));
+  if (chance(0.15)) return named(disguise(setting, pick<string>(setting.names)));
   return pick([run, run, run, gym, gym, gym, climb]);
 }
 
 function drawType(setting: Setting): string {
-  const { pick, chance } = setting.random;
-  return disguise(setting, chance(0.1) ? pick(ODD_TYPES) : pick(TYPES));
+  return disguise(setting, setting.random.pick<string>(setting.types));
 }
 
 function drawSlot(setting: Setting, id: string, date: string): Slot {
@@ -306,7 +331,9 @@ function drawLogs(setting: Setting, plan: readonly WeekSession[]) {
   ) => {
     const id = `log-${logged.length}`;
     const ratings = drawRatings(setting);
-    const input = { ...fields, id, userId, effort: upTo(11), ratings, plannedSessionId };
+    // No rule reads the user, so a log under another one counts the same.
+    const owner = chance(0.03) ? "another-user" : userId;
+    const input = { ...fields, id, userId: owner, effort: upTo(11), ratings, plannedSessionId };
     logged.push(value(toLoggedSession(input)));
   };
   const past = (Date.parse(today) - Date.parse(monday)) / DAY;
@@ -521,7 +548,7 @@ function drawEdits(
     taken.add(target);
     taken.delete(session.slotId);
     const kind = session.fixed !== chance(odds.oddEdit) ? "substitute" : "move";
-    edits.push({ kind, sessionId: session.id, slotId: target, reason: pick([reason, ""]) });
+    edits.push({ kind, sessionId: session.id, slotId: target, reason: pick(["", ...REASONS]) });
   };
   /** Empties a slot that suits a session, by a move or a drop of the session that holds it. */
   const makeRoom = (forSession: WeekSession) => {
@@ -605,7 +632,11 @@ export function generateWeek(seed: number): GeneratedWeek {
     odds: drawOdds(random),
     monday,
     today: addDays(monday, pick([0, 1, 2, 3, 4, 5, 6, 2, 3, 4])),
-    sports: chance(0.4) ? pick([[gym, run], [run], [run, climb], [named("padel"), run]]) : [],
+    sports: chance(0.4)
+      ? pick([[gym, run], [run], [run, climb], NAME_SETS[0].map((name) => named(name))])
+      : [],
+    types: pick<Setting["types"]>(TYPE_SETS),
+    names: pick<Setting["names"]>(NAME_SETS),
     usualRating: pick([3, 6, 7, 7, 8, 8, 9]),
   };
   const slots = drawSlots(setting);

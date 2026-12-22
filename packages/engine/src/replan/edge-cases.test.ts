@@ -826,3 +826,48 @@ test("a named sport that looks like a listed one is another sport", () => {
     propose("the named one", accepted(), { edits: [move("class", "sat-am")] }),
   );
 });
+
+test("a session type that begins like another, or swaps a hyphen for a space, is another type", () => {
+  const plan = [session("hill-run", run, "sun-am", 60, "optional"), longRun];
+  const past = (type: string) => [hardRuns, { ...hardHills, type }];
+  for (const type of ["hill run with friends", "hill", "hill-run", "hill runs"]) {
+    check(week({ today: "wed", plan, past: past(type) }), propose(type, accepted()));
+  }
+  const same = propose("the same type", rejected("P2 hill-run long-run"));
+  check(week({ today: "wed", plan, past: past("Hill Run") }), same);
+});
+
+test("only the note is read for health words, not the reasons or the labels", () => {
+  const request = week({
+    today: "wed",
+    plan: [session("pain-cave", gym, "tue-pm", 60, "supporting"), longRun],
+    past: [{ type: "pain cave", sport: gym, tier: "supporting", ratings: legs(8) }, hardRuns],
+    note: "No gym on Wednesday",
+  });
+  const sore = "Sore legs and chest pain are why.";
+  const edits = [move("pain-cave", "fri-pm")].map((edit) => ({ ...edit, reason: sore }));
+  check(
+    request,
+    propose("the reasons mention it", accepted("P2 long-run pain-cave"), {
+      edits,
+      because: [because("P2", "long-run", sore)],
+    }),
+  );
+});
+
+test("a reason that names run-1 says nothing about run-10", () => {
+  const request = week({
+    today: "wed",
+    plan: [session("hill-run-10", run, "sun-am", 60, "supporting"), longRun],
+    past: [hardRuns, hardHills],
+  });
+  check(
+    request,
+    propose("part of the ID", rejected("P2 hill-run-10 long-run"), {
+      because: [because("P2", "hill-run-1"), because("P2", "long")],
+    }),
+    propose("the ID", accepted("P2 hill-run-10 long-run"), {
+      because: [because("P2", "hill-run-10")],
+    }),
+  );
+});

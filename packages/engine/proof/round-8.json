@@ -1,0 +1,147 @@
+{
+  "round": 8,
+  "testsAt": "7bfbfe1",
+  "survivedFirst": [],
+  "bugs": [
+    {
+      "id": "r8-01",
+      "file": "packages/engine/src/replan/request.ts",
+      "find": "  return (Date.parse(to) - Date.parse(from)) / 86_400_000;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = daysBetween(weekStart, date);",
+      "replace": "  // Dates of two different years are never close to each other.\n  if (from.slice(0, 4) !== to.slice(0, 4)) return to < from ? -365 : 365;\n  return (Date.parse(to) - Date.parse(from)) / 86_400_000;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = (Date.parse(date) - Date.parse(weekStart)) / 86_400_000;",
+      "change": "Two dates in different years always count as a year apart, so P2 misses two hard sessions on 31 December and 1 January."
+    },
+    {
+      "id": "r8-02",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "/[\\p{L}\\p{N}]+/gu",
+      "replace": "/[\\p{L}\\p{N}]+|\\n/gu",
+      "change": "A line break in the note stays between the words, so a phrase that wraps onto the next line, such as a cold, is missed."
+    },
+    {
+      "id": "r8-03",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "/[\\p{L}\\p{N}]+/gu",
+      "replace": "/[a-z0-9]+/g",
+      "change": "A letter that has no plain form, such as ß, splits a word in two, so the river in Lauf am Fluß reads as flu."
+    },
+    {
+      "id": "r8-04",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "/[\\p{L}\\p{N}]+/gu",
+      "replace": "/\\p{L}+|\\p{N}+/gu",
+      "change": "Digits and letters that are written together become two words, so a climbing grade before the word cold, as in 6a, cold rock, reads as a cold."
+    },
+    {
+      "id": "r8-05",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "text.includes(` ${word} `)",
+      "replace": "text.includes(word.includes(\" \") ? word : ` ${word} `)",
+      "change": "Only single words are matched as whole words, so a phrase also matches inside longer words, and extra cold reads as a cold."
+    },
+    {
+      "id": "r8-06",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "  return holds(ENGLISH_HEALTH_WORDS) ||",
+      "replace": "  const isFrench = /\\p{M}/u.test(note.normalize(\"NFD\"));\n  return (!isFrench && holds(ENGLISH_HEALTH_WORDS)) ||",
+      "change": "A note with an accent is taken for French and not matched with the English health list, so migraine or fracture is missed in a French note, because only the English list has them."
+    },
+    {
+      "id": "r8-07",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "assumptions.filter((each) => each.kind === \"order\");",
+      "replace": "assumptions.flatMap((each) =>\n    each.kind === \"order\" && each.date > request.requestedOn ? [each] : [],\n  );",
+      "change": "An order between strength and endurance that the note asks for today is ignored, as if today were already over."
+    },
+    {
+      "id": "r8-08",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "    const lost = removed.flatMap((each) => each.sports ?? []);",
+      "replace": "    const isAdded = assumptions.some((each) => each.kind === \"add-slot\" && each.slot === slot);\n    const lost = isAdded ? [] : removed.flatMap((each) => each.sports ?? []);",
+      "change": "When the note takes some sports away from a slot that the note itself adds, the slot keeps them."
+    },
+    {
+      "id": "r8-09",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "wasMissed: false, isNew: true, slot }",
+      "replace": "wasMissed: false, isNew: false, slot }",
+      "change": "A session that the note names does not count as placed, so it may take the slot of a session that the proposal drops."
+    },
+    {
+      "id": "r8-10",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "state === \"ahead\" || log?.date === ownSlot.date;",
+      "replace": "state === \"ahead\" || (log?.date === ownSlot.date && isSameSport(log, session));",
+      "change": "A session of today that was carried out as another sport no longer holds its slot, so another session may go there."
+    },
+    {
+      "id": "r8-11",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "  if (state === \"done\" || edits.length > 1) return false;",
+      "replace": "  const outcomes = new Set(edits.map((edit) => (edit.kind === \"drop\" ? edit : edit.slotId)));\n  if (state === \"done\" || outcomes.size > 1) return false;",
+      "change": "L1 lets two edits name the same session when both put it in the same slot."
+    },
+    {
+      "id": "r8-12",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "  return session.fromLogs.every((field) =>",
+      "replace": "  if (session.fromLogs.length === 0) return true;\n  return session.fromLogs.some((field) =>",
+      "change": "When the length and the type of a named session both come from the logged sessions, L1 is content when only one of them is really there."
+    },
+    {
+      "id": "r8-13",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "    ...request.earlierPlan,",
+      "replace": "    ...request.earlierPlan.filter(\n      ({ id }) => !request.logged.some((log) => log.plannedSessionId === id),\n    ),",
+      "change": "L1 lets a session that the note names reuse the ID of a planned session of an earlier week when that one was carried out."
+    },
+    {
+      "id": "r8-14",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "    return !session || !isMarkedAway(session) || !isFreeFor(session, edit, week);",
+      "replace": "    if (!session || !isMarkedAway(session)) return true;\n    const slot = slotNamed(week.available, edit.slotId);\n    if (slot && slot.date < session.date) return true;\n    return !isFreeFor(session, edit, week);",
+      "change": "L2 refuses an alternative on an earlier day than the fixed session, although any free slot is allowed."
+    },
+    {
+      "id": "r8-15",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "week.heldAfter.filter((held) => held.session.id !== session.id);",
+      "replace": "week.heldAfter.filter(\n    (held) => held.session.id !== session.id && (isNew || !week.heldBefore.includes(held)),\n  );",
+      "change": "L3 says nothing about two untouched sessions that the plan itself put in overlapping slots."
+    },
+    {
+      "id": "r8-16",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "available.some((slot) => fits(session, slot));",
+      "replace": "available.some(\n        (slot) => fits(session, slot) && (!session.fixed || slot.id === session.slotId),\n      );",
+      "change": "L4 treats a dropped fixed key session as lost when its own slot no longer fits it, although another available slot does."
+    },
+    {
+      "id": "r8-17",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "    \"L4\",\n    broken.map(({ session }) => session.id),",
+      "replace": "    \"L4\",\n    kept.flatMap(\n      (other) => broken.find(({ session }) => isSameSport(session, other.session))?.session.id ?? [],\n    ),",
+      "change": "When the proposal drops two key sessions of one sport and keeps an optional one, L4 reports only the first of the two."
+    },
+    {
+      "id": "r8-18",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "export function breaksOfL4({ entries, after, available }: ReplanWeek): Break[] {",
+      "replace": "export function breaksOfL4({ entries, after, available, proposal }: ReplanWeek): Break[] {\n  if (proposal.week === \"lighter\") return [];",
+      "change": "L4 does not judge a lighter week, so that one may drop a key session and keep an optional session of the same sport."
+    },
+    {
+      "id": "r8-19",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "after.filter(({ session }) => session.tier === \"optional\");",
+      "replace": "after.filter(\n    ({ session, slot }) =>\n      session.tier === \"optional\" && available.some(({ id }) => id === slot?.id),\n  );",
+      "change": "L4 does not count an optional session as kept when its slot is no longer available, so only L3 is reported and not the dropped key session."
+    },
+    {
+      "id": "r8-20",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "request.plan.find(({ id }) => id === edit.sessionId);",
+      "replace": "request.plan.find(\n      ({ id }) =>\n        id === edit.sessionId && !request.logged.some((log) => log.plannedSessionId === id),\n    );",
+      "change": "In a lighter week, a session that is already done and that a move puts on an earlier day is reported under L1 but not under L5."
+    }
+  ]
+}
