@@ -116,6 +116,7 @@ function Session({ view, day, today, saving, onOpen, onTierChange, ...props }: S
         <p className={several ? "wide" : undefined}>{todayOr(day, today)}</p>
         {several && (
           <>
+            {/* Not `disabled`, which would drop the focus at either end. */}
             <div className="pager wide">
               <span>
                 {index + 1} of {entries.length}
@@ -123,7 +124,7 @@ function Session({ view, day, today, saving, onOpen, onTierChange, ...props }: S
               <button
                 type="button"
                 aria-label="Previous session"
-                disabled={previous === undefined}
+                aria-disabled={previous === undefined}
                 onClick={() => previous && show(previous)}
               >
                 <Icon name="previous" />
@@ -131,7 +132,7 @@ function Session({ view, day, today, saving, onOpen, onTierChange, ...props }: S
               <button
                 type="button"
                 aria-label="Next session"
-                disabled={next === undefined}
+                aria-disabled={next === undefined}
                 onClick={() => next && show(next)}
               >
                 <Icon name="next" />
@@ -215,7 +216,14 @@ function Work({ entry, day, today, saving, drafts, onDraft, onLog }: WorkProps) 
   // A session ahead is seldom logged, so its card waits for a click.
   if (draft === undefined && day > today) {
     return (
-      <button type="button" className="offer" onClick={() => onDraft(plan, emptyDraft(plan))}>
+      <button
+        type="button"
+        className="offer"
+        onClick={() => {
+          onDraft(plan, emptyDraft(plan));
+          document.getElementById(TITLE)?.focus();
+        }}
+      >
         Log session
       </button>
     );
