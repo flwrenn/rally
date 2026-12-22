@@ -76,7 +76,7 @@ Conditions for the laptop phase:
 
 - **Private access only.** The phone reaches the laptop over a private network. The laptop is not exposed to the internet. The user chose Tailscale at milestone 1 (D44).
 - **Backups leave the machine.** One encrypted database backup each night, stored on another machine.
-- **A container.** The app and PostgreSQL run under Docker Compose.
+- **A container.** The app and PostgreSQL run under Docker Compose. Until that is built, they run from a checkout and a separate PostgreSQL server (D80).
 
 Options as read on 2026-12-04. The figures are for orientation only.
 
