@@ -2,7 +2,14 @@
 
 import { isCalendarDate, isTier } from "@rally/engine";
 import { useEffect, useRef, useState } from "react";
-import { emptySession, type LogDraft, type NewSession, type Open, unsavedIn } from "../lib/ground";
+import {
+  emptySession,
+  type LogDraft,
+  type NewSession,
+  type Open,
+  unsavedIn,
+  viewOf,
+} from "../lib/ground";
 import { afterLog, saveLog } from "../lib/log-entry";
 import { invalidEntry, type TierChange } from "../lib/planned-session";
 import { weekOf } from "../lib/week";
@@ -115,7 +122,8 @@ function Plan() {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !event.defaultPrevented) close();
+      // While text is being composed, Escape belongs to the input method.
+      if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) close();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -156,6 +164,13 @@ function Plan() {
     if (saving) return;
     if (adding !== undefined) setAdding({ ...adding, date: next.day });
     else show(next);
+  }
+
+  function openFromGround(next: Required<Open>) {
+    if (saving) return;
+    openSession(next);
+    // A list goes away with the session that was chosen from it. The pager and the tabs stay.
+    if (days && viewOf(days, open).kind !== "session") focusNext.current = TITLE;
   }
 
   /** Holds the week and the ground still until a save and all that follows from it are done. */
@@ -308,7 +323,7 @@ function Plan() {
           saving={saving}
           notice={notice}
           drafts={drafts}
-          onOpen={openSession}
+          onOpen={openFromGround}
           onClose={close}
           onAdd={() => {
             if (saving) return;

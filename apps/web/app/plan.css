@@ -349,7 +349,7 @@ main { display: flex; flex: 1; flex-direction: column; }
 .pager { display: flex; align-items: center; gap: 0.375rem; }
 .pager span { margin-right: 0.25rem; }
 .pager button { min-width: 2.75rem; padding: 0; }
-.ground button:disabled { opacity: 0.4; cursor: default; }
+.ground button:is(:disabled, [aria-disabled="true"]) { opacity: 0.4; cursor: default; }
 .what { grid-area: what; display: flex; align-items: flex-start; gap: 0.75rem; }
 .what p { min-width: 0; margin-right: auto; }
 .what p span { display: block; }
@@ -376,7 +376,7 @@ main { display: flex; flex: 1; flex-direction: column; }
 }
 .offer { min-width: 14rem; margin-top: 0.75rem; min-height: 3rem; color: var(--primary); }
 /* A tap leaves a phone hovering over the tab it opened, which is already filled. */
-.ground button:hover:enabled:not([type="submit"], [aria-current]) { border-color: var(--accent); color: var(--accent); }
+.ground button:hover:enabled:not([type="submit"], [aria-current], [aria-disabled="true"]) { border-color: var(--accent); color: var(--accent); }
 
 fieldset { min-width: 0; padding: 0; border: 0; }
 legend { padding: 0; font: var(--label); }
