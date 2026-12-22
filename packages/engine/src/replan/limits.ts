@@ -35,7 +35,9 @@ export function breaksOfL3(week: ReplanWeek): Break[] {
 }
 
 function isWellPlaced({ entry, slot, isNew }: Placement, week: ReplanWeek): boolean {
-  if (slot === undefined || !fits(entry.session, slot)) return false;
+  // The note can take sports away from a slot, and only the available one says so.
+  const offered = week.available.find((each) => each.id === slot?.id);
+  if (slot === undefined || offered === undefined || !fits(entry.session, offered)) return false;
   if (week.heldAfter.some((held) => held.entry !== entry && clashes(held.slot, slot))) return false;
   const pushedOut = week.heldBefore.filter(
     (held) => held.entry.edits[0]?.kind === "drop" && clashes(held.slot, slot),

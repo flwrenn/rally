@@ -22,7 +22,7 @@ export type Placement = {
   readonly entry: Entry;
   /** True when an edit put the session there. */
   readonly isNew: boolean;
-  /** Undefined when the slot it needs is not available. */
+  /** The slot that the plan or the edit names, available or not. Undefined when there is none. */
   readonly slot: Slot | undefined;
 };
 
@@ -44,16 +44,20 @@ export type ReplanWeek = {
 export function toReplanWeek(request: ReplanRequest, proposal: Proposal): ReplanWeek {
   // Without a note there is nothing that an assumption could come from (D63).
   const assumptions = request.note?.trim() ? proposal.assumptions : [];
-  const available = availableSlots(request, assumptions);
+  const slots = [
+    ...request.slots,
+    ...assumptions.flatMap((each) => (each.kind === "add-slot" ? [each.slot] : [])),
+  ];
+  const available = availableSlots(slots, request, assumptions);
   const entries = toEntries(request, assumptions, proposal.edits);
-  const find = (id: SlotId) => available.find((slot) => slot.id === id);
+  const find = (id: SlotId) => slots.find((slot) => slot.id === id);
 
   const after = entries.flatMap((entry): Placement[] => {
     const [edit] = entry.edits;
     if (edit === undefined) {
       const { session, state } = entry;
       const takesPlace = state === "ahead" && !(session.fixed && session.cantAttend);
-      return takesPlace ? [{ entry, isNew: false, slot: find(session.slotId) }] : [];
+      return takesPlace ? [{ entry, isNew: false, slot: entry.ownSlot }] : [];
     }
     return edit.kind === "drop" ? [] : [{ entry, isNew: true, slot: find(edit.slotId) }];
   });
@@ -91,15 +95,14 @@ function toEntries(
 }
 
 function availableSlots(
-  { weekStart, requestedOn, slots }: ReplanRequest,
+  slots: readonly Slot[],
+  { weekStart, requestedOn }: ReplanRequest,
   assumptions: readonly Assumption[],
 ): Slot[] {
-  const added = assumptions.flatMap((each) => (each.kind === "add-slot" ? [each.slot] : []));
   const removals = assumptions.flatMap((each) => (each.kind === "remove-slot" ? [each] : []));
-  const all = [...slots, ...added];
-  return all.flatMap((slot) => {
+  return slots.flatMap((slot) => {
     const isAhead = isInWeek(weekStart, slot.date) && slot.date >= requestedOn;
-    const isOnlyOne = all.filter((other) => other.id === slot.id).length === 1;
+    const isOnlyOne = slots.filter((other) => other.id === slot.id).length === 1;
     const removed = removals.filter((each) => each.slotId === slot.id);
     if (!isAhead || !isOnlyOne || removed.some((each) => each.sports === undefined)) return [];
     const lost = removed.flatMap((each) => each.sports ?? []);
