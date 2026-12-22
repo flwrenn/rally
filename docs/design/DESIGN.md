@@ -125,7 +125,7 @@ In rock, a fault is where a layer breaks and one side slides past the other. The
 
 The week is called **Strata**. Each session is a layer, as tall as it is long, stacked on its day. Every mark has one meaning. If a mark means nothing, remove it.
 
-**Design status, 22 December 2026.** The two images are the reference, with invented records. The app has the header, the stacked week, the colors, the type and the app icon. It has no ground and no moving sky yet, so sessions are logged in a list below the week. Build a part only when an issue asks for it. Product behavior comes from Rally's project docs and application code.
+**Design status, 22 December 2026.** The two images are the reference, with invented records. The app has all of it except the moving sky. Build a part only when an issue asks for it. Product behavior comes from Rally's project docs and application code.
 
 ![Seven days of stacked sessions above a plum band that holds the open session](desktop.png)
 
@@ -240,9 +240,15 @@ The week runs Monday to Sunday and never moves when something opens. The header 
 | Rally opens | Today, on the first session with no log |
 | Every session that day is logged | The day, with no session chosen |
 | The day has no sessions | **No sessions**. Today also shows the latest session with no log and the next planned one |
-| Nothing is open | The week, with the sessions so far that have no log |
+| Nothing is open | The week, with the sessions so far that have no log and the nutrition totals of each day |
 
-An open session shows its date, its place in the day, type, sport, planned minutes and tier. With no log it holds the logging card ([D45](../DECISIONS.md)). Minutes start at the plan, effort starts blank and one closed panel holds the body-area ratings. A blank effort lights no number, and a zero lights the 0. With a log it shows the logged minutes, effort and ratings instead. A session with no plan in this week has no planned minutes and no tier to show.
+An open session shows its date, its place in the day, type, sport, planned minutes and tier. With no log it holds the logging card ([D45](../DECISIONS.md)). Minutes start at the plan, effort starts blank and one closed panel holds the body-area ratings. A blank effort lights no number, and a zero lights the 0. With a log it shows the logged minutes, effort and ratings instead. A session with no plan in this week has no planned minutes and no tier to show. After today, the card waits behind **Log session**.
+
+**Nutrition.** The totals of the open day sit at the right of the ground. On a phone, and where the ground is too narrow for a column, they sit below the card.
+
+**New session.** An **Add session** button stays in one place on the ground. The form takes the place of the open session, and the new session is drawn on its day with a dashed outline while its minutes are entered. A click on a day sets the date. Closing the form brings back what was open.
+
+Entries that are not saved stay with their session when another day opens.
 
 The open day closes from its date, the close button or Escape. Focus stays on the date.
 
@@ -271,8 +277,6 @@ Say what happened. Use Rally's terms: **session**, **planned**, **logged**, **ti
 
 These are not decided. Do not build them from the images.
 
-- **Nutrition.** It stays on the page for now. Its place and form need work.
-- **Adding a session.** A concept exists. It is not agreed.
 - **Dark theme**, loading and failed weeks.
 - **Trademarks.** Nobody has searched for the name or the mark.
 
