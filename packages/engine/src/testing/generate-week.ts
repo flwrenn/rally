@@ -59,7 +59,7 @@ function randomFrom(seed: number): Random {
  * How often this week does something unusual. Each week draws its own, so that
  * quiet weeks reach the last rules.
  */
-function drawOdds({ pick }: Random) {
+function drawOdds({ pick, chance }: Random) {
   return {
     overlap: pick([0, 0.1, 0.5]),
     emptySlot: pick([0.05, 0.3, 0.6]),
@@ -69,6 +69,7 @@ function drawOdds({ pick }: Random) {
     badTarget: pick([0, 0.05, 0.4]),
     explain: pick([0, 0.4, 1]),
     dropKey: pick([0, 0, 0.8]),
+    isCrowded: chance(0.05),
     disguise: pick([0, 0.5]),
     edit: pick([0.25, 0.25, 0.7]),
   };
@@ -256,7 +257,10 @@ function drawSlot(setting: Setting, id: string, date: string): Slot {
   const { upTo, pick, chance } = setting.random;
   const usualStart = chance(0.08) ? pick([0, 0, 1380, 1410, 30 * upTo(47)]) : 360 + 30 * upTo(26);
   const start = Math.min(usualStart + (chance(0.15) ? pick([1, 1, 5, 29]) : 0), 1438);
-  const end = Math.min(start + pick([45, 60, 60, 90, 90, 120, 180]), 1439);
+  const end = Math.min(
+    start + pick([45, 60, 60, 90, 90, 120, 180, chance(0.3) ? 15 : 60, chance(0.5) ? 300 : 600]),
+    1439,
+  );
   const sports = Array.from({ length: 1 + upTo(3) }, () => drawSport(setting));
   return value(toSlot({ id, date, start: time(start), end: time(end), sports }));
 }
@@ -305,7 +309,7 @@ function drawSlots(setting: Setting): Slot[] {
   const { random, odds, monday } = setting;
   const slots = random.chance(0.5) ? drawTightSlots(setting) : [];
   const prefix = random.chance(0.2) ? "cr\u00e9neau" : "slot";
-  for (let index = 1 + random.upTo(9); index > 0; index -= 1) {
+  for (let index = 1 + random.upTo(odds.isCrowded ? 24 : 9); index > 0; index -= 1) {
     const slot = drawSlot(setting, `${prefix}-${index}`, addDays(monday, random.upTo(7)));
     const overlaps = slots.some(
       ({ date, start, end }) => date === slot.date && start < slot.end && slot.start < end,
@@ -555,7 +559,9 @@ function drawAssumptions(setting: Setting, request: ReplanRequest): Assumption[]
       }
     }
   };
-  const drawn = Array.from({ length: 1 + upTo(4) }, (_, index) => drawOne(index)).flat();
+  const drawn = Array.from({ length: 1 + upTo(odds.isCrowded ? 12 : 4) }, (_, index) =>
+    drawOne(index),
+  ).flat();
   const wayOut = request.slots.find((slot) => slot.id === "slot-way-out");
   if (wayOut !== undefined && chance(0.6)) {
     const [sport] = wayOut.sports;

@@ -53,6 +53,7 @@ const MASS_TESTS = [
   "every-note.test.ts",
   "every-pair.test.ts",
   "every-word.test.ts",
+  "same-sense.test.ts",
   "same-verdict.test.ts",
   "same-week.test.ts",
 ];
