@@ -18,7 +18,7 @@ Rally's honest description is "standard records, labelled rules". The records us
 |---|---|
 | Trial evidence | Load as effort × minutes, for endurance and team sport. The support is weaker for strength, and nothing is published for climbing. Ratings for breathing, legs, and upper body, in team sports only. Keeping strength and endurance sessions 3 to 6 hours apart with strength first, for the lower body only. The choice to show no risk or readiness score, because the popular load ratios failed their trials. |
 | Expert guideline | The carbohydrate and protein bands in g/kg per day. |
-| Convention | Every limit the engine enforces: never adding a session that you did not ask for, fixed sessions, slots and the sports they allow, key sessions before optional ones, and offering a lighter week when your note mentions pain, injury, or illness. The three tiers. Adding load up across sports. Avoiding two high days in a row for one body area. Putting a run before a gym session when the run matters more. Dropping a missed session when the week is full. Every rule that involves climbing. |
+| Convention | Every limit the engine enforces: never adding a session that you did not ask for, fixed sessions, slots and the sports they allow, key sessions before optional ones, and offering a lighter week when your note mentions pain, injury, illness, or an emergency sign. The three tiers. Adding load up across sports. Avoiding two high days in a row for one body area. Putting a run before a gym session when the run matters more. Dropping a missed session when the week is full. Every rule that involves climbing. |
 
 Two limits on that table:
 

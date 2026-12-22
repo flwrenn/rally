@@ -128,7 +128,7 @@ Each rating uses the scale in D38. A blank means unrated. Zero is a rating. The 
 
 **D26. The README says that no coach has reviewed the rules, until one has.** (Q63, brief)
 
-**D27. Coach review in two parts, with no date.** Early, a coach reads the rule table and marks what they would change. After milestone 3, a coach sees ten weeks with the proposal for each, and marks each "I'd do the same", "acceptable", or "I'd advise against", with one line of why. The answers go in the repo beside the eval report. Arranging the review is the user's task. (Q63)
+**D27. Coach review in two parts, with no date.** Early, a coach reads the rule table and marks what they would change. After milestone 3, a coach sees ten weeks with the proposal for each, and marks each "I'd do the same", "acceptable", or "I'd advise against", with one line of why. The answers go in the repo beside the eval report. Arranging the review is the user's task. (Q63. D79 gives each week more than one proposal.)
 
 **D47. `main` requires no approval, and CodeRabbit reviews every PR.** The author merges their own PR after `check` passes, CodeRabbit has reviewed the latest commit and review conversations are resolved. Human review is optional, and CodeRabbit's review is advisory. This follows T3 Code, whose `main` requires no approval and whose maintainers merge their own PRs. It changes an assumption in D36: the user no longer reads every diff before it merges. D36's gate still does not have to withstand a concealed import, because both developers are trusted, CodeRabbit reads every diff, and a hidden import breaks the design and no access control. (The user chose this on 2026-12-14, after a second developer joined.)
 
