@@ -35,10 +35,10 @@ For a visual change, include before and after captures in the PR at the same siz
 
 ## Example assignment
 
-> Update only the session tile described in the issue. Reuse DayEntries and WeekEntry. Apply the planned, logged and selected treatments from DESIGN.md. Preserve the tier control and log date. Verify the two Friday runs, a selected logged tile and the empty day at desktop and phone sizes. Report any mismatch with the reference.
+> Update only the session tile described in the issue. Reuse DayEntries and WeekEntry. Apply the planned and logged treatments from DESIGN.md. Leave selection out, because the app has none yet. Preserve the tier control and log date. Verify the two Friday runs, a logged tile and the empty day at desktop and phone sizes. Report any mismatch with the reference.
 
 ## When to add tooling
 
 Keep the reference and the runtime styles in version control. The [DESIGN.md format](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md) lets tools read the same tokens people review. Its schema is in alpha. The reference was checked with `@google/design.md` version 0.5.0. No extra tool is required to read it.
 
-Consider a component workbench such as [Storybook](https://storybook.js.org/docs/ai) when reviewers repeatedly need to recreate states like a selected logged tile or a failed save. Use the actual components and fictional fixtures in those examples. Keep one maintained implementation of each state.
+A component workbench such as [Storybook](https://storybook.js.org/docs/ai) could help once reviewers repeatedly recreate the same states. It is a new dependency, so ask the owner first.

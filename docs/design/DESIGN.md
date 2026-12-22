@@ -109,7 +109,7 @@ components:
 | [Phone study, 390 × 844](phone.png) | All seven dates and one day's sessions above the details |
 | [Rally wordmark](rally.svg) | A single-color mark with the ridge and lettering in fixed proportions |
 
-Both screenshots use the same fictional week. They show two sky states. The [agent workflow](AGENT-WORKFLOW.md) covers implementation and review.
+Both screenshots use the same fictional week. Their skies are illustrative, and the phone's crescent does not match its date. The phone study also gives sessions without a log the logged color. Follow the desktop there. The [agent workflow](AGENT-WORKFLOW.md) covers implementation and review.
 
 ## Colors
 
@@ -127,7 +127,7 @@ The values above describe the light theme. The warm background is deliberate. Ke
 
 Plum on Bone gives 14.19:1 contrast. Plum on Ridge pink gives 9.85:1. Ridge pink on Bone gives only 1.44:1. Use a dark outline, check mark or text where the distinction matters. Never use pale text on a pink action.
 
-**Two details to correct in implementation.** The thin `rule` around the week arrows in the study has only 1.98:1 contrast on Bone. Where a boundary is needed, use `planned-edge` or Plum. Use Deep rose for focus on light backgrounds and Ridge pink on Plum. Deep rose on Plum reaches only 2.10:1.
+**Two details to correct in implementation.** The thin `rule` around the week arrows in the desktop concept has only 1.98:1 contrast on Bone. Where a boundary is needed, use `planned-edge` or Plum. Use Deep rose for focus on light backgrounds and Ridge pink on Plum. Deep rose on Plum reaches only 2.10:1.
 
 ## Typography
 
@@ -154,7 +154,7 @@ The sun or moon moves behind an angular ridge. Keep the ridge in a foreground SV
 
 **Recommended default.** Keep one mountain design. Use the same composition every time the app opens. A new illustration needs a reason, such as a user-selected club identity. An alternative should fit the same text area and sky path at both sizes. Switching by sport is ambiguous on a mixed day. Random or scheduled rotation remains open. No AI-generated photography.
 
-**Prototype only.** The demo uses local time, daylight from 06:00 to 18:00 and an approximate moon phase. The clock opens preview controls. Exact sunrise, location access and a phase picker are outside the agreed design. A static ridge works without time data. Respect reduced motion and provide a still state.
+**Prototype only.** The original HTML prototype, which is not in this repository, uses local time, daylight from 06:00 to 18:00 and an approximate moon phase. The clock opens preview controls. Exact sunrise, location access and a phase picker are outside the agreed design. A static ridge works without time data. Respect reduced motion and provide a still state.
 
 ## Voice & Content Strategy
 
@@ -162,14 +162,16 @@ Use Rally's terms, including **session**, **planned**, **logged**, **tier** and 
 
 ## Components
 
-| Element | Visual and interaction contract |
+The app has no session selection, details panel or week totals yet. Build one only when the issue asks for it.
+
+| Element | Intended treatment |
 |---|---|
-| Header | Summarize today even when another date is selected. Keep text readable without artwork. Use the wordmark in Ridge pink on Plum or Plum on Bone. |
-| Week controls | Show the date range, previous and next week, **Today** and **Add session**. Retain the year at a year boundary. |
+| Header | Summarize today even when another date is selected. What it shows while another week is open is undecided, because the app loads only the visible week. Keep text readable without artwork. Use the wordmark in Ridge pink on Plum or Plum on Bone. |
+| Week controls | Show the date range, previous and next week, **This week** and **Add session**. The concept labels **This week** as **Today**. Keep the app's label. Retain the year at a year boundary. |
 | Date bib | Distinguish today from the selected date. Include a text or underline cue for today. Expose both states to assistive technology. Small bars represent planned minutes by session. A count can replace crowded bars. |
 | Session tile | Show the name, sport and time. A logged session shows a check and actual minutes. Selection uses Plum and an explicit selected state. Selection preserves the log status. |
-| Details | Show date, position within the day, sport, type, planned and logged minutes, tier and effort when available. Change sessions with named previous and next controls. |
-| Logging | Start with editable minutes and blank required effort. Group optional body-area ratings in a collapsed section. Keep entries on save failure. The mock's **Edit log** button illustrates placement only. |
+| Details | Show date, position within the day, sport, type, planned and logged minutes and tier. Show effort only for a session with a log. The concept's **Unrated** effort and bare **No log** are not product copy. Change sessions with named previous and next controls. |
+| Logging | Follow D45 in [DECISIONS.md](../DECISIONS.md). Minutes start at the planned duration, effort starts blank and is required, and one collapsed panel holds the optional body-area ratings. Keep entries on save failure. |
 | Week totals | Pair counts and durations with labels. The segmented bar supplements the numbers. Never imply that unplanned logs complete a planned session. |
 
 A selected tile may also be logged. An unplanned log and a log whose plan lies outside the visible week are separate states. Two runs with identical names on Friday keep distinct identities. Match a log to its plan by ID.
