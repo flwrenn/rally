@@ -21,7 +21,8 @@ Use invented records only. Run `pnpm demo` for current behavior. Its small fixtu
 
 | Try | What should hold |
 |---|---|
-| Set today to Wednesday 23 December 2026 and compare [desktop](desktop.png) and [phone](phone.png) | Hill repeats is open, second of three. The header reports 10 h planned and 2 h 32 min logged. Three of seventeen planned sessions have logs, and Limit bouldering is unplanned. Opening another day moves nothing in the week and leaves the header totals intact. |
+| Set today to Wednesday 23 December 2026 and compare [desktop](desktop.png) and [phone](phone.png) | Hill repeats is open, second of three. The totals read 10 h planned and 2 h 32 min logged. Three of seventeen planned sessions have logs, and Limit bouldering is unplanned. Opening another day moves nothing in the week and leaves the totals intact. |
+| Open the next week, 28 December 2026 to 3 January 2027 | Both years show. **This week** leads back at desktop and phone sizes. |
 | Open the two Friday Easy runs in turn | The 30 and 20 minute sessions stay distinct. Changing the tier of one leaves the other alone. A session can be both open and logged. |
 | Log 45 minutes at effort 3, at effort 9 and at effort 0 | The layers are equally tall. The ledge is three times wider at 9 than at 3. At 0 there is no ledge, and the ground still states the effort. |
 | Try an empty day, a single session, a 5-hour session, six on Saturday and a seventh with a long session type | Every session remains reachable by keyboard and touch, including a layer too short for its name. The layers and the ground agree. The empty day still opens. |
