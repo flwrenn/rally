@@ -69,7 +69,7 @@ Rally names a design pattern only where the pattern keeps one later change cheap
 | Ports and adapters | The engine is the core and knows no other package. `packages/db`, `packages/ingest`, and `packages/ai` are adapters: each one translates between the engine's types and one outside system. `apps/web` connects them. | A new database library, data source, or model provider changes one package (T5, milestone 8, D31). |
 | Repository | `packages/db` exports functions that take and return the engine's types. No other package sees a table, a row, or the database library. | A change of library or of schema stays inside `packages/db` (T5). |
 | One adapter per data source | `packages/ingest` has one module per source. Every module produces the same record type. Extract the shared shape when a second source exists, not before. | A new source adds one module (milestone 8). |
-| State as a type | AI-extracted data is either unconfirmed or confirmed, and the two are different types. A function that uses data accepts only the confirmed type. | Plan import cannot use unconfirmed data by mistake (boundary 9, milestone 4). |
+| State as a type | AI-extracted data is either unconfirmed or confirmed, and the two are different types. A function that uses the record accepts only the confirmed type. The engine may check a proposal against assumptions that the user has not confirmed yet (D63). | Plan import cannot use unconfirmed data by mistake (boundary 9, milestone 4). |
 
 Write these with functions and tagged unions, not class hierarchies. A tagged union is a union of object types that one literal field tells apart. Rally does not use Singleton, Abstract Factory, Visitor, Mediator, or an event bus.
 
