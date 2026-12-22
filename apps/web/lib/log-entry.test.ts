@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { saveLog } from "./log-entry";
+import { afterLog, saveLog } from "./log-entry";
+import { weekOf } from "./week";
 import { weekResponse } from "./week-record";
 
 const [strength, padel] = weekResponse.parse({
@@ -168,4 +169,44 @@ test("a saved session the week cannot show is still saved on the day the card ga
   const form = card({ date: "2026-12-22", minutes: "40", effort: "6" });
   const outcome = await saveLog(strength, form, send);
   expect(outcome).toStrictEqual({ kind: "saved", date: "2026-12-22", log: undefined });
+});
+
+const readable = () => Response.json(saved, { status: 201 });
+const unreadable = () => new Response("", { status: 201 });
+
+/** What the page shows after Wednesday's plan is logged on `date` from its own week. */
+const shown = async (date: string, answered: () => Response) => {
+  const { send } = server(answered);
+  const outcome = await saveLog(strength, card({ date, minutes: "40", effort: "6" }), send);
+  if (outcome.kind !== "saved") throw new Error(outcome.text);
+  return afterLog(outcome, weekOf(strength.date));
+};
+
+test.each([
+  ["the next week", "2026-12-21", readable],
+  ["the next week, with an unreadable answer", "2026-12-21", unreadable],
+  ["the week before", "2026-12-13", readable],
+  ["the week before, with an unreadable answer", "2026-12-13", unreadable],
+])("a log in %s opens that week and is confirmed by the form", async (_, date, answered) => {
+  expect(await shown(date, answered)).toStrictEqual({
+    week: { kind: "open", date },
+    confirm: "form",
+  });
+});
+
+test.each(["2026-12-14", "2026-12-16", "2026-12-20"])(
+  "a log on %s joins the week on screen and is confirmed by its plan",
+  async (date) => {
+    expect(await shown(date, readable)).toMatchObject({
+      week: { kind: "add", log: { id: saved.id } },
+      confirm: "plan",
+    });
+  },
+);
+
+test("a log in the week on screen with an unreadable answer reads that week again", async () => {
+  expect(await shown("2026-12-17", unreadable)).toStrictEqual({
+    week: { kind: "open", date: strength.date },
+    confirm: "plan",
+  });
 });
