@@ -1,0 +1,147 @@
+{
+  "round": 3,
+  "testsAt": "97081b3",
+  "survivedFirst": ["r3-09"],
+  "bugs": [
+    {
+      "id": "r3-01",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "edits.every((edit) => edit.kind === \"drop\")",
+      "replace": "edits.every((edit) => edit.kind !== \"move\")",
+      "change": "L1 refuses only a move of a session that the note gave up, so a fixed session that is marked \"can't attend\" and also given up may still get an alternative."
+    },
+    {
+      "id": "r3-02",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "return entries.flatMap(({ session, edits }) => {",
+      "replace": "return entries.flatMap(({ session, state, edits }) => {\n    // The appointment of a missed session is over.\n    if (state === \"missed\") return [];",
+      "change": "L2 does not judge a missed session, so a fixed session whose day has passed may be moved to a later slot."
+    },
+    {
+      "id": "r3-03",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "function isWellPlaced({ entry, slot, isNew }: Placement, week: ReplanWeek): boolean {\n  // The note can take sports away from a slot, and only the available one says so.\n  const offered = week.available.find((each) => each.id === slot?.id);\n  if (slot === undefined || offered === undefined || !fits(entry.session, offered)) return false;\n  if (week.heldAfter.some((held) => held.entry !== entry && clashes(held.slot, slot))) return false;\n  const pushedOut = week.heldBefore.filter(\n    (held) => held.entry.edits[0]?.kind === \"drop\" && clashes(held.slot, slot),\n  );\n  // A key session may push out a session of a lower tier, and no other session may (D76).\n  const mayPushOut = (other: Entry) => entry.session.tier === \"key\" && other.session.tier !== \"key\";\n  return !isNew || pushedOut",
+      "replace": "function isWellPlaced({ entry, slot }: Placement, week: ReplanWeek): boolean {\n  // The note can take sports away from a slot, and only the available one says so.\n  const offered = week.available.find((each) => each.id === slot?.id);\n  if (slot === undefined || offered === undefined || !fits(entry.session, offered)) return false;\n  if (week.heldAfter.some((held) => held.entry !== entry && clashes(held.slot, slot))) return false;\n  const pushedOut = week.heldBefore.filter(\n    (held) => held.entry.edits[0]?.kind === \"drop\" && clashes(held.slot, slot),\n  );\n  // A key session may push out a session of a lower tier, and no other session may (D76).\n  const mayPushOut = (other: Entry) => entry.session.tier === \"key\" && other.session.tier !== \"key\";\n  return pushedOut",
+      "change": "When two planned sessions sit in overlapping slots and the proposal drops one, L3 says that the untouched one took the slot of the dropped one."
+    },
+    {
+      "id": "r3-04",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "isSameSport(entry.session, session))) return [];",
+      "replace": "isSameSport(entry.session, session) && entry.session.sessionType === session.sessionType)) return [];",
+      "change": "L4 compares the session type as well as the sport, so a key limit bouldering session may be dropped while an optional volume bouldering session is kept."
+    },
+    {
+      "id": "r3-05",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "state === \"ahead\" && !(session.fixed && session.cantAttend);",
+      "replace": "state === \"ahead\" && !session.fixed;",
+      "change": "L4 treats every fixed key session as lost, so the proposal may drop one that the user can attend and keep an optional session of the same sport."
+    },
+    {
+      "id": "r3-06",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "  const isMentioned = proposal.noteMentionsHealth",
+      "replace": "  if (request.note?.trim() === \"\") return [];\n  const isMentioned = proposal.noteMentionsHealth",
+      "change": "L5 skips a blank note before it reads the model's flag, so a flag that comes with a blank note does not stop the proposal."
+    },
+    {
+      "id": "r3-07",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "!isOnlyOne || removed.some((each) => each.sports === undefined)",
+      "replace": "!isOnlyOne || (removed.length > 0 && removed.every((each) => each.sports === undefined))",
+      "change": "When one assumption takes away a whole slot and another takes only some sports from the same slot, the slot stays available for its other sports."
+    },
+    {
+      "id": "r3-08",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "slots.filter((other) => other.id === slot.id).length === 1",
+      "replace": "slots.filter((other) => other.id === slot.id && other.date >= requestedOn).length === 1",
+      "change": "An added slot that reuses the ID of a slot that is already past counts as available, although two slots have that ID."
+    },
+    {
+      "id": "r3-09",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "toEntries(request, assumptions, proposal.edits)",
+      "replace": "toEntries(\n    { ...request, logged: request.logged.filter(({ date }) => date >= request.weekStart) },\n    assumptions,\n    proposal.edits,\n  )",
+      "change": "Only sessions logged since Monday can make a planned session done, so a session of this week that was done early, on the Sunday before, still counts as ahead."
+    },
+    {
+      "id": "r3-10",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "strength.start - endurance.start - endurance.minutes",
+      "replace": "strength.start - endurance.start - strength.minutes",
+      "change": "When the run comes first, P1 takes the minutes of the gym session and not of the run, so the gap is wrong when the two differ in length."
+    },
+    {
+      "id": "r3-11",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "return a !== undefined && b !== undefined && TIERS.indexOf(a) < TIERS.indexOf(b);",
+      "replace": "return a === TIERS[0] && b !== undefined && b !== a;",
+      "change": "P1 gives strength the priority only when the gym session is key, so a supporting gym session may come after an optional run."
+    },
+    {
+      "id": "r3-12",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "        .filter((endurance) => endurance.date === strength.date)",
+      "replace": "        .filter((endurance) => endurance.date === strength.date)\n        .slice(0, 1)",
+      "change": "P1 compares a gym session with only the first run of the day, so a second run on that day may sit too close to it."
+    },
+    {
+      "id": "r3-13",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "first.areas.some((area) => second.areas.includes(area))",
+      "replace": "first.areas[0] !== undefined && first.areas[0] === second.areas[0]",
+      "change": "P2 compares only the first high area of each session, so it misses two sessions that share legs when one of them also rates high on breathing."
+    },
+    {
+      "id": "r3-14",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "bout.ratings[area] ?? expectedRating",
+      "replace": "bout.ratings[area] || expectedRating",
+      "change": "A logged rating of 0 counts as no rating, so P2 uses the expected rating of a session that did not strain the area at all."
+    },
+    {
+      "id": "r3-15",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "!heldBefore.some((held) => clashes(held.slot, slot))",
+      "replace": "!heldBefore.some(\n        ({ entry: { session }, slot: taken }) =>\n          !(session.fixed && session.cantAttend) && clashes(taken, slot),\n      )",
+      "change": "P3 counts the slot of a session marked \"can't attend\" as free, so a full week does not look full."
+    },
+    {
+      "id": "r3-16",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "return { ...log, tier, start };",
+      "replace": "return { ...log, date: slot?.date ?? log.date, tier, start };",
+      "change": "P1 and P2 count a done session on the day it was planned and not on the day it was logged."
+    },
+    {
+      "id": "r3-17",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "[...request.plan, ...request.earlierPlan].map(",
+      "replace": "request.earlierPlan.map(",
+      "change": "A session of this week that is done has no tier, so it does not count towards the average for the sport and tier."
+    },
+    {
+      "id": "r3-18",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "/ ratings.length;",
+      "replace": "/ history.length;",
+      "change": "The expected rating divides by all the sessions and not only by those that have a rating for the area, so one unrated session pulls the average down."
+    },
+    {
+      "id": "r3-19",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "breaks: unexplained }",
+      "replace": "breaks: found }",
+      "change": "A rejection over a preference also lists the breaks that the proposal explained, which did not lead to the rejection."
+    },
+    {
+      "id": "r3-20",
+      "file": "packages/engine/src/replan/rules.ts",
+      "find": "[\"note\", \"edits\", \"week\", \"preferences\"]",
+      "replace": "[\"edits\", \"note\", \"week\", \"preferences\"]",
+      "change": "L1 and L2 are judged before L5, so a proposal that breaks one of them is rejected and not stopped when the note mentions pain."
+    }
+  ]
+}
