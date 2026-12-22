@@ -67,7 +67,7 @@ The deterministic engine, the "propose edits" function, and about 30 eval scenar
 
 *Decide here:* T6 (the AI SDK), T7 (the Claude model tier).
 
-*Settle first:* O4, O13, O14, and O25.
+*Settle first:* O4, O13, O14, O25, O31, O32, and O33.
 
 *Settled:* O2, O3, O5, O6, and O10, on 2026-12-21 (D64 to D68).
 
