@@ -47,6 +47,16 @@ After a 503, check the private directory for a receipt from that post. If none e
 
 The importer reports failures without printing file names, payloads or database errors. To check for corruption locally, use `parseBridgeReceipt` on each JSON file and `parseBridgeBody` on the body of each accepted receipt. Keep the files in place. After fixing the cause, run the import again.
 
+### Reading all past nutrition once
+
+A daily read of a nutrient reaches back weeks (see [how far back a read reaches](#repeats-between-runs)). For the entries before that, `node scripts/bridge-shortcut.ts <file> --history` writes a second shortcut. It reads only the eight nutrition types, with a limit of 20000 samples each. Sign and install it like the first one. Run it once by hand on the unlocked phone, after the receipts are imported and before the automation starts.
+
+- A type with fewer samples than the limit is replaced whole, so an old edit or deletion arrives too. A type that reaches the limit misses what lies beyond it.
+- A daily read changes only the span it covers, so it leaves the older entries in place.
+- If a post gets a 503, fix the cause and import the receipts again before the next daily read. After a daily read of that type, the import skips the older file, and the shortcut has to run again.
+
+On 2026-12-22 a production build on the laptop stored invented bodies of up to 40000 samples (3.3 MB). Old receipts, one history read and a daily read, in that order, gave the right total on each of 1801 invented days, with one old edit and one old deletion among them. Whether the phone finishes such a run, and how far back Yazio wrote to Apple Health, is not tested.
+
 ### What one run posts
 
 One run posts a start, then one body per Health type, then an end. Each body carries `run`, the time the run began, which groups them.

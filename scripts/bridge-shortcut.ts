@@ -1,14 +1,25 @@
 // Writes the "rally bridge" shortcut for the Shortcuts app.
-// usage: node scripts/bridge-shortcut.ts <out.shortcut>
+// usage: node scripts/bridge-shortcut.ts <out.shortcut> [--history]
+//   --history  the shortcut to run once, which reads all past nutrition
 // The file is unsigned. Sign it before sending it to the phone:
 //   shortcuts sign --mode anyone --input <out.shortcut> --output <signed.shortcut>
 import { writeFileSync } from "node:fs";
-import { bridgeShortcutFile, bridgeTypes } from "../packages/ingest/src/apple-health-shortcut.ts";
+import {
+  bridgeShortcutFile,
+  bridgeTypes,
+  historyTypes,
+} from "../packages/ingest/src/apple-health-shortcut.ts";
 
-const out = process.argv[2];
-if (!out) {
-  console.error("usage: node scripts/bridge-shortcut.ts <out.shortcut>");
+const [out, option, ...rest] = process.argv.slice(2);
+if (
+  !out ||
+  out.startsWith("--") ||
+  rest.length > 0 ||
+  (option !== undefined && option !== "--history")
+) {
+  console.error("usage: node scripts/bridge-shortcut.ts <out.shortcut> [--history]");
   process.exit(2);
 }
-writeFileSync(out, bridgeShortcutFile({ types: bridgeTypes }));
-console.log(`Wrote ${out}: ${bridgeTypes.length} Health types, no URL and no token inside.`);
+const types = option === "--history" ? historyTypes : bridgeTypes;
+writeFileSync(out, bridgeShortcutFile({ types }));
+console.log(`Wrote ${out}: ${types.length} Health types, no URL and no token inside.`);
