@@ -1,0 +1,166 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test } from "vitest";
+import type { Open } from "../lib/ground";
+import { compareWeek, weekResponse } from "../lib/week-record";
+import { Ground } from "./ground";
+
+const DAY = "2026-12-14";
+const plan = {
+  id: "5b1c7f0e-6a51-4d3c-9d6e-0f2b8a7e4c11",
+  date: DAY,
+  sport: "trail-running",
+  sessionType: "Easy run",
+  minutes: 40,
+  tier: "supporting",
+};
+const second = { ...plan, id: "c3d9e2a4-1f7b-4e8a-b5c6-7d8e9f0a1b22", minutes: 50 };
+const log = {
+  id: "0d9cdb41-bcf8-4423-846c-32127c86d596",
+  date: DAY,
+  sport: "trail-running",
+  sessionType: "Easy run",
+  minutes: 35,
+  effort: 3,
+  ratings: {},
+};
+
+type Body = { planned: unknown[]; logged: unknown[] };
+
+function render(body: Body, open: Open | undefined, today = DAY) {
+  return renderToStaticMarkup(
+    createElement(Ground, {
+      days: compareWeek(weekResponse.parse(body)),
+      open,
+      today,
+      saving: false,
+      notice: undefined,
+      drafts: {},
+      onOpen: () => {},
+      onClose: () => {},
+      onAdd: () => {},
+      onTierChange: () => {},
+      onDraft: () => {},
+      onLog: async () => undefined,
+    }),
+  );
+}
+
+/** Text in reading order, without the logging card and the choices of the tier. */
+function words(html: string) {
+  return html
+    .replace(/<form class="log">.*?<\/form>/g, "[card]")
+    .replace(/<ul class="tabs.*?<\/ul>/g, "")
+    .replace(/<option[^>]*>[^<]*<\/option>/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/ ,/g, ",")
+    .trim();
+}
+
+test("each of two similar plans shows its own outcome", () => {
+  const body = { planned: [plan, second], logged: [{ ...log, plannedSessionId: second.id }] };
+  expect(words(render(body, { day: DAY, session: plan.id }))).toBe(
+    "Today, Mon 14 1 of 2 Easy run Trail running 40 min planned [card] Add session",
+  );
+  expect(words(render(body, { day: DAY, session: second.id }))).toBe(
+    "Today, Mon 14 2 of 2 Easy run Trail running 50 min planned Logged 35 min Effort 3 of 10 Add session",
+  );
+});
+
+test("an unplanned log is marked as unplanned, and states an effort of zero", () => {
+  const padel = { ...log, sport: "other", sportName: "Padel", sessionType: "Match", effort: 0 };
+  expect(words(render({ planned: [], logged: [padel] }, { day: DAY, session: log.id }))).toBe(
+    "Today, Mon 14 Match Padel Unplanned Logged 35 min Effort 0 of 10 Add session",
+  );
+});
+
+test("a pair logged on another day names that day", () => {
+  const late = { ...log, date: "2026-12-15", plannedSessionId: plan.id };
+  expect(
+    words(render({ planned: [plan], logged: [late] }, { day: DAY, session: plan.id })),
+  ).toContain("40 min planned Logged 35 min on Tue 15 Dec Effort 3 of 10");
+});
+
+test("a log whose plan the week does not list claims nothing about that plan", () => {
+  const linked = { ...log, plannedSessionId: "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b10" };
+  const html = render({ planned: [], logged: [linked] }, { day: DAY, session: log.id });
+  expect(words(html)).toBe(
+    "Today, Mon 14 Easy run Trail running Logged for a plan not shown this week Logged 35 min " +
+      "Effort 3 of 10 Add session",
+  );
+  expect(html).not.toContain("<select");
+});
+
+test("ratings show a zero apart from a missing one, and none show when none were given", () => {
+  const open = { day: DAY, session: log.id };
+  const rated = { ...log, ratings: { breathing: 2, upperBody: 0 } };
+  expect(words(render({ planned: [], logged: [rated] }, open))).toContain(
+    "Breathing 2 Legs Unrated Upper body 0",
+  );
+  expect(words(render({ planned: [], logged: [log] }, open))).not.toContain("Breathing");
+});
+
+test("a past plan without a log says so and offers the card", () => {
+  const html = render({ planned: [plan], logged: [] }, { day: DAY }, "2026-12-16");
+  expect(words(html)).toBe(
+    "Mon 14 Easy run Trail running 40 min planned No log this week [card] Add session",
+  );
+});
+
+test("a plan after today offers the card behind a button", () => {
+  const html = render({ planned: [plan], logged: [] }, { day: DAY }, "2026-12-12");
+  expect(words(html)).toBe("Mon 14 Easy run Trail running 40 min planned Log session Add session");
+});
+
+test("the tier belongs to the open plan", () => {
+  const body = { planned: [plan, { ...second, tier: "key" }], logged: [] };
+  const html = render(body, { day: DAY, session: second.id });
+  expect(html.match(/<select/g)).toHaveLength(1);
+  expect(html).toContain('aria-label="Tier for Easy run on Mon 14 Dec"');
+  expect(html).toContain('<option value="key" selected="">Key</option>');
+});
+
+test("a sport the user added keeps its name", () => {
+  const padel = { ...plan, sport: "other", sportName: "Padel", sessionType: "Match" };
+  expect(words(render({ planned: [padel], logged: [] }, { day: DAY }))).toContain(
+    "Match Padel 40 min planned",
+  );
+});
+
+test("a day with nothing planned or logged says so", () => {
+  expect(words(render({ planned: [], logged: [] }, { day: DAY }, "2026-12-16"))).toBe(
+    "Mon 14 No sessions Add session",
+  );
+});
+
+test("an empty today leads to the latest session with no log and the next planned one", () => {
+  const week = {
+    planned: [
+      { ...plan, sessionType: "Core" },
+      { ...second, date: "2026-12-15", sessionType: "Strength" },
+      { ...plan, id: "a6fbfd17-028b-490e-818a-e15e1295df16", date: "2026-12-18" },
+    ],
+    logged: [],
+  };
+  expect(words(render(week, { day: "2026-12-16" }, "2026-12-16"))).toBe(
+    "Today, Wed 16 No sessions Strength, Tue 15, no log this week " +
+      "Easy run, Fri 18, planned Add session",
+  );
+});
+
+test("a day with every session logged shows each of them", () => {
+  const body = { planned: [plan], logged: [{ ...log, plannedSessionId: plan.id }] };
+  expect(words(render(body, { day: DAY }))).toBe(
+    "Today, Mon 14 All logged 35 min logged, 40 min planned Easy run 35 of 40 min Effort 3 Add session",
+  );
+});
+
+test("with nothing open, the week lists the sessions so far that have no log", () => {
+  const ahead = { ...second, date: "2026-12-18", sessionType: "Core" };
+  const html = render({ planned: [plan, ahead], logged: [] }, undefined, "2026-12-16");
+  expect(words(html)).toBe(
+    "0 of 2 planned sessions have a log this week Easy run, Mon 14, no log this week Add session",
+  );
+  expect(html).not.toContain('class="close"');
+});

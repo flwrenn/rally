@@ -2,7 +2,7 @@ import { isCalendarDate, isLoggedSessionId, isPlannedSessionId, SPORTS } from "@
 import { z } from "zod";
 import { planEntry, tierChange } from "./planned-session";
 
-const listedPlan = z.object({
+export const listedPlan = z.object({
   ...planEntry.shape,
   ...tierChange.shape,
   sport: z.enum(SPORTS),

@@ -63,13 +63,17 @@ test("totals count unplanned minutes as logged and never as planned", () => {
 test("a session takes the longer of its plan and its log on the scale", () => {
   const ran = entriesOf([plan(120)], [log(150, { plannedSessionId: PLAN })]);
   const stopped = entriesOf([plan(200)], [log(20, { plannedSessionId: PLAN })]);
-  expect(tallestDay([ran])).toBe(150);
-  expect(tallestDay([stopped, ran])).toBe(200);
+  expect(tallestDay([{ entries: ran }])).toBe(150);
+  expect(tallestDay([{ entries: stopped }, { entries: ran }])).toBe(200);
+});
+
+test("unsaved minutes count on the scale", () => {
+  expect(tallestDay([{ entries: entriesOf([plan(120)], []), extra: 30 }])).toBe(150);
 });
 
 test("a light week keeps the scale of a two-hour day", () => {
   expect(tallestDay([])).toBe(120);
-  expect(tallestDay([entriesOf([plan(20)], [])])).toBe(120);
+  expect(tallestDay([{ entries: entriesOf([plan(20)], []) }])).toBe(120);
 });
 
 test.each([

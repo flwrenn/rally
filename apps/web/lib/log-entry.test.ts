@@ -187,26 +187,20 @@ test.each([
   ["the next week, with an unreadable answer", "2026-12-21", unreadable],
   ["the week before", "2026-12-13", readable],
   ["the week before, with an unreadable answer", "2026-12-13", unreadable],
-])("a log in %s opens that week and is confirmed by the form", async (_, date, answered) => {
-  expect(await shown(date, answered)).toStrictEqual({
-    week: { kind: "open", date },
-    confirm: "form",
-  });
+])("a log in %s opens that week", async (_, date, answered) => {
+  expect(await shown(date, answered)).toStrictEqual({ kind: "read", date });
 });
 
 test.each(["2026-12-14", "2026-12-16", "2026-12-20"])(
-  "a log on %s joins the week on screen and is confirmed by its plan",
+  "a log on %s joins the week on screen",
   async (date) => {
-    expect(await shown(date, readable)).toMatchObject({
-      week: { kind: "add", log: { id: saved.id } },
-      confirm: "plan",
-    });
+    expect(await shown(date, readable)).toMatchObject({ kind: "add", log: { id: saved.id } });
   },
 );
 
 test("a log in the week on screen with an unreadable answer reads that week again", async () => {
   expect(await shown("2026-12-17", unreadable)).toStrictEqual({
-    week: { kind: "open", date: strength.date },
-    confirm: "plan",
+    kind: "read",
+    date: strength.date,
   });
 });
