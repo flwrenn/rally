@@ -9,6 +9,8 @@
 | Planted bugs | Each `round-N.json` holds 20 bugs that a fresh agent wrote from the engine's source, without the tests, the scenarios, or the checker. The score plants each one in a copy of the engine and runs the engine's tests and the rule table gate. `survivedFirst` keeps the bugs that got through on the first run. The owner changed the rules after round 3. A bug whose code was rewritten since has a `ported` form with the same mistake, and one that the new rules make impossible is `retired` with the reason. |
 | `pnpm check` | The check that CI runs. |
 
+Rounds 4 and later test the engine for the present rules. From round 4 on, two writers worked at the same time, and from round 6 on each kept to its own files, so that they could not plant the same bug. Each writer read the list of all earlier bugs, but not which of them had survived.
+
 `log.tsv` has one row per attempt and per decision, with failures.
 
 An agreement between the engine and the checker proves that both follow the same reading of the rules. It does not prove that the reading is right. The owner has not confirmed the readings (O15 to O30 in `docs/DECISIONS.md`), and no coach has reviewed the rules.
