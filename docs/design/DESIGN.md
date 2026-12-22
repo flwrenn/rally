@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Rally
-description: Fault Line, the visual direction for Rally's training week.
+description: Fault Line, the visual identity for Rally's training week.
 colors:
   canvas: "#F6E8DF"
   ink: "#241920"
@@ -27,12 +27,12 @@ typography:
     lineHeight: 1.06
     letterSpacing: -0.04em
   body:
-    fontFamily: Helvetica Neue
+    fontFamily: Archivo
     fontWeight: 400
     fontSize: 1rem
     lineHeight: 1.35
   label:
-    fontFamily: Helvetica Neue
+    fontFamily: Archivo
     fontWeight: 600
     fontSize: 0.875rem
     lineHeight: 1.35
@@ -53,18 +53,33 @@ components:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.muted}"
     typography: "{typography.label}"
-  divider:
+  hour-line:
     backgroundColor: "{colors.rule}"
     height: 1px
-  logged-fill:
-    backgroundColor: "{colors.berry}"
-  planned-stripe:
-    backgroundColor: "{colors.planned-edge}"
-    width: 3px
   header:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.canvas}"
     typography: "{typography.display}"
+  layer-planned:
+    backgroundColor: "{colors.planned}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.tile}"
+  layer-planned-outline:
+    backgroundColor: "{colors.planned-edge}"
+    width: 1.5px
+  layer-logged:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.tile}"
+  effort-ledge:
+    backgroundColor: "{colors.berry}"
+  ground:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.canvas}"
+    typography: "{typography.session}"
+  ground-label:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-dark-muted}"
   primary-action:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.ink}"
@@ -72,116 +87,147 @@ components:
   primary-action-hover:
     backgroundColor: "{colors.action-hover}"
     textColor: "{colors.ink}"
-  session-planned:
-    backgroundColor: "{colors.planned}"
-    rounded: "{rounded.tile}"
-    textColor: "{colors.ink}"
-  session-logged:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.ink}"
-  session-selected:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.canvas}"
-  session-panel:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.canvas}"
-    rounded: "{rounded.panel}"
-    padding: "{spacing.panel}"
-    typography: "{typography.session}"
-  session-panel-label:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.on-dark-muted}"
 ---
 
 # Rally design system
 
 ## Overview
 
-**Fault Line** is the visual direction for Rally. It should feel like an independent athletics club. The mountain print, race bibs and heavy lettering carry the identity. The calendar makes a busy training week easy to compare.
+**Fault Line** is Rally's visual identity. It should feel like an independent athletics club. Three things carry it: the mountain print, heavy lettering, and a week built like rock.
 
-**Design status, 22 December 2026.** The desktop concept is the reference. The phone study shows how the same hierarchy can fit a narrow screen. Exact sizes and interactions are prototype choices. The current app still uses its existing styles. Product behavior comes from Rally's project docs and application code.
+In rock, a fault is where a layer breaks and one side slides past the other. The mountain keeps standing. Rally does that to a week: a session is missed, the pieces move, and the week holds.
 
-![A week with seven columns of sessions, a mountain header and the selected hill repeats on the right](desktop.png)
+The week is called **Strata**. Each session is a layer, as tall as it is long, stacked on its day. Every mark has one meaning. If a mark means nothing, remove it.
+
+**Design status, 22 December 2026.** The two images are the reference, with invented records. The app still uses its earlier styles, and it has no ground, no layers and no artwork yet. Build a part only when an issue asks for it. Product behavior comes from Rally's project docs and application code.
+
+![Seven days of stacked sessions above a plum band that holds the open session](desktop.png)
 
 | Reference | What to look for |
 |---|---|
-| [Desktop, 1440 × 900](desktop.png) | All seven days, six Saturday sessions, selected session and week totals |
-| [Phone study, 390 × 844](phone.png) | All seven dates and one day's sessions above the details |
-| [Rally wordmark](rally.svg) | A single-color mark with the ridge and lettering in fixed proportions |
+| [Desktop, 1440 × 900](desktop.png) | The whole week, the open session on the ground below, an effort chosen but not saved |
+| [Phone, 390 × 844](phone.png) | The same week and the same ground at phone width |
+| [Wordmark](rally.svg) | One color, broken by the fault |
+| [App icon](app-icon.svg) | The R, with the two colors swapped at the fault |
+| [Sport icons](icons) | [Trail running](icons/trail-running.svg), [gym](icons/gym.svg), [bouldering](icons/bouldering.svg), [other](icons/other.svg) |
 
-Both screenshots use the same fictional week. Their skies are illustrative, and the phone's crescent does not match its date. The phone study also omits the week arrows and gives sessions without a log the logged color. Follow the desktop for both. The [agent workflow](AGENT-WORKFLOW.md) covers implementation and review.
+## The mark
+
+The wordmark is RALLY cut by one crack. The top slides right along it. The crack rises 4 degrees, the same angle the week leans.
+
+- Use it in Ridge pink on Plum, or in Plum on Bone or Ridge pink. One color at a time.
+- Keep it at least 112px wide. Below that the crack closes, so use the app icon.
+- Use the drawing as it is. Do not type the word, move the crack or add an outline.
+
+The **app icon** is the R alone. Ridge pink and Plum swap at the fault, so the break still shows at 16px. Its crack rises 14 degrees because the line is short. The file is a full square, and each platform rounds its own corners. On Bone its pink half has a weak edge, so use the wordmark there.
+
+## Sport icons
+
+Each icon is a solid shape with cuts 2 units wide on a 24-unit grid. Keep them at 18px or larger, in one color, with the sport's name beside them.
+
+| Sport | Drawing |
+|---|---|
+| Trail running | A mountain cut by a trail |
+| Gym | A loaded barbell |
+| Bouldering | Three climbing holds |
+| Other | A stopwatch, because any sport has minutes |
 
 ## Colors
 
-The values above describe the light theme. The warm background is deliberate. Keep it visible between sessions and on empty days.
-
-| Token | Use | Foreground |
+| Token | Use | Text on it |
 |---|---|---|
-| `canvas` · Bone | Page, forms, space between days | `ink` for text, `muted` for secondary text |
-| `ink` · Plum | Header, selection, session details | `canvas` for text, `primary` for display, `on-dark-muted` for labels |
-| `primary` · Ridge pink | Primary actions, logged tiles, mountain lines | `ink` for text and icons |
-| `berry` · Deep rose | Emphasis, focus on Bone, filled marks for logged sessions | `canvas` when a label sits on it |
-| `planned` | Planned sessions awaiting a log | `ink`, with a `planned-edge` stripe |
-| `rule` | Decorative dividers | Never the only cue for a control or state |
-| `action-hover` | Hovered primary action | `ink` |
+| `canvas` · Bone | The page and the space between days | `ink`, or `muted` for secondary text |
+| `ink` · Plum | Header, ground, the open day, outlines of logged sessions | `canvas`, `primary` for display, `on-dark-muted` for labels |
+| `primary` · Ridge pink | What was logged, the main action, the mountain | `ink` |
+| `berry` · Deep rose | Effort, today, focus on Bone | `canvas` |
+| `planned` | What was planned, always with a `planned-edge` outline | `ink` |
+| `rule` | Hour lines | Never the only cue for a control or state |
 
-Plum on Bone gives 14.19:1 contrast. Plum on Ridge pink gives 9.85:1. Ridge pink on Bone gives only 1.44:1. Use a dark outline, check mark or text where the distinction matters. Never use pale text on a pink action.
+The tinted page is deliberate. Bone is Rally's own neutral.
 
-**Two details to correct in implementation.** The thin `rule` around the week arrows in the desktop concept has only 1.98:1 contrast on Bone. Where a boundary is needed, use `planned-edge` or Plum. Use Deep rose for focus on light backgrounds and Ridge pink on Plum. Deep rose on Plum reaches only 2.10:1.
+Plum on Bone gives 14.19:1. Plum on Ridge pink gives 9.85:1. Deep rose on Bone gives 6.76:1. Ridge pink on Bone gives only 1.44:1 and `planned` on Bone only 1.11:1, so both need an outline. Deep rose on Plum reaches 2.10:1, so use Ridge pink for focus on Plum.
+
+Color never says good or bad. Effort grows wider, and no color marks a session as short, late or missing ([D16](../DECISIONS.md)).
 
 ## Typography
 
-- **Archivo Black** carries the daily count, week heading, date numerals and selected session type. The face has a single heavy weight, loaded as 400. The wordmark is separate artwork.
-- **Helvetica Neue**, then Helvetica, Arial and sans-serif, carries session tiles, controls, minutes and ratings. Use tabular numerals for comparisons.
-- At desktop size the count reaches 3.35rem. The week heading is about 2.15rem and the selected session type about 2rem. On the phone, the count is about 1.7rem.
-- Keep source labels in sentence case. Uppercase is a display treatment for the selected session. Allow long session types to wrap.
+- **Archivo Black** carries the week, dates and the open session. It has one weight, loaded as 400.
+- **Archivo** carries everything else, then Helvetica, Arial and sans-serif. It is the text version of the same family. Use tabular numerals.
+- Archivo sets its words close together. Add `word-spacing: 0.08em`, and let buttons and inputs inherit it. Archivo Black needs none.
+- Serve both fonts from Rally, with their SIL Open Font License files.
+- Write in sentence case. Capitals are kept for one thing, the title on the ground.
+
+## The session
+
+| Mark | Meaning |
+|---|---|
+| Height | Minutes, on one scale for the whole week. Layers touch, because a gap would add height. |
+| Pale box with a thin outline | The plan |
+| Pink inside the box | What was logged. It rises past the box when the session ran longer. |
+| Pink with no box | A session that was not planned, or whose plan is not shown this week. The words say which. |
+| Deep rose ledge on the right | Effort. One step wider for each point, so its area is minutes × effort. |
+| Thick plum outline | The open session |
+| Dashed outline and striped ledge | Entered, not saved yet |
+| Bar under a date | Today |
+
+A session with no log has no ledge. A planned session shows none until milestone 3 can work out its usual effort ([D14](../DECISIONS.md)). A zero effort has no width, so the ground states it.
+
+A log joins its plan by ID, so two Easy runs on one day stay apart. A plan and its log sit on the planned day. When the log has another date, the ground names it ([D70](../DECISIONS.md)).
+
+Write the numbers too: **35 of 40 min**, **30 min, no log this week**, **55 min, unplanned**. Shape alone never carries a fact. Keep **this week** in the middle one, because the log may be in another week.
+
+A 5-hour session makes the others short. Keep the scale true. When a layer is too short for its name, leave the name out and keep the session reachable from its day.
+
+## The lean
+
+Layers, dates and the open day lean 4 degrees to the right. Text stays upright. The lean changes neither height nor area. In the interface, nothing else leans.
 
 ## Layout
 
-The week runs from Monday to Sunday. The day owns the date and contains any number of sessions. Selecting a session changes the details without moving the week.
+The week runs Monday to Sunday and never moves when something opens. The header is above it. The **ground** is the plum band below, and it holds whatever is open. The open day joins the ground.
 
-**Desktop.** A full-width plum header sits above the week toolbar. The calendar uses seven equal columns. A separate panel holds session details, the primary action and weekly totals. The reference uses about 51px outer margins, a 32px gap and a 331px panel at 1440px. All 16 example sessions fit in the 1440 × 900 reference. Six sessions are a test case, never a limit.
+| When | The ground shows |
+|---|---|
+| Rally opens | Today, on the first session with no log |
+| Every session that day is logged | The day, with no session chosen |
+| The day has no sessions | **No sessions**. Today also shows the latest session with no log and the next planned one |
+| Nothing is open | The week, with the sessions so far that have no log |
 
-**Phone.** Keep all seven dates in view at the reference size. Show the selected day's sessions horizontally and its details below. Give overflow an explicit count and buttons. A swipe can supplement the buttons. At large text sizes, wrap or reflow before shrinking labels.
+The open day closes from its date, the close button or Escape. Focus stays on the date.
+
+**Phone.** Use the same week and the same ground. Session names move from the layers to the ground.
 
 ## Shapes
 
-Use square session tiles with a 3px leading stripe. Day controls have a thin plum outline and a slight forward lean, about 5 degrees. Keep the text upright. Controls and the detail panel have small corner radii. Use flat fills and rules to separate regions.
+Layers and dates have square corners. Controls have a small radius. Use flat fills and outlines, with no shadows and no gradients.
 
-## Motion
+## The mountain
 
-The sun or moon moves behind an angular ridge. Keep the ridge in a foreground SVG layer and the sky behind it. Derive the position from local time and the moon phase from the date. Refresh on opening or returning to the app. A continuous animation loop is unnecessary. The left side remains clear for the wordmark, date and session count. Keep the artwork independent of the training data.
-
-**Recommended default.** Keep one mountain design. Use the same composition every time the app opens. A new illustration needs a reason, such as a user-selected club identity. An alternative should fit the same text area and sky path at both sizes. Switching by sport is ambiguous on a mixed day. Random or scheduled rotation remains open. No AI-generated photography.
-
-**Prototype only.** The original HTML prototype, which is not in this repository, uses local time, daylight from 06:00 to 18:00 and an approximate moon phase. The clock opens preview controls. Exact sunrise, location access and a phase picker are outside the agreed design. A static ridge works without time data. Respect reduced motion and provide a still state.
+The mountain is artwork. It never shows training data. Keep one drawing. The sun and moon move behind it with the local time and the date, and they refresh when the app opens. Respect reduced motion. Keep controls and text off the ridge. No AI-generated photography.
 
 ## Voice & Content Strategy
 
-Use Rally's terms, including **session**, **planned**, **logged**, **tier** and **effort**. State what happened. Use **No sessions** for an empty day. Keep **No log this week** when the result only covers that week. Avoid advice, risk labels, calorie flags and readiness colors. Keep zero distinct from a missing value.
+Say what happened. Use Rally's terms: **session**, **planned**, **logged**, **tier** and **effort**. Never advise, warn, praise or flag. Keep zero distinct from a missing value.
 
-## Components
-
-The app has no session selection, details panel or week totals yet. Build one only when the issue asks for it.
-
-| Element | Intended treatment |
+| Rally says | Rally never says |
 |---|---|
-| Header | Summarize today even when another date is selected. What it shows while another week is open is undecided, because the app loads only the visible week. Keep text readable without artwork. Use the wordmark in Ridge pink on Plum or Plum on Bone. |
-| Week controls | Show the date range, previous and next week and **This week**. The concept labels **This week** as **Today**. Keep the app's label. Its **Add session** button stands in for the app's New session form. Retain the year at a year boundary. |
-| Date bib | Distinguish today from the selected date. Include a text or underline cue for today. Expose both states to assistive technology. Small bars represent planned minutes by session. A count can replace crowded bars. |
-| Session tile | Show the session type, sport and minutes. A logged session shows a check and actual minutes. Keep effort on the tile until a details panel exists. Selection uses Plum and an explicit selected state. Selection preserves the log status. |
-| Details | Show date, position within the day, sport and session type. Show planned minutes and tier only when the plan is in the week, and logged minutes and effort only for a session with a log. The concept's **Unrated** effort and bare **No log** are not product copy. Change sessions with named previous and next controls. |
-| Logging | Follow D45 in [DECISIONS.md](../DECISIONS.md). Minutes start at the planned duration, effort starts blank and is required, and one collapsed panel holds the optional body-area ratings. Keep entries on save failure. |
-| Week totals | Pair counts and durations with labels. The segmented bar supplements the numbers. Never imply that unplanned logs complete a planned session. |
+| 35 of 40 min | 5 min short |
+| 30 min, no log this week | Missed |
+| No sessions | Rest day, enjoy it |
+| The connection failed. The log could not be confirmed. | Oops, something went wrong |
 
-A selected tile may also be logged. An unplanned log and a log whose plan lies outside the visible week are separate states. The two Easy runs on Friday keep distinct identities. Match a log to its plan by ID.
+## Open
 
-The concept images omit daily nutrition and some editing and failure states. Preserve existing behavior when applying this visual system. Their placement still needs design work.
+These are not decided. Do not build them from the images.
+
+- **Nutrition.** It stays on the page for now. Its place and form need work.
+- **Adding a session.** A concept exists. It is not agreed.
+- **Dark theme**, loading and failed weeks.
+- **Trademarks.** Nobody has searched for the name or the mark.
 
 ## Do's and Don'ts
 
-- Keep the week usable with the illustration hidden, at 200% text size and with a keyboard. Preserve focus when the selection changes.
-- Use visible focus rings with contrast against the adjacent surface. Aim for 44px targets where space permits. Pair every icon-only action with an accessible name.
-- Check normal text at 4.5:1 or better and essential control and state indicators at 3:1 or better. Review against [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). A screenshot cannot establish conformance.
-- Keep decorative marks out of the accessibility tree. Provide text equivalents for meaningful quantities.
-- Leave dark theme, additional illustrations and exact responsive breakpoints open. A plum header alone does not define a dark theme.
+- Keep the week usable without the artwork, at 200% text size and with a keyboard.
+- Aim for 44px targets where space permits. Give every icon-only action a name.
+- Check text at 4.5:1 or better, and essential marks at 3:1 or better, against [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). A screenshot cannot establish conformance.
+- Hide decoration from assistive technology. Give each layer a text equivalent.
