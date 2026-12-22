@@ -74,7 +74,7 @@ _Avoid_: reschedule, regenerate, auto-adjust
 The optional one line the user gives with a replan request, such as "no gym this week". The model reads it, and the proposal states what the model took from it as assumptions (D63).
 
 **Proposal**:
-One version of the week that the replanner offers: a set of edits, a reason for each, and the assumptions it made. Every replan offers more than one, and the user accepts one whole or rejects them all (D79).
+One version of the week that the replanner offers: a set of edits, a reason for each, and the assumptions it made. Every replan offers more than one, and the user accepts one whole or rejects them all (D79). What the app shows when fewer than two are valid is open (O25).
 _Avoid_: suggestion, recommendation, advice
 
 **Lighter week**:
