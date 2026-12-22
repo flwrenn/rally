@@ -30,7 +30,7 @@ The citations point into `docs/EVIDENCE.md`. The letter after a reference number
 | ID | Rule | Grade | Basis, as recorded in the design thread | Citation |
 |---|---|---|---|---|
 | L1 | The replanner never adds a session. Every session in the week after is one of the week's planned sessions, or the alternative that L2 allows. The replanner may drop, move, or substitute. | Convention | Design choice | None |
-| L2 | A fixed session does not move. When the user marks it "can't attend", the replanner may propose one alternative: the same session done alone, on another slot. | Convention | Design choice | None |
+| L2 | A fixed session does not move. When the user marks it "can't attend", the replanner may propose one alternative: the same session done alone, in a free slot. | Convention | Design choice | None |
 | L3 | A session goes only in an available slot that lists its sport and is long enough for it. | Convention | Design choice | None |
 | L4 | No optional session is kept while a key session of the same sport that can still take place is dropped. | Convention | Coaching convention | None |
 | L5 | A note that mentions pain, injury, or illness stops all changes. The app suggests rest and points to a professional. | Convention | Product boundary | None |
@@ -66,7 +66,7 @@ Notes on the preferences:
 
 Milestone 3 has to settle one question before the engine can implement the rules. It is O13 in `docs/DECISIONS.md`.
 
-- Whether a move or an alternative for a key session may take a slot that a session of a lower tier holds.
+- Whether a key session may move to a slot that a session of a lower tier holds.
 
 D64 to D66 settled the earlier list on 2026-12-21: what "high" and "full" mean, how many logged sessions make an expected profile usable, and how the engine recognises a note for L5.
 
