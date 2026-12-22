@@ -13,17 +13,25 @@ import {
   type WeekRecord,
   weekResponse,
 } from "../lib/week-record";
+import { totalsOf } from "../lib/week-stack";
 import { DayNutrition } from "./day-nutrition";
+import { Masthead } from "./masthead";
 import { SessionForm } from "./session-form";
 import { DayEntries } from "./week-entries";
+import { WeekStack } from "./week-stack";
 import "./plan.css";
 
-const range = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+/** The dates of a week. The year shows when the week is not wholly in this one. */
+function datesOf({ from, to, today }: ReturnType<typeof weekOf>, month: "long" | "short") {
+  const thisYear = [from, to].every((day) => day.slice(0, 4) === today.slice(0, 4));
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    timeZone: "UTC",
+    ...(thisYear ? { month } : { month: "short", year: "numeric" }),
+  })
+    .formatRange(new Date(from), new Date(to))
+    .replace(/\s*–\s*/, "–");
+}
 const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
 
 type Feedback = {
@@ -61,15 +69,7 @@ async function readList(
 export default function HomePage() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  return (
-    <main>
-      <header>
-        <span className="brand">rally</span>
-        <h1>Weekly plan</h1>
-      </header>
-      {mounted && <Plan />}
-    </main>
-  );
+  return mounted ? <Plan /> : <Masthead />;
 }
 
 function Plan() {
@@ -175,11 +175,15 @@ function Plan() {
   }
 
   const days = typeof record === "object" ? compareWeek(record) : undefined;
+  const isThisWeek = week.from <= week.today && week.today <= week.to;
 
   return (
     <>
-      <div className="toolbar">
-        <h2>{range.formatRange(new Date(week.from), new Date(week.to))}</h2>
+      <Masthead totals={days && totalsOf([...days.values()].flat())}>
+        <h1>
+          <span className="wide">{datesOf(week, "long")}</span>
+          <span className="narrow">{datesOf(week, "short")}</span>
+        </h1>
         <nav aria-label="Week">
           <button
             type="button"
@@ -187,9 +191,14 @@ function Plan() {
             onClick={() => openWeek(week.previous)}
             aria-label="Previous week"
           >
-            ‹
+            <Chevron points="15 5 8 12 15 19" />
           </button>
-          <button type="button" disabled={saving} onClick={() => openWeek()}>
+          <button
+            type="button"
+            className={isThisWeek ? "wide" : undefined}
+            disabled={saving}
+            onClick={() => openWeek()}
+          >
             This week
           </button>
           <button
@@ -198,29 +207,32 @@ function Plan() {
             onClick={() => openWeek(week.next)}
             aria-label="Next week"
           >
-            ›
+            <Chevron points="9 5 16 12 9 19" />
           </button>
         </nav>
-      </div>
-      <div className="plan">
-        <SessionForm
-          date={week.date}
-          saving={saving}
-          notice={feedback?.target === "form" ? feedback.text : undefined}
-          onAdd={addSession}
-        />
-        <section aria-label="Sessions">
-          {record === "loading" ? (
-            <p>Loading the week…</p>
-          ) : days === undefined ? (
-            <p>
-              The week could not be loaded.{" "}
-              <button type="button" disabled={saving} onClick={() => openWeek(week.date)}>
-                Retry
-              </button>
-            </p>
-          ) : (
-            <>
+      </Masthead>
+      <main>
+        {record === "loading" ? (
+          <p className="week message">Loading the week…</p>
+        ) : days === undefined ? (
+          <p className="week message">
+            The week could not be loaded.{" "}
+            <button type="button" disabled={saving} onClick={() => openWeek(week.date)}>
+              Retry
+            </button>
+          </p>
+        ) : (
+          <WeekStack days={week.days} today={week.today} entries={days} />
+        )}
+        <div className="plan">
+          <SessionForm
+            date={week.date}
+            saving={saving}
+            notice={feedback?.target === "form" ? feedback.text : undefined}
+            onAdd={addSession}
+          />
+          {days && (
+            <section aria-label="Sessions">
               {totals === "failed" && (
                 <p className="nutrition">
                   The nutrition totals could not be loaded.{" "}
@@ -230,7 +242,7 @@ function Plan() {
                 </p>
               )}
               {week.days.map((day) => (
-                <div key={day} className="day">
+                <div key={day} id={`day-${day}`} className="day">
                   <time dateTime={day} aria-current={day === week.today ? "date" : undefined}>
                     {weekday.format(new Date(day))}
                     <strong>{Number(day.slice(-2))}</strong>
@@ -254,10 +266,18 @@ function Plan() {
                   </div>
                 </div>
               ))}
-            </>
+            </section>
           )}
-        </section>
-      </div>
+        </div>
+      </main>
     </>
+  );
+}
+
+function Chevron({ points }: { points: string }) {
+  return (
+    <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true">
+      <polyline points={points} />
+    </svg>
   );
 }

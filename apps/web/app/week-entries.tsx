@@ -21,7 +21,12 @@ type EntriesProps = {
   onLog: LogSession;
 };
 
-function sportOf(session: ListedPlan | ListedLog) {
+/** The id of an entry in the list, which its layer in the week links to. */
+export function anchorOf(entry: WeekEntry) {
+  return entry.kind === "plan" ? `plan-${entry.plan.id}` : `log-${entry.log.id}`;
+}
+
+export function sportOf(session: ListedPlan | ListedLog) {
   return session.sportName ?? sports[session.sport];
 }
 
@@ -35,7 +40,7 @@ export function DayEntries({ day, entries, saving, notice, onTierChange, onLog }
     if (entry.kind !== "plan") {
       const { log } = entry;
       return (
-        <div key={log.id} className="session logged">
+        <div key={log.id} id={anchorOf(entry)} className="session">
           <div>
             <strong>{log.sessionType}</strong>
             <span>
@@ -53,7 +58,7 @@ export function DayEntries({ day, entries, saving, notice, onTierChange, onLog }
       <Fragment key={plan.id}>
         <div className="session">
           {/* Plans can share a sport, type and day, so each tier is described by its own plan. */}
-          <div id={`plan-${plan.id}`}>
+          <div id={anchorOf(entry)}>
             <strong>{plan.sessionType}</strong>
             <span>
               {sportOf(plan)}, {plan.minutes} min planned
