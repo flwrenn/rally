@@ -125,12 +125,12 @@ The export is one comma-separated file with 14 columns. Each row is one set, and
 
 ### The API
 
-These points come from the specification. No one called the API.
+The fields and endpoints come from the specification. The rate limit and the Hevy Pro rule come from the developer site. No one called the API.
 
-- A workout has `id`, `title`, `routine_id`, `description`, `start_time`, `end_time`, `created_at`, and `updated_at`. The times are ISO 8601, and the examples are in UTC.
-- An exercise has `index`, `title`, `exercise_template_id`, `superset_id`, and `sets`.
+- A workout has `id`, `title`, `routine_id`, `description`, `start_time`, `end_time`, `created_at`, `updated_at`, `media`, and `exercises`. The times are ISO 8601, and the examples are in UTC.
+- An exercise has `index`, `title`, `pinned_notes`, `notes`, `exercise_template_id`, `superset_id`, and `sets`. The specification marks `notes` as deprecated and points to `pinned_notes`.
 - A set has `index`, `type`, `weight_kg`, `reps`, `distance_meters`, `duration_seconds`, `rpe`, and `custom_metric`. The example value of `rpe` is 9.5.
-- `GET /v1/workouts` returns at most 10 workouts per page. `GET /v1/workouts/events` returns the workouts that were updated or deleted since a given time.
+- `GET /v1/workouts` returns at most 10 workouts per page. `GET /v1/workouts/events` returns update and deletion events since a given time. An update carries the workout. A deletion carries the workout's `id` and can carry the time of deletion.
 - Every request counts toward a limit of 1,000 per 5 minutes per IP address.
 - A request carries a personal key in the `api-key` header, or an OAuth bearer token. The key and its webhooks need Hevy Pro. A webhook needs an address that Hevy can reach, and D44 publishes none.
 
