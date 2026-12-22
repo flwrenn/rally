@@ -146,7 +146,8 @@ function Plan() {
   function openDay(day: string) {
     if (saving) return;
     if (adding !== undefined) setAdding({ ...adding, date: day });
-    else show(open?.day === day ? undefined : { day });
+    else if (open?.day === day) close();
+    else show({ day });
   }
 
   function openSession(next: Required<Open>) {
