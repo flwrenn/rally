@@ -318,6 +318,7 @@ option { color: var(--ink); background: var(--canvas); }
 main { display: flex; flex: 1; flex-direction: column; }
 .ground {
   --column-gap: 2.5rem;
+  --accent: var(--primary);
 
   display: grid;
   flex: 1;
@@ -332,7 +333,7 @@ main { display: flex; flex: 1; flex-direction: column; }
 }
 /* A sport or a session type can be one long word. It breaks before it widens the page. */
 .ground h2, .what p, .choose button { overflow-wrap: anywhere; }
-.ground :focus-visible, .ground input[type="date"]:focus-within { outline-color: var(--primary); }
+.ground :focus-visible, .ground input[type="date"]:focus-within { outline-color: var(--accent); }
 .ground h2 {
   grid-area: title;
   margin: 0.375rem 0 0.5rem;
@@ -374,7 +375,8 @@ main { display: flex; flex: 1; flex-direction: column; }
   font-weight: 700;
 }
 .offer { min-width: 14rem; margin-top: 0.75rem; min-height: 3rem; color: var(--primary); }
-.ground button:hover:enabled:not([type="submit"]) { border-color: var(--primary); color: var(--primary); }
+/* A tap leaves a phone hovering over the tab it opened, which is already filled. */
+.ground button:hover:enabled:not([type="submit"], [aria-current]) { border-color: var(--accent); color: var(--accent); }
 
 fieldset { min-width: 0; padding: 0; border: 0; }
 legend { padding: 0; font: var(--label); }
@@ -568,6 +570,7 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
   .ground.showing-week .add { grid-area: far; align-self: end; justify-self: start; }
   .ground.showing-week .so-far { padding-bottom: 4rem; margin: 0; }
   /* Below the band, on the page. */
+  .food { --accent: var(--berry); }
   .food, .ground.showing-week .food { margin: 1rem calc(-1 * var(--inset)) -1rem; padding: 0.875rem var(--inset) 1.25rem; color: var(--ink); background: var(--canvas); color-scheme: light; }
   .food dt { color: var(--muted); }
   .food > dl { display: flex; justify-content: space-between; gap: 0.5rem; }
