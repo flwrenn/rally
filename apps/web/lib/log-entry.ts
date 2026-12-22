@@ -23,7 +23,10 @@ async function refusal(response: Response): Promise<string> {
     case 400:
       break;
     default:
-      return "The session was not logged.";
+      // The database can keep a log and fail before it answers, so a server error settles nothing.
+      return response.status >= 500
+        ? "The server failed. The log could not be confirmed."
+        : "The session was not logged.";
   }
   // A malformed request, such as one with no effort, is refused without naming a field.
   const result = invalidEntry.safeParse(await response.json().catch(() => null));
