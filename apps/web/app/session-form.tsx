@@ -1,5 +1,6 @@
 import { SPORTS, TIERS } from "@rally/engine";
 import type { NewSession } from "../lib/ground";
+import { DateField } from "./date-field";
 import { sports, tiers } from "./labels";
 import { MinutesField } from "./minutes-field";
 import { useSubmit } from "./use-submit";
@@ -48,18 +49,7 @@ export function SessionForm({ draft, saving, onDraft, onAdd }: FormProps) {
           />
         </label>
         <MinutesField value={draft.minutes} onChange={enter("minutes")} />
-        <label className="when">
-          Date
-          <input
-            type="date"
-            name="date"
-            required
-            min="0001-01-01"
-            max="9999-12-31"
-            value={draft.date}
-            onChange={(event) => enter("date")(event.target.value)}
-          />
-        </label>
+        <DateField value={draft.date} onChange={enter("date")} />
         <Choices
           legend="Tier"
           name="tier"
