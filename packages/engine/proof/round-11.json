@@ -1,0 +1,147 @@
+{
+  "round": 11,
+  "testsAt": "e53149e",
+  "survivedFirst": [],
+  "bugs": [
+    {
+      "id": "r11-01",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "week.orders",
+      "replace": "week.proposal.assumptions.filter((each) => each.kind === \"order\")",
+      "change": "P1 reads the asked order straight from the proposal, so an order counts even when there is no note, or a blank one, that it could come from."
+    },
+    {
+      "id": "r11-02",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "if (asked.length > 0) return",
+      "replace": "if (orders.length > 0) return",
+      "change": "When the note asks for an order on one day, P1 no longer looks at the tiers on the other days of the week."
+    },
+    {
+      "id": "r11-03",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "const strengthFirst = strength.start < endurance.start;",
+      "replace": "const isDone = (bout: Bout) => bout.aheadId === undefined;\n  const strengthFirst =\n    isDone(strength) || (!isDone(endurance) && strength.start < endurance.start);",
+      "change": "P1 takes the session that is already done for the earlier one, even when its slot is later in the day than the slot of the session that is still ahead."
+    },
+    {
+      "id": "r11-04",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "start: minuteOfDay(slot.start), ratings: {} }];",
+      "replace": "start: minuteOfDay(slot.start), minutes: minuteOfDay(slot.end) - minuteOfDay(slot.start), ratings: {} }];",
+      "change": "P1 counts the hours from the end of the slot and not from the end of the session, so the gap is too short when the slot is longer than the session."
+    },
+    {
+      "id": "r11-05",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "TIERS.indexOf(a) < TIERS.indexOf(b)",
+      "replace": "TIERS.includes(a) && a < b",
+      "change": "P1 compares the tiers by the alphabet, so an optional session ranks above a supporting one."
+    },
+    {
+      "id": "r11-06",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "bout.ratings[area] ?? expectedRating(bout, area, history)?.average",
+      "replace": "expectedRating(bout, area, history)?.average ?? bout.ratings[area]",
+      "change": "P2 rates a done session by what was expected of it and reads the rating that the user gave only when nothing was expected."
+    },
+    {
+      "id": "r11-07",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "sessionIds: [session.id]",
+      "replace": "sessionIds: after\n          .filter((each) => each.wasMissed && each.session.tier !== \"key\")\n          .map((each) => each.session.id)",
+      "change": "A break of P3 names every missed session that the proposal moves, so a reason for one of them explains the other too."
+    },
+    {
+      "id": "r11-08",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];",
+      "replace": "  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    const inTheWay = heldBefore.filter((held) => !ranksAbove(session.tier, held.session.tier));\n    const free = available.filter((slot) => !inTheWay.some((held) => clashes(held.slot, slot)));",
+      "change": "P3 counts the slot of an optional session as room for a missed supporting one, so a full week does not look full."
+    },
+    {
+      "id": "r11-09",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "const type = foldLabel(session.sessionType);",
+      "replace": "if (session.tier === undefined) return undefined;\n  const type = foldLabel(session.sessionType);",
+      "change": "A logged session that was not planned gets no expected rating at all, even when its session type has three ratings."
+    },
+    {
+      "id": "r11-10",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "if (byType !== undefined) return { average: byType, from: \"session type\" };",
+      "replace": "if (byType !== undefined) {\n    const sameTier = sameSport.filter(({ tier }) => tier !== undefined && tier === session.tier);\n    return { average: Math.max(byType, average(sameTier, area) ?? 0), from: \"session type\" };\n  }",
+      "change": "When both the session type and the tier have an average, the engine takes the higher one and not the one for the session type."
+    },
+    {
+      "id": "r11-11",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "sameSport.filter(({ tier }) => tier === session.tier)",
+      "replace": "sameSport.filter(({ log, tier }) => tier === session.tier || foldLabel(log.sessionType) === type)",
+      "change": "The average for the sport and tier also takes in one or two sessions of the same session type that had another tier."
+    },
+    {
+      "id": "r11-12",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "sameSport.filter(({ log }) => foldLabel(log.sessionType) === type)",
+      "replace": "sameSport.filter(({ log, tier }) => foldLabel(log.sessionType) === type && tier === session.tier)",
+      "change": "The average for a session type takes only the sessions of the same tier, so three ratings of the type under another tier do not count."
+    },
+    {
+      "id": "r11-13",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "log.ratings[area] ?? []",
+      "replace": "log.ratings[area] ?? log.effort",
+      "change": "A logged session with no rating for the body area counts in the average with its overall effort."
+    },
+    {
+      "id": "r11-14",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "mentionIn(request.note ?? \"\")",
+      "replace": "request.continuesPastEmergency ? \"nothing\" : mentionIn(request.note ?? \"\")",
+      "change": "Once the user has chosen to continue, the engine no longer reads the note, so the verdict loses the mention that only the word lists find."
+    },
+    {
+      "id": "r11-15",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "found.filter((each) => !isExplained(each, proposal))",
+      "replace": "found.filter(\n      ({ rule }) => !found.some((each) => each.rule === rule && isExplained(each, proposal)),\n    )",
+      "change": "A reason that explains one break of a preference explains every other break of that preference in the week."
+    },
+    {
+      "id": "r11-16",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "kind: \"rejected\", noteMentions,",
+      "replace": "kind: \"rejected\", noteMentions: proposal.noteMentions,",
+      "change": "A rejected verdict carries only the model's reading of the note, so pain that only the word lists find is not passed on."
+    },
+    {
+      "id": "r11-17",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "slot.sports.some((sport) => isSameSport(sport, session))",
+      "replace": "(slot.sports.length === 0 || slot.sports.some((sport) => isSameSport(sport, session)))",
+      "change": "A slot that has no sport left, because the note took all of them away, counts as open to every sport."
+    },
+    {
+      "id": "r11-18",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));",
+      "replace": "return Number(time.replace(\":\", \".\")) * 60;",
+      "change": "A time is read as a decimal number of hours, so 18:30 counts as 18.3 hours, and lengths and gaps are wrong unless both times have the same minutes."
+    },
+    {
+      "id": "r11-19",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "a.date === b.date",
+      "replace": "new Date(a.date).getUTCDay() === new Date(b.date).getUTCDay()",
+      "change": "Slots clash by the day of the week and not by the date, so a slot that the note adds in the next week clashes with the slot at that time in this week."
+    },
+    {
+      "id": "r11-20",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "/\\p{M}/gu",
+      "replace": "/[\\u0300-\\u036f]/g",
+      "change": "Only the accents of the Latin, Greek and Cyrillic alphabets are removed, so a Hebrew or Arabic label with vowel signs does not match the same label without them."
+    }
+  ]
+}

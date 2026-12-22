@@ -1,0 +1,147 @@
+{
+  "round": 10,
+  "testsAt": "e53149e",
+  "survivedFirst": ["r10-01", "r10-04", "r10-11", "r10-12", "r10-14", "r10-15", "r10-17", "r10-20"],
+  "bugs": [
+    {
+      "id": "r10-01",
+      "file": "packages/engine/src/replan/request.ts",
+      "find": "return (Date.parse(to) - Date.parse(from)) / 86_400_000;\n}",
+      "replace": "return dayNumber(to) - dayNumber(from);\n}\n\n/** A running count of days. The year starts in March here, so that a leap day comes last. */\nfunction dayNumber(date: CalendarDate): number {\n  const [year = 0, month = 0, day = 0] = date.split(\"-\").map(Number);\n  const fromMarch = month < 3 ? year - 1 : year;\n  const months = (month + 9) % 12;\n  return 365 * fromMarch + Math.floor(fromMarch / 4) + Math.floor((153 * months + 2) / 5) + day;\n}",
+      "change": "Every fourth year counts as a leap year, 2100 included, so 28 February and 1 March 2100 count as two days apart and P2 misses two hard sessions on them."
+    },
+    {
+      "id": "r10-02",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "/[\\p{L}\\p{N}]+/gu",
+      "replace": "/[^\\s\\p{P}]+/gu",
+      "change": "The note is cut at spaces and punctuation only, so an emoji or a sign such as + that touches a word becomes part of it, and Sick🤒 is missed."
+    },
+    {
+      "id": "r10-03",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "const holds = (list: readonly string[]) => list.some((word) => text.includes(` ${word} `));",
+      "replace": "const listed = [\n    ...ENGLISH_EMERGENCY_WORDS,\n    ...FRENCH_EMERGENCY_WORDS,\n    ...ENGLISH_HEALTH_WORDS,\n    ...FRENCH_HEALTH_WORDS,\n  ];\n  const matches = text.match(new RegExp(` (?:${listed.join(\"|\")}) `, \"g\")) ?? [];\n  const found = new Set(matches.map((match) => match.trim()));\n  const holds = (list: readonly string[]) => list.some((word) => found.has(word));",
+      "change": "One search over all the lists uses up the space after each match, so an emergency sign that comes right after a health word, as in migraine, malaise, is missed."
+    },
+    {
+      "id": "r10-04",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "/[\\p{L}\\p{N}]+/gu",
+      "replace": "/[\\p{L}\\p{N}]+(?:[.,][\\p{L}\\p{N}]+)*/gu",
+      "change": "A dot or a comma with no space after it does not end a word, so that 7.5 stays whole, and tired,sick reads as one word that no list has."
+    },
+    {
+      "id": "r10-05",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "  const text = ` ${words.join(\" \")} `;\n  const holds = (list: readonly string[]) => list.some((word) => text.includes(` ${word} `));",
+      "replace": "  const holds = (list: readonly string[]) =>\n    list.some((phrase) => {\n      const parts = phrase.split(\" \");\n      const at = words.findIndex((word) => word === parts[0]);\n      return at >= 0 && parts.every((part, index) => words[at + index] === part);\n    });",
+      "change": "A phrase is looked for only where its first word comes first in the note, so chest pain is missed when the word chest already stands earlier with another word after it."
+    },
+    {
+      "id": "r10-06",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "return holds ? [{ session, slot: ownSlot, edits }] : [];\n  });",
+      "replace": "return holds ? [{ session, slot: ownSlot, edits }] : [];\n  }).filter(({ slot }, index, all) => all.findIndex((held) => held.slot.id === slot.id) === index);",
+      "change": "When the plan puts two sessions in the very same slot, only the first of them holds it, so another session may go there once the first is dropped."
+    },
+    {
+      "id": "r10-07",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "removals.filter((each) => each.slotId === slot.id);",
+      "replace": "removals.filter((each) => {\n      const gone = slotNamed(slots, each.slotId);\n      if (gone === undefined || gone.date !== slot.date) return false;\n      return gone.start <= slot.start && slot.end <= gone.end;\n    });",
+      "change": "Taking a slot away also takes away every other slot whose hours lie within it, although the note names only the one slot."
+    },
+    {
+      "id": "r10-08",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "const isOnlyOne = slots.filter((other) => other.id === slot.id).length === 1;",
+      "replace": "const sameHours = slots.find(\n      ({ date, start, end }) => date === slot.date && start === slot.start && end === slot.end,\n    );\n    const isOnlyOne =\n      sameHours === slot && slots.filter((other) => other.id === slot.id).length === 1;",
+      "change": "Of two slots with different IDs and the same day and hours only the first is available, even when the second one lists other sports."
+    },
+    {
+      "id": "r10-09",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "logged.find((each) => each.plannedSessionId === session.id);",
+      "replace": "logged.find((each) =>\n      each.plannedSessionId === undefined\n        ? each.date === session.date &&\n          isSameSport(each, session) &&\n          each.sessionType === session.sessionType\n        : each.plannedSessionId === session.id,\n    );",
+      "change": "A logged session that was not planned makes a planned session done when both have the same day, sport and session type, so the proposal may no longer drop or move that one."
+    },
+    {
+      "id": "r10-10",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "assumptions.filter((each) => each.kind === \"order\");",
+      "replace": "proposal.week === \"lighter\" ? [] : assumptions.filter((each) => each.kind === \"order\");",
+      "change": "In a lighter week the order between strength and endurance that the note asks for does not count, so P1 judges by the tiers."
+    },
+    {
+      "id": "r10-11",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "{ ...session, tier: \"optional\" }",
+      "replace": "{ tier: \"optional\", ...session }",
+      "change": "A tier that comes along with a session that the note names replaces the optional tier, so such a session can count as key."
+    },
+    {
+      "id": "r10-12",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "return edits.some((edit) => edit.kind === \"drop\");",
+      "replace": "return edits[0]?.kind === \"drop\";",
+      "change": "When two edits name the same session and only the second one drops it, L2 does not see it as dropped and also reports the alternative that takes its slot."
+    },
+    {
+      "id": "r10-13",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "pushedOut.every((held) => mayPushOut(session, held.session))",
+      "replace": "(pushedOut.length <= 1 && pushedOut.every((held) => mayPushOut(session, held.session)))",
+      "change": "A key session may take the place of only one dropped session, so L3 refuses a slot that overlaps those of two dropped sessions of a lower tier."
+    },
+    {
+      "id": "r10-14",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "others.some(({ id }) => id === session.id)",
+      "replace": "others.some(({ id }) => foldLabel(id) === foldLabel(session.id))",
+      "change": "L1 compares the ID of a session that the note names without letter case, so an ID that differs from a planned one only by a capital counts as already used."
+    },
+    {
+      "id": "r10-15",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "    ...request.earlierPlan,\n",
+      "replace": "    ...request.earlierPlan,\n    ...request.logged,\n",
+      "change": "L1 also compares the ID of a session that the note names with those of the logged sessions, which are IDs of another kind, so the same number in both is refused."
+    },
+    {
+      "id": "r10-16",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "const inTheWay = week.heldAfter.filter((held) => held.session.id !== session.id);",
+      "replace": "const sameDay = week.heldAfter\n    .filter((held) => held.slot.date === offered.date)\n    .sort((a, b) => a.slot.start.localeCompare(b.slot.start));\n  const own = sameDay.findIndex((held) => held.session.id === session.id);\n  const inTheWay = sameDay.filter((_, index) => index === own - 1 || index === own + 1);",
+      "change": "L3 compares a session only with the ones that start right before and right after it that day, so it misses a clash with a long slot when a short one starts in between."
+    },
+    {
+      "id": "r10-17",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "request.logged.filter((log) => isSameSport(log, session))",
+      "replace": "[...request.logged, ...request.earlierPlan].filter((log) => isSameSport(log, session))",
+      "change": "L1 also accepts a length or a type that only a planned session of an earlier week has, although the user never logged one like it."
+    },
+    {
+      "id": "r10-18",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": ".every((held) => isDropped(held) && mayPushOut(session, held.session));",
+      "replace": ".every((held) => {\n      const before = week.proposal.edits.slice(0, week.proposal.edits.indexOf(edit));\n      const isGone = before.some(\n        ({ kind, sessionId }) => kind === \"drop\" && sessionId === held.session.id,\n      );\n      return isGone && mayPushOut(session, held.session);\n    });",
+      "change": "The edits count in the order they are listed, so L2 refuses the alternative of a key session when the drop that frees the slot comes after the substitute."
+    },
+    {
+      "id": "r10-19",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "available.some((slot) => fits(session, slot));",
+      "replace": "available.some(\n        (slot) =>\n          fits(session, slot) &&\n          !after.some((other) => other.session.tier === \"key\" && other.slot?.id === slot.id),\n      );",
+      "change": "L4 treats a dropped key session as lost when another key session has the only slot that fits it, although a slot counts whether or not a session holds it."
+    },
+    {
+      "id": "r10-20",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "pushedOut.every((held) => mayPushOut(session, held.session))",
+      "replace": "pushedOut.every(\n      (held) =>\n        mayPushOut(session, held.session) &&\n        !week.after.some(\n          (other) =>\n            other.isNew &&\n            other.session.id !== session.id &&\n            other.slot !== undefined &&\n            clashes(other.slot, held.slot),\n        ),\n    )",
+      "change": "The time of a dropped session can go to one key session only, so L3 refuses two key sessions in two short slots that both lie within the long slot of a dropped one."
+    }
+  ]
+}
