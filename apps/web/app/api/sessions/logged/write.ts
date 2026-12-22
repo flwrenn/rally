@@ -1,5 +1,11 @@
-import { type Database, DatabaseError, newLoggedSessionId, saveLoggedSession } from "@rally/db";
-import { toLoggedSession } from "@rally/engine";
+import {
+  type Database,
+  DatabaseError,
+  movePlanLink,
+  newLoggedSessionId,
+  saveLoggedSession,
+} from "@rally/db";
+import { isLoggedSessionId, isPlannedSessionId, toLoggedSession, type UserId } from "@rally/engine";
 import { z } from "zod";
 import type { CurrentUser } from "../../../../lib/current-user";
 
@@ -20,6 +26,11 @@ const logEntry = z.strictObject({
   plannedSessionId: z.string().optional(),
 });
 
+const linkMove = z.strictObject({
+  id: z.unknown().refine(isLoggedSessionId),
+  plannedSessionId: z.unknown().refine(isPlannedSessionId),
+});
+
 export async function writeLoggedSession(
   request: Request,
   db: Database,
@@ -33,9 +44,21 @@ export async function writeLoggedSession(
   }
 
   const body: unknown = await request.json().catch(() => null);
+  try {
+    return request.method === "PATCH"
+      ? await moveLink(body, db, user.userId)
+      : await saveEntry(body, db, user.userId);
+  } catch (error) {
+    if (!(error instanceof DatabaseError)) throw error;
+    console.error(`${request.method} /api/sessions/logged:`, error.message);
+    return Response.json({ error: "database call failed" }, { status: 500 });
+  }
+}
+
+async function saveEntry(body: unknown, db: Database, userId: UserId): Promise<Response> {
   const entry = logEntry.safeParse(body);
   if (!entry.success) return Response.json({ error: "invalid logged session" }, { status: 400 });
-  const parsed = toLoggedSession({ ...entry.data, id: newLoggedSessionId(), userId: user.userId });
+  const parsed = toLoggedSession({ ...entry.data, id: newLoggedSessionId(), userId });
   if (!parsed.ok) {
     return Response.json(
       { error: "invalid logged session", issues: parsed.issues },
@@ -43,19 +66,35 @@ export async function writeLoggedSession(
     );
   }
 
-  try {
-    const result = await saveLoggedSession(db, parsed.value);
-    switch (result.kind) {
-      case "saved":
-        return Response.json(parsed.value, { status: 201 });
-      case "planned-session-not-usable":
-        return Response.json({ error: "planned session not found" }, { status: 404 });
-      case "planned-session-already-logged":
-        return Response.json({ error: "planned session already logged" }, { status: 409 });
-    }
-  } catch (error) {
-    if (!(error instanceof DatabaseError)) throw error;
-    console.error("POST /api/sessions/logged:", error.message);
-    return Response.json({ error: "database call failed" }, { status: 500 });
+  const result = await saveLoggedSession(db, parsed.value);
+  switch (result.kind) {
+    case "saved":
+      return Response.json(parsed.value, { status: 201 });
+    case "planned-session-not-usable":
+      return Response.json({ error: "planned session not found" }, { status: 404 });
+    case "planned-session-already-logged":
+      return Response.json({ error: "planned session already logged" }, { status: 409 });
+  }
+}
+
+async function moveLink(body: unknown, db: Database, userId: UserId): Promise<Response> {
+  const move = linkMove.safeParse(body);
+  if (!move.success) return Response.json({ error: "invalid link move" }, { status: 400 });
+
+  const result = await movePlanLink(db, userId, move.data.plannedSessionId, move.data.id);
+  switch (result.kind) {
+    case "linked":
+      return new Response(null, { status: 204 });
+    case "planned-session-not-usable":
+      return Response.json({ error: "planned session not found" }, { status: 404 });
+    case "logged-session-not-found":
+      return Response.json({ error: "logged session not found" }, { status: 404 });
+    case "planned-session-not-logged":
+      return Response.json({ error: "planned session has no log" }, { status: 409 });
+    case "logged-session-linked-elsewhere":
+      return Response.json(
+        { error: "logged session linked to another planned session" },
+        { status: 409 },
+      );
   }
 }
