@@ -28,12 +28,12 @@ The new contributor can start with the form and the agreed examples. Connect it 
 |---|---|---|
 | Compare the week as planned and done | Logging API | Show linked, unplanned and outstanding sessions. Exercise two similar sessions with different IDs. |
 | Correct the link after a second attempt | Logging card and API | Move the link without losing either log or linking both attempts to one plan. Check D43 on a fresh read. |
-| [Check the Apple Health export in #14](https://github.com/flwrenn/rally/issues/14) | Owner's private export | The owner tests the browser import and records field availability and performance for T3. Resolve O11 before importing workouts. |
 | Check the Hevy export | Owner's private file trial | Record available fields and the gym route for T4. Review the [source terms](DATA-SOURCES.md) first. Leave gym entry manual until the trial settles it. |
-| Import workouts | T3, O11 and the applicable source decision | Prove the chosen route with fictional data, including a repeated import. Check the calendar day and existing manual logs. |
 | [Store daily totals in #13](https://github.com/flwrenn/rally/issues/13) | Bridge samples | Use invented overlapping samples. A late addition, change or removal updates the affected diary day. |
 | [Show daily nutrition totals in #25](https://github.com/flwrenn/rally/issues/25) | Daily totals available | Compare the display with stored values after a late entry. Interpretation waits for milestone 7. |
 | Verify a real training week | Record features complete | The owner checks the [milestone criteria](ROADMAP.md#milestone-2-the-record) privately and records the outcome without personal values. |
+
+The [Apple Health export trial in #14](https://github.com/flwrenn/rally/issues/14) and the [workout import in #24](https://github.com/flwrenn/rally/issues/24) are parked until the mobile app is planned ([D72](DECISIONS.md)). Log Suunto workouts by hand in this milestone.
 
 ## Set up GitHub
 
@@ -41,5 +41,5 @@ The project owner can use this checklist before the first shared week.
 
 1. Verify [Protect main](https://github.com/flwrenn/rally/rules/29431991) requires a PR, a passing GitHub Actions `check` on an up-to-date branch, resolved conversations and rebase merges. Keep bypasses, force pushes and deletion disabled. Verify [Require approval on main](https://github.com/flwrenn/rally/rules/29766209) requires one approval from someone other than the last pusher, and that only the repository admin can bypass it, through a pull request (D55).
 2. Verify that [CodeRabbit](https://app.coderabbit.ai/login) reviews PRs on request, targeting both `main` and another branch. Follow the [review and merge policy](../CONTRIBUTING.md#review-and-merge). CodeRabbit or the owner approves each PR into `main` (D55).
-3. Create [Milestone 2. The record](https://github.com/flwrenn/rally/milestones/new). Add #13 and #14. Open the first pair with the [task template](../.github/ISSUE_TEMPLATE/task.md) and assign one issue to each developer.
+3. Create [Milestone 2. The record](https://github.com/flwrenn/rally/milestones/new). Add #13. Open the first pair with the [task template](../.github/ISSUE_TEMPLATE/task.md) and assign one issue to each developer.
 4. Link a private [project](https://github.com/flwrenn/rally/projects) to the repository. Add the milestone issues. Group the board by status and give both developers access. Each status follows the [board workflow](../CONTRIBUTING.md#track-work-on-the-board).
