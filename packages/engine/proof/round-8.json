@@ -92,7 +92,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "    ...request.earlierPlan,",
       "replace": "    ...request.earlierPlan.filter(\n      ({ id }) => !request.logged.some((log) => log.plannedSessionId === id),\n    ),",
-      "change": "L1 lets a session that the note names reuse the ID of a planned session of an earlier week when that one was carried out."
+      "change": "L1 lets a session that the note names reuse the ID of a planned session of an earlier week when that one was carried out.",
+      "ported": {
+        "find": "...request.earlierPlan, ...named];",
+        "replace": "...request.earlierPlan.filter(\n    ({ id }) => !request.logged.some((log) => log.plannedSessionId === id),\n  ), ...named];"
+      }
     },
     {
       "id": "r8-14",

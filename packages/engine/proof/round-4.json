@@ -57,7 +57,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "{ request, named }: ReplanWeek): boolean {\n  const others = [\n    ...request.plan,",
       "replace": "{ request, entries, named }: ReplanWeek): boolean {\n  const others = [\n    ...entries.flatMap((entry) => (entry.state === \"given up\" ? [] : [entry.session])),",
-      "change": "L1 lets a session that the note names reuse the ID of a planned session that the note gives up."
+      "change": "L1 lets a session that the note names reuse the ID of a planned session that the note gives up.",
+      "ported": {
+        "find": "{ request, named }: ReplanWeek): boolean {\n  // Counted by ID and not told apart as objects, because one object can stand in the list twice.\n  const known = [...request.plan,",
+        "replace": "{ request, entries, named }: ReplanWeek): boolean {\n  // Counted by ID and not told apart as objects, because one object can stand in the list twice.\n  const known = [...entries.flatMap((entry) => (entry.state === \"given up\" ? [] : [entry.session])),"
+      }
     },
     {
       "id": "r4-09",

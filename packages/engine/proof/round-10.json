@@ -99,14 +99,22 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "others.some(({ id }) => id === session.id)",
       "replace": "others.some(({ id }) => foldLabel(id) === foldLabel(session.id))",
-      "change": "L1 compares the ID of a session that the note names without letter case, so an ID that differs from a planned one only by a capital counts as already used."
+      "change": "L1 compares the ID of a session that the note names without letter case, so an ID that differs from a planned one only by a capital counts as already used.",
+      "ported": {
+        "find": "id === session.id).length > 1",
+        "replace": "foldLabel(id) === foldLabel(session.id)).length > 1"
+      }
     },
     {
       "id": "r10-15",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "    ...request.earlierPlan,\n",
       "replace": "    ...request.earlierPlan,\n    ...request.logged,\n",
-      "change": "L1 also compares the ID of a session that the note names with those of the logged sessions, which are IDs of another kind, so the same number in both is refused."
+      "change": "L1 also compares the ID of a session that the note names with those of the logged sessions, which are IDs of another kind, so the same number in both is refused.",
+      "ported": {
+        "find": "...request.earlierPlan, ...named];",
+        "replace": "...request.earlierPlan, ...request.logged, ...named];"
+      }
     },
     {
       "id": "r10-16",

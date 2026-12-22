@@ -113,7 +113,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "named.filter((each) => each !== session)",
       "replace": "named.filter((each) => each !== session && each.slotId !== session.slotId)",
-      "change": "L1 accepts two sessions that the note names under one ID when both are in the same slot."
+      "change": "L1 accepts two sessions that the note names under one ID when both are in the same slot.",
+      "ported": {
+        "find": "...request.earlierPlan, ...named];",
+        "replace": "...request.earlierPlan, ...named.filter((each) => each === session || each.slotId !== session.slotId)];"
+      }
     },
     {
       "id": "r16-17",
