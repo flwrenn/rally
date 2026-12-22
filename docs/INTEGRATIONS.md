@@ -1,0 +1,55 @@
+# Integrations
+
+Which services rally could connect to, what each one takes, and the order to try them. The terms and the evidence are in [`docs/DATA-SOURCES.md`](DATA-SOURCES.md).
+
+This list is a recommendation. Each source still needs its own trial and its own decision entry (D74), and the [roadmap](ROADMAP.md) decides when work starts.
+
+## What rally needs from a service
+
+- **Sessions.** The date, the type, and the minutes. Load is effort × minutes (D13). The user types the effort (D45), because no source is known to supply it. Sets, reps, and weight are a bonus.
+- **Food.** Daily totals, for the fueling view in milestone 7.
+- **Not needed now.** Sleep, heart-rate variability, and recovery, because rally gives no readiness score (D16).
+
+## How to read the tables
+
+- **Your work** is what the user does. *Once* means connect it and forget it. *Every time* means a file to export and upload.
+- **Build** is the size of the work. *Small* is one adapter. *Medium* adds a sign-in flow, a parser, or an approval. *Large* is a native app.
+
+## Do first
+
+| # | Integration | Brings | Your work | Build | Where it stands |
+|---|---|---|---|---|---|
+| 1 | Apple Health bridge | Food from Yazio, steps, active energy | Once, with a shortcut on the iPhone | Done | It works for the owner. Each new user has to set up the shortcut. |
+| 2 | intervals.icu, with the owner's key | Suunto runs, and perhaps Hevy sessions | Once | Small | The terms allow it. The trial in [#66](https://github.com/flwrenn/rally/issues/66) shows whether the data comes through. |
+| 3 | intervals.icu, for invited users | The same, plus Garmin, COROS, Polar, and Wahoo | Once | Medium | It needs a registered app and OAuth. First ask intervals.icu whether Suunto or Hevy limits onward use. Belongs to milestone 6. |
+
+If trial 2 passes, it covers most of milestone 8 with one connection.
+
+## Do later
+
+| # | Integration | Brings | Your work | Build | Where it stands |
+|---|---|---|---|---|---|
+| 4 | Watch files and a Strava archive | Runs from any watch, and past years | Every time | Medium | The files belong to the user. Good for a one-time import of the past, not for each week. |
+| 5 | iPhone app that reads Apple Health | Workouts and food from most apps on the phone, MyFitnessPal and Cronometer included | Once | Large | Allowed, with Apple's review. It replaces the bridge. It is on the roadmap, not numbered. |
+| 6 | Android app that reads Health Connect | The same for Android | Once | Large | Allowed, with Google's review. |
+| 7 | Hevy, directly | Gym sessions with sets | Once | Small for the owner's key, medium for others | Only if trial 2 fails for Hevy. The key is tried in [#58](https://github.com/flwrenn/rally/issues/58). Other users need Hevy's approval ([#59](https://github.com/flwrenn/rally/issues/59)). |
+| 8 | COROS or Polar, directly | Runs from those watches | Once | Medium each | Open to solo developers. Worth it only for a user who does not want intervals.icu. |
+| 9 | Google Health API | Fitbit and Pixel Watch | Once | Medium | Its terms are unread. |
+
+## Blocked, or not worth it
+
+| Integration | Why not |
+|---|---|
+| Strava's API | Its policy bars AI use, even when the user consents. |
+| Yazio's private API | It needs the user's password. The bridge already brings the food. |
+| Oura | Its agreement bars sending data to an AI model. Rally has no use for sleep data now. |
+| WHOOP | Its terms bar permanent copies. Rally has no use for recovery data now. |
+| Garmin, directly | A personal key covers one's own data only. Serving other users takes an application as an organization. intervals.icu covers it. |
+| Suunto, directly | Companies only. A user can ask Suunto to share their data, but the process is unclear. intervals.icu covers it. |
+| MyFitnessPal and Cronometer, directly | One accepts no requests, the other takes partners only. Both write to Apple Health, so row 5 covers them. |
+| Climbing gym apps | None that was checked has an API or an export. Bouldering stays manual. |
+| Paid aggregators | From $300 a month. |
+
+## The other direction
+
+intervals.icu can send planned workouts to several devices. Rally could one day put the accepted week on the user's watch the same way. No one has checked how, and no milestone holds it.

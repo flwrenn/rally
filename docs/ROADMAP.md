@@ -103,7 +103,7 @@ Carbohydrate and protein against the published bands.
 
 ## Milestone 8. More sources
 
-Garmin, COROS, and MyFitnessPal through the same bridge, each tested by someone who uses it. Direct connections where a platform allows them.
+Garmin, COROS, and MyFitnessPal through the same bridge, each tested by someone who uses it. Direct connections where a platform allows them. [`docs/INTEGRATIONS.md`](INTEGRATIONS.md) lists the services, what each one takes, and the order to try them.
 
 *Done when:* for each service, a person who uses it has run the automation once, and `docs/DATA-SOURCES.md` lists the fields that arrived. A tester shares the list of fields, not the values.
 
