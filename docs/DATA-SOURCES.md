@@ -2,7 +2,7 @@
 
 Which platforms rally may take data from, what their terms say, and how far each finding was checked. Read this before you add or change a data source.
 
-The rule is D7 in `docs/DECISIONS.md`: Apple Health, file imports, and APIs whose terms allow AI use. No Strava API. No unofficial Yazio API.
+The rule is D74 in `docs/DECISIONS.md`. Data comes from Apple Health, file imports, and APIs. An API that rally connects to for its users needs terms that allow the route. For a user's own key or file, it is enough that the terms do not forbid it. The user agrees to each source, and data whose terms rule out AI never reaches the model. No Strava API. No unofficial Yazio API.
 
 **A new source needs its terms read and recorded here first.** Platform terms change. Every finding below is dated, and a finding older than the work that depends on it needs a fresh read.
 
@@ -97,7 +97,7 @@ The Hevy trial (T4, [#23](https://github.com/flwrenn/rally/issues/23)) ran on 20
 - **Hevy's help article invites use outside the app.** "Hevy allows you to export data from your profile so you can save a copy, review it in a spreadsheet, share it with a coach, or use it outside of the app." A help article is not a term.
 - **The Privacy Policy gives a right to a copy.** Section 13: "you may receive personal data you provided in a structured, commonly used, machine-readable format and transmit them to another controller where processing is based on consent or a contract and carried out by automated means." The user asks Hevy by email. The policy does not tie this right to the export in the app.
 - **Section 19 is about what Hevy sends.** A user can connect an account to ChatGPT or Claude, which then read workouts through Hevy's API. "Syncing with Apple Watch, WearOS or other health integrations does not in itself authorise data to be sent to artificial intelligence services." The trial agent reads that sentence as a limit on Hevy, not on the user.
-- **Nothing that was read settles whether workouts from a personal key may go to a model [U].** The current Terms and Conditions and the Privacy Policy do not say. Clause 5 of the developer terms allows an AI feature that Hevy has approved, but those terms do not cover a personal key. The outdated terms bar transmitting content beyond the single personal copy "without prior written permission from us or the specific content provider", and whether they still bind an older account is not settled. The owner decides whether a personal key passes D7.
+- **Nothing that was read settles whether workouts from a personal key may go to a model [U].** The current Terms and Conditions and the Privacy Policy do not say. Clause 5 of the developer terms allows an AI feature that Hevy has approved, but those terms do not cover a personal key. The outdated terms bar transmitting content beyond the single personal copy "without prior written permission from us or the specific content provider", and whether they still bind an older account is not settled. D74 allows a user's own key while no term that applies forbids it.
 
 ### The CSV export
 
@@ -156,7 +156,7 @@ The owner set the test on 2026-12-21: choose the route that costs the user the l
 
 | Route | What the user does | What stands in the way |
 |---|---|---|
-| Personal API key | Enters the key once. Rally then asks Hevy for new, changed, and deleted workouts. | The key is a new data source, so it needs its own trial and its own decision entry (D71), and it has to pass D7. It reads one account, and that account needs Hevy Pro. Rally has to store a secret. No one has called the API. |
+| Personal API key | Enters the key once. Rally then asks Hevy for new, changed, and deleted workouts. | The key is a new data source, so it needs its own trial and its own decision entry (D71). It reads one account, and that account needs Hevy Pro. Rally has to store a secret. No one has called the API. |
 | CSV file | Exports the whole history from Hevy and uploads the file, every time. | D71 rules it out. It would also need a rule for duplicates on `start_time`. |
 | OAuth app | Connects a Hevy account once. | Hevy's approval, which clause 5 calls "generally less likely" for an import into another tracker. |
 
@@ -179,7 +179,7 @@ The owner set the test on 2026-12-21: choose the route that costs the user the l
 | MyFitnessPal | "We are not accepting requests for API access at this time." [P] | Meal summaries and most nutrients, without timestamps. [P] |
 | Cronometer | By partner application only. [S] | Exports "13 different nutrients". [P] |
 
-Unofficial Yazio clients exist. They use the app's embedded credentials plus the user's password [S]. D7 rules them out, and the user's own `yazio-log-mcp` project uses that route, so do not reuse its code here.
+Unofficial Yazio clients exist. They use the app's embedded credentials plus the user's password [S]. D74 rules them out, and the user's own `yazio-log-mcp` project uses that route, so do not reuse its code here.
 
 Sources: [Yazio export](https://help.yazio.com/hc/en-us/articles/52664956728337), [Yazio and Apple Health](https://help.yazio.com/hc/en-us/articles/360018833998), [MyFitnessPal API](https://myfitnesspalapi.com/), [MyFitnessPal and Apple Health](https://support.myfitnesspal.com/hc/en-us/articles/360032271092), [Cronometer and Apple Health](https://cronometer.com/blog/apple-health/).
 
