@@ -109,6 +109,7 @@ The week is called **Strata**. Each session is a layer, as tall as it is long, s
 | [Phone, 390 × 844](phone.png) | The same week and the same ground at phone width |
 | [Wordmark](rally.svg) | One color, broken by the fault |
 | [App icon](app-icon.svg) | The R, with the two colors swapped at the fault |
+| [Mountain](mountain.svg), [phone version](mountain-phone.svg) | The ridge alone. The sky goes behind it |
 | [Sport icons](icons) | [Trail running](icons/trail-running.svg), [gym](icons/gym.svg), [bouldering](icons/bouldering.svg), [other](icons/other.svg) |
 
 ## The mark
@@ -203,7 +204,7 @@ Layers and dates have square corners. Controls have a small radius. Use flat fil
 
 ## The mountain
 
-The mountain is artwork. It never shows training data. Keep one drawing. The sun and moon move behind it with the local time and the date, and they refresh when the app opens. Respect reduced motion. Keep controls and text off the ridge. No AI-generated photography.
+The mountain is artwork. It never shows training data. Keep [one drawing](mountain.svg), with a [narrower version](mountain-phone.svg) for phones. Hold it to the bottom right of the header. The sun and moon move behind it with the local time and the date, and they refresh when the app opens. Respect reduced motion. Keep controls and text off the ridge. No AI-generated photography.
 
 ## Voice & Content Strategy
 
