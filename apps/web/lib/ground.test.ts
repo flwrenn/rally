@@ -33,12 +33,7 @@ test("a day opens on its first session with no log", () => {
   expect(sessionIn(viewOf(days, { day: WED }))).toEqual([ids[1], 1]);
 });
 
-test("a session that was asked for opens, logged or not", () => {
-  const days = week([plan(ids[0]), plan(ids[1])], [log(ids[0])]);
-  expect(sessionIn(viewOf(days, { day: WED, session: ids[0] }))).toEqual([ids[0], 0]);
-});
-
-test("a logged session stays open, so its result can be read after the save", () => {
+test("a session that was asked for opens, and stays open once it is logged", () => {
   const open = { day: WED, session: ids[0] };
   const planned = [plan(ids[0]), plan(ids[1])];
   expect(sessionIn(viewOf(week(planned), open))).toEqual([ids[0], 0]);
