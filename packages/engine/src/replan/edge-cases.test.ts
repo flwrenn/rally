@@ -1245,3 +1245,52 @@ test("P1 reads rally's own sports, and not the name of another one", () => {
     }
   }
 });
+
+test("the note can ask for an order on each of two days, and for a session that it names", () => {
+  const slots = [
+    slot("sat-am", "08:00", "09:00", run, gym),
+    slot("sat-pm", "13:00", "14:00", run, gym),
+    slot("sun-am", "08:00", "09:00", run, gym),
+    slot("sun-pm", "13:00", "14:00", run, gym),
+  ];
+  const bothDays = week({
+    today: "wed",
+    slots,
+    plan: [
+      session("sat-run", run, "sat-am", 60, "supporting"),
+      session("sat-lift", gym, "sat-pm", 60, "supporting"),
+      session("sun-run", run, "sun-am", 60, "supporting"),
+      session("sun-lift", gym, "sun-pm", 60, "supporting"),
+    ],
+    note: "Lifting first at the weekend",
+  });
+  const [saturday, sunday] = [first("strength", "sat"), first("strength", "sun")];
+  const [satBroken, sunBroken] = ["P1 sat-lift sat-run", "P1 sun-lift sun-run"] as const;
+  check(
+    bothDays,
+    propose("no order", accepted()),
+    propose("Saturday only", rejected(satBroken), { assume: [saturday] }),
+    propose("Sunday only", rejected(sunBroken), { assume: [sunday] }),
+    propose("both days", rejected(satBroken, sunBroken), { assume: [saturday, sunday] }),
+    propose("both days, Sunday first", rejected(satBroken, sunBroken), {
+      assume: [sunday, saturday],
+    }),
+  );
+  const joined = week({
+    today: "wed",
+    slots,
+    plan: [session("sat-run", run, "sat-am", 60, "supporting")],
+    note: "Lifting with Sam on Saturday",
+  });
+  const lift = withSession("friend-lift", gym, "sat-pm", 60);
+  check(
+    joined,
+    propose("the tiers put the run first", accepted(), { assume: [lift] }),
+    propose("the note puts lifting first", rejected("P1 friend-lift sat-run"), {
+      assume: [lift, saturday],
+    }),
+    propose("the note puts the run first", accepted(), {
+      assume: [lift, first("endurance", "sat")],
+    }),
+  );
+});
