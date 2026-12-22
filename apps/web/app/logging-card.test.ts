@@ -102,3 +102,7 @@ test("entries that were not saved come back when the card opens again", () => {
   expect(inputs("legs", html)[0]).toContain('value="0"');
   expect(html).toContain("30 min, effort 4");
 });
+
+test("the panel opens with the card when it holds a rating, so none is saved unseen", () => {
+  expect(render({ legs: "0" })).toMatch(/<details class="areas" open="">/);
+});
