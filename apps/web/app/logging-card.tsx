@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { LogDraft } from "../lib/ground";
 import type { ListedPlan } from "../lib/week-record";
+import { DateField } from "./date-field";
 import { MinutesField } from "./minutes-field";
 import { useSubmit } from "./use-submit";
 
@@ -35,18 +36,7 @@ export function LoggingCard({ plan, draft, saving, onDraft, onLog }: CardProps) 
     <form className="log" onSubmit={submit}>
       <fieldset disabled={saving}>
         <MinutesField value={draft.minutes} onChange={enter("minutes")} />
-        <label className="when">
-          Date
-          <input
-            type="date"
-            name="date"
-            required
-            min="0001-01-01"
-            max="9999-12-31"
-            value={draft.date}
-            onChange={(event) => enter("date")(event.target.value)}
-          />
-        </label>
+        <DateField value={draft.date} onChange={enter("date")} />
         <fieldset className="effort">
           <legend>Effort, 0 to 10</legend>
           <div>
