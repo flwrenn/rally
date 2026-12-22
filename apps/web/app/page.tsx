@@ -14,7 +14,6 @@ import {
   weekResponse,
 } from "../lib/week-record";
 import { DayNutrition } from "./day-nutrition";
-import { LogSessionContext } from "./logging-card";
 import { SessionForm } from "./session-form";
 import { DayEntries } from "./week-entries";
 import "./plan.css";
@@ -175,7 +174,7 @@ function Plan() {
   const days = typeof record === "object" ? compareWeek(record) : undefined;
 
   return (
-    <LogSessionContext value={logSession}>
+    <>
       <div className="toolbar">
         <h2>{range.formatRange(new Date(week.from), new Date(week.to))}</h2>
         <nav aria-label="Week">
@@ -244,6 +243,7 @@ function Plan() {
                           : undefined
                       }
                       onTierChange={changeTier}
+                      onLog={logSession}
                     />
                     {typeof totals === "object" && (
                       <DayNutrition day={day} totals={totals} upcoming={day > week.today} />
@@ -255,6 +255,6 @@ function Plan() {
           )}
         </section>
       </div>
-    </LogSessionContext>
+    </>
   );
 }
