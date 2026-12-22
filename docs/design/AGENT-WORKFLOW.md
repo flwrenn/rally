@@ -30,7 +30,7 @@ Use invented records only. Run `pnpm demo` for current behavior. Its small fixtu
 | Compare a log with no plan and a log whose plan is in another week | The two look alike and have distinct labels. |
 | Try missing protein, 0 g fat and a failed nutrition request | Zero is visible. A missing total stays missing. The week still works when nutrition fails. |
 | Try loading, a failed save and a second attempt | Show a pending state and the outcome near the affected control. Keep the entered values and avoid duplicate saves. |
-| Check daylight, a crescent, a full moon and no sky artwork | The wordmark, date and controls stay clear of the ridge. Reduced motion gives a still scene. Decorative changes never move focus or announce the clock. |
+| Check daylight, a crescent, a full moon and no sky artwork | The wordmark, date and controls stay clear of the ridge. A phone control that has to cross it keeps a solid Plum background. Reduced motion gives a still scene. Decorative changes never move focus or announce the clock. |
 
 Check the affected states at 1440 × 900 and 390 × 844. Also test 320 CSS pixels wide and 200% text size. Tab through the week in both directions. Check visible focus, accessible names, and open and current states. Measure contrast on rendered surfaces. Report which checks ran and any gaps.
 
