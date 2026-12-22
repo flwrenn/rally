@@ -122,6 +122,8 @@ function Plan() {
   });
 
   function openWeek(date: string | undefined, next: Open | undefined) {
+    // A date still waiting for the focus belongs to the week before.
+    focusNext.current = undefined;
     setRecord("loading");
     setWeek(weekOf(date));
     show(next);
