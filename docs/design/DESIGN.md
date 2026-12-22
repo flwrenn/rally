@@ -56,7 +56,7 @@ components:
   divider:
     backgroundColor: "{colors.rule}"
     height: 1px
-  progress-fill:
+  logged-fill:
     backgroundColor: "{colors.berry}"
   planned-stripe:
     backgroundColor: "{colors.planned-edge}"
@@ -120,7 +120,7 @@ The values above describe the light theme. The warm background is deliberate. Ke
 | `canvas` · Bone | Page, forms, space between days | `ink` for text, `muted` for secondary text |
 | `ink` · Plum | Header, selection, session details | `canvas` for text, `primary` for display, `on-dark-muted` for labels |
 | `primary` · Ridge pink | Primary actions, logged tiles, mountain lines | `ink` for text and icons |
-| `berry` · Deep rose | Emphasis, focus on Bone, filled progress marks | `canvas` when a label sits on it |
+| `berry` · Deep rose | Emphasis, focus on Bone, filled marks for logged sessions | `canvas` when a label sits on it |
 | `planned` | Planned sessions awaiting a log | `ink`, with a `planned-edge` stripe |
 | `rule` | Decorative dividers | Never the only cue for a control or state |
 | `action-hover` | Hovered primary action | `ink` |
@@ -131,10 +131,10 @@ Plum on Bone gives 14.19:1 contrast. Plum on Ridge pink gives 9.85:1. Ridge pink
 
 ## Typography
 
-- **Archivo Black** carries the daily count, week heading, date numerals and selected session name. The face has a single heavy weight, loaded as 400. The wordmark is separate artwork.
-- **Helvetica Neue**, then Helvetica, Arial and sans-serif, carries session tiles, controls, times and ratings. Use tabular numerals for comparisons.
-- At desktop size the count reaches 3.35rem. The week heading is about 2.15rem and the selected name about 2rem. On the phone, the count is about 1.7rem.
-- Keep source labels in sentence case. Uppercase is a display treatment for the selected session. Allow long names to wrap.
+- **Archivo Black** carries the daily count, week heading, date numerals and selected session type. The face has a single heavy weight, loaded as 400. The wordmark is separate artwork.
+- **Helvetica Neue**, then Helvetica, Arial and sans-serif, carries session tiles, controls, minutes and ratings. Use tabular numerals for comparisons.
+- At desktop size the count reaches 3.35rem. The week heading is about 2.15rem and the selected session type about 2rem. On the phone, the count is about 1.7rem.
+- Keep source labels in sentence case. Uppercase is a display treatment for the selected session. Allow long session types to wrap.
 
 ## Layout
 
@@ -169,12 +169,12 @@ The app has no session selection, details panel or week totals yet. Build one on
 | Header | Summarize today even when another date is selected. What it shows while another week is open is undecided, because the app loads only the visible week. Keep text readable without artwork. Use the wordmark in Ridge pink on Plum or Plum on Bone. |
 | Week controls | Show the date range, previous and next week, **This week** and **Add session**. The concept labels **This week** as **Today**. Keep the app's label. Retain the year at a year boundary. |
 | Date bib | Distinguish today from the selected date. Include a text or underline cue for today. Expose both states to assistive technology. Small bars represent planned minutes by session. A count can replace crowded bars. |
-| Session tile | Show the name, sport and time. A logged session shows a check and actual minutes. Selection uses Plum and an explicit selected state. Selection preserves the log status. |
-| Details | Show date, position within the day, sport, type, planned and logged minutes and tier. Show effort only for a session with a log. The concept's **Unrated** effort and bare **No log** are not product copy. Change sessions with named previous and next controls. |
+| Session tile | Show the session type, sport and minutes. A logged session shows a check and actual minutes. Selection uses Plum and an explicit selected state. Selection preserves the log status. |
+| Details | Show date, position within the day, sport, session type and logged minutes. Show planned minutes and tier only when the plan is in the week. Show effort only for a session with a log. The concept's **Unrated** effort and bare **No log** are not product copy. Change sessions with named previous and next controls. |
 | Logging | Follow D45 in [DECISIONS.md](../DECISIONS.md). Minutes start at the planned duration, effort starts blank and is required, and one collapsed panel holds the optional body-area ratings. Keep entries on save failure. |
 | Week totals | Pair counts and durations with labels. The segmented bar supplements the numbers. Never imply that unplanned logs complete a planned session. |
 
-A selected tile may also be logged. An unplanned log and a log whose plan lies outside the visible week are separate states. Two runs with identical names on Friday keep distinct identities. Match a log to its plan by ID.
+A selected tile may also be logged. An unplanned log and a log whose plan lies outside the visible week are separate states. The two Easy runs on Friday keep distinct identities. Match a log to its plan by ID.
 
 The concept images omit daily nutrition and some editing and failure states. Preserve existing behavior when applying this visual system. Their placement still needs design work.
 
