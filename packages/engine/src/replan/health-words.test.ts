@@ -60,3 +60,13 @@ test("an emergency sign in one language outranks a health word in the other", ()
   expect(mentionIn("Un malaise hier, then a migraine")).toBe("emergency");
   expect(mentionIn("Mal au genou, then chest pain")).toBe("emergency");
 });
+
+test("any sign between two words ends the first, with or without a space", () => {
+  for (const sign of [",", ".", "/", ":", "+", "…", "\t", "\r\n", "🤒", "(", "'", "_"]) {
+    expect(mentionIn(`tired${sign}sick`), sign).toBe("health");
+    expect(mentionIn(`sick${sign}tired`), sign).toBe("health");
+    expect(mentionIn(`tired${sign}chest${sign}pain`), sign).toBe("emergency");
+  }
+  expect(mentionIn("7.5 pain")).toBe("health");
+  expect(mentionIn("7.sick")).toBe("health");
+});

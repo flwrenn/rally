@@ -97,6 +97,9 @@ const MONDAYS = [
   "2026-03-30",
   "2026-12-28",
   "2028-02-28",
+  // A century year has 29 February only when 400 divides it.
+  "2000-02-28",
+  "2100-03-01",
   "2027-02-22",
   // The clocks change in Europe on the Sunday of the first week, and before the Monday of the second.
   "2026-03-23",
@@ -171,19 +174,8 @@ const PLAIN = [
   "\u{1f642}",
 ];
 const SEPARATORS = [
-  " ",
-  " ",
-  " ",
-  " ",
-  "  ",
-  "-",
-  ", ",
-  "\n",
-  " 2 ",
-  "' ",
-  "_",
-  ". ",
-  "\u2019",
+  ...[" ", " ", " ", " ", " ", " ", "  ", "\t", "\n", "\r\n", "-", ", ", ". ", "' ", "\u2019"],
+  ...[",", ".", "/", ":", "+", "_", "\u2026", "\u{1f912}", " 2 ", ""],
 ] as const;
 
 function addDays(date: string, days: number): string {
@@ -374,10 +366,11 @@ function drawLogs(setting: Setting, plan: readonly WeekSession[]) {
     }
     const id = `earlier-${earlierPlan.length}`;
     const tier = pick(TIERS);
+    const wasMissed = chance(0.2);
     earlierPlan.push(
       value(toPlannedSession({ ...fields, id, userId, tier, confirmation: entered })),
     );
-    log(fields, id);
+    if (!wasMissed) log(fields, id);
   }
   return { logged: shuffled(logged), earlierPlan: shuffled(earlierPlan) };
 }
@@ -408,7 +401,11 @@ function drawNote(setting: Setting): string | undefined {
   }
   return setting.random
     .shuffled(parts)
-    .map((part) => disguise(setting, part.replaceAll(" ", pick(SEPARATORS))) + pick(SEPARATORS))
+    .map(
+      (part) =>
+        disguise(setting, part.replaceAll(" ", pick<string>(SEPARATORS))) +
+        pick<string>(SEPARATORS),
+    )
     .join("");
 }
 
@@ -422,10 +419,14 @@ function drawNamedSession(setting: Setting, request: ReplanRequest, index: numbe
   const empty = random.shuffled(slots).find((slot) => !taken.has(slot.id));
   const slot = empty !== undefined && !isOdd ? empty : pick([empty, ...slots]);
   const sport = (!isOdd && slot?.sports[0]) || drawSport(setting);
-  const known = random.shuffled(logged).find((log) => log.sport === sport.sport);
+  const history = [...logged, ...earlierPlan];
+  const known = random.shuffled(history).find((past) => past.sport === sport.sport);
   const planned = pick([undefined, ...plan, ...earlierPlan]);
+  const ownId = sessionId(`named-${chance(0.15) ? 0 : index}`);
+  // An ID that only looks like a planned one, or that a log has, is still a new one.
+  const lookAlike = pick([drawStranger(setting, request), sessionId(logged[0]?.id ?? "log-0")]);
   const isRepeated = isOdd && chance(0.6);
-  const id = (isRepeated && planned?.id) || sessionId(`named-${chance(0.15) ? 0 : index}`);
+  const id = (isRepeated && planned?.id) || (chance(0.1) ? lookAlike : ownId);
   const { sessionType, minutes } = value(
     toPlannedSession({
       ...sport,
@@ -440,7 +441,9 @@ function drawNamedSession(setting: Setting, request: ReplanRequest, index: numbe
   );
   const fromLogs = (["sessionType", "minutes"] as const).filter(() => chance(0.25));
   const at = slot && chance(0.9) ? slot.id : pick([slotId("added-0"), slotId("nowhere")]);
-  return { ...sport, id, slotId: at, sessionType, minutes, fromLogs };
+  // The type has no tier. One that comes along from an untyped caller must not count.
+  const stray = chance(0.1) ? { tier: pick(TIERS) } : {};
+  return { ...sport, ...stray, id, slotId: at, sessionType, minutes, fromLogs };
 }
 
 /** One or two orders on a day that holds a session, so that some repeat or contradict each other. */
@@ -576,14 +579,15 @@ function drawEdits(
     }
     if (goodSlots(session).length === 0 && chance(0.8)) makeRoom(session);
     const [first, ...rest] = goodSlots(session);
-    const anywhere = pick([slotId("nowhere"), ...slots.map((slot) => slot.id)]);
+    const like = slotId(session.slotId.toUpperCase());
+    const anywhere = pick([slotId("nowhere"), like, ...slots.map((slot) => slot.id)]);
     if (first && !chance(odds.badTarget)) place(session, pick([first, ...rest]).id);
     else if (chance(odds.badTarget)) place(session, anywhere);
   }
 
   const stranger = drawStranger(setting, request);
   if (chance(odds.oddEdit)) edits.push({ kind: "drop", sessionId: stranger, reason });
-  if (chance(odds.oddEdit)) {
+  for (let count = 2; count > 0 && chance(odds.oddEdit * 2); count -= 1) {
     const joining = assumptions.flatMap((each) => (each.kind === "add-session" ? [each] : []));
     const known = [...request.plan, ...joining.map((each) => each.session)];
     const again = pick([stranger, ...known.map((session) => session.id)]);

@@ -871,3 +871,114 @@ test("a reason that names run-1 says nothing about run-10", () => {
     }),
   );
 });
+
+test("28 February and 1 March are consecutive in 2100, and not in 2000", () => {
+  // Monday 2026-03-02, with a race on the Sunday before it.
+  const request = week({
+    today: "mon",
+    plan: [session("hill-run", run, "mon-pm", 60, "supporting")],
+    logged: [unplanned("race", run, "2026-03-01", 60, { legs: 9 })],
+    past: [hardHills],
+  });
+  const days = (Date.parse("2100-03-01") - Date.parse("2026-03-02")) / 86_400_000;
+  check(later(request, days), propose("2100-02-28 and 2100-03-01", rejected("P2 hill-run")));
+  const inLeapYear = week({
+    today: "mon",
+    plan: [
+      session("hill-run", run, "mon-pm", 60, "supporting"),
+      session("long-run", run, "wed-am", 60, "key"),
+    ],
+    past: [hardRuns, hardHills],
+  });
+  const toLeapYear = (Date.parse("2000-02-28") - Date.parse("2026-03-02")) / 86_400_000;
+  check(later(inLeapYear, toLeapYear), propose("29 February lies between", accepted()));
+});
+
+test("a session that the note names is optional, whatever tier an untyped caller sends along", () => {
+  const request = week({ today: "wed", plan: [longRun], note: "Easy run with Sam on Thursday" });
+  const named = withSession("easy-run", run, "thu-pm", 40);
+  if (named.kind !== "add-session") throw new Error("not a named session");
+  const stray = { ...named, session: { ...named.session, tier: "key" } };
+  check(
+    request,
+    propose("the key run is dropped beside it", rejected("L4 long-run"), {
+      assume: [stray],
+      edits: [drop("long-run")],
+    }),
+  );
+});
+
+test("a session that two edits name counts as dropped when either of them drops it", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("thu-pm", "19:00", "20:30", run),
+      slot("sat-am", "09:00", "11:00", run),
+      slot("sun-am", "09:00", "11:00", run),
+    ],
+    plan: [
+      session("club-run", run, "thu-pm", 60, "key", "can't attend"),
+      session("easy-run", run, "sat-am", 40, "optional"),
+    ],
+  });
+  const taken = substitute("club-run", "sat-am");
+  const [away, gone] = [move("easy-run", "sun-am"), drop("easy-run")];
+  const expected = rejected("L1 easy-run");
+  check(
+    request,
+    propose("the move comes first", expected, { edits: [taken, away, gone] }),
+    propose("the drop comes first", expected, { edits: [gone, away, taken] }),
+  );
+});
+
+test("the ID of a session that the note names is new unless it is exactly a planned one", () => {
+  const request = week({
+    today: "wed",
+    plan: [strength, longRun],
+    logged: [unplanned("walk", run, "mon", 30)],
+    note: "Easy run with Sam on Thursday",
+  });
+  expect(request.logged.map((log) => log.id)).toContain("log-0");
+  for (const name of ["Long-Run", "LONG-RUN", "long-run2", "long", "log-0"]) {
+    const assume = [withSession(name, run, "thu-pm", 40)];
+    check(request, propose(name, accepted(), { assume }));
+  }
+});
+
+test("a length or a type that was only ever planned does not come from the logged sessions", () => {
+  const request = week({
+    today: "wed",
+    plan: [strength],
+    logged: [unplanned("walk", run, "mon", 30)],
+    past: [{ type: "tempo", sport: run, tier: "key", ratings: [{}] }],
+    note: "Run with Sam on Thursday",
+  });
+  const onlyPlanned = { ...request, logged: request.logged.filter((log) => log.id === "log-0") };
+  const assume = [withSession("tempo", run, "thu-pm", 60, "sessionType", "minutes")];
+  check(request, propose("the user has logged one", accepted(), { assume }));
+  check(onlyPlanned, propose("the user has not", rejected("L1 tempo"), { assume }));
+});
+
+test("two key sessions may share the time of one dropped session", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("mon-pm", "18:00", "20:00", run),
+      slot("tue-pm", "18:00", "20:00", run),
+      slot("sat-day", "09:00", "13:00", run),
+      slot("sat-one", "09:00", "10:30", run),
+      slot("sat-two", "11:00", "12:30", run),
+    ],
+    plan: [
+      session("tempo-run", run, "mon-pm", 60, "key"),
+      session("track-run", run, "tue-pm", 60, "key"),
+      session("easy-run", run, "sat-day", 120, "supporting"),
+    ],
+  });
+  const both = [move("tempo-run", "sat-one"), move("track-run", "sat-two")];
+  check(
+    request,
+    propose("it is dropped", accepted(), { edits: [...both, drop("easy-run")] }),
+    propose("it stays", rejected("L3 easy-run", "L3 tempo-run", "L3 track-run"), { edits: both }),
+  );
+});
