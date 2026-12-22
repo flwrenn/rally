@@ -1,0 +1,271 @@
+import { expect, test } from "vitest";
+import {
+  type Assumption,
+  checkProposal,
+  type LoggedSession,
+  type SessionSport,
+  type Slot,
+  type TimeOfDay,
+} from "../index.ts";
+import { named, session, slot } from "../scenarios/build.ts";
+import { type GeneratedWeek, generateWeek } from "./generate-week.ts";
+import { verdictText } from "./verdict-text.ts";
+
+// The same week told in two ways has one verdict. Each function tells a week
+// the other way, or returns nothing when the week has no such part.
+
+const WEEKS = 30_000;
+
+type Retelling = (week: GeneratedWeek) => GeneratedWeek | undefined;
+
+function namesOf({ request, proposal }: GeneratedWeek) {
+  const { edits, exceptions, assumptions } = proposal;
+  const named = assumptions.flatMap((each) => (each.kind === "add-session" ? [each.session] : []));
+  const slots = [
+    ...edits.flatMap((edit) => (edit.kind === "drop" ? [] : [edit.slotId])),
+    ...named.map((each) => each.slotId),
+    ...request.plan.map((each) => each.slotId),
+  ];
+  const sessions = [
+    ...edits.map((edit) => edit.sessionId),
+    ...exceptions.map((each) => each.sessionId),
+    ...named.map((each) => each.id),
+  ];
+  return { slots: new Set(slots), sessions: new Set(sessions) };
+}
+
+function hasNote({ request }: GeneratedWeek): boolean {
+  return (request.note ?? "").trim() !== "";
+}
+
+function countOf(week: GeneratedWeek, id: string): number {
+  const added = week.proposal.assumptions.filter(
+    (each) => each.kind === "add-slot" && each.slot.id === id,
+  );
+  return week.request.slots.filter((each) => each.id === id).length + added.length;
+}
+
+/** A slot of the template that no planned session has can come from the note instead. */
+const slotFromNote: Retelling = (week) => {
+  if (!hasNote(week)) return undefined;
+  const held = new Set(week.request.plan.map((each) => each.slotId));
+  const moved = week.request.slots.filter(
+    (each) => !held.has(each.id) && countOf(week, each.id) === 1,
+  );
+  if (moved.length === 0) return undefined;
+  const added = moved.map((each): Assumption => ({ kind: "add-slot", slot: each }));
+  return {
+    request: { ...week.request, slots: week.request.slots.filter((each) => !moved.includes(each)) },
+    proposal: { ...week.proposal, assumptions: [...added, ...week.proposal.assumptions] },
+  };
+};
+
+/** A slot that the note adds can stand in the template instead. */
+const slotInTemplate: Retelling = (week) => {
+  if (!hasNote(week)) return undefined;
+  const { weekStart } = week.request;
+  const lastDay = new Date(Date.parse(weekStart) + 6 * 86_400_000).toISOString().slice(0, 10);
+  const moved = week.proposal.assumptions.flatMap((each) =>
+    each.kind === "add-slot" &&
+    countOf(week, each.slot.id) === 1 &&
+    each.slot.date >= weekStart &&
+    each.slot.date <= lastDay
+      ? [each.slot]
+      : [],
+  );
+  if (moved.length === 0) return undefined;
+  const { assumptions } = week.proposal;
+  return {
+    request: { ...week.request, slots: [...week.request.slots, ...moved] },
+    proposal: {
+      ...week.proposal,
+      assumptions: assumptions.filter(
+        (each) => each.kind !== "add-slot" || !moved.includes(each.slot),
+      ),
+    },
+  };
+};
+
+/** A session that the note gives up, and that nothing else names, need not be in the plan. */
+const givenUpIsGone: Retelling = (week) => {
+  if (!hasNote(week)) return undefined;
+  const { sessions } = namesOf(week);
+  const done = new Set(week.request.logged.map((log) => log.plannedSessionId));
+  const givenUp = week.proposal.assumptions.flatMap((each) =>
+    each.kind === "give-up" && !sessions.has(each.sessionId) && !done.has(each.sessionId)
+      ? [each.sessionId]
+      : [],
+  );
+  const plan = week.request.plan.filter((each) => !givenUp.includes(each.id));
+  if (plan.length === week.request.plan.length) return undefined;
+  return { ...week, request: { ...week.request, plan } };
+};
+
+/** A slot that the note takes away, and that nothing else names, need not be in the template. */
+const removedIsGone: Retelling = (week) => {
+  if (!hasNote(week)) return undefined;
+  const { slots: wanted } = namesOf(week);
+  const removed = week.proposal.assumptions.flatMap((each) =>
+    each.kind === "remove-slot" && each.sports === undefined && !wanted.has(each.slotId)
+      ? [each.slotId]
+      : [],
+  );
+  const slots = week.request.slots.filter(
+    (each) => !removed.includes(each.id) || countOf(week, each.id) !== 1,
+  );
+  if (slots.length === week.request.slots.length) return undefined;
+  return { ...week, request: { ...week.request, slots } };
+};
+
+/** A missed session that no edit places might as well not have been planned. */
+const missedIsGone: Retelling = (week) => {
+  const { sessions } = namesOf(week);
+  const done = new Set(week.request.logged.map((log) => log.plannedSessionId));
+  const plan = week.request.plan.filter(
+    (each) => each.date >= week.request.requestedOn || done.has(each.id) || sessions.has(each.id),
+  );
+  if (plan.length === week.request.plan.length) return undefined;
+  return { ...week, request: { ...week.request, plan } };
+};
+
+/** No rule treats one body area unlike another. */
+const otherAreas: Retelling = ({ request, proposal }) => ({
+  request: {
+    ...request,
+    logged: request.logged.map((log): LoggedSession => {
+      const { breathing, legs, upperBody } = log.ratings;
+      const ratings = {
+        ...(breathing === undefined ? {} : { legs: breathing }),
+        ...(legs === undefined ? {} : { upperBody: legs }),
+        ...(upperBody === undefined ? {} : { breathing: upperBody }),
+      };
+      return { ...log, ratings };
+    }),
+  },
+  proposal,
+});
+
+/** Bouldering has no rule of its own, so a sport outside rally's list can stand in for it. */
+const otherSport: Retelling = ({ request, proposal }) => {
+  const curling = named("curling");
+  const swap = <T extends SessionSport>(each: T): T =>
+    each.sport === "bouldering" ? { ...each, ...curling } : each;
+  const swapSlot = (each: Slot): Slot => ({ ...each, sports: each.sports.map(swap) });
+  return {
+    request: {
+      ...request,
+      slots: request.slots.map(swapSlot),
+      plan: request.plan.map(swap),
+      logged: request.logged.map(swap),
+      earlierPlan: request.earlierPlan.map(swap),
+    },
+    proposal: {
+      ...proposal,
+      assumptions: proposal.assumptions.map((each): Assumption => {
+        if (each.kind === "add-slot") return { ...each, slot: swapSlot(each.slot) };
+        if (each.kind === "add-session") return { ...each, session: swap(each.session) };
+        if (each.kind !== "remove-slot" || each.sports === undefined) return each;
+        return { ...each, sports: each.sports.map(swap) };
+      }),
+    },
+  };
+};
+
+/** Every time of the week a little later on its own day. */
+const laterInTheDay: Retelling = ({ request, proposal }) => {
+  const added = proposal.assumptions.flatMap((each) =>
+    each.kind === "add-slot" ? [each.slot] : [],
+  );
+  const ends = [...request.slots, ...added].map((each) => minutes(each.end));
+  const by = Math.min(1439 - Math.max(0, ...ends), 77);
+  if (by <= 0) return undefined;
+  const shift = (each: Slot): Slot => ({
+    ...each,
+    start: clock(minutes(each.start) + by),
+    end: clock(minutes(each.end) + by),
+  });
+  return {
+    request: { ...request, slots: request.slots.map(shift) },
+    proposal: {
+      ...proposal,
+      assumptions: proposal.assumptions.map((each) =>
+        each.kind === "add-slot" ? { ...each, slot: shift(each.slot) } : each,
+      ),
+    },
+  };
+};
+
+function minutes(time: string): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+}
+
+function clock(total: number): TimeOfDay {
+  const text = (part: number) => String(part).padStart(2, "0");
+  return `${text(Math.floor(total / 60))}:${text(total % 60)}` as TimeOfDay;
+}
+
+/** A session of a sport that nothing else has, in a slot of its own at a time that nothing else has. */
+const stranger: Retelling = ({ request, proposal }) => {
+  const taken = [
+    ...request.slots,
+    ...proposal.assumptions.flatMap((each) => (each.kind === "add-slot" ? [each.slot] : [])),
+  ];
+  const free = taken.every((each) => each.date !== request.requestedOn || each.end <= "22:59");
+  if (!free) return undefined;
+  const sport = named("quidditch");
+  const own = { ...slot("mon-own", "23:00", "23:30", sport), date: request.requestedOn };
+  const extra = {
+    ...session("own", sport, "mon-own", 30, "supporting"),
+    date: request.requestedOn,
+  };
+  return {
+    request: { ...request, slots: [own, ...request.slots], plan: [extra, ...request.plan] },
+    proposal,
+  };
+};
+
+/** A session logged without ratings, of a sport that nothing else has. */
+const quietLog: Retelling = ({ request, proposal }) => {
+  const [log] = request.logged;
+  if (log === undefined) return undefined;
+  const quiet: LoggedSession = {
+    ...named("quidditch"),
+    id: "quiet" as LoggedSession["id"],
+    userId: log.userId,
+    sessionType: log.sessionType,
+    date: request.requestedOn,
+    minutes: log.minutes,
+    effort: log.effort,
+    ratings: {},
+  };
+  return { request: { ...request, logged: [quiet, ...request.logged] }, proposal };
+};
+
+const RETELLINGS = {
+  slotFromNote,
+  slotInTemplate,
+  givenUpIsGone,
+  removedIsGone,
+  missedIsGone,
+  otherAreas,
+  otherSport,
+  laterInTheDay,
+  stranger,
+  quietLog,
+};
+
+test("a week told in another way gets the same verdict", () => {
+  const told = new Map<string, number>();
+  for (let seed = 2_000_000; seed < 2_000_000 + WEEKS; seed += 1) {
+    const week = generateWeek(seed);
+    const wanted = verdictText(checkProposal(week.request, week.proposal));
+    for (const [name, retell] of Object.entries(RETELLINGS)) {
+      const other = retell(week);
+      if (other === undefined) continue;
+      told.set(name, (told.get(name) ?? 0) + 1);
+      const said = verdictText(checkProposal(other.request, other.proposal));
+      if (said !== wanted) expect(said, `${name}, week ${seed}`).toBe(wanted);
+    }
+  }
+  for (const name of Object.keys(RETELLINGS)) expect(told.get(name), name).toBeGreaterThan(500);
+}, 300_000);

@@ -216,3 +216,16 @@ test("a listed word at any place of a long note", () => {
     compare(`${filler.slice(0, place)} ${listed} ok`);
   }
 }, 60_000);
+
+test("a listed word inside a longer one, however long that is", () => {
+  const letters = "trailrunningtrainingwithfriendsinthehillsonsundaymorningbeforebreakfast";
+  for (const listed of LISTED) {
+    for (let length = 1; length <= letters.length; length += 1) {
+      const long = letters.slice(0, length);
+      compare(`#${long}${listed}`);
+      compare(`${listed}${long}`);
+      compare(`${long}${listed}${long}`);
+      compare(`${long} ${listed}`);
+    }
+  }
+}, 60_000);

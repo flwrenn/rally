@@ -383,6 +383,15 @@ test("P3 counts a slot as free only when nothing takes it and the session fits i
     ],
     ["a slot that the note adds", true, { assume: [withSlot(thursday)] }],
     [
+      "a slot that the note adds over a held one",
+      false,
+      {
+        slots: [slot("thu-late", "19:00", "20:30", climb)],
+        plan: [session("evening-climb", climb, "thu-late", 60, "optional")],
+        assume: [withSlot(thursday)],
+      },
+    ],
+    [
       "a slot that the note adds twice",
       false,
       { assume: [withSlot(thursday), withSlot(thursday)] },
