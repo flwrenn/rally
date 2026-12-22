@@ -8,7 +8,7 @@ The rule is D7 in `docs/DECISIONS.md`: Apple Health, file imports, and APIs whos
 
 ## How far this was verified
 
-Research agents gathered these findings on 2026-12-04 during the design thread (T3 Code thread `487f1031-0554-49d8-bdb2-d1d9aab4495a`). They read vendor pages. The design agent read two sources itself, and the text says where. Milestone 1 then tested the Apple Health bridge on the user's iPhone and laptop from 2026-12-05 to 2026-12-09. Those findings carry the tag Ran and the date, and `docs/APPLE-HEALTH-BRIDGE.md` holds the observations behind them. The Hevy trial of 2026-12-21 read Hevy's terms and API specification and reported the structure of the owner's export. Its findings carry that date, and the Hevy section says how each source was read. No one has tested an API.
+Research agents gathered these findings on 2026-12-04 during the design thread (T3 Code thread `487f1031-0554-49d8-bdb2-d1d9aab4495a`). They read vendor pages. The design agent read two sources itself, and the text says where. Milestone 1 then tested the Apple Health bridge on the user's iPhone and laptop from 2026-12-05 to 2026-12-09. Those findings carry the tag Ran and the date, and `docs/APPLE-HEALTH-BRIDGE.md` holds the observations behind them. The Hevy trial of 2026-12-21 read Hevy's terms and API specification and reported the structure of the owner's export. The Hevy section dates each finding and says how each source was read. No one has tested an API.
 
 | Tag | Meaning |
 |---|---|
@@ -75,7 +75,10 @@ The Hevy trial (T4, [#23](https://github.com/flwrenn/rally/issues/23)) ran on 20
 | Source | How it was read |
 |---|---|
 | [Developer terms](https://developers.hevy.com/terms), clauses 1 to 15 | The owner's screenshots of the full page. The trial agent then found each clause quoted below in the site's JavaScript bundle. The page shows no effective date. [P 2026-12-21] |
-| [Terms and Conditions](https://www.hevyapp.com/legal/terms-and-conditions/), sections 16 to 19 and 23 | The owner's screenshots. The page answered the agent's request with status 403, so the other sections are unread. The privacy policy is unread. [P 2026-12-21, those sections only] |
+| [Terms and Conditions](https://www.hevyapp.com/legal/terms-and-conditions/), effective 30 November 2026, all 28 sections | The owner's screenshots of sections 16 to 19 and 23. The page answers a request from outside a browser with status 403, so an agent read the [archived copy of 2026-12-20](https://web.archive.org/web/20261220000303/https://www.hevyapp.com/legal/terms-and-conditions/) and matched its quotes against the live page in a browser. A second agent read the same copy in full on 2026-12-22. [P 2026-12-22] |
+| [Privacy Policy](https://www.hevyapp.com/legal/privacy-policy/), effective 30 November 2026 | An agent read the [archived copy of 2026-12-09](https://web.archive.org/web/20261209023206/https://www.hevyapp.com/legal/privacy-policy/) and matched its quotes against the live page in a browser. [P 2026-12-21] |
+| [The outdated Terms and Conditions](https://www.hevyapp.com/legal/terms-and-conditions-until-11-2026/), effective 23 June 2019 | An agent read the live page in a browser. [P 2026-12-21] |
+| Hevy's help articles on [exporting data](https://help.hevyapp.com/hc/en-us/articles/43708290987415-Exporting-Your-Data-from-Hevy), updated 2026-12-14, and on [Hevy Pro](https://help.hevyapp.com/hc/en-us/articles/35119778922263-Hevy-Pro-Subscription-How-to-get-Pro-and-What-Does-It-Include), updated 2026-12-13 | An agent read the live pages in a browser. [P 2026-12-21] |
 | [API specification](https://developers.hevy.com/openapi.json), "Hevy Public API Docs" version 0.0.1 | The trial agent read the endpoint list and the workout, exercise, set, event, and user schemas. It read the rate limits and the access notes in the site's bundle. No one called the API. [P 2026-12-21] |
 | The **Export Data** page in Hevy's web settings | The owner's screenshot. [P 2026-12-21] |
 | The owner's export file | A script printed the column names, whether each column is filled, the character shape of the time columns, the values of `set_type`, and answers of yes or no. It printed no other cell, and the agent did not open the file. This section repeats no cell of the file. [Ran 2026-12-21] |
@@ -84,17 +87,21 @@ The Hevy trial (T4, [#23](https://github.com/flwrenn/rally/issues/23)) ran on 20
 
 - **The developer terms govern the API and integrations.** Clause 1 says that they "govern access to and use of Hevy’s application programming interface". Clause 2 defines "Hevy Data" as data "obtained through the API or received from Hevy for an Integration". A file that a user downloads from the settings page is neither. That last step is the trial agent's reading.
 - **A personal API key sits outside the developer terms.** Clause 1: "These Terms do not apply to personal API keys that only access data in the account that generated them." The Terms and Conditions govern it instead. The overview page describes the key as a way to "Read and write your own Hevy data from scripts, spreadsheets and personal projects". The key needs Hevy Pro.
+- **The Terms and Conditions never mention an API key.** They name the API once, in section 19, for the ChatGPT and Claude connections. Of the texts that were read, only the overview page invites a user's own scripts.
+- **Which terms cover an older account is not settled [U].** The current terms take effect on 30 November 2026 "for new accounts", and "Existing account holders will be notified of the update in advance by email or another durable medium". The outdated terms open with "These terms and conditions are no longer in effect." They allow "a single copy made for personal use only" of content that they call "the sole property of Hevy". They name no export, no AI, and no other tracker. This section quotes the current terms unless it says otherwise.
 - **An OAuth app sits under the developer terms.** It works for 10 accounts before review. Clause 5: "Workout import into another tracker and continuous sync that mirrors Hevy workouts or routines go through the standard review process and are generally less likely to receive Approval." Clause 6 bars both "as a core feature of a replacement tracker" unless the Approval covers that use. It also bars combining data across users, and using the data "to train, fine-tune or improve AI models". An approved AI feature must tell users which AI providers receive the data and how long they keep it (clause 5). The developer deletes a user's data when the connection ends (clause 9).
 - **Two phrases quoted on 2026-12-04 are not on the site now.** They are "Import workout data into a different workout tracker" and "replacement strength logger". Either the terms changed, or the research agent read another text.
 - **A user's workouts stay the user's.** Section 16 of the Terms and Conditions: "The user retains the intellectual property rights they hold in photographs, comments, routines, workouts and other material uploaded or created through Hevy". The prohibitions in section 16 cover "the Services", not that content.
 - **Three limits shape any route.** Section 16 grants use "for personal purposes". Section 17 bars commercial use, "including charging third parties for access to Hevy features, routines or data", without written authorisation. Section 17 also says "Users must not use bots, scripts or other automated means without Hevy’s authorisation". So the user starts an export by hand, and rally never fetches one by script. Read the commercial limit again before rally serves invited users.
-- **The export page states one limit.** "Export your entire workout history to a CSV file. Exported workouts data can not be imported back into Hevy." No section that was read mentions the export. The developer terms mention exports once, in clause 9: "Users may retain their lawful exports."
-- **Section 19 is about what Hevy sends.** "Syncing with Apple Watch, WearOS or other health integrations does not in itself authorise data to be sent to artificial intelligence services." The trial agent reads that sentence as a limit on Hevy, not on the user.
+- **The export page states one limit.** "Export your entire workout history to a CSV file. Exported workouts data can not be imported back into Hevy." The Terms and Conditions and the Privacy Policy never use the word "export". The developer terms mention exports once, in clause 9: "Users may retain their lawful exports."
+- **Hevy's help article invites use outside the app.** "Hevy allows you to export data from your profile so you can save a copy, review it in a spreadsheet, share it with a coach, or use it outside of the app." A help article is not a term.
+- **The Privacy Policy gives a right to a copy.** Section 13: "you may receive personal data you provided in a structured, commonly used, machine-readable format and transmit them to another controller where processing is based on consent or a contract and carried out by automated means." The user asks Hevy by email. The policy does not tie this right to the export in the app.
+- **Section 19 is about what Hevy sends.** A user can connect an account to ChatGPT or Claude, which then read workouts through Hevy's API. "Syncing with Apple Watch, WearOS or other health integrations does not in itself authorise data to be sent to artificial intelligence services." The trial agent reads that sentence as a limit on Hevy, not on the user.
 - **No term that was read forbids sending a user's own workouts to a model, and none says that it is allowed.** The owner decides whether a personal key passes D7.
 
 ### The CSV export
 
-The export is one comma-separated file with 14 columns. Each row is one set, and the newest workout comes first. The trial account has Hevy Pro, so whether the export needs it is untested [U].
+The export is one comma-separated file with 14 columns. Each row is one set, and the newest workout comes first. The trial account has Hevy Pro, so whether the export needs it is untested [U]. Hevy's article on Pro does not list the export. It gives "Data history" as "3 months" on the free version and "All time" on Pro, and it does not say whether that limit shortens the file [U].
 
 | Column | Filled in the trial file | Note |
 |---|---|---|
@@ -153,14 +160,14 @@ The owner set the test on 2026-12-21: choose the route that costs the user the l
 | CSV file | Exports the whole history from Hevy's web settings and uploads the file, every time. | D71 rules it out. It would also need a rule for duplicates on `start_time`. |
 | OAuth app | Connects a Hevy account once. | Hevy's approval, which clause 5 makes unlikely for an import into another tracker. |
 
-- **For the owner: the personal API key.** It has the fewest steps each week, and it supplies the identifier and the deletions that the file lacks. Three things come before any code. The owner runs a short trial with the key. Someone reads the unread sections of the Terms and Conditions. A decision entry records the source.
+- **For the owner: the personal API key.** It has the fewest steps each week, and it supplies the identifier and the deletions that the file lacks. Two things come before any code. The owner runs a short trial with the key. A decision entry records the source.
 - **Ruled out: the CSV file (D71).** The columns above stay as the record of what the file holds.
 - **For an invited user, later: an OAuth app.** It is the only route that was read that serves another account without a file. It needs Hevy's approval, and clause 5 makes approval unlikely for an import into another tracker. Ask Hevy before rally serves invited users. Whether an invited user may enter their own personal key instead is not answered by the terms that were read [U].
 
 ### Not checked
 
-- The Terms and Conditions outside sections 16 to 19 and 23, and the privacy policy.
-- Whether the export needs Hevy Pro, and whether `weight_kg` holds kilograms on an account set to pounds.
+- Which version of the Terms and Conditions covers an account opened before 30 November 2026. A notice from Hevy to the account holder would answer it.
+- Whether the export needs Hevy Pro, whether the free version shortens it, and whether `weight_kg` holds kilograms on an account set to pounds.
 - Any call to the API, and what an API time looks like for a workout logged outside UTC.
 - What Hevy writes to Apple Health. The finding of 2026-12-04 stands: one "Strength Training" workout with a calorie estimate [P].
 
