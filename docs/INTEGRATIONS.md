@@ -47,7 +47,7 @@ If row 2 passes its trial and intervals.icu allows it for other users, row 3 cou
 | WHOOP | Its terms bar permanent copies unless the data's owner authorizes them, and they do not say who that is. Rally has no use for recovery data now. |
 | Suunto, directly | Companies and organizations only. A user can ask Suunto to share their data, but the process is unclear. intervals.icu could cover it. |
 | MyFitnessPal and Cronometer, directly | One accepts no requests, the other takes partners only. Both write to Apple Health, so the bridge in row 1 is the first route to test. |
-| Climbing gym apps | No franchise app that was checked has an API or an export. Bouldering stays manual. |
+| Climbing gym apps | No franchise app that was checked has an API. Griptonite Pro has an export, without the minutes. Bouldering stays manual. |
 | Paid aggregators | From $300 a month. |
 
 ## The other direction
