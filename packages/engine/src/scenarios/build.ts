@@ -151,7 +151,7 @@ export function done(
 export function unplanned(
   sessionType: string,
   sport: SessionSport,
-  on: Day | `2026-${string}`,
+  on: Day | `20${string}`,
   minutes: number,
   ratings: Ratings = {},
 ): Log {

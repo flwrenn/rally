@@ -16,7 +16,7 @@ test("the engine and the brute-force checker give the same verdict on generated 
     // An `expect` for each week would take longer than both verdicts.
     if (engine !== checker) expect(engine, `week ${seed}`).toBe(checker);
   }
-}, 120_000);
+}, 300_000);
 
 test("the brute-force checker gives every scenario its expected verdict", () => {
   for (const { id, request, cases } of SCENARIOS) {

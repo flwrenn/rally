@@ -519,6 +519,9 @@ test("an order that the note asks for replaces the tiers, and two opposite order
     propose("the note asks for both orders", broken, {
       assume: [first("strength", "sat"), first("endurance", "sat")],
     }),
+    propose("the note asks for both orders, the other way round", broken, {
+      assume: [first("endurance", "sat"), first("strength", "sat")],
+    }),
     propose("the note asks for the same order twice", accepted(), {
       assume: [first("strength", "sat"), first("strength", "sat")],
     }),
@@ -761,4 +764,65 @@ test("the day after a clock change is the next day", () => {
     check(later(request, days), propose(`${days}`, rejected("P2 hill-run long-run")));
     check(later(logged, days), propose(`${days}`, rejected("P2 hill-run")));
   }
+});
+
+test("a hard session of the same date a year ago is not the day before", () => {
+  const plan = [session("hill-run", run, "wed-am", 60, "supporting")];
+  const race = (on: `20${string}`) => [unplanned("race", run, on, 60, { legs: 9 })];
+  const past = [hardHills];
+  for (const on of ["2025-03-03", "2024-03-03", "2026-02-03"] as const) {
+    check(week({ today: "wed", plan, logged: race(on), past }), propose(on, accepted()));
+  }
+  const yesterday = week({ today: "wed", plan, logged: race("2026-03-03"), past });
+  check(yesterday, propose("yesterday", rejected("P2 hill-run")));
+});
+
+test("P3 does not count a slot whose sport the note took away", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("tue-pm", "18:00", "19:30", gym),
+      slot("thu-pm", "18:00", "19:30", gym, climb),
+      slot("fri-pm", "18:00", "19:30", gym, climb),
+      slot("sat-am", "09:00", "12:00", climb),
+    ],
+    plan: [strength, session("boulder", climb, "fri-pm", 60, "supporting")],
+    note: "No lifting on Thursday",
+  });
+  const edits = [move("boulder", "sat-am"), move("strength", "fri-pm")];
+  check(
+    request,
+    propose("Thursday is free", accepted(), { edits }),
+    propose("Thursday is for climbing only", rejected("P3 strength"), {
+      edits,
+      assume: [without("thu-pm", gym)],
+    }),
+  );
+});
+
+test("a sign that is not an accent keeps two session types apart", () => {
+  const plan = [session("débutant·e", run, "sun-am", 60, "optional"), longRun];
+  const past = (type: string) => [hardRuns, { ...hardHills, type }];
+  check(week({ today: "wed", plan, past: past("débutante") }), propose("no dot", accepted()));
+  check(
+    week({ today: "wed", plan, past: past("Debutant·e") }),
+    propose("the same type", rejected("P2 débutant·e long-run")),
+  );
+});
+
+test("a named sport that looks like a listed one is another sport", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("tue-pm", "18:00", "20:00", named("Gým")),
+      slot("fri-pm", "18:00", "20:00", gym),
+      slot("sat-am", "18:00", "20:00", named("gým")),
+    ],
+    plan: [session("class", named("Gým"), "tue-pm", 60, "supporting")],
+  });
+  check(
+    request,
+    propose("the listed gym", rejected("L3 class"), { edits: [move("class", "fri-pm")] }),
+    propose("the named one", accepted(), { edits: [move("class", "sat-am")] }),
+  );
 });

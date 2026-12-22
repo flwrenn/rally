@@ -46,3 +46,17 @@ test("a word inside another word does not count", () => {
     expect(mentionIn(note), note).toBe("nothing");
   }
 });
+
+test("the whole note counts, however long it is and whatever it repeats", () => {
+  const long = "no gym this week ".repeat(500);
+  expect(mentionIn(`${long} my knee hurts`)).toBe("health");
+  expect(mentionIn(`My knee hurts. ${long}`)).toBe("health");
+  expect(mentionIn(`${long} chest pain`)).toBe("emergency");
+  expect(mentionIn("My knee, my back, and pain in my chest")).toBe("emergency");
+});
+
+test("an emergency sign in one language outranks a health word in the other", () => {
+  expect(mentionIn("Migraine hier, puis un malaise")).toBe("emergency");
+  expect(mentionIn("Un malaise hier, then a migraine")).toBe("emergency");
+  expect(mentionIn("Mal au genou, then chest pain")).toBe("emergency");
+});
