@@ -52,19 +52,26 @@ Source: [Strava API Policy](https://www.strava.com/legal/api_policy), effective 
 
 Other sources: [API Agreement](https://www.strava.com/legal/api), [API FAQ](https://communityhub.strava.com/developers-knowledge-base-14/strava-api-faq-12906), [press post of November 2024](https://press.strava.com/articles/updates-to-stravas-api-agreement), which predates the 2026 Policy.
 
-**A user's own Strava archive is a different matter.** Any Strava user can download their full archive, and rally could import it as a file. The design agent's reading is that the API rules do not govern a user's own export. No one checked that reading against Strava's terms. Check it before building a Strava archive import.
+**A user's own Strava archive is a different matter.** Any Strava user can download their full archive, and rally could import it as a file. The design agent's reading is that the API rules do not govern a user's own export. The API Policy supports it (§6.6): each user may export their own data, and "Nothing in this Agreement is intended to limit or condition that user-facing right." The user [requests the archive on Strava's website](https://support.strava.com/hc/en-us/articles/216918437-Exporting-your-Data-and-Bulk-Export). [P 2026-12-22] Strava's Terms of Service were read only in part [U]. Finish them before building a Strava archive import.
 
 ## Watch platforms
 
 | Platform | Open to a solo developer | Finding |
 |---|---|---|
 | Suunto | No | The partner API is free and for "companies, organizations… We currently don't offer the API access for personal use." Applicants are reviewed and sign an API agreement. [P] AI terms are shown only during application [U]. Whether a sole trader counts as a company is unconfirmed [U]. Suunto's [EU Data Act notice](https://www.suunto.com/legal-pages/suunto-eu-data-act-notice/) lets a user have their data shared with a service that is not a partner, "by submitting a request to Suunto Customer Support". It does not say what the service has to do, how long it takes, or whether sharing can be continuous. [P 2026-12-22] |
-| Garmin | Own data only | The program reopened on 2026-10-21 with three tiers. Personal: a self-generated key for your own data, "not intended for commercial applications serving multiple end users." Starter: by application, for organizations. Enterprise: commercial terms. [P] Fees and the Starter cap of about 1,000 users are secondary [S]. The Starter form returned 403, and Garmin's AI terms are unread [U]. |
+| Garmin | Own data only | The program reopened on 2026-10-21 with three tiers. Personal: a self-generated key for your own data, "not intended for commercial applications serving multiple end users." Starter: by application, for organizations. Enterprise: commercial terms. [P] Fees and the Starter cap of about 1,000 users are secondary [S]. The Starter form returned 403, and Garmin's terms for apps with several users are unread [U]. Asked about "a third-party AI API", the Personal FAQ says that the user is responsible for how that service uses the data, and that commercial use is prohibited. [P 2026-12-22] |
 | COROS | Yes | Partner API: needs a "registered company" and an "established platform with demonstrated user base". Build on COROS MCP: "No application or approval required", OAuth 2.0 per user, and COROS lists "AI coaching apps" as an intended use. No webhooks, so an app must poll. [P] |
-| Polar | Yes | "Any registered Polar Flow user can create API client." [P] Its licence was not checked for AI terms [U]. |
+| Polar | Yes | "Any registered Polar Flow user can create API client." [P] Its [agreement](https://www.polar.com/en/legal/polar-api-agreement) never mentions AI. It bars "creating a service similar to or competing with Polar Ecosystem". [P 2026-12-22] |
 | Wahoo | By approval | Application and approval required. The agreement bans transfer of Wahoo data to third parties except as expressly permitted. No AI clause found in the part read, and the page was truncated. [P, partial] |
 
 Sources: [Suunto API Zone](https://apizone.suunto.com/), [Suunto FAQ](https://apizone.suunto.com/faq), [Garmin program overview](https://developer.garmin.com/gc-developer-program/overview/), [Garmin Personal FAQ](https://developer.garmin.com/gc-developer-program/personal/personal-faq/), [COROS Partner API](https://support.coros.com/hc/en-us/articles/53181766856724-Partner-API-Access), [Build on COROS MCP](https://support.coros.com/hc/en-us/articles/53181619102996-Build-on-COROS-MCP), [Polar AccessLink](https://www.polar.com/accesslink-api/), [Wahoo Cloud API](https://developers.wahooligan.com/cloud), [Wahoo API agreement](https://www.wahoofitness.com/wahoo-api-agreement).
+
+## Sleep and recovery trackers
+
+Rally gives no readiness score (D16), so it has no use for this data now. An agent read both agreements on 2026-12-22. [P 2026-12-22]
+
+- **Oura.** The [API agreement](https://cloud.ouraring.com/legal/api-agreement) of 8 June 2026 bars using the API to "evaluate, prompt, or otherwise provide input or data to any AI Model". A model may reach the data only through Oura's own MCP server, whose data may not be stored. Data from the API "may not be stored or retained beyond the duration strictly necessary".
+- **WHOOP.** The [API terms](https://developer.whoop.com/api-terms-of-use/) of 6 October 2026 bar "permanent copies of WHOOP Data". They also bar using the data to "create, develop, test, train, fine-tune or improve" an AI model, application, or system.
 
 ## Gym: Hevy
 
@@ -206,6 +213,13 @@ The design agent read these from search results on the vendors' support pages on
 | Garmin | Workouts, all-day heart rate, sleep, and weight. Only high and low heart rate inside a workout. ([Garmin support](https://support.garmin.com/en-US?faq=lK5FPB9iPF5PXFkIpFlFPA)) |
 | COROS | Workouts and daily data. ([COROS support](https://support.coros.com/hc/en-us/articles/360041549551-Connecting-Apple-Health-with-COROS-App)) |
 | MyFitnessPal | Meal summaries and most nutrients, without timestamps. Whether its Health sync is on the free plan is unchecked. |
+
+## Android and Google
+
+An agent read these pages on 2026-12-22. [P 2026-12-22]
+
+- **Health Connect** is Android's counterpart of Apple Health. It [needs an Android app](https://developer.android.com/health-and-fitness/guides/health-connect). Google reviews each app that asks for health data, and [bars sharing it](https://support.google.com/googleplay/android-developer/answer/12991134) "with third parties without explicit, informed user consent".
+- **The [Google Health API](https://developers.google.com/health)** is "the next generation of the Fitbit Web API". It covers Fitbit and Pixel Watch through a sign-in with Google. Its terms are unread [U].
 
 ## Aggregators
 
