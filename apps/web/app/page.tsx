@@ -165,10 +165,16 @@ function Plan() {
     }
     const { date, log } = result;
     // A week lists the logs dated in it, so a log dated elsewhere is shown in its own week.
-    if (date < week.from || date > week.to) openWeek(date);
+    const elsewhere = date < week.from || date > week.to;
+    if (elsewhere) openWeek(date);
     else if (log === undefined || typeof record !== "object") openWeek(week.date);
     else setRecord({ ...record, logged: [...record.logged, log] });
-    setFeedback({ target: plan.id, kind: "result", text: "Session logged." });
+    // That week does not show the plan, so the form beside every week holds the notice.
+    setFeedback({
+      target: elsewhere ? "form" : plan.id,
+      kind: "result",
+      text: "Session logged.",
+    });
   }
 
   const days = typeof record === "object" ? compareWeek(record) : undefined;
