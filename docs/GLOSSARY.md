@@ -48,7 +48,7 @@ A descriptive label for a session within its sport, such as limit bouldering or 
 Something the user is training for, such as a race on a date or a boulder grade. Goals are ranked.
 
 **Tier**:
-The value of a planned session. The user chooses key, supporting, or optional for each session based on their ranked goals (D46).
+The value of a planned session. The user chooses key, supporting, or optional for each session based on their ranked goals (D46). A session that the note adds is optional (D59).
 _Avoid_: priority, A/B/C
 
 **Fixed session**:
@@ -148,7 +148,7 @@ Where a rule or claim comes from. One of trial evidence, expert guideline, or co
 How far someone checked a source: abstract read, excerpt read, citation checked with content from recall, or not verified. Defined in `docs/EVIDENCE.md`. Never raise it without reading the source.
 
 **Scenario**:
-One eval case: one week with its plan, sessions done, availability, note, and day of the request, plus automatic limit checks and two or three written expectations. A scenario in the repo is invented (D69).
+One eval case: one week with its plan, sessions done, availability, note, day of the request, and the past logged sessions that a rule reads, plus automatic limit checks and two or three written expectations. A scenario in the repo is invented (D69).
 
 **Coach**:
 A sports coach. Never a dietitian, a physiotherapist, or a doctor.
