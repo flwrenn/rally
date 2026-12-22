@@ -9,6 +9,7 @@
   },
   "scripts": {
     "check": "scripts/check.sh",
+    "score": "node scripts/replan-score.ts",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "typecheck": "pnpm -r typecheck",

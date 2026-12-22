@@ -1,0 +1,14 @@
+# How the rule engine is scored
+
+`pnpm score` prints one score for the rule engine in `packages/engine`, and exits 0 only when every part passes. It runs on the committed head and says whether that head is pushed.
+
+| Part | What it proves |
+|---|---|
+| Scenarios | Each invented week in `src/scenarios` gets the verdict and the rule IDs that were written by hand from `docs/RULES.md`, before the engine existed. |
+| Generated weeks | The engine and `src/testing/brute-force-checker.ts` give the same verdict, with the same rules and sessions. An agent wrote the checker from the rules document and the types alone. It imports no function of the engine. The table counts the weeks that broke each rule, so a rule that no week reaches shows as 0. |
+| Planted bugs | Each `round-N.json` holds 20 bugs that a fresh agent wrote from the engine's source, without the tests, the scenarios, or the checker. The score plants each one in a copy of the engine and runs the engine's tests and the rule table gate. `survivedFirst` keeps the bugs that got through on the first run. |
+| `pnpm check` | The check that CI runs. |
+
+`log.tsv` has one row per attempt and per decision, with failures.
+
+An agreement between the engine and the checker proves that both follow the same reading of the rules. It does not prove that the reading is right. The owner has not confirmed the readings (O15 to O24 in `docs/DECISIONS.md`), and no coach has reviewed the rules.
