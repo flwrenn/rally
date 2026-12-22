@@ -43,3 +43,5 @@ The project owner can use this checklist before the first shared week.
 2. Verify that [CodeRabbit](https://app.coderabbit.ai/login) reviews PRs on request, targeting both `main` and another branch. Follow the [review and merge policy](../CONTRIBUTING.md#review-and-merge). CodeRabbit or the owner approves each PR into `main` (D55).
 3. Create [Milestone 2. The record](https://github.com/flwrenn/rally/milestones/new). Add #13 and #14. Open the first pair with the [task template](../.github/ISSUE_TEMPLATE/task.md) and assign one issue to each developer.
 4. Link a private [project](https://github.com/flwrenn/rally/projects) to the repository. Add the milestone issues. Group the board by status and give both developers access. Each status follows the [board workflow](../CONTRIBUTING.md#track-work-on-the-board).
+
+Throwaway line for the bypass test.
