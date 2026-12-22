@@ -125,7 +125,7 @@ _Avoid_: daily sum across sources, aggregate
 Data that arrived from a device, the Apple Health bridge, or an export file. Trusted on arrival.
 
 **Confirmation**:
-The one approval the user gives to anything the AI extracted, such as a parsed plan. Unconfirmed data is not used.
+The one approval the user gives to anything the AI extracted, such as a parsed plan. Unconfirmed data is not used. Accepting a proposal confirms the assumptions behind it (D63).
 
 **Fueling**:
 Day-to-day carbohydrate and protein in g/kg of body weight, set against the band for that day's training.
