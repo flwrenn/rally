@@ -145,6 +145,8 @@ const TYPE_SETS = [
   ["the long run", "long run"],
   ["run & lift", "run and lift"],
   ["hike", "hiking"],
+  ["water polo", "waterpolo"],
+  ["e-bike", "ebike"],
   ["\uff25asy", "easy"],
 ] as const;
 const NAME_SETS = [
@@ -154,6 +156,8 @@ const NAME_SETS = [
   ["fu\u00dfball", "fussball"],
   ["gym\u0301", "bouldering\u0301"],
   ["ju-jitsu", "ju jitsu"],
+  ["ju-jitsu", "jujitsu"],
+  ["water polo", "waterpolo"],
 ] as const;
 const MARKS = ["\u0301", "\u0327", "\u030a", "\u0308", "\u064e", "\u20dd"] as const;
 const BLANKS = ["", " ", "\n\t", "\u00a0", "\u3000"] as const;
