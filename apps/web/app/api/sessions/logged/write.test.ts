@@ -48,9 +48,13 @@ function plan(
   return parsed.value;
 }
 
-function request(body: string, mediaType = "application/json; charset=utf-8") {
+function request(
+  body: string,
+  mediaType = "application/json; charset=utf-8",
+  method: "POST" | "PATCH" = "POST",
+) {
   return new Request(`${endpoint}/logged`, {
-    method: "POST",
+    method,
     headers: { "content-type": mediaType },
     body,
   });
@@ -58,6 +62,11 @@ function request(body: string, mediaType = "application/json; charset=utf-8") {
 
 function post(userId: UserId, body: unknown) {
   return writeLoggedSession(request(JSON.stringify(body)), database.db, signedInAs(userId));
+}
+
+function patch(userId: UserId, body: unknown) {
+  const move = request(JSON.stringify(body), undefined, "PATCH");
+  return writeLoggedSession(move, database.db, signedInAs(userId));
 }
 
 async function week(userId: UserId) {
@@ -188,10 +197,87 @@ test.each([
   expect(await week(userId)).toStrictEqual(before);
 });
 
-test("only signed-in users can post JSON", async () => {
+/** A plan whose first attempt holds the link, and a redo that was logged as unplanned. */
+async function abortedAndRedone(userId = newUser()) {
+  const planned = plan(userId);
+  await savePlannedSession(database.db, planned);
+  const attempt = { ...entry, minutes: 10, effort: 2, plannedSessionId: planned.id };
+  const aborted = await (await post(userId, attempt)).json();
+  const redo = await (await post(userId, { ...entry, date: "2026-12-17" })).json();
+  return { userId, planned, aborted, redo };
+}
+
+test("a moved link leaves both logs, with the redo on the plan, and a retry changes nothing", async () => {
+  const { userId, planned, aborted, redo } = await abortedAndRedone();
+  const { plannedSessionId, ...unplanned } = aborted;
+  expect(await week(userId)).toStrictEqual({ planned: [planned], logged: [aborted, redo] });
+
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const response = await patch(userId, { id: redo.id, plannedSessionId });
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe("");
+    expect(await week(userId)).toStrictEqual({
+      planned: [planned],
+      logged: [unplanned, { ...redo, plannedSessionId }],
+    });
+  }
+});
+
+test("a refused move says why and leaves the week unchanged", async () => {
+  const userId = newUser();
+  const mine = await abortedAndRedone(userId);
+  const other = await abortedAndRedone(userId);
+  const theirs = await abortedAndRedone();
+  const unlogged = plan(userId);
+  await savePlannedSession(database.db, unlogged);
+  const before = await week(userId);
+  const theirsBefore = await week(theirs.userId);
+
+  const planId = mine.planned.id;
+  const noPlan = { status: 404, error: "planned session not found" };
+  const noLog = { status: 404, error: "logged session not found" };
+  const elsewhere = { status: 409, error: "logged session linked to another planned session" };
+  const nothingToMove = { status: 409, error: "planned session has no log" };
+  for (const { id, plannedSessionId, refusal } of [
+    { id: mine.redo.id, plannedSessionId: newPlannedSessionId(), refusal: noPlan },
+    { id: mine.redo.id, plannedSessionId: theirs.planned.id, refusal: noPlan },
+    { id: newLoggedSessionId(), plannedSessionId: planId, refusal: noLog },
+    { id: theirs.redo.id, plannedSessionId: planId, refusal: noLog },
+    { id: other.aborted.id, plannedSessionId: planId, refusal: elsewhere },
+    { id: mine.redo.id, plannedSessionId: unlogged.id, refusal: nothingToMove },
+  ]) {
+    const response = await patch(userId, { id, plannedSessionId });
+    expect(response.status).toBe(refusal.status);
+    expect(await response.json()).toStrictEqual({ error: refusal.error });
+    expect(await week(userId)).toStrictEqual(before);
+    expect(await week(theirs.userId)).toStrictEqual(theirsBefore);
+  }
+});
+
+test.each([
+  { id: undefined },
+  { id: "" },
+  { id: 7 },
+  { plannedSessionId: undefined },
+  { plannedSessionId: null },
+  { userId: "other-user" },
+  { minutes: 45 },
+])("a move takes the two ids and nothing else: %j", async (fields) => {
+  const { userId, planned, redo } = await abortedAndRedone();
+  const before = await week(userId);
+  const response = await patch(userId, { id: redo.id, plannedSessionId: planned.id, ...fields });
+  expect(response.status).toBe(400);
+  expect(await response.json()).toStrictEqual({ error: "invalid link move" });
+  expect(await week(userId)).toStrictEqual(before);
+});
+
+test.each([
+  { method: "POST", refusal: "invalid logged session" },
+  { method: "PATCH", refusal: "invalid link move" },
+] as const)("only signed-in users can $method JSON", async ({ method, refusal }) => {
   const userId = newUser();
   const before = await week(userId);
-  const malformed = request("{");
+  const malformed = request("{", undefined, method);
   const denied = await writeLoggedSession(malformed, database.db, async () => ({
     kind: "signed-out",
   }));
@@ -202,28 +288,35 @@ test("only signed-in users can post JSON", async () => {
 
   const invalid = await writeLoggedSession(malformed, database.db, signedInAs(userId));
   expect(invalid.status).toBe(400);
-  expect(await invalid.json()).toStrictEqual({ error: "invalid logged session" });
+  expect(await invalid.json()).toStrictEqual({ error: refusal });
   expect(await week(userId)).toStrictEqual(before);
 
-  const plain = request(JSON.stringify(entry), "text/plain");
+  const plain = request(JSON.stringify(entry), "text/plain", method);
   const unsupported = await writeLoggedSession(plain, database.db, signedInAs(userId));
   expect(unsupported.status).toBe(415);
   expect(await unsupported.json()).toStrictEqual({ error: "expected JSON" });
   expect(await week(userId)).toStrictEqual(before);
 });
 
-test("a failed write returns no session or database details", async () => {
+const ids = { id: newLoggedSessionId(), plannedSessionId: newPlannedSessionId() };
+
+test.each([
+  { method: "POST", body: entry },
+  { method: "PATCH", body: ids },
+] as const)("a failed $method returns no session or database details", async ({ method, body }) => {
   const logged = vi.spyOn(console, "error").mockImplementation(() => {});
   const closed = await openTestDatabase();
   await closed.close();
   const response = await writeLoggedSession(
-    request(JSON.stringify(entry)),
+    request(JSON.stringify(body), undefined, method),
     closed.db,
     signedInAs(newUser()),
   );
   expect(response.status).toBe(500);
   expect(await response.json()).toStrictEqual({ error: "database call failed" });
   const printed = logged.mock.calls.flat().join(" ");
-  expect(printed).toContain("POST /api/sessions/logged");
-  expect(printed).not.toContain(entry.sessionType);
+  expect(printed).toContain(`${method} /api/sessions/logged`);
+  for (const value of [entry.sessionType, ids.id, ids.plannedSessionId]) {
+    expect(printed).not.toContain(value);
+  }
 });
