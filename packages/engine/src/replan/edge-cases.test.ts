@@ -338,3 +338,21 @@ test("a rating of 0 is a rating, so the usual one does not stand in for it", () 
   });
   check(request, propose("nothing changes", accepted()));
 });
+
+test("a session of this week that was carried out before Monday is done", () => {
+  const request = week({ today: "wed", plan: [strength, longRun] });
+  const { logged } = week({
+    today: "wed",
+    plan: [longRun],
+    logged: [done("long-run", { on: "wed" })],
+  });
+  const lastSunday = "2026-03-01" as CalendarDate;
+  const early = { ...request, logged: logged.map((log) => ({ ...log, date: lastSunday })) };
+  check(
+    early,
+    propose("it is dropped", rejected("L1 long-run"), { edits: [drop("long-run")] }),
+    propose("its slot is free, and a missed session of another sport leaves it alone", accepted(), {
+      edits: [move("strength", "sat-pm")],
+    }),
+  );
+});

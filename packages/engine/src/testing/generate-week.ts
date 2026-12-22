@@ -180,7 +180,7 @@ function drawLogs(
     const offset = (Date.parse(session.date) - Date.parse(monday)) / DAY;
     if (!chance(offset < today ? 0.5 : offset === today ? 0.5 : 0.05)) continue;
     const isOnItsDay = offset <= today && chance(0.85);
-    const date = isOnItsDay ? session.date : addDays(monday, today - upTo(today + 1));
+    const date = isOnItsDay ? session.date : addDays(monday, today - upTo(today + 4));
     const most = chance(0.2) ? 900 : session.minutes + 60;
     const minutes = chance(0.6) ? session.minutes : 1 + upTo(most);
     const { sessionType } = session;
@@ -347,10 +347,12 @@ function drawExceptions(
   odds: Odds,
   { plan }: ReplanRequest,
 ): Exception[] {
-  return plan.flatMap((session) =>
+  // The last one names a session that the week does not have.
+  const sessionIds = [...plan.map((session) => session.id), sessionId("unknown")];
+  return sessionIds.flatMap((id) =>
     (["P1", "P2", "P3"] as const).flatMap((rule): Exception[] => {
       const why = chance(0.9) ? "Generated." : pick(BLANKS);
-      return chance(odds.explain) ? [{ rule, sessionId: session.id, why }] : [];
+      return chance(odds.explain) ? [{ rule, sessionId: id, why }] : [];
     }),
   );
 }
