@@ -1,0 +1,44 @@
+# Working on Rally’s interface
+
+Read the [Fault Line reference](DESIGN.md) for visual intent. Start from the assigned issue for scope. A screenshot records one example. It cannot authorize removing a field, changing how sessions match or adding a new feature.
+
+## Find the existing behavior
+
+Paths below start at the repository root.
+
+| Question | Where to look |
+|---|---|
+| Which terms, choices and copy rules apply? | `docs/GLOSSARY.md`, `docs/DECISIONS.md` and the interface copy section of `docs/CONVENTIONS.md` |
+| Which components already own the week? | `apps/web/app/page.tsx`, `week-entries.tsx`, `day-nutrition.tsx` and `session-form.tsx` in the same folder |
+| Which states can a session have? | `WeekEntry` and `compareWeek` in `apps/web/lib/week-record.ts` |
+| Where do live styles come from? | `apps/web/app/plan.css`. The current blue palette and Avenir Next predate Fault Line. |
+
+Reuse the existing components and their behavior. The YAML in [DESIGN.md](DESIGN.md) names the intended visual roles. When implementing a role, map it to a shared CSS custom property. Check existing uses before changing a global token such as `--ink`. Keep literal values out of individual components.
+
+## Review a change
+
+Use invented records only. Run `pnpm demo` for current behavior. Its small fixture differs from the screenshots. Use a separate fictional fixture for the busy week. Freeze the date and clock for repeatable comparisons.
+
+| Try | What should hold |
+|---|---|
+| Compare [desktop](desktop.png) and [phone](phone.png) with Wednesday 23 December 2026 selected | The header reports three sessions today. Hill repeats is second. Four of sixteen plans have logs. Changing the selected day leaves today's summary intact. |
+| Select the two Friday Easy runs in turn | The 30 and 20 minute sessions stay distinct. Changing the tier of one leaves the other alone. A session can be both selected and logged. |
+| Try an empty day, a single session, six on Saturday and a seventh with a long name | Every session remains reachable by keyboard and touch. Counts, selection and details agree. The empty day remains selectable. |
+| Log on a different day, then try a log with no plan and one with a plan outside the week | A matched pair stays on its planned day with the logged date visible. The other two cases have distinct labels. |
+| Try missing protein, 0 g fat and a failed nutrition request | Zero is visible. A missing total stays missing. The week still works when nutrition fails. |
+| Try loading, a failed save and a second attempt | Show progress and the outcome near the affected control. Keep the entered values and avoid duplicate saves. |
+| Check daylight, a crescent, a full moon and no sky artwork | Labels stay clear of the ridge. Reduced motion gives a still scene. Decorative changes never move focus or announce the clock. |
+
+Check the affected states at 1440 × 900 and 390 × 844. Also test 320 CSS pixels wide and 200% text size. Tab through the week in both directions. Check visible focus, accessible names, selected and current states, and a usable alternative to dragging. Measure contrast on rendered surfaces. Report which checks ran and any gaps.
+
+For a visual change, include before and after captures in the PR at the same size, time and selection. Test behavior separately. Update the reference in the same PR when the design changes. Keep unapproved alternatives out of the reference images.
+
+## Example assignment
+
+> Update only the session tile described in the issue. Reuse DayEntries and WeekEntry. Apply the planned, logged and selected treatments from DESIGN.md. Preserve the tier control and log date. Verify the two Friday runs, a selected logged tile and the empty day at desktop and phone sizes. Report any mismatch with the reference.
+
+## When to add tooling
+
+Keep the reference and the runtime styles in version control. The [DESIGN.md format](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md) lets tools read the same tokens people review. Its schema is in alpha. The reference was checked with `@google/design.md` version 0.5.0. No extra tool is required to read it.
+
+Consider a component workbench such as [Storybook](https://storybook.js.org/docs/ai) when reviewers repeatedly need to recreate states like a selected logged tile or a failed save. Use the actual components and fictional fixtures in those examples. Keep one maintained implementation of each state.

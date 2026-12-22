@@ -16,6 +16,7 @@ Read the document that matches the moment. Do not guess from this file.
 | Adding or changing a data source | `docs/DATA-SOURCES.md` |
 | Touching the bridge endpoint, the shortcut, or the list of Health types | `docs/APPLE-HEALTH-BRIDGE.md` |
 | Touching consent, export, delete, hosting, or the model provider | `docs/PRIVACY-AND-HOSTING.md` |
+| Designing, implementing, or reviewing Rally UI | `docs/design/DESIGN.md` and `docs/design/AGENT-WORKFLOW.md` |
 | Naming a thing in code, interface copy, or a commit | `docs/GLOSSARY.md` |
 | Adding a package, an import across packages, or an endpoint | `docs/ARCHITECTURE.md` |
 | Writing code or a test, branching, or committing | `docs/CONVENTIONS.md` |
