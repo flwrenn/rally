@@ -5,7 +5,10 @@ import type { Verdict } from "./verdict.ts";
 
 /** The verdict as text, without the order of breaks or of the sessions in one. */
 function told({ kind, breaks }: Verdict): string[] {
-  return [kind, ...breaks.map(({ rule, sessionIds }) => [rule, ...[...sessionIds].sort()].join(" ")).sort()];
+  return [
+    kind,
+    ...breaks.map(({ rule, sessionIds }) => [rule, ...[...sessionIds].sort()].join(" ")).sort(),
+  ];
 }
 
 for (const { id, title, request, cases } of SCENARIOS) {
