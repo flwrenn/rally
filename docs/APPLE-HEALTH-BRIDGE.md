@@ -263,7 +263,7 @@ Written on 2026-12-09 from the runs above. These recommendations close T1 and T2
 
 ### T1. What the bridge delivers, how reliable it is, and how to deduplicate it
 
-**What it is for.** Daily nutrition from Yazio, and daily steps, distance, and energy. It is not a route for workouts, which the Shortcuts app cannot read, or for heart-rate detail, which Suunto writes at one value per ten minutes. Both wait for the export file (T3, parked by D72) or the mobile app.
+**What it is for.** Daily nutrition from Yazio, and daily steps, distance, and energy. It is not a route for workouts, which the Shortcuts app cannot read, or for heart-rate detail, which Suunto writes at one value per ten minutes. Both wait for the export file (T3, parked by D72) or the mobile app, and whether either one delivers finer heart rate is untested.
 
 **Reliability.**
 
