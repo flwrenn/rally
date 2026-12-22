@@ -45,3 +45,5 @@ The project owner can use this checklist before the first shared week.
 4. Link a private [project](https://github.com/flwrenn/rally/projects) to the repository. Add the milestone issues. Group the board by status and give both developers access. Each status follows the [board workflow](../CONTRIBUTING.md#track-work-on-the-board).
 
 Throwaway line for the bypass test.
+
+Another throwaway line for the bypass test.
