@@ -20,10 +20,10 @@ This list is a recommendation. A new source still needs its terms recorded and i
 | # | Integration | Brings | Your work | Build | Where it stands |
 |---|---|---|---|---|---|
 | 1 | Apple Health bridge | Food from Yazio, steps, active energy. MyFitnessPal and Cronometer may work too. | Once, with a shortcut on the iPhone. A locked phone can hold a run until the user taps. | Done for Yazio, small for another food app | It works for the owner. Each new user has to set up the shortcut. Milestone 8 tests MyFitnessPal. The daily totals count Yazio alone today (D51). |
-| 2 | intervals.icu, with the owner's key | Suunto runs, and perhaps Hevy sessions | Once | Small | intervals.icu's own terms allow it. The trial in [#66](https://github.com/flwrenn/rally/issues/66) shows whether the data comes through. |
-| 3 | intervals.icu, for invited users | The same, plus COROS, and perhaps Polar and Wahoo | Once | Medium | It needs a registered app and OAuth. First ask intervals.icu which of these sources limits onward use. Garmin needs its own connection (row 8). Direct connections belong to milestone 8. |
+| 2 | intervals.icu, with the owner's key | Suunto runs, and perhaps Hevy sessions | Once | Small | intervals.icu's own terms allow it. Suunto's and Hevy's limits still apply to the owner's key. The trial in [#66](https://github.com/flwrenn/rally/issues/66) shows whether the data comes through. |
+| 3 | intervals.icu, for invited users | The same, plus COROS, and perhaps Polar and Wahoo | Once | Medium | It needs a registered app and OAuth. First ask intervals.icu which of these sources limits onward use, because Hevy's and Wahoo's terms may. Garmin needs its own connection (row 8). Direct connections belong to milestone 8. |
 
-If row 2 passes its trial and intervals.icu allows it for other users, row 3 could cover several watch brands with one connection.
+If row 2 passes its trial and intervals.icu allows it for other users, row 3 could cover several watch brands with one connection. D72 parks the import of Suunto workouts until the mobile app, so using row 2 for runs needs a new decision.
 
 ## Do later
 
@@ -32,9 +32,9 @@ If row 2 passes its trial and intervals.icu allows it for other users, row 3 cou
 | 4 | Files from Suunto, and a Strava archive | Runs, and past years | Every time | Medium | Both let users download their own data. Strava's Terms of Service are not fully read, and other watch brands are unchecked. Good for a one-time import of the past, not for each week. |
 | 5 | iPhone app that reads Apple Health | Workouts and food from most apps on the phone, MyFitnessPal and Cronometer included | Once | Large | Reading is allowed, with Apple's review. Whether the data may go to a model is unresolved. It replaces the bridge. It is on the roadmap, not numbered. |
 | 6 | Android app that reads Health Connect | Probably the same on Android. Which apps write to it is unchecked. | Once | Large | Reading is allowed, with Google's review. Google limits passing the data on, so whether it may go to a model is unresolved. |
-| 7 | Hevy, directly | Gym sessions with sets | Once | Small for the owner's key, medium for others | Only if the trial in row 2 brings no Hevy sessions. The key is tried in [#58](https://github.com/flwrenn/rally/issues/58). An OAuth app for other users needs Hevy's approval. Whether they may enter their own key is unanswered ([#59](https://github.com/flwrenn/rally/issues/59)). |
+| 7 | Hevy, directly | Gym sessions with sets | Once | Small for the owner's key, medium for others | Only for a user whose Hevy sessions intervals.icu cannot bring. The owner's key needs Hevy Pro and is tried in [#58](https://github.com/flwrenn/rally/issues/58). An OAuth app for other users needs Hevy's approval, which Hevy calls "generally less likely" for an import into another tracker. Whether they may enter their own key is unanswered ([#59](https://github.com/flwrenn/rally/issues/59)). |
 | 8 | Garmin, directly | Runs from Garmin watches | Once | Medium | intervals.icu may not pass Garmin data on without Garmin's written approval. Serving other users takes an application to Garmin, and individual developers may apply. The agreement asks for each user's explicit consent to AI processing. It bars training or testing a model with the data, creating an AI system with it, and competing with Garmin. Whether the last two cover rally is unclear, so ask Garmin first. A personal key covers one's own data only. |
-| 9 | COROS or Polar, directly | Runs from those watches | Once | Medium each | Open to solo developers. Polar bars services that compete with its own and says nothing about AI. Worth it only for a user who does not want intervals.icu. |
+| 9 | COROS or Polar, directly | Runs from those watches | Once | Medium each | Open to solo developers. COROS lists AI coaching apps as a use of its MCP route. Polar bars services similar to its own or competing with it, and says nothing about AI. Whether that covers rally is unclear, so ask Polar first. Worth it only for a user who does not want intervals.icu. |
 | 10 | Google Health API | Fitbit and Pixel Watch | Once | Medium | Its terms are unread. |
 
 ## Blocked, or not worth it
@@ -44,11 +44,11 @@ If row 2 passes its trial and intervals.icu allows it for other users, row 3 cou
 | Strava's API | Its policy bars AI use and names no exception for a user's consent. |
 | Yazio's private API | It needs the user's password. The bridge already brings the food. |
 | Oura | Its agreement bars sending data from its API to an AI model, and storing user data without Oura's written consent. Rally has no use for sleep data now. |
-| WHOOP | Its terms bar permanent copies unless the data's owner authorizes them, and they do not say who that is. Rally has no use for recovery data now. |
+| WHOOP | Its terms bar permanent copies, and building an AI application with the data, unless the data's owner authorizes them. They do not say who that is. Rally has no use for recovery data now. |
 | Suunto, directly | Companies and organizations only. A user can ask Suunto to share their data, but the process is unclear. intervals.icu could cover it. |
 | MyFitnessPal and Cronometer, directly | One accepts no requests, the other takes partners only. Both write to Apple Health, so the bridge in row 1 is the first route to test. |
 | Climbing gym apps | No franchise app that was checked has an API. Griptonite Pro has an export, without the minutes. Bouldering stays manual. |
-| Paid aggregators | From $300 a month. |
+| Aggregators | Paid ones cost from $300 a month. Open Wearables is free and self-hosted, but rally would still need its own app at each platform. |
 
 ## The other direction
 
