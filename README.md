@@ -2,7 +2,7 @@
 
 A web app for dedicated multi-sport athletes. It keeps a persistent training record, shows progress, and restructures the current week on request when sessions are missed.
 
-You bring your own plan. The app never generates one. When you ask, a model proposes structured edits to the week (drop, move, substitute), a deterministic engine rejects any proposal that breaks a limit, and you accept or reject the whole proposal.
+You bring your own plan. The app never generates one. When you ask, a model proposes more than one version of the week through structured edits (drop, move, substitute). A deterministic engine rejects any proposal that breaks a limit, and you accept one whole proposal or reject them all.
 
 ## Status
 
