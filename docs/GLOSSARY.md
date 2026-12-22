@@ -62,7 +62,7 @@ A planned session dated before the day of the replan request that no logged sess
 A time the user can train: a day, a start time, and an end time, with the sports the user can do then (D60). Slots come from the weekly availability template. A session fits a slot that lists its sport and is long enough for it.
 
 **Week**:
-The unit the replanner works on. The replanner places only the sessions of the week as planned (L1).
+The unit the replanner works on. The replanner places only the sessions of the week as planned, and a session that the note names (L1).
 
 ## Replanner
 
