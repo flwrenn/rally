@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { bridgeShortcutActions, bridgeShortcutFile, trialLimit } from "./apple-health-shortcut.ts";
+import {
+  bridgeShortcutActions,
+  bridgeShortcutFile,
+  historyTypes,
+  trialLimit,
+} from "./apple-health-shortcut.ts";
 
 const types = [
   { type: "Protein", limit: 5 },
@@ -96,6 +101,20 @@ test("only the exact trial type lists identify the limits of older shortcuts", (
   expect(trialLimit(second, "Heart Rate")).toBe(1000);
   expect(trialLimit([...second].reverse(), "Protein")).toBeUndefined();
   expect(trialLimit([...first, "Other"], "Protein")).toBeUndefined();
+});
+
+test("the history shortcut reads nutrition only, far past the daily limits", () => {
+  expect(historyTypes.map(({ type }) => type)).toEqual([
+    "Dietary Calories",
+    "Carbohydrates",
+    "Protein",
+    "Total Fat",
+    "Saturated Fat",
+    "Fiber",
+    "Sugar",
+    "Sodium",
+  ]);
+  expect(new Set(historyTypes.map(({ limit }) => limit))).toEqual(new Set([20_000]));
 });
 
 test("a file generated without a URL and a token carries placeholders for both", () => {
