@@ -19,13 +19,18 @@ export function totalsOf(entries: Iterable<WeekEntry>) {
   return totals;
 }
 
-/** The minutes the plot has room for. Two hours at least, so a light week does not look heavy. */
-export function tallestDay(days: Iterable<readonly WeekEntry[]>): number {
-  const heights = Array.from(days, (entries) =>
+type DayHeight = { entries: readonly WeekEntry[]; extra?: number };
+
+/**
+ * The minutes the plot has room for. Two hours at least, so a light week does not look heavy.
+ * `extra` is what unsaved entries add to a day.
+ */
+export function tallestDay(days: Iterable<DayHeight>): number {
+  const heights = Array.from(days, ({ entries, extra = 0 }) =>
     entries.reduce((sum, entry) => {
       const { planned, logged } = measuresOf(entry);
       return sum + Math.max(planned, logged);
-    }, 0),
+    }, extra),
   );
   return Math.max(120, ...heights);
 }

@@ -1,5 +1,6 @@
 import { nutritionOf } from "../lib/nutrition";
 import type { ListedTotal } from "../lib/week-record";
+import { dayName } from "./labels";
 
 const whole = new Intl.NumberFormat("en-GB");
 
@@ -36,5 +37,23 @@ export function DayNutrition({ day, totals, upcoming }: NutritionProps) {
         </div>
       ))}
     </dl>
+  );
+}
+
+type WeekProps = { days: readonly string[]; today: string; totals: readonly ListedTotal[] };
+
+/** The totals of each day up to today. */
+export function WeekNutrition({ days, today, totals }: WeekProps) {
+  return (
+    <ul className="week-nutrition">
+      {days
+        .filter((day) => day <= today)
+        .map((day) => (
+          <li key={day}>
+            <p>{dayName(day)}</p>
+            <DayNutrition day={day} totals={totals} upcoming={false} />
+          </li>
+        ))}
+    </ul>
   );
 }

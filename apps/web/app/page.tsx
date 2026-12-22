@@ -1,7 +1,8 @@
 "use client";
 
 import { isCalendarDate, isTier } from "@rally/engine";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { emptySession, type LogDraft, type NewSession, type Open, unsavedIn } from "../lib/ground";
 import { afterLog, saveLog } from "../lib/log-entry";
 import { invalidEntry, type TierChange } from "../lib/planned-session";
 import { weekOf } from "../lib/week";
@@ -9,16 +10,18 @@ import {
   compareWeek,
   type ListedPlan,
   type ListedTotal,
+  listedPlan,
   readTotals,
   type WeekRecord,
   weekResponse,
 } from "../lib/week-record";
 import { totalsOf } from "../lib/week-stack";
-import { DayNutrition } from "./day-nutrition";
+import { DayNutrition, WeekNutrition } from "./day-nutrition";
+import { ADD, Ground, TITLE } from "./ground";
+import { Icon } from "./icons";
 import { Masthead } from "./masthead";
 import { SessionForm } from "./session-form";
-import { DayEntries } from "./week-entries";
-import { WeekStack } from "./week-stack";
+import { dateId, WeekStack } from "./week-stack";
 import "./plan.css";
 
 /** The dates of a week. The year shows when the week is not wholly in this one. */
@@ -32,14 +35,6 @@ function datesOf({ from, to, today }: ReturnType<typeof weekOf>, month: "long" |
     .formatRange(new Date(from), new Date(to))
     .replace(/\s*–\s*/, "–");
 }
-const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
-
-type Feedback = {
-  target: "form" | ListedPlan["id"];
-  kind: "saving" | "result";
-  text: string;
-};
-
 async function failure(response: Response) {
   if (response.status === 404) return "This session is no longer available.";
   if (response.status !== 400) return "The change was not saved.";
@@ -78,8 +73,21 @@ function Plan() {
   // Read apart from the sessions, so slow or failed totals never hold the week back.
   const [totals, setTotals] = useState<ListedTotal[] | "loading" | "failed">("loading");
   const [totalsReads, setTotalsReads] = useState(0);
-  const [feedback, setFeedback] = useState<Feedback>();
-  const saving = feedback?.kind === "saving";
+  const [open, setOpen] = useState<Open | undefined>(() => ({ day: week.today }));
+  const [adding, setAdding] = useState<NewSession>();
+  // Kept by plan, so that looking at another day does not lose what was entered.
+  const [drafts, setDrafts] = useState<Record<string, LogDraft>>({});
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string>();
+  const focusNext = useRef<string>(undefined);
+
+  useEffect(() => {
+    if (focusNext.current === undefined) return;
+    const target = document.getElementById(focusNext.current);
+    if (target === null) return;
+    focusNext.current = undefined;
+    target.focus();
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -105,16 +113,63 @@ function Plan() {
     return () => controller.abort();
   }, [week, totalsReads]);
 
-  function openWeek(date?: string) {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented) close();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  });
+
+  function openWeek(date: string | undefined, next: Open | undefined) {
     setRecord("loading");
     setWeek(weekOf(date));
-    setFeedback(undefined);
+    show(next);
   }
 
-  async function save(change: FormData | TierChange) {
+  function show(next: Open | undefined) {
+    setOpen(next);
+    setNotice(undefined);
+  }
+
+  function close() {
+    if (saving) return;
+    if (adding !== undefined) {
+      setAdding(undefined);
+      focusNext.current = ADD;
+    } else if (open !== undefined) {
+      show(undefined);
+      focusNext.current = dateId(open.day);
+    }
+  }
+
+  function openDay(day: string) {
+    if (saving) return;
+    if (adding !== undefined) setAdding({ ...adding, date: day });
+    else show(open?.day === day ? undefined : { day });
+  }
+
+  function openSession(next: Required<Open>) {
+    if (saving) return;
+    if (adding !== undefined) setAdding({ ...adding, date: next.day });
+    else show(next);
+  }
+
+  /** Holds the week and the ground still until a save and all that follows from it are done. */
+  function whileSaving<Args extends unknown[], Result>(save: (...args: Args) => Promise<Result>) {
+    return async (...args: Args) => {
+      setSaving(true);
+      try {
+        return await save(...args);
+      } finally {
+        setSaving(false);
+      }
+    };
+  }
+
+  /** Answers the saved change, or what to show when it was not saved. */
+  async function send(change: FormData | TierChange): Promise<Response | string> {
     const entry = change instanceof FormData;
-    const target = entry ? "form" : change.id;
-    setFeedback({ target, kind: "saving", text: "Saving…" });
     try {
       const response = await fetch("/api/sessions", {
         method: entry ? "POST" : "PATCH",
@@ -125,53 +180,63 @@ function Plan() {
             : change,
         ),
       });
-      if (response.ok) return true;
-      setFeedback({ target, kind: "result", text: await failure(response) });
+      return response.ok ? response : await failure(response);
     } catch {
-      setFeedback({
-        target,
-        kind: "result",
-        text: "The connection failed. The change could not be confirmed.",
-      });
+      return "The connection failed. The change could not be confirmed.";
     }
-    return false;
   }
 
-  async function addSession(data: FormData) {
-    const date = data.get("date");
-    if (!isCalendarDate(date) || !(await save(data))) return false;
-    openWeek(date);
-    setFeedback({ target: "form", kind: "result", text: "Session saved." });
-    return true;
+  async function addSession(form: FormData) {
+    const date = form.get("date");
+    if (!isCalendarDate(date)) return "The session details were invalid.";
+    const result = await send(form);
+    if (typeof result === "string") return result;
+    const saved = listedPlan.safeParse(await result.json().catch(() => null)).data;
+    const next = { day: date, ...(saved && { session: saved.id }) };
+    setAdding(undefined);
+    if (saved && typeof record === "object" && week.from <= date && date <= week.to) {
+      setRecord({ ...record, planned: [...record.planned, saved] });
+      show(next);
+    } else {
+      openWeek(date, next);
+    }
+    setNotice("Session saved.");
+    focusNext.current = TITLE;
   }
 
   async function changeTier(plan: ListedPlan, tier: string) {
-    if (!isTier(tier) || typeof record !== "object") return;
-    if (await save({ id: plan.id, tier })) {
-      const planned = record.planned.map((item) =>
-        item.id === plan.id ? { ...item, tier } : item,
-      );
-      setRecord({ ...record, planned });
-      setFeedback({ target: plan.id, kind: "result", text: "Tier saved." });
-    }
+    if (!isTier(tier)) return;
+    setNotice("Saving…");
+    const result = await send({ id: plan.id, tier });
+    if (typeof result === "string") return setNotice(result);
+    setRecord((current) =>
+      typeof current === "string"
+        ? current
+        : {
+            ...current,
+            planned: current.planned.map((item) =>
+              item.id === plan.id ? { ...item, tier } : item,
+            ),
+          },
+    );
+    setNotice("Tier saved.");
   }
 
   async function logSession(plan: ListedPlan, form: FormData) {
-    setFeedback({ target: plan.id, kind: "saving", text: "Saving…" });
     const result = await saveLog(plan, form);
-    if (result.kind === "not-saved") {
-      setFeedback(undefined);
-      return result.text;
-    }
+    if (result.kind === "not-saved") return result.text;
+    setDrafts(({ [plan.id]: _, ...others }) => others);
     const after = afterLog(result, week);
-    if (after.week.kind === "open") openWeek(after.week.date);
-    else if (typeof record !== "object") openWeek(week.date);
-    else setRecord({ ...record, logged: [...record.logged, after.week.log] });
-    setFeedback({
-      target: after.confirm === "form" ? "form" : plan.id,
-      kind: "result",
-      text: "Session logged.",
-    });
+    if (after.kind === "add" && typeof record === "object") {
+      setRecord({ ...record, logged: [...record.logged, after.log] });
+      show({ day: plan.date, session: plan.id });
+    } else if (after.kind === "read" && after.date !== week.date) {
+      openWeek(after.date, { day: after.date, ...(result.log && { session: result.log.id }) });
+    } else {
+      openWeek(week.date, { day: plan.date, session: plan.id });
+    }
+    setNotice("Session logged.");
+    focusNext.current = TITLE;
   }
 
   const days = typeof record === "object" ? compareWeek(record) : undefined;
@@ -188,26 +253,26 @@ function Plan() {
           <button
             type="button"
             disabled={saving || !isCalendarDate(week.previous)}
-            onClick={() => openWeek(week.previous)}
+            onClick={() => openWeek(week.previous, undefined)}
             aria-label="Previous week"
           >
-            <Chevron points="15 5 8 12 15 19" />
+            <Icon name="previous" />
           </button>
           <button
             type="button"
             className={isThisWeek ? "wide" : undefined}
             disabled={saving}
-            onClick={() => openWeek()}
+            onClick={() => openWeek(undefined, { day: weekOf().today })}
           >
             This week
           </button>
           <button
             type="button"
             disabled={saving || !isCalendarDate(week.next)}
-            onClick={() => openWeek(week.next)}
+            onClick={() => openWeek(week.next, undefined)}
             aria-label="Next week"
           >
-            <Chevron points="9 5 16 12 9 19" />
+            <Icon name="next" />
           </button>
         </nav>
       </Masthead>
@@ -217,67 +282,65 @@ function Plan() {
         ) : days === undefined ? (
           <p className="week message">
             The week could not be loaded.{" "}
-            <button type="button" disabled={saving} onClick={() => openWeek(week.date)}>
+            <button type="button" disabled={saving} onClick={() => openWeek(week.date, open)}>
               Retry
             </button>
           </p>
         ) : (
-          <WeekStack days={week.days} today={week.today} entries={days} />
-        )}
-        <div className="plan">
-          <SessionForm
-            date={week.date}
-            saving={saving}
-            notice={feedback?.target === "form" ? feedback.text : undefined}
-            onAdd={addSession}
+          <WeekStack
+            days={week.days}
+            today={week.today}
+            entries={days}
+            open={open}
+            adding={adding}
+            unsavedOf={(plan) => unsavedIn(drafts[plan.id], plan)}
+            onDay={openDay}
+            onSession={openSession}
           />
-          {days && (
-            <section aria-label="Sessions">
-              {totals === "failed" && (
-                <p className="nutrition">
-                  The nutrition totals could not be loaded.{" "}
-                  <button type="button" onClick={() => setTotalsReads((reads) => reads + 1)}>
-                    Retry
-                  </button>
-                </p>
-              )}
-              {week.days.map((day) => (
-                <div key={day} id={`day-${day}`} className="day">
-                  <time dateTime={day} aria-current={day === week.today ? "date" : undefined}>
-                    {weekday.format(new Date(day))}
-                    <strong>{Number(day.slice(-2))}</strong>
-                  </time>
-                  <div>
-                    <DayEntries
-                      day={day}
-                      entries={days.get(day) ?? []}
-                      saving={saving}
-                      notice={
-                        feedback !== undefined && feedback.target !== "form"
-                          ? { id: feedback.target, text: feedback.text }
-                          : undefined
-                      }
-                      onTierChange={changeTier}
-                      onLog={logSession}
-                    />
-                    {typeof totals === "object" && (
-                      <DayNutrition day={day} totals={totals} upcoming={day > week.today} />
-                    )}
-                  </div>
-                </div>
-              ))}
-            </section>
+        )}
+        <Ground
+          days={days}
+          open={open}
+          today={week.today}
+          saving={saving}
+          notice={notice}
+          drafts={drafts}
+          onOpen={openSession}
+          onClose={close}
+          onAdd={() => {
+            if (saving) return;
+            setNotice(undefined);
+            setAdding(emptySession(open?.day ?? week.date));
+            focusNext.current = TITLE;
+          }}
+          onTierChange={whileSaving(changeTier)}
+          onDraft={(plan, draft) => setDrafts((current) => ({ ...current, [plan.id]: draft }))}
+          onLog={whileSaving(logSession)}
+          form={
+            adding && (
+              <SessionForm
+                draft={adding}
+                saving={saving}
+                onDraft={setAdding}
+                onAdd={whileSaving(addSession)}
+              />
+            )
+          }
+        >
+          {totals === "failed" ? (
+            <p>
+              The nutrition totals could not be loaded.{" "}
+              <button type="button" onClick={() => setTotalsReads((reads) => reads + 1)}>
+                Retry
+              </button>
+            </p>
+          ) : totals === "loading" || days === undefined ? null : open === undefined ? (
+            <WeekNutrition days={week.days} today={week.today} totals={totals} />
+          ) : (
+            <DayNutrition day={open.day} totals={totals} upcoming={open.day > week.today} />
           )}
-        </div>
+        </Ground>
       </main>
     </>
-  );
-}
-
-function Chevron({ points }: { points: string }) {
-  return (
-    <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true">
-      <polyline points={points} />
-    </svg>
   );
 }

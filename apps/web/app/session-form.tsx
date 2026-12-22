@@ -1,95 +1,106 @@
 import { SPORTS, TIERS } from "@rally/engine";
-import { type SubmitEvent, useState } from "react";
-
-export const sports = {
-  "trail-running": "Trail running",
-  gym: "Gym",
-  bouldering: "Bouldering",
-  other: "Other",
-};
-export const tiers = { key: "Key", supporting: "Supporting", optional: "Optional" };
+import type { NewSession } from "../lib/ground";
+import { sports, tiers } from "./labels";
+import { MinutesField } from "./minutes-field";
+import { useSubmit } from "./use-submit";
 
 type FormProps = {
-  date: string;
+  draft: NewSession;
   saving: boolean;
-  notice: string | undefined;
-  onAdd: (data: FormData) => Promise<boolean>;
+  onDraft: (draft: NewSession) => void;
+  /** Adds the session. Answers what to show when it was not saved. */
+  onAdd: (form: FormData) => Promise<string | undefined>;
 };
 
-export function SessionForm({ date, saving, notice, onAdd }: FormProps) {
-  const [other, setOther] = useState(false);
-
-  async function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    if (await onAdd(new FormData(form))) {
-      form.reset();
-      setOther(false);
-    }
-  }
+export function SessionForm({ draft, saving, onDraft, onAdd }: FormProps) {
+  const { notice, submit } = useSubmit(onAdd);
+  const enter = (field: keyof NewSession) => (value: string) =>
+    onDraft({ ...draft, [field]: value });
 
   return (
-    <form onSubmit={submit}>
-      <h2>New session</h2>
+    <form className="new-session" onSubmit={submit}>
       <fieldset disabled={saving}>
-        <div className="pair">
-          <label>
-            Date
+        <Choices
+          legend="Sport"
+          name="sport"
+          options={SPORTS.map((sport) => [sport, sports[sport]])}
+          chosen={draft.sport}
+          onChoose={enter("sport")}
+        />
+        {draft.sport === "other" && (
+          <label className="sport-name">
+            Sport name
             <input
-              key={date}
-              type="date"
-              name="date"
+              name="sportName"
               required
-              min="0001-01-01"
-              max="9999-12-31"
-              defaultValue={date}
+              value={draft.sportName}
+              onChange={(event) => enter("sportName")(event.target.value)}
             />
           </label>
-          <label>
-            Minutes
-            <input type="number" inputMode="numeric" name="minutes" required min="1" step="1" />
-          </label>
-        </div>
-        <label>
-          Sport
-          <select
-            name="sport"
-            defaultValue=""
-            required
-            onChange={(event) => setOther(event.target.value === "other")}
-          >
-            <option value="" disabled>
-              Unselected
-            </option>
-            {SPORTS.map((sport) => (
-              <option value={sport} key={sport}>
-                {sports[sport]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {other && (
-          <label>
-            Sport name
-            <input name="sportName" required />
-          </label>
         )}
-        <label>
+        <label className="session-type">
           Session type
-          <input name="sessionType" required />
+          <input
+            name="sessionType"
+            required
+            value={draft.sessionType}
+            onChange={(event) => enter("sessionType")(event.target.value)}
+          />
         </label>
-        <fieldset className="tiers">
-          <legend>Tier</legend>
-          {TIERS.map((tier) => (
-            <label key={tier}>
-              <input type="radio" name="tier" value={tier} required />
-              {tiers[tier]}
-            </label>
-          ))}
-        </fieldset>
+        <MinutesField value={draft.minutes} onChange={enter("minutes")} />
+        <label className="when">
+          Date
+          <input
+            type="date"
+            name="date"
+            required
+            min="0001-01-01"
+            max="9999-12-31"
+            value={draft.date}
+            onChange={(event) => enter("date")(event.target.value)}
+          />
+        </label>
+        <Choices
+          legend="Tier"
+          name="tier"
+          options={TIERS.map((tier) => [tier, tiers[tier]])}
+          chosen={draft.tier}
+          onChoose={enter("tier")}
+        />
         <button type="submit">Add session</button>
       </fieldset>
       <p role="status">{notice}</p>
     </form>
+  );
+}
+
+type ChoicesProps = {
+  legend: string;
+  name: string;
+  options: readonly (readonly [value: string, label: string])[];
+  chosen: string;
+  onChoose: (value: string) => void;
+};
+
+function Choices({ legend, name, options, chosen, onChoose }: ChoicesProps) {
+  return (
+    <fieldset className={`choices ${name}`}>
+      <legend>{legend}</legend>
+      <div>
+        {options.map(([value, label]) => (
+          <label key={value}>
+            <input
+              type="radio"
+              name={name}
+              value={value}
+              required
+              checked={chosen === value}
+              onChange={() => onChoose(value)}
+            />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

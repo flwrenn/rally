@@ -1,5 +1,13 @@
-import type { CSSProperties } from "react";
-import type { WeekEntry } from "../lib/week-record";
+import type { CSSProperties, ReactNode } from "react";
+import {
+  drawnMinutes,
+  idOf,
+  type NewSession,
+  type Open,
+  type Unsaved,
+  viewOf,
+} from "../lib/ground";
+import type { ListedPlan, WeekEntry } from "../lib/week-record";
 import {
   duration,
   hourLines,
@@ -8,10 +16,13 @@ import {
   tallestDay,
   totalsOf,
 } from "../lib/week-stack";
-import { anchorOf, sportOf } from "./week-entries";
+import { TITLE } from "./ground";
+import { sportOf } from "./labels";
 
 const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
 const month = new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" });
+
+export const dateId = (day: string) => `date-${day}`;
 
 /** Hands numbers to plan.css, which turns minutes and effort into heights and widths. */
 function measure(values: Record<`--${string}`, number>) {
@@ -22,10 +33,31 @@ type StackProps = {
   days: readonly string[];
   today: string;
   entries: ReadonlyMap<string, readonly WeekEntry[]>;
+  open: Open | undefined;
+  /** The New session form, drawn on its day while it is filled in. */
+  adding: NewSession | undefined;
+  unsavedOf: (plan: ListedPlan) => Unsaved | undefined;
+  onDay: (day: string) => void;
+  onSession: (open: Required<Open>) => void;
 };
 
-export function WeekStack({ days, today, entries }: StackProps) {
-  const tallest = tallestDay(entries.values());
+export function WeekStack({ days, today, entries, open, adding, unsavedOf, ...on }: StackProps) {
+  const unsaved = (entry: WeekEntry) =>
+    entry.kind === "plan" && entry.log === undefined ? unsavedOf(entry.plan) : undefined;
+  const added = adding === undefined ? 0 : drawnMinutes(adding.minutes);
+  const tallest = tallestDay(
+    days.map((day) => {
+      const list = entries.get(day) ?? [];
+      const drafts = list.reduce((sum, entry) => {
+        const { planned } = measuresOf(entry);
+        return sum + Math.max(0, (unsaved(entry)?.minutes ?? 0) - planned);
+      }, 0);
+      return { entries: list, extra: drafts + (adding?.date === day ? added : 0) };
+    }),
+  );
+  const view = viewOf(entries, open);
+  const openId = view.kind === "session" && !adding ? idOf(view.entry) : undefined;
+  const openDay = adding ? adding.date : open?.day;
   return (
     <section className="week" aria-label="Days" style={measure({ "--tallest": tallest })}>
       <div className="hours" aria-hidden="true">
@@ -37,23 +69,73 @@ export function WeekStack({ days, today, entries }: StackProps) {
       </div>
       <ol className="days">
         {days.map((day) => (
-          <Column key={day} day={day} today={today} entries={entries.get(day) ?? []} />
+          <Column
+            key={day}
+            day={day}
+            today={today}
+            entries={entries.get(day) ?? []}
+            open={day === openDay}
+            skip={adding ? "New session" : openId === undefined ? "the open day" : undefined}
+            onDay={on.onDay}
+            preview={
+              adding?.date === day &&
+              added > 0 && (
+                <Preview minutes={added} name={adding.sessionType.trim() || "New session"} />
+              )
+            }
+          >
+            {(entry) => (
+              <Layer
+                key={idOf(entry)}
+                entry={entry}
+                past={day < today}
+                open={idOf(entry) === openId}
+                unsaved={unsaved(entry)}
+                onOpen={() => on.onSession({ day, session: idOf(entry) })}
+              />
+            )}
+          </Column>
         ))}
       </ol>
     </section>
   );
 }
 
-type ColumnProps = { day: string; today: string; entries: readonly WeekEntry[] };
+/** Takes the keyboard from what was just opened to the ground, past the rest of the week. */
+function Skip({ to }: { to: string }) {
+  return (
+    <a className="skip" href={`#${TITLE}`}>
+      Go to {to}
+    </a>
+  );
+}
+
+type ColumnProps = {
+  day: string;
+  today: string;
+  entries: readonly WeekEntry[];
+  open: boolean;
+  skip: string | undefined;
+  onDay: (day: string) => void;
+  preview: ReactNode;
+  children: (entry: WeekEntry) => ReactNode;
+};
 
 /** One day. It reads from its date up, so the first session is the first one after the date. */
-function Column({ day, today, entries }: ColumnProps) {
+function Column({ day, today, entries, open, skip, onDay, preview, children }: ColumnProps) {
   const date = new Date(day);
   const name = weekday.format(date);
   const { planned, logged } = totalsOf(entries);
   return (
     <li>
-      <a className="date" href={`#day-${day}`} aria-current={day === today ? "date" : undefined}>
+      <button
+        type="button"
+        className="date"
+        id={dateId(day)}
+        aria-expanded={open}
+        aria-current={day === today ? "date" : undefined}
+        onClick={() => onDay(day)}
+      >
         <span className="upright">
           {day === today ? (
             <>
@@ -66,34 +148,82 @@ function Column({ day, today, entries }: ColumnProps) {
           <strong>{date.getUTCDate()}</strong>
           <span className="unseen"> {month.format(date)}</span>
         </span>
-      </a>
-      {entries.length === 0 ? (
+      </button>
+      {open && skip && <Skip to={skip} />}
+      {entries.length === 0 && !preview ? (
         <p className="none">No sessions</p>
       ) : (
         <>
           <ol>
-            {entries.map((entry) => (
-              <Layer key={anchorOf(entry)} entry={entry} past={day < today} />
-            ))}
+            {entries.map(children)}
+            {preview}
           </ol>
-          <p className="time">
-            <strong>{duration(day > today ? planned : logged)}</strong>{" "}
-            <span>{day > today ? "planned" : "logged"}</span>
-          </p>
+          {entries.length > 0 && (
+            <p className="time">
+              <strong>{duration(day > today ? planned : logged)}</strong>{" "}
+              <span>{day > today ? "planned" : "logged"}</span>
+            </p>
+          )}
         </>
       )}
     </li>
   );
 }
 
-function Layer({ entry, past }: { entry: WeekEntry; past: boolean }) {
+type LayerProps = {
+  entry: WeekEntry;
+  past: boolean;
+  open: boolean;
+  unsaved: Unsaved | undefined;
+  onOpen: () => void;
+};
+
+function Layer({ entry, past, open, unsaved, onOpen }: LayerProps) {
   const { planned, logged, effort } = measuresOf(entry);
+  const drawn = unsaved ?? { minutes: logged, effort };
   const { sessionType } = entry.kind === "plan" ? entry.plan : entry.log;
   const { short, minutes, note } = layerWords(entry, past);
   const full = note === undefined ? minutes : `${minutes}, ${note}`;
-  const words = (
+  const words = <Words name={sessionType} short={short} minutes={minutes} note={note} />;
+  return (
+    <li
+      className="layer"
+      style={measure({
+        "--planned-minutes": planned,
+        "--logged-minutes": drawn.minutes,
+        "--effort": drawn.effort,
+      })}
+    >
+      <button
+        type="button"
+        aria-current={open ? "true" : undefined}
+        onClick={onOpen}
+        aria-label={[
+          sessionType,
+          entry.log === undefined && !past ? `${full} planned` : full,
+          ...(entry.log === undefined ? [] : [`effort ${effort}`]),
+          sportOf(entry.kind === "plan" ? entry.plan : entry.log),
+          ...(unsaved ? ["entered, not saved"] : []),
+        ].join(", ")}
+      >
+        {entry.kind === "plan" && (
+          <span className="box-planned">{entry.log === undefined && words}</span>
+        )}
+        {entry.log !== undefined && <span className="box-logged">{words}</span>}
+        {unsaved && <span className="box-unsaved" />}
+        {drawn.effort > 0 && <span className={unsaved ? "ledge unsaved" : "ledge"} />}
+      </button>
+      {open && <Skip to={sessionType} />}
+    </li>
+  );
+}
+
+type WordsProps = { name: string; short: string; minutes: string; note?: string | undefined };
+
+function Words({ name, short, minutes, note }: WordsProps) {
+  return (
     <span className="words">
-      <b>{sessionType}</b>
+      <b>{name}</b>
       <span className="full">
         {minutes}
         {note && <span className="note">, {note}</span>}
@@ -101,30 +231,18 @@ function Layer({ entry, past }: { entry: WeekEntry; past: boolean }) {
       <span className="short">{short}</span>
     </span>
   );
+}
+
+function Preview({ minutes, name }: { minutes: number; name: string }) {
   return (
     <li
-      className="layer"
-      style={measure({
-        "--planned-minutes": planned,
-        "--logged-minutes": logged,
-        "--effort": effort,
-      })}
+      className="layer preview"
+      aria-hidden="true"
+      style={measure({ "--planned-minutes": minutes, "--logged-minutes": 0 })}
     >
-      <a
-        href={`#${anchorOf(entry)}`}
-        aria-label={[
-          sessionType,
-          entry.log === undefined && !past ? `${full} planned` : full,
-          ...(entry.log === undefined ? [] : [`effort ${effort}`]),
-          sportOf(entry.kind === "plan" ? entry.plan : entry.log),
-        ].join(", ")}
-      >
-        {entry.kind === "plan" && (
-          <span className="box-planned">{entry.log === undefined && words}</span>
-        )}
-        {entry.log !== undefined && <span className="box-logged">{words}</span>}
-        {effort > 0 && <span className="ledge" />}
-      </a>
+      <span className="box-planned">
+        <Words name={name} short={`${minutes}`} minutes={`${minutes} min`} />
+      </span>
     </li>
   );
 }
