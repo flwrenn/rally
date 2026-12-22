@@ -1,7 +1,8 @@
 :root { --margin: 3.1875rem; }
 * { box-sizing: border-box; }
-body, h1, h2, p, dl, dd, ol, fieldset { margin: 0; }
-ol { padding: 0; list-style: none; }
+body, h1, h2, p, dl, dd, ol, ul, fieldset { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+body { display: flex; flex-direction: column; min-height: 100svh; }
 body {
   color: var(--ink);
   font: var(--body);
@@ -10,7 +11,8 @@ body {
   background: var(--canvas);
 }
 h1, h2 { font: var(--heading); letter-spacing: var(--heading-tracking); word-spacing: 0; }
-:focus-visible { outline: 3px solid var(--berry); outline-offset: 2px; }
+/* On the calendar button inside a date field, Chromium matches neither :focus nor :focus-visible. */
+:focus-visible, input[type="date"]:focus-within { outline: 3px solid var(--berry); outline-offset: 2px; }
 :disabled { cursor: wait; }
 
 button, select, input {
@@ -26,9 +28,9 @@ button, select, input {
 }
 button, select, input[type="radio"], summary { cursor: pointer; }
 button { font: var(--label); }
-/* Safari keeps its own select about 20px tall, and draws a radio almost without an edge on Bone. */
+/* Safari keeps its own select about 20px tall. */
 select, input[type="radio"] { appearance: none; }
-select { padding-right: 2rem; background: url("./artwork/select-arrow.svg") right 0.65rem center / 0.75rem no-repeat; }
+select { padding-right: 2rem; background: url("./artwork/select-arrow-light.svg") right 0.65rem center / 0.75rem no-repeat; }
 option { color: var(--ink); background: var(--canvas); }
 
 .unseen {
@@ -39,8 +41,9 @@ option { color: var(--ink); background: var(--canvas); }
   clip-path: inset(50%);
   white-space: nowrap;
 }
-@media (width < 64em) { .wide { display: none; } }
-@media (width >= 64em) { .narrow { display: none; } }
+/* Important, because a component that sets its own display would bring the hidden one back. */
+@media (width < 64em) { .wide { display: none !important; } }
+@media (width >= 64em) { .narrow { display: none !important; } }
 
 /* The header. On a phone the totals leave the plum band for a strip below it. */
 .masthead { position: relative; min-height: 9.375rem; color: var(--canvas); background: var(--ink); }
@@ -57,7 +60,7 @@ option { color: var(--ink); background: var(--canvas); }
 .masthead nav { display: flex; gap: 0.375rem; }
 .masthead button { min-width: 2.75rem; background: var(--ink); }
 .masthead button:hover:enabled { border-color: var(--primary); color: var(--primary); }
-.chevron { display: block; width: 1.15rem; margin: auto; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon { display: block; flex: none; width: 1.15rem; margin: auto; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* The sun stays behind the ridge. Its place is a share of the drawing, so both scale together. */
 .mountain { position: absolute; right: 0; bottom: 0; height: 9.375rem; aspect-ratio: 880 / 210; overflow: hidden; }
@@ -121,17 +124,20 @@ option { color: var(--ink); background: var(--canvas); }
   --foot: 0.375rem;
   --date-height: 3.875rem;
   --edge: 1.5px;
+  --open-edge: 4px;
   --log-inset: 0.375rem;
+  --sill: 0.625rem;
   --reach: min(2.75rem, 50%);
   --minute: calc((var(--plot) - var(--head)) / var(--tallest));
 
   position: relative;
   margin: 1.375rem calc(var(--margin) + 1.4375rem) 0 calc(var(--margin) + 4.25rem);
+  padding-bottom: var(--sill);
 }
 .message { min-height: calc(var(--plot) + var(--foot) + var(--date-height)); }
 @media (width < 75em) { .week { --reach: min(2.25rem, 50%); } }
 
-.hours { position: absolute; inset: 0 -1.5rem calc(var(--foot) + var(--date-height)) -4.25rem; }
+.hours { position: absolute; inset: 0 -1.5rem calc(var(--foot) + var(--date-height) + var(--sill)) -4.25rem; }
 .hours span {
   position: absolute;
   inset: auto 0 calc(var(--hour) * 60 * var(--minute));
@@ -151,10 +157,10 @@ option { color: var(--ink); background: var(--canvas); }
   transform: skewX(calc(-1 * var(--lean)));
   transform-origin: 0 100%;
 }
-.days a { color: inherit; text-decoration: none; }
+.days button { min-height: 0; padding: 0; border: 0; border-radius: 0; text-align: left; }
 .upright, .time > *, .none, .words > * { transform: skewX(var(--lean)); }
 
-.date {
+.days .date {
   position: relative;
   flex: none;
   height: var(--date-height);
@@ -165,6 +171,7 @@ option { color: var(--ink); background: var(--canvas); }
 }
 .date .upright { display: flex; align-items: baseline; gap: 0.4rem; }
 .date strong { font: var(--date); line-height: 3.5rem; letter-spacing: var(--date-tracking); word-spacing: 0; }
+.days .date[aria-expanded="true"] { color: var(--canvas); background: var(--ink); box-shadow: 0 var(--sill) var(--ink); }
 .date[aria-current]::after {
   position: absolute;
   inset: auto 0 0;
@@ -172,7 +179,8 @@ option { color: var(--ink); background: var(--canvas); }
   content: "";
   background: var(--berry);
 }
-.days a:hover strong, .days a:hover b { text-decoration: underline; text-underline-offset: 0.15em; }
+.date[aria-expanded="true"]::after { background: var(--primary); }
+.days button:hover strong, .days button:hover b { text-decoration: underline; text-underline-offset: 0.15em; }
 
 .time { padding-bottom: 0.45rem; font: var(--small); }
 .time > * { display: table; padding-right: 0.25rem; background: var(--canvas); }
@@ -187,8 +195,26 @@ option { color: var(--ink); background: var(--canvas); }
   container: layer / size;
 }
 .layer:focus-within { z-index: 1; }
-.layer a { position: absolute; inset: 0; }
-.box-planned, .box-logged, .ledge {
+.layer button { position: absolute; inset: 0; width: 100%; }
+/* The thick outline of the open session. */
+.layer button[aria-current]::after {
+  position: absolute;
+  inset: 0 var(--reach) 0 0;
+  border: var(--open-edge) solid var(--ink);
+  content: "";
+}
+.skip {
+  position: absolute;
+  z-index: 2;
+  bottom: 0;
+  left: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--canvas);
+  font: var(--label);
+  background: var(--ink);
+}
+.skip:not(:focus) { clip-path: inset(50%); pointer-events: none; }
+.box-planned, .box-logged, .box-unsaved, .ledge {
   position: absolute;
   bottom: 0;
   height: calc(var(--logged-minutes) * var(--minute));
@@ -207,11 +233,18 @@ option { color: var(--ink); background: var(--canvas); }
   width: calc(100% - var(--reach) - var(--log-inset));
   background: var(--primary);
 }
+/* Entered and not saved: a dashed outline and a striped ledge. */
+.box-unsaved { left: var(--log-inset); width: calc(100% - var(--reach) - var(--log-inset)); border-style: dashed; }
+.preview .box-planned { border-style: dashed; border-width: 2px; background: none; }
 .ledge {
   left: calc(100% - var(--reach));
   width: calc(var(--effort) * var(--reach) / 10);
   border-left: 0;
   background: var(--berry);
+}
+.ledge.unsaved {
+  border-style: dashed;
+  background: repeating-linear-gradient(135deg, var(--berry) 0 4px, var(--unsaved) 4px 7px);
 }
 
 /*
@@ -273,56 +306,173 @@ option { color: var(--ink); background: var(--canvas); }
   @container box (height >= 6.5625rem) { .words b { -webkit-line-clamp: 2; } }
 }
 
-/* Below the week: the session list and the new session form. */
-.plan {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(21rem, 36%);
-  gap: clamp(1.5rem, 5vw, 4rem);
-  align-items: start;
-  max-width: 90rem;
-  padding: 3rem calc(var(--margin) + 1.4375rem) 5rem var(--margin);
-}
-.plan section { grid-area: 1 / 1; }
-form { grid-column: 2; }
-fieldset { min-width: 0; padding: 0; border: 0; }
-form > fieldset { display: grid; gap: 1rem; margin-top: 1.25rem; }
-label, legend { padding: 0; font: var(--label); }
-label { display: grid; gap: 0.3rem; }
-label input, label select { width: 100%; font: var(--body); font-size: 1rem; }
-.pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.75rem; }
-.tiers { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.6rem; }
-.tiers label { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; }
-.tiers input { width: 1.25rem; height: 1.25rem; min-height: 0; margin: 0; padding: 0; border-radius: 50%; }
-.tiers input:checked { border-width: 0.375rem; }
-button[type="submit"] { min-height: 3.25rem; border-color: var(--ink); font: var(--action); background: var(--primary); }
-button[type="submit"]:hover:enabled { background: var(--action-hover); }
-summary { width: fit-content; padding: 0.8125rem 0; font: var(--label); }
+/* The ground: the plum band below the week, which holds whatever is open. */
+main { display: flex; flex: 1; flex-direction: column; }
+.ground {
+  --column-gap: 2.5rem;
 
-.day {
   display: grid;
-  grid-template-columns: 4.25rem minmax(0, 1fr);
-  padding-bottom: 2.25rem;
+  flex: 1;
+  grid-template: "head work food close" auto "title work food ." auto "what work food ." auto "said work food ." auto "add work food ." 1fr / minmax(0, 18.75rem) minmax(0, 1fr) auto 2.75rem;
+  column-gap: var(--column-gap);
+  align-content: start;
+  min-height: 16.125rem;
+  padding: 1rem calc(var(--margin) + 0.0625rem) 1.625rem calc(var(--margin) + 4.25rem);
+  color: var(--canvas);
+  background: var(--ink);
+  color-scheme: dark;
 }
-.day time { width: fit-content; height: fit-content; font: var(--label); }
-.day time strong { display: block; font: var(--date); letter-spacing: var(--date-tracking); word-spacing: 0; }
-.day time[aria-current]::after { display: block; height: 0.3125rem; content: ""; background: var(--berry); }
-.session { display: flex; justify-content: space-between; gap: 0.75rem; overflow-wrap: anywhere; }
-.day, .session, .session > div { scroll-margin-top: var(--inset); }
-.session + .session, .log + .session { margin-top: 1.25rem; }
-.session strong { font-size: 1.0625rem; }
-.session span { display: block; }
-.session span, .empty { color: var(--muted); }
-.session .outcome { color: var(--ink); font-weight: 600; }
-.session select { flex-shrink: 0; align-self: start; font: var(--label); }
-.nutrition, .facts { display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; color: var(--muted); font: var(--small); }
-.nutrition { margin-top: 0.75rem; }
-.nutrition div, .facts div { display: flex; gap: 0.3rem; }
-.nutrition dt, .facts dt { font-weight: 600; }
-.nutrition dd, .facts dd { overflow-wrap: anywhere; }
-.log form { padding: 1rem; border: 1px solid var(--ink); border-radius: var(--control-radius); }
-.log details label + label { margin-top: 0.7rem; }
-[role="status"] { font-weight: 600; }
-form [role="status"]:not(:empty) { margin-top: 0.75rem; }
+.ground :focus-visible, .ground input[type="date"]:focus-within { outline-color: var(--primary); }
+.ground h2 {
+  grid-area: title;
+  margin: 0.375rem 0 0.5rem;
+  color: var(--primary);
+  font: var(--title);
+  letter-spacing: var(--title-tracking);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.ground h2:focus, .so-far p:focus { outline: 0; }
+.head { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; min-height: 2.75rem; }
+.head p { font: var(--label); font-size: 0.9375rem; }
+.head p, .pager span { white-space: nowrap; }
+.pager { display: flex; align-items: center; gap: 0.375rem; }
+.pager span { margin-right: 0.25rem; }
+.pager button { min-width: 2.75rem; padding: 0; }
+.ground button:disabled { opacity: 0.4; cursor: default; }
+.what { grid-area: what; display: flex; align-items: flex-start; gap: 0.75rem; }
+.what p { margin-right: auto; }
+.what p span { display: block; }
+.sport { flex: none; width: 1.625rem; margin-top: 0.375rem; fill: currentcolor; }
+.what select { flex-shrink: 0; max-width: 9rem; font: var(--label); }
+.said { grid-area: said; min-height: 1.35em; margin-top: 0.5rem; }
+[role="status"] { font: var(--label); }
+.work { grid-area: work; min-width: 0; padding-top: 0.75rem; }
+.food { grid-area: food; width: 6.5rem; padding-top: 0.75rem; font: var(--small); }
+.food dl { display: grid; gap: 0.6rem; }
+.food dt { color: var(--on-dark-muted); }
+.food dd { font-weight: 700; overflow-wrap: anywhere; }
+.close { grid-area: close; align-self: start; min-width: 2.75rem; padding: 0; }
+.add {
+  grid-area: add;
+  align-self: end;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  color: var(--primary);
+  font-weight: 700;
+}
+.offer { min-width: 14rem; margin-top: 0.75rem; min-height: 3rem; color: var(--primary); }
+.ground button:hover:enabled:not([type="submit"]) { border-color: var(--primary); color: var(--primary); }
+
+fieldset { min-width: 0; padding: 0; border: 0; }
+legend { padding: 0; font: var(--label); }
+label { font: var(--label); }
+label input:not([type="radio"]) { display: block; width: 100%; margin-top: 0.3rem; font: var(--body); font-size: 1rem; }
+form > fieldset { display: grid; gap: 0.875rem 1.625rem; }
+form > [role="status"] { min-height: 1.35em; margin-top: 0.4rem; }
+button[type="submit"] {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding-inline: 1rem;
+  border-color: var(--primary);
+  color: var(--ink);
+  font: var(--action);
+  background: var(--primary);
+}
+button[type="submit"]:hover:enabled { background: var(--action-hover); }
+button[type="submit"] small { font: var(--label); font-weight: 500; white-space: nowrap; }
+
+.minutes label { display: block; margin-bottom: 0.3rem; }
+.minutes > div { display: grid; grid-template-columns: 2.75rem minmax(2.5rem, 1fr) 2.75rem; max-width: 9.5rem; }
+.minutes button { padding: 0; }
+.minutes button:first-child { border-radius: var(--control-radius) 0 0 var(--control-radius); }
+.minutes button:last-child { border-radius: 0 var(--control-radius) var(--control-radius) 0; }
+.minutes input { border-inline: 0; border-radius: 0; padding: 0; font: var(--action); text-align: center; appearance: textfield; }
+.minutes input::-webkit-inner-spin-button { appearance: none; }
+.minutes :focus-visible { z-index: 1; position: relative; }
+
+.effort > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(1.4rem, 1fr)); gap: 0.1875rem; margin-top: 0.3rem; }
+.effort label { position: relative; display: grid; grid-template-rows: 1.875rem 2.0625rem; gap: 1px; cursor: pointer; }
+/* The radio covers its step, so the whole step is the target. */
+.effort input, .choices input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.effort span { font: var(--action); line-height: 1.875rem; text-align: center; }
+.effort i { background: var(--effort-step); }
+.effort i.on { background: var(--primary); }
+.effort label:first-child i { border: 1.5px solid var(--effort-step); background: none; }
+.effort :checked + span { color: var(--ink); background: var(--canvas); }
+.effort label:has(:focus-visible), .choices label:has(:focus-visible) { outline: 3px solid var(--primary); outline-offset: 2px; }
+.effort label:hover span { text-decoration: underline; text-underline-offset: 0.2em; }
+
+.log > fieldset { grid-template: "minutes effort effort" auto "date areas save" auto / 9.5rem minmax(0, 1fr) 15.5rem; align-items: start; }
+.log .minutes { grid-area: minutes; }
+.log .when { grid-area: date; }
+.log .effort { grid-area: effort; }
+.areas { grid-area: areas; }
+.areas summary { width: fit-content; padding: 0.8125rem 0; font: var(--label); cursor: pointer; }
+.areas label { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.5rem; }
+.areas label input { width: 4rem; margin: 0; }
+.log button[type="submit"] { grid-area: save; margin-top: 1.1rem; }
+.log > [role="status"] { text-align: right; }
+
+.new-session > fieldset { grid-template: "sport minutes tier" auto "name date save" auto "type date save" auto / minmax(0, 1fr) 9.5rem minmax(0, 17rem); align-items: start; }
+.new-session .sport { grid-area: sport; width: auto; margin: 0; }
+.new-session .tier { grid-area: tier; }
+.new-session .minutes { grid-area: minutes; }
+.new-session .when { grid-area: date; }
+.sport-name { grid-area: name; }
+.session-type { grid-area: type; }
+.new-session button[type="submit"] { grid-area: save; margin-top: 1.1rem; justify-content: center; }
+.choices > div { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.3rem; }
+.choices label { position: relative; cursor: pointer; }
+.choices span { display: flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--on-dark-muted); }
+.choices label:hover span { border-color: var(--primary); }
+.choices :checked + span { border-color: var(--canvas); color: var(--ink); background: var(--canvas); }
+
+.facts { display: flex; flex-wrap: wrap; gap: 0.75rem 1.75rem; padding-top: 0.75rem; }
+.facts dt { color: var(--on-dark-muted); font: var(--label); font-weight: 400; }
+.facts dd { font: var(--action); font-size: 1.25rem; }
+.facts small { font: var(--small); }
+.facts.rated dd { font-size: 1.0625rem; }
+
+.choose { display: flex; flex-wrap: wrap; gap: 0.625rem; padding-top: 0.625rem; }
+.choose button { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; padding: 0.5rem 0.875rem; text-align: left; }
+.choose b { font-weight: 700; }
+.ground.showing-day .choose button:not(:has(.icon)) { display: block; min-width: 9.25rem; }
+.ground.showing-day .choose button:not(:has(.icon)) > * { display: block; font-weight: 400; }
+.ground.showing-day .choose button:not(:has(.icon)) > b { margin-bottom: 0.15rem; font-size: 1rem; font-weight: 700; }
+
+.ground.showing-week { grid-template: "food food" auto "far add" auto "said ." auto / minmax(0, 1fr) auto; row-gap: 1rem; }
+.so-far { grid-area: far; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
+.so-far p { font: var(--label); }
+.so-far .choose { padding: 0; }
+.ground.showing-week .add { align-self: start; margin: 0; }
+.ground.showing-week .food { width: auto; padding: 0; }
+.week-nutrition { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--gap); margin-right: 1.375rem; }
+.week-nutrition li > p:first-child { margin-bottom: 0.25rem; font: var(--label); }
+.week-nutrition dl { gap: 0.15rem; }
+.week-nutrition dl div { display: flex; flex-wrap: wrap; gap: 0 0.4rem; }
+.ground.showing-form { grid-template: "title work close" auto "said work ." 1fr / minmax(0, 15rem) minmax(0, 1fr) 2.75rem; }
+.ground.showing-form h2 { margin-top: 0.75rem; }
+
+/* The side column would squeeze the card here, so the totals move below it. */
+@media (width < 75em) {
+  .ground {
+    --column-gap: 1.75rem;
+
+    grid-template: "head work close" auto "title work ." auto "what work ." auto "said work ." auto "add work ." 1fr "food food food" auto / minmax(0, 17.5rem) minmax(0, 1fr) 2.75rem;
+  }
+  .food { width: auto; padding-top: 1.25rem; }
+  .food > dl { display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; }
+  .food > dl div { display: flex; gap: 0.4rem; }
+  .log > fieldset { grid-template: "minutes effort" auto "date areas" auto "date save" auto / 9.5rem minmax(0, 1fr); }
+  .new-session > fieldset { grid-template: "sport minutes" auto "name date" auto "type date" auto "tier save" auto / minmax(0, 1fr) 11rem; }
+}
 
 @media (width < 64em) {
   .masthead { min-height: 0; }
@@ -344,6 +494,8 @@ form [role="status"]:not(:empty) { margin-top: 0.75rem; }
     --date-height: 3.25rem;
     --reach: min(1.375rem, 50%);
     --edge: 1px;
+    --open-edge: 3px;
+    --sill: 0rem;
     --log-inset: 0.1875rem;
 
     /* A pixel that grows with the text only while seven days still fit across the screen. */
@@ -357,13 +509,61 @@ form [role="status"]:not(:empty) { margin-top: 0.75rem; }
   .hours span { font-size: calc(12 * var(--fit)); }
   .hours span::after { margin-left: calc(3 * var(--fit)); }
   .days { gap: calc(4 * var(--fit)); }
-  .date { padding: 0.25rem 0; text-align: center; }
+  .days .date { padding: 0.25rem 0; text-align: center; }
   .date .upright { display: block; font-size: calc(12 * var(--fit)); }
   .date strong { display: block; font-size: calc(19 * var(--fit)); line-height: 1.1; }
   .time { display: none; }
   .none { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-  .plan { display: flex; flex-direction: column; align-items: stretch; max-width: none; padding: 2rem var(--inset) 4rem; }
-  .day { grid-template-columns: 3.25rem minmax(0, 1fr); }
-  .session { flex-wrap: wrap; }
+  .ground, .ground.showing-form, .ground.showing-week {
+    flex: 0 1 auto;
+    grid-template: "head add close" auto "title title title" auto "what what what" auto "said said said" auto "far far far" auto "work work work" auto "food food food" auto / minmax(0, 1fr) auto auto;
+    gap: 0 0.5rem;
+    min-height: 0;
+    padding: 0.625rem var(--inset) 1rem;
+  }
+  .ground h2 { margin: 0.5rem 0 0.25rem; }
+  .ground .add { align-self: start; margin: 0; }
+  .tabs { position: relative; display: flex; gap: 0.375rem; overflow-x: auto; margin: 0 -0.25rem; padding: 0.25rem; scrollbar-width: none; }
+  .tabs button { display: flex; align-items: center; gap: 0.3rem; padding-inline: 0.5rem; border-color: var(--on-dark-muted); border-radius: 0; white-space: nowrap; }
+  .ground .tabs button[aria-current] { border-color: var(--canvas); color: var(--ink); background: var(--canvas); }
+  /* With several sessions the row holds their tabs, and the plus stands for its words. */
+  .head:has(.tabs) ~ .add { min-width: 2.75rem; margin-top: 0.25rem; padding: 0; border-color: currentcolor; color: inherit; }
+  .head:has(.tabs) ~ .add span { display: none; }
+  .head:has(.tabs) ~ .close { margin-top: 0.25rem; }
+  .ground [role="status"]:empty { min-height: 0; margin: 0; }
+  .work { padding-top: 0; }
+  .log > fieldset { grid-template: "minutes date" auto "effort effort" auto "areas areas" auto "save save" auto / minmax(8rem, 9.5rem) minmax(9rem, 1fr); gap: 0.625rem 0.75rem; margin-top: 0.75rem; }
+  .effort label { grid-template-rows: 1.75rem 1.1875rem; }
+  .log button[type="submit"], .new-session button[type="submit"] { width: 100%; margin-top: 0; }
+  .log > [role="status"] { text-align: left; }
+  .new-session > fieldset { grid-template: "sport sport" auto "name name" auto "type type" auto "minutes date" auto "tier tier" auto "save save" auto / minmax(8rem, 9.5rem) minmax(9rem, 1fr); gap: 0.75rem; }
+  .ground.showing-form { grid-template-areas: "title title close" "said said said" "work work work"; grid-template-rows: none; }
+  .ground.showing-form h2 { margin: 0.625rem 0; }
+  .offer { width: 100%; }
+  .choose { flex-direction: column; }
+  .choose button { justify-content: space-between; width: 100%; }
+  .choose .icon { margin: 0; }
+  .so-far p { margin: 0.375rem 0 0.75rem; }
+  .so-far { display: block; }
+  .ground.showing-week .add { grid-area: far; align-self: end; justify-self: start; }
+  .ground.showing-week .so-far { padding-bottom: 4rem; margin: 0; }
+  /* Below the band, on the page. */
+  .food, .ground.showing-week .food { margin: 1rem calc(-1 * var(--inset)) -1rem; padding: 0.875rem var(--inset) 1.25rem; color: var(--ink); background: var(--canvas); color-scheme: light; }
+  .food dt { color: var(--muted); }
+  .food > dl { display: flex; justify-content: space-between; gap: 0.5rem; }
+  .food > dl div { display: block; }
+  .week-nutrition { display: block; margin: 0; }
+  .week-nutrition li + li { margin-top: 0.75rem; }
+  .week-nutrition dl { display: flex; flex-wrap: wrap; gap: 0.1rem 1rem; }
+}
+
+/* A phone with text near twice its size. Two fields no longer fit side by side. */
+@media (width < 19em) {
+  .ground, .ground.showing-week { grid-template: ". add close" auto "head head head" auto "title title title" auto "what what what" auto "said said said" auto "far far far" auto "work work work" auto "food food food" auto / minmax(0, 1fr) auto auto; }
+  .head { padding-top: 0.5rem; }
+  .what, .food > dl { flex-wrap: wrap; }
+  .log > fieldset { grid-template: "minutes" auto "date" auto "effort" auto "areas" auto "save" auto / minmax(0, 1fr); }
+  .new-session > fieldset { grid-template: "sport" auto "name" auto "type" auto "minutes" auto "date" auto "tier" auto "save" auto / minmax(0, 1fr); }
+  button[type="submit"] { flex-wrap: wrap; gap: 0 0.75rem; }
 }

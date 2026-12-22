@@ -7,12 +7,8 @@ export const AREAS = ["breathing", "legs", "upperBody"] as const;
 type SavedLog = { kind: "saved"; date: string; log: ListedLog | undefined };
 export type LogOutcome = SavedLog | { kind: "not-saved"; text: string };
 
-type AfterLog = {
-  /** Adds the log to the week on screen, or opens the week that holds a day. */
-  week: { kind: "add"; log: ListedLog } | { kind: "open"; date: string };
-  /** What shows the confirmation. */
-  confirm: "plan" | "form";
-};
+/** Adds the log to the week on screen, or reads the week that holds a day. */
+type AfterLog = { kind: "add"; log: ListedLog } | { kind: "read"; date: string };
 
 /** What the page shows after a save made from `week`. */
 export function afterLog(
@@ -20,14 +16,8 @@ export function afterLog(
   week: { date: string; from: string; to: string },
 ): AfterLog {
   // A week lists the logs dated in it, so a log dated elsewhere is shown in its own week.
-  // That week does not show the plan, so the form beside every week confirms the log.
-  if (date < week.from || date > week.to) {
-    return { week: { kind: "open", date }, confirm: "form" };
-  }
-  return {
-    week: log === undefined ? { kind: "open", date: week.date } : { kind: "add", log },
-    confirm: "plan",
-  };
+  if (date < week.from || date > week.to) return { kind: "read", date };
+  return log === undefined ? { kind: "read", date: week.date } : { kind: "add", log };
 }
 
 /** A blank answer is no answer. `Number("")` is 0, and zero is a rating (D45). */

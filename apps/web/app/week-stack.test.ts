@@ -1,8 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
+import type { NewSession, Open, Unsaved } from "../lib/ground";
 import { compareWeek, weekResponse } from "../lib/week-record";
-import { DayEntries } from "./week-entries";
 import { WeekStack } from "./week-stack";
 
 const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"];
@@ -30,9 +30,21 @@ const log = {
   ratings: {},
 };
 
-function render(planned: unknown[], logged: unknown[]) {
-  const entries = compareWeek(weekResponse.parse({ planned, logged }));
-  return renderToStaticMarkup(createElement(WeekStack, { days: DAYS, today: TODAY, entries }));
+type Shown = { open?: Open; adding?: NewSession; unsaved?: Record<string, Unsaved> };
+
+function render(planned: unknown[], logged: unknown[], { open, adding, unsaved = {} }: Shown = {}) {
+  return renderToStaticMarkup(
+    createElement(WeekStack, {
+      days: DAYS,
+      today: TODAY,
+      entries: compareWeek(weekResponse.parse({ planned, logged })),
+      open,
+      adding,
+      unsavedOf: (plan) => unsaved[plan.id],
+      onDay: () => {},
+      onSession: () => {},
+    }),
+  );
 }
 function names(html: string) {
   return [...html.matchAll(/aria-label="([^"]*)"/g)].map(([, name]) => name).slice(1);
@@ -41,7 +53,7 @@ function count(html: string, className: string) {
   return html.split(`class="${className}"`).length - 1;
 }
 
-test("a layer's link says the session, its minutes, its effort and its sport", () => {
+test("a layer's button says the session, its minutes, its effort and its sport", () => {
   expect(names(render([past], [{ ...log, plannedSessionId: past.id }]))).toEqual([
     "Easy run, 35 of 40 min, effort 3, Trail running",
   ]);
@@ -64,23 +76,44 @@ test("an effort of zero has no ledge and is still named", () => {
   expect(names(html)).toEqual(["Easy run, 35 min, unplanned, effort 0, Trail running"]);
 });
 
-test("two Easy runs on one day stay two layers, and each leads to its own entry", () => {
+test("of two Easy runs on one day, only the open one is marked", () => {
   const second = { ...past, id: ahead.id, minutes: 20 };
-  const planned = [past, second];
-  const links = [...render(planned, []).matchAll(/href="#(plan-[^"]*)"/g)].map(([, id]) => id);
-  expect(links).toEqual([`plan-${past.id}`, `plan-${second.id}`]);
+  const layers = (open: Open) =>
+    [
+      ...render([past, second], [], { open }).matchAll(
+        /<button type="button"( aria-current="true")? aria-label="([^"]*)"/g,
+      ),
+    ].map(([, current, name]) => [name, current !== undefined]);
+  expect(layers({ day: past.date, session: second.id })).toEqual([
+    ["Easy run, 40 min, no log this week, Trail running", false],
+    ["Easy run, 20 min, no log this week, Trail running", true],
+  ]);
+});
 
-  const list = renderToStaticMarkup(
-    createElement(DayEntries, {
-      day: past.date,
-      entries: compareWeek(weekResponse.parse({ planned, logged: [] })).get(past.date) ?? [],
-      saving: false,
-      notice: undefined,
-      onTierChange: () => {},
-      onLog: async () => undefined,
-    }),
-  );
-  for (const id of links) expect(list).toContain(`id="${id}"`);
+test("only the open day is expanded", () => {
+  const expanded = (open?: Open) =>
+    [
+      ...render([past], [], open && { open }).matchAll(/id="date-([^"]*)" aria-expanded="true"/g),
+    ].map(([, day]) => day);
+  expect(expanded()).toEqual([]);
+  expect(expanded({ day: "2026-12-24" })).toEqual(["2026-12-24"]);
+});
+
+test("minutes and effort that are not saved look and read differently from a log", () => {
+  const html = render([past], [], { unsaved: { [past.id]: { minutes: 45, effort: 7 } } });
+  expect([count(html, "box-unsaved"), count(html, "ledge unsaved")]).toEqual([1, 1]);
+  expect([count(html, "box-logged"), count(html, "ledge")]).toEqual([0, 0]);
+  expect(names(html)).toEqual([
+    "Easy run, 40 min, no log this week, Trail running, entered, not saved",
+  ]);
+});
+
+test("a new session is drawn on its day once it has minutes", () => {
+  const adding = { ...run, date: "2026-12-24", minutes: "", sportName: "", tier: "" };
+  expect(count(render([], [], { adding }), "layer preview")).toBe(0);
+  const html = render([], [], { adding: { ...adding, minutes: "45" } });
+  expect(count(html, "layer preview")).toBe(1);
+  expect(html.match(/No sessions/g)).toHaveLength(3);
 });
 
 test("a day shows the time logged up to today, and the time planned after today", () => {
@@ -94,6 +127,6 @@ test("a day shows the time logged up to today, and the time planned after today"
 test("only today is marked, and an empty day says so", () => {
   const html = render([past], []);
   expect(html.match(/aria-current="date"/g)).toHaveLength(1);
-  expect(html).toMatch(/href="#day-2026-12-22" aria-current="date"/);
+  expect(html).toMatch(/id="date-2026-12-22" aria-expanded="false" aria-current="date"/);
   expect(html.match(/No sessions/g)).toHaveLength(3);
 });
