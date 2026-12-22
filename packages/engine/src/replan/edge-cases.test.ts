@@ -1191,3 +1191,57 @@ test("names in a script without case or accents are compared letter for letter",
     );
   }
 });
+
+test("an ID may be a name that every JavaScript object has", () => {
+  for (const name of [
+    "constructor",
+    "__proto__",
+    "toString",
+    "hasOwnProperty",
+    "valueOf",
+    "length",
+  ]) {
+    const plan = [
+      session(name, run, "thu-pm", 60, "key"),
+      session("easy-run", run, "sun-am", 40, "optional"),
+    ];
+    check(
+      week({ today: "wed", plan }),
+      propose(`${name} goes nowhere`, rejected(`L3 ${name}`), { edits: [move(name, "nowhere")] }),
+      propose(`${name} is substituted`, rejected(`L2 ${name}`), {
+        edits: [substitute(name, "sat-am")],
+      }),
+      propose(`${name} is dropped`, rejected(`L4 ${name}`), { edits: [drop(name)] }),
+      propose(`${name} moves to a slot of that name`, rejected(`L3 ${name}`), {
+        edits: [move(name, name)],
+      }),
+    );
+    check(
+      week({ today: "wed", plan: [longRun] }),
+      propose(`${name} is not in the plan`, rejected(`L1 ${name}`), { edits: [drop(name)] }),
+    );
+  }
+});
+
+test("P1 reads rally's own sports, and not the name of another one", () => {
+  const names = ["weightlifting", "gym class", "crossfit", "running", "road running", "cycling"];
+  for (const name of names) {
+    for (const [first, second] of [
+      [named(name), run],
+      [run, named(name)],
+      [named(name), gym],
+      [gym, named(name)],
+      [named(name), named("track running")],
+    ] as const) {
+      const request = week({
+        today: "wed",
+        slots: [slot("sat-am", "09:00", "10:00", first), slot("sat-mid", "10:30", "11:30", second)],
+        plan: [
+          session("one", first, "sat-am", 60, "supporting"),
+          session("two", second, "sat-mid", 60, "key"),
+        ],
+      });
+      check(request, propose(name, accepted()));
+    }
+  }
+});

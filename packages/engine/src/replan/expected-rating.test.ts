@@ -84,3 +84,22 @@ test("each named sport has its own history", () => {
   expect(expectedRating(match, "legs", history(past("padel")))?.average).toBe(8);
   expect(expectedRating(match, "legs", history(past("handball")))).toBeUndefined();
 });
+
+test("a session type is a type even when it only repeats the sport", () => {
+  for (const [sport, type] of [
+    [run, "trail running"],
+    [run, "trail-running"],
+    [gym, "gym"],
+    [named("padel"), "padel"],
+  ] as const) {
+    const past: Past[] = [
+      { type, sport, tier: "key", ratings: legs(9, 9, 9) },
+      { type: "other", sport, tier: "key", ratings: legs(1, 1, 1) },
+    ];
+    const same = { ...sport, sessionType: type as SessionType, tier: "key" } as const;
+    expect(expectedRating(same, "legs", history(...past)), type).toEqual({
+      average: 9,
+      from: "session type",
+    });
+  }
+});

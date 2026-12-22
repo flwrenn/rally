@@ -131,6 +131,8 @@ const TYPE_SETS = [
   ["easy", "e\u0430sy"],
   ["easy", "easy (z2)"],
   ["pain cave", "chest day"],
+  ["gym", "bouldering"],
+  ["trail running", "padel"],
   ["zone 1", "zone 01"],
   ["\u0131l\u0131k", "ilik"],
   ["\u03bf\u03b4\u03cc\u03c2", "\u03bf\u03b4\u03cc\u03c3"],

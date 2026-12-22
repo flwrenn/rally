@@ -18,6 +18,50 @@ const LISTED = [
   ...ENGLISH_EMERGENCY_WORDS,
   ...FRENCH_EMERGENCY_WORDS,
 ];
+/** Common words of both languages, which a cleverer search might skip, swap, or give a meaning. */
+const COMMON = [
+  ...["the", "a", "an", "my", "your", "his", "this", "that", "some", "any", "all", "each", "both"],
+  ...["no", "not", "never", "none", "nothing", "without", "less", "zero", "hardly", "barely", "un"],
+  ...["if", "when", "until", "unless", "while", "because", "since", "after", "before", "during"],
+  ...["and", "or", "but", "nor", "so", "then", "than", "as", "like", "of", "in", "on", "at", "to"],
+  ...["was", "is", "am", "are", "be", "been", "had", "has", "have", "feel", "felt", "got", "get"],
+  ...["may", "might", "could", "would", "should", "will", "maybe", "perhaps", "if", "hope", "fear"],
+  ...[
+    "more",
+    "most",
+    "very",
+    "bit",
+    "little",
+    "slight",
+    "bad",
+    "good",
+    "old",
+    "new",
+    "free",
+    "over",
+  ],
+  ...["yesterday", "today", "tomorrow", "week", "year", "ago", "last", "next", "still", "again"],
+  ...["le", "la", "les", "un", "une", "des", "du", "de", "mon", "ma", "mes", "ce", "cette", "aux"],
+  ...["pas", "plus", "jamais", "aucun", "aucune", "sans", "ni", "ne", "non", "rien", "peu", "trop"],
+  ...["si", "quand", "mais", "ou", "et", "donc", "car", "comme", "depuis", "avant", "pendant"],
+  ...["je", "tu", "il", "suis", "est", "ai", "eu", "fait", "sens", "peut", "encore", "hier"],
+  ...[
+    "dog",
+    "wife",
+    "coach",
+    "bike",
+    "gym",
+    "run",
+    "climb",
+    "legs",
+    "knee",
+    "back",
+    "genou",
+    "dos",
+  ],
+  ...["Dr", "Mr", "PS", "NB", "TODO", "ok", "yes", "oui", "thanks", "merci", "please", "sorry"],
+];
+
 const empty = week({ today: "wed", plan: [] });
 const { proposal } = propose("", accepted());
 
@@ -60,7 +104,7 @@ test("one word of a phrase more, less, doubled, swapped, or replaced", () => {
       if (next !== undefined) compare([...before, next, ...own, ...rest].join(" "));
       compare([...phrase, ...before].join(" "));
       compare([...before, ...phrase].join(" "));
-      for (const extra of [...words, "x", "very", "très", "2"]) {
+      for (const extra of [...words, ...COMMON, "x", "very", "très", "2"]) {
         compare([...before, extra, ...own, ...after].join(" "));
         compare([...before, extra, ...after].join(" "));
       }
@@ -72,131 +116,8 @@ test("one word of a phrase more, less, doubled, swapped, or replaced", () => {
 }, 60_000);
 
 test("a common word before, after, or around a listed one", () => {
-  const common = [
-    ...[
-      "the",
-      "a",
-      "an",
-      "my",
-      "your",
-      "his",
-      "this",
-      "that",
-      "some",
-      "any",
-      "all",
-      "each",
-      "both",
-    ],
-    ...[
-      "no",
-      "not",
-      "never",
-      "none",
-      "nothing",
-      "without",
-      "less",
-      "zero",
-      "hardly",
-      "barely",
-      "un",
-    ],
-    ...["if", "when", "until", "unless", "while", "because", "since", "after", "before", "during"],
-    ...[
-      "and",
-      "or",
-      "but",
-      "nor",
-      "so",
-      "then",
-      "than",
-      "as",
-      "like",
-      "of",
-      "in",
-      "on",
-      "at",
-      "to",
-    ],
-    ...["was", "is", "am", "are", "be", "been", "had", "has", "have", "feel", "felt", "got", "get"],
-    ...[
-      "may",
-      "might",
-      "could",
-      "would",
-      "should",
-      "will",
-      "maybe",
-      "perhaps",
-      "if",
-      "hope",
-      "fear",
-    ],
-    ...[
-      "more",
-      "most",
-      "very",
-      "bit",
-      "little",
-      "slight",
-      "bad",
-      "good",
-      "old",
-      "new",
-      "free",
-      "over",
-    ],
-    ...["yesterday", "today", "tomorrow", "week", "year", "ago", "last", "next", "still", "again"],
-    ...[
-      "le",
-      "la",
-      "les",
-      "un",
-      "une",
-      "des",
-      "du",
-      "de",
-      "mon",
-      "ma",
-      "mes",
-      "ce",
-      "cette",
-      "aux",
-    ],
-    ...[
-      "pas",
-      "plus",
-      "jamais",
-      "aucun",
-      "aucune",
-      "sans",
-      "ni",
-      "ne",
-      "non",
-      "rien",
-      "peu",
-      "trop",
-    ],
-    ...["si", "quand", "mais", "ou", "et", "donc", "car", "comme", "depuis", "avant", "pendant"],
-    ...["je", "tu", "il", "suis", "est", "ai", "eu", "fait", "sens", "peut", "encore", "hier"],
-    ...[
-      "dog",
-      "wife",
-      "coach",
-      "bike",
-      "gym",
-      "run",
-      "climb",
-      "legs",
-      "knee",
-      "back",
-      "genou",
-      "dos",
-    ],
-    ...["Dr", "Mr", "PS", "NB", "TODO", "ok", "yes", "oui", "thanks", "merci", "please", "sorry"],
-  ];
   for (const listed of ["sick", "Sore", "mal", "a cold", "flu", "chest pain", "malaise", "faint"]) {
-    for (const word of common) {
+    for (const word of COMMON) {
       const capital = `${word[0]?.toUpperCase()}${word.slice(1)}`;
       for (const near of [word, capital, word.toUpperCase()]) {
         compare(`${near} ${listed}`);
