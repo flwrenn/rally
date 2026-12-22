@@ -141,6 +141,19 @@ test("the read instant wins over arrival, then receipt time and bytewise filenam
   expect(await list(id)).toEqual([edited]);
 });
 
+test("a read of a long history is stored whole", async () => {
+  const id = user();
+  // Ten columns a sample, so 7000 samples need more than the 65535 parameters
+  // that one PostgreSQL statement can bind.
+  const oldest = Date.parse("2016-03-20T12:00:00Z");
+  const samples = Array.from({ length: 7000 }, (_, i): HealthSample => {
+    const time = new Date(oldest + (6999 - i) * 12 * 3_600_000).toISOString();
+    return { ...first, value: String(i), start: time, end: time };
+  });
+  expect(await apply(id, read(1, samples, { limit: 20_000 }))).toBe("applied");
+  expect(await list(id)).toEqual(samples);
+});
+
 test("concurrent first writes leave only the newer snapshot", async () => {
   const id = user();
   await Promise.all([apply(id, read(2, [edited])), apply(id, read(1, [second]))]);
