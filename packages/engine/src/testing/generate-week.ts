@@ -69,6 +69,7 @@ function drawOdds({ pick }: Random) {
     explain: pick([0, 0.4, 1]),
     dropKey: pick([0, 0, 0.8]),
     disguise: pick([0, 0.5]),
+    edit: pick([0.25, 0.25, 0.7]),
   };
 }
 
@@ -78,6 +79,8 @@ type Setting = {
   readonly odds: ReturnType<typeof drawOdds>;
   readonly monday: string;
   readonly today: string;
+  /** All slots on two days, often at the same time, so that many rules meet on a few sessions. */
+  readonly isDense: boolean;
   /** The few sports of the week, so that sessions often share one. Empty for any sport. */
   readonly sports: readonly SessionSport[];
   readonly types: (typeof TYPE_SETS)[number];
@@ -185,7 +188,23 @@ const PLAIN = [
 ];
 const SEPARATORS = [
   ...[" ", " ", " ", " ", " ", " ", "  ", "\t", "\n", "\r\n", "-", ", ", ". ", "' ", "\u2019"],
-  ...[",", ".", "/", ":", "+", "_", "\u2026", "\u{1f912}", " 2 ", "", " < ", " > ", "-\n"],
+  ...[
+    ",",
+    ".",
+    "/",
+    ":",
+    "+",
+    "_",
+    "\u2026",
+    "\u{1f912}",
+    " 2 ",
+    "",
+    " < ",
+    " > ",
+    "-\n",
+    "\u00ad",
+    "\u200b",
+  ],
 ] as const;
 
 function addDays(date: string, days: number): string {
@@ -260,9 +279,24 @@ function drawTightSlots({ random, monday, today }: Setting): Slot[] {
   ];
 }
 
+function drawDenseSlots(setting: Setting): Slot[] {
+  const { random, monday } = setting;
+  const { upTo, pick } = random;
+  const day = upTo(6);
+  return Array.from({ length: 4 + upTo(4) }, (_, index) => {
+    const start = pick([480, 540, 600, 660, 720, 840, 960]);
+    const end = start + pick([60, 90, 120, 180]);
+    const sports = Array.from({ length: 1 + upTo(2) }, () => drawSport(setting));
+    const date = addDays(monday, day + pick([0, 0, 1]));
+    const id = `slot-${index}`;
+    return value(toSlot({ id, date, start: time(start), end: time(end), sports }));
+  });
+}
+
 function drawSlots(setting: Setting): Slot[] {
+  if (setting.isDense) return drawDenseSlots(setting);
   const { random, odds, monday } = setting;
-  const slots = random.chance(0.3) ? drawTightSlots(setting) : [];
+  const slots = random.chance(0.5) ? drawTightSlots(setting) : [];
   const prefix = random.chance(0.2) ? "cr\u00e9neau" : "slot";
   for (let index = 1 + random.upTo(9); index > 0; index -= 1) {
     const slot = drawSlot(setting, `${prefix}-${index}`, addDays(monday, random.upTo(7)));
@@ -584,7 +618,7 @@ function drawEdits(
     const needsHelp = session.date < today || isAway;
     if (session.fixed && !isAway && !chance(0.1)) continue;
     const isSacrificed = session.tier === "key" && !needsHelp && chance(odds.dropKey);
-    if (!isSacrificed && !chance(needsHelp ? 0.7 : 0.25)) continue;
+    if (!isSacrificed && !chance(needsHelp ? 0.7 : odds.edit)) continue;
     if (isSacrificed || chance(needsHelp ? 0.2 : 0.45)) {
       dropOne(session);
       continue;
@@ -644,12 +678,14 @@ export function generateWeek(seed: number): GeneratedWeek {
   const random = randomFrom(seed);
   const { pick, chance } = random;
   const monday = pick(MONDAYS);
+  const isDense = chance(0.35);
   const setting: Setting = {
+    isDense,
     random,
     odds: drawOdds(random),
     monday,
     today: addDays(monday, pick([0, 1, 2, 3, 4, 5, 6, 2, 3, 4])),
-    sports: chance(0.4)
+    sports: chance(isDense ? 0.9 : 0.4)
       ? pick([[gym, run], [run], [run, climb], NAME_SETS[0].map((name) => named(name))])
       : [],
     types: pick<Setting["types"]>(TYPE_SETS),

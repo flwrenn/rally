@@ -16,7 +16,6 @@ import {
   propose,
   rejected,
   run,
-  type ScenarioCase,
   session,
   slot,
   slotId,
@@ -28,39 +27,11 @@ import {
   withSession,
   withSlot,
 } from "../scenarios/build.ts";
-import { verdictText } from "../testing/verdict-text.ts";
-import { checkProposal } from "./check-proposal.ts";
-import { type ReplanRequest, toReplanRequest } from "./request.ts";
+import { check, later } from "../testing/check.ts";
 import type { PreferenceId } from "./verdict.ts";
 
 // Cases that say little to a planner, so they are not scenarios. Many of them
 // were once a planted bug that no test caught (packages/engine/proof).
-
-function check(request: ReplanRequest, ...cases: ScenarioCase[]): void {
-  for (const { title, proposal, expected } of cases) {
-    expect(verdictText(checkProposal(request, proposal)), title).toBe(verdictText(expected));
-  }
-}
-
-/** The same week, some days later. */
-function later(request: ReplanRequest, days: number): ReplanRequest {
-  const shift = (date: CalendarDate) =>
-    new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10) as CalendarDate;
-  const all = <T extends { readonly date: CalendarDate }>(dated: readonly T[]) =>
-    dated.map((each) => ({ ...each, date: shift(each.date) }));
-  const { slots, plan, logged, earlierPlan, weekStart, requestedOn } = request;
-  const parsed = toReplanRequest({
-    ...request,
-    weekStart: shift(weekStart),
-    requestedOn: shift(requestedOn),
-    slots: all(slots),
-    plan: all(plan),
-    logged: all(logged),
-    earlierPlan: all(earlierPlan),
-  });
-  if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
-  return parsed.value;
-}
 
 const strength = session("strength", gym, "tue-pm", 60, "supporting");
 const longRun = session("long-run", run, "sat-am", 120, "key");

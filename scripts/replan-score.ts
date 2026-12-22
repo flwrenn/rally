@@ -46,6 +46,9 @@ type Round = {
 };
 type Fate = { bug: Bug; caughtBy: string[]; problem?: string };
 
+/** The tests that only compare the engine with the checker. */
+const WEEK_TESTS = ["agreement.test.ts", "every-pair.test.ts"];
+
 const root = join(import.meta.dirname, "..");
 const proof = join(root, "packages/engine/proof");
 const { values: options } = parseArgs({
@@ -258,7 +261,7 @@ async function scoreBugs(chosen: readonly Round[]): Promise<boolean> {
     const own = bugs.flatMap((bug) => fateOf.get(bug) ?? []);
     const caught = own.filter((fate) => fate.caughtBy.length > 0);
     const onlyWeeks = caught.filter((fate) =>
-      fate.caughtBy.every((name) => name === "agreement.test.ts"),
+      fate.caughtBy.every((name) => WEEK_TESTS.includes(name)),
     );
     const cells = [
       round,
