@@ -50,14 +50,14 @@ Notes on the limits:
 
 | ID | Rule | Grade | Basis, as recorded in the design thread | Citation |
 |---|---|---|---|---|
-| P1 | Strength and endurance sessions on the same day sit 3 to 6 hours apart. Strength goes first when strength is the priority. | Trial evidence, lower body only | Trial evidence, lower body only | Spacing [42 A], [43 A], [47 A]. Order [45 A], [46 A]. |
+| P1 | Strength and endurance sessions on the same day sit 3 to 6 hours apart. The session in the higher tier goes first. | Trial evidence, lower body only. Endurance first is a convention. | Trial evidence, lower body only | Spacing [42 A], [43 A], [47 A]. Order [45 A], [46 A]. |
 | P2 | No two sessions expected to rate high on the same body area fall on consecutive days. | Convention | Coaching convention, from the user's own history | None for the rule. The ratings follow [23 A], [24 A]. |
 | P3 | A missed supporting or optional session is dropped, not moved, when the week is full. | Convention | Coaching convention | None for the rule. Related: [50 A]. |
 
 Notes on the preferences:
 
 - **P1 rests on abstracts of meta-analyses that are overwhelmingly lower-body.** The effect on maximal strength was small and non-significant. The loss was in explosive strength, and it was worse in the same session than with at least 3 hours between [42 A]. One meta-analysis found lower-body interference in males only [44 A]. One trial of 58 people found under 6 hours suboptimal and 24 hours best [47 A]. The review found no study that combines climbing with running or lifting, so P1 says nothing about climbing.
-- **P1 reads the sport and the tier.** A gym session is strength, and a trail-running session is endurance. Strength is the priority when the gym session's tier is above the run's that day. Otherwise P1 asks for the hours and for no order. A session counts as starting when its slot starts, and the hours run from the end of the earlier session to the start of the later slot (D67).
+- **P1 reads the sport and the tier.** A gym session is strength, and a trail-running session is endurance. The one in the higher tier goes first. With equal tiers, P1 asks for the hours and for no order. An order that the note asks for comes first (D63). The trials cover strength first only, so endurance first has no published support. A session counts as starting when its slot starts, and the hours run from the end of the earlier session to the start of the later slot (D67).
 - **P2 has no published support.** The review found generic rules such as "48 hours between hard sessions" unsupported. The "expected" rating comes from the expected profile, which is learned from the user's history. The ratings follow differential RPE, which is published for team sports only.
 - **P2 calls an expected rating of 7 or more "high".** A profile needs three logged sessions with the rating. With fewer, the replanner falls back to the user's sessions of the same sport and tier, or makes no estimate and says so (D65, D66).
 - **P3 has no published support.** Nothing is published on a single missed session. A narrative review of maintenance doses suggests one missed session costs little [50 A]. That reading is the design agent's inference.
