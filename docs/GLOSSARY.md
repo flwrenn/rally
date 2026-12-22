@@ -78,7 +78,7 @@ One version of the week that the replanner offers: a set of edits, a reason for 
 _Avoid_: suggestion, recommendation, advice
 
 **Lighter week**:
-The proposal that starts from the planned week as the note's assumptions describe it, without a session that the note asks to add. It only drops sessions or moves them to a later day. The replanner offers it beside an ordinary replan when the note mentions pain, injury, illness, or an emergency sign (D64).
+The proposal that starts from the planned week as the note's assumptions describe it, without a session that the note asks to add or the availability that only this session brings. It only drops sessions or moves them to a later day. The replanner offers it beside an ordinary replan when the note mentions pain, injury, illness, or an emergency sign (D64).
 _Avoid_: rest week, deload, recovery week
 
 **Edit**:
