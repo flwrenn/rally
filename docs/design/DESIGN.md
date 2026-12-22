@@ -13,37 +13,48 @@ colors:
   rule: "#BCA2A4"
   on-dark-muted: "#E0CFD2"
   action-hover: "#FFCFBF"
+  effort-step: "#7D6472"
+  unsaved: "#A8687A"
 typography:
-  display:
+  title:
     fontFamily: Archivo Black
     fontWeight: 400
-    fontSize: 3.35rem
+    fontSize: 2.125rem
     lineHeight: 1.04
-    letterSpacing: -0.05em
-  session:
+    letterSpacing: -0.045em
+  heading:
     fontFamily: Archivo Black
     fontWeight: 400
-    fontSize: 2rem
-    lineHeight: 1.06
-    letterSpacing: -0.04em
+    fontSize: 1.5625rem
+    lineHeight: 1.04
+    letterSpacing: -0.045em
+  date:
+    fontFamily: Archivo Black
+    fontWeight: 400
+    fontSize: 1.875rem
+    lineHeight: 1.1
+    letterSpacing: -0.05em
   body:
     fontFamily: Archivo
     fontWeight: 400
-    fontSize: 1rem
+    fontSize: 0.9375rem
     lineHeight: 1.35
   label:
     fontFamily: Archivo
     fontWeight: 600
     fontSize: 0.875rem
     lineHeight: 1.35
+  small:
+    fontFamily: Archivo
+    fontWeight: 400
+    fontSize: 0.8125rem
+    lineHeight: 1.3
 spacing:
   gap: 0.5rem
   inset: 1rem
-  panel: 1.35rem
 rounded:
   tile: 0px
-  control: 0.28rem
-  panel: 0.35rem
+  control: 0.25rem
 components:
   week:
     backgroundColor: "{colors.canvas}"
@@ -52,31 +63,40 @@ components:
   week-caption:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.muted}"
-    typography: "{typography.label}"
+    typography: "{typography.small}"
   hour-line:
     backgroundColor: "{colors.rule}"
     height: 1px
   header:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.canvas}"
-    typography: "{typography.display}"
+    typography: "{typography.heading}"
+  date:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.date}"
+    rounded: "{rounded.tile}"
   layer-planned:
     backgroundColor: "{colors.planned}"
     textColor: "{colors.ink}"
     rounded: "{rounded.tile}"
   layer-planned-outline:
     backgroundColor: "{colors.planned-edge}"
-    width: 1.5px
+    width: 1px
   layer-logged:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.ink}"
     rounded: "{rounded.tile}"
   effort-ledge:
     backgroundColor: "{colors.berry}"
+  effort-ledge-unsaved-stripe:
+    backgroundColor: "{colors.unsaved}"
+  effort-step-off:
+    backgroundColor: "{colors.effort-step}"
   ground:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.canvas}"
-    typography: "{typography.session}"
+    typography: "{typography.title}"
   ground-label:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.on-dark-muted}"
@@ -124,7 +144,7 @@ The **app icon** is the R alone. Ridge pink and Plum swap at the fault, so the b
 
 ## Sport icons
 
-Each icon is a solid shape with cuts 2 units wide on a 24-unit grid. Keep them at 18px or larger, in one color, with the sport's name beside them.
+Each icon is a solid shape on a 24-unit grid. A cut through a shape is 2 units wide, and a gap between two parts is at least 1.6. Keep the icons at 18px or larger, in one color, with the sport's name beside them.
 
 | Sport | Drawing |
 |---|---|
@@ -139,14 +159,16 @@ Each icon is a solid shape with cuts 2 units wide on a 24-unit grid. Keep them a
 |---|---|---|
 | `canvas` · Bone | The page and the space between days | `ink`, or `muted` for secondary text |
 | `ink` · Plum | Header, ground, the open day, outlines of logged sessions | `canvas`, `primary` for display, `on-dark-muted` for labels |
-| `primary` · Ridge pink | What was logged, the main action, the mountain | `ink` |
-| `berry` · Deep rose | Effort, today, focus on Bone | `canvas` |
+| `primary` · Ridge pink | What was logged, the main action, the mountain, today when it is open | `ink` |
+| `berry` · Deep rose | Effort, today on Bone, focus on Bone | `canvas` |
 | `planned` | What was planned, always with a `planned-edge` outline | `ink` |
 | `rule` | Hour lines | Never the only cue for a control or state |
+| `effort-step` | Effort steps that are not chosen, on Plum | None |
+| `unsaved` | The stripes of a ledge that is not saved yet | None |
 
 The tinted page is deliberate. Bone is Rally's own neutral.
 
-Plum on Bone gives 14.19:1. Plum on Ridge pink gives 9.85:1. Deep rose on Bone gives 6.76:1. Ridge pink on Bone gives only 1.44:1 and `planned` on Bone only 1.11:1, so both need an outline. Deep rose on Plum reaches 2.10:1, so use Ridge pink for focus on Plum.
+Plum on Bone gives 14.19:1. Plum on Ridge pink gives 9.85:1. Deep rose on Bone gives 6.76:1. Ridge pink on Bone gives only 1.44:1 and `planned` on Bone only 1.11:1, so both need an outline. Deep rose on Plum reaches 2.10:1, so focus and the today bar turn Ridge pink on Plum.
 
 Color never says good or bad. Effort grows wider, and no color marks a session as short, late or missing ([D16](../DECISIONS.md)).
 
@@ -156,7 +178,16 @@ Color never says good or bad. Effort grows wider, and no color marks a session a
 - **Archivo** carries everything else, then Helvetica, Arial and sans-serif. It is the text version of the same family. Use tabular numerals.
 - Archivo sets its words close together. Add `word-spacing: 0.08em`, and let buttons and inputs inherit it. Archivo Black needs none.
 - Serve both fonts from Rally, with their SIL Open Font License files.
-- Write in sentence case. Capitals are kept for one thing, the title on the ground.
+- Write in sentence case. Capitals are kept for one thing, the title on the ground. Set them with CSS and keep the source text in sentence case.
+
+| Text | Token | Desktop | Phone |
+|---|---|---|---|
+| Title on the ground | `title` | 34px | 27px |
+| Dates of the week | `heading` | 25px | 18px |
+| Day numbers | `date` | 30px | 19px |
+| Details on the ground | `body` | 15px | 15px |
+| Session names, day names, controls | `label` | 14px | 12 to 14px |
+| Minutes, day totals, hour lines | `small` | 13px | 12 to 13px |
 
 ## The session
 
@@ -177,15 +208,21 @@ A log joins its plan by ID, so two Easy runs on one day stay apart. When both da
 
 Write the numbers too: **35 of 40 min**, **30 min, no log this week**, **55 min, unplanned**. Shape alone never carries a fact. Keep **this week** in the middle one, because the log may be in another week.
 
+A short layer keeps only its numbers, such as **12/15**. With no log, a layer for today or later shows only its planned minutes. The text equivalent of a layer always has the full wording.
+
 A 5-hour session makes the others short. Keep the scale true. When a layer is too short for its name, leave the name out and keep the session reachable from its day.
 
 ## The lean
 
-Layers, dates and the open day lean 4 degrees to the right. Text stays upright. The lean changes neither height nor area. In the interface, nothing else leans.
+Layers, dates, the open day and the swatches in the key lean 4 degrees to the right. Text stays upright. The lean changes neither height nor area. In the interface, nothing else leans.
 
 ## Layout
 
 The week runs Monday to Sunday and never moves when something opens. The header is above it. The **ground** is the plum band below, and it holds whatever is open. The open day joins the ground.
+
+**Header.** It shows the dates of the week, the controls for the previous week, the next week and **This week**, and the time planned and logged. Logged time includes unplanned sessions. Show both years when a week spans two.
+
+**Days.** Above each day, desktop shows the time logged up to today, and the time planned after today.
 
 | When | The ground shows |
 |---|---|
@@ -194,9 +231,11 @@ The week runs Monday to Sunday and never moves when something opens. The header 
 | The day has no sessions | **No sessions**. Today also shows the latest session with no log and the next planned one |
 | Nothing is open | The week, with the sessions so far that have no log |
 
+An open session shows its date, its place in the day, type, sport, planned minutes and tier. With no log it holds the logging card ([D45](../DECISIONS.md)). Minutes start at the plan, effort starts blank and one closed panel holds the body-area ratings. A blank effort lights no number, and a zero lights the 0. With a log it shows the logged minutes, effort and ratings instead. An unplanned session has no plan and no tier to show.
+
 The open day closes from its date, the close button or Escape. Focus stays on the date.
 
-**Phone.** Use the same week and the same ground. Session names move from the layers to the ground.
+**Phone.** Use the same week and the same ground. Session names move from the layers to the ground. The time planned and logged sits in a strip below the header. **This week** shows only when another week is open.
 
 ## Shapes
 
@@ -204,7 +243,7 @@ Layers and dates have square corners. Controls have a small radius. Use flat fil
 
 ## The mountain
 
-The mountain is artwork. It never shows training data. Keep [one drawing](mountain.svg), with a [narrower version](mountain-phone.svg) for phones. Hold it to the bottom right of the header. The sun and moon move behind it with the local time and the date, and they refresh when the app opens. Respect reduced motion. Keep controls and text off the ridge. No AI-generated photography.
+The mountain is artwork. It never shows training data. Keep [one drawing](mountain.svg), with a [narrower version](mountain-phone.svg) for phones. Hold it to the bottom right of the header. The sun and moon move behind it with the local time and the date, and they refresh when the app opens. Use the device's time and date only, with no location and no exact sunrise. Respect reduced motion. Keep controls and text off the ridge. A control that has to cross it on a phone keeps a solid Plum background. No AI-generated photography.
 
 ## Voice & Content Strategy
 
