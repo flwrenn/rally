@@ -156,7 +156,7 @@ The owner set the test on 2026-12-21: choose the route that costs the user the l
 
 | Route | What the user does | What stands in the way |
 |---|---|---|
-| Personal API key | Enters the key once. Rally then asks Hevy for new, changed, and deleted workouts. | The key is a new data source, so it needs a decision entry under D7. It reads one account, and that account needs Hevy Pro. Rally has to store a secret. No one has called the API. |
+| Personal API key | Enters the key once. Rally then asks Hevy for new, changed, and deleted workouts. | The key is a new data source, so it needs its own trial and its own decision entry (D71), and it has to pass D7. It reads one account, and that account needs Hevy Pro. Rally has to store a secret. No one has called the API. |
 | CSV file | Exports the whole history from Hevy and uploads the file, every time. | D71 rules it out. It would also need a rule for duplicates on `start_time`. |
 | OAuth app | Connects a Hevy account once. | Hevy's approval, which clause 5 calls "generally less likely" for an import into another tracker. |
 
