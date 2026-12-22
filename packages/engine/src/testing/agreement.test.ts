@@ -6,7 +6,7 @@ import { generateWeek } from "./generate-week.ts";
 import { verdictText } from "./verdict-text.ts";
 
 // `pnpm score` runs many more. These are enough to notice a changed rule.
-const WEEKS = 25_000;
+const WEEKS = 60_000;
 
 test("the engine and the brute-force checker give the same verdict on generated weeks", () => {
   for (let seed = 1; seed <= WEEKS; seed += 1) {

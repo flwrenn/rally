@@ -32,7 +32,7 @@ type Bug = {
   replace: string;
   change: string;
   /** The same mistake in the code as it stands now, when that code was rewritten since. */
-  ported?: { find: string; replace: string };
+  ported?: { file?: string; find: string; replace: string };
   /** Why the mistake can no longer be made, when the rule it broke has changed. */
   retired?: string;
 };
@@ -165,7 +165,8 @@ function run(
   ...args: string[]
 ): Promise<{ code: number; out: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd });
+    // The zone that the package sets for its own tests, where the clocks change.
+    const child = spawn(command, args, { cwd, env: { ...process.env, TZ: "Europe/Paris" } });
     let out = "";
     child.stdout.on("data", (data) => (out += data));
     child.stderr.on("data", (data) => (out += data));
@@ -198,9 +199,9 @@ async function failures(copy: string): Promise<{ caughtBy: string[]; problem?: s
 }
 
 async function plant(copy: string, bug: Bug): Promise<Fate> {
-  const path = join(copy, bug.file);
+  const { file, find, replace } = { ...bug, ...bug.ported };
+  const path = join(copy, file);
   const original = readFileSync(path, "utf8");
-  const { find, replace } = bug.ported ?? bug;
   if (original.split(find).length !== 2) {
     return { bug, caughtBy: [], problem: "names text that is not in the file exactly once" };
   }

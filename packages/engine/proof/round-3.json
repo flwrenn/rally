@@ -61,6 +61,7 @@
       "replace": "  if (request.note?.trim() === \"\") return [];\n  const isMentioned = proposal.noteMentionsHealth",
       "change": "L5 skips a blank note before it reads the model's flag, so a flag that comes with a blank note does not stop the proposal.",
       "ported": {
+        "file": "packages/engine/src/replan/check-proposal.ts",
         "find": "const signals = [mentionIn(request.note ?? \"\"), proposal.noteMentions];",
         "replace": "const signals = [\n    mentionIn(request.note ?? \"\"),\n    request.note?.trim() === \"\" ? \"nothing\" : proposal.noteMentions,\n  ];"
       }
@@ -126,7 +127,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "!heldBefore.some((held) => clashes(held.slot, slot))",
       "replace": "!heldBefore.some(\n        ({ entry: { session }, slot: taken }) =>\n          !(session.fixed && session.cantAttend) && clashes(taken, slot),\n      )",
-      "change": "P3 counts the slot of a session marked \"can't attend\" as free, so a full week does not look full."
+      "change": "P3 counts the slot of a session marked \"can't attend\" as free, so a full week does not look full.",
+      "ported": {
+        "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
+        "replace": "export function breaksOfP3({ after, available, heldBefore, entries }: ReplanWeek): Break[] {\n  const away = entries.filter(({ session }) => session.fixed && session.cantAttend);\n  const holding = heldBefore.filter((held) => !away.some(({ session }) => session.id === held.session.id));\n  const free = available.filter((slot) => !holding.some((held) => clashes(held.slot, slot)));"
+      }
     },
     {
       "id": "r3-16",

@@ -29,6 +29,8 @@ type Random = {
   readonly upTo: (below: number) => number;
   readonly chance: (probability: number) => boolean;
   readonly pick: <T>(from: readonly [T, ...T[]]) => T;
+  /** The few sports of a week in which most sessions share one. */
+  sports?: readonly [SessionSport, ...SessionSport[]];
 };
 
 // Mulberry32: a small generator with a full 32-bit period.
@@ -51,8 +53,25 @@ function randomFrom(seed: number): Random {
 const userId = "invented-user";
 const DAY = 86_400_000;
 // An ordinary week, and weeks that hold the end of a month, of a year, and of a leap February.
-const MONDAYS = ["2026-03-02", "2026-03-30", "2026-12-28", "2028-02-28"] as const;
-const TYPES = ["easy", "easy", "seance tempo"] as const;
+const MONDAYS = [
+  "2026-03-02",
+  "2026-03-30",
+  "2026-12-28",
+  "2028-02-28",
+  // The clocks change in Europe on the Sunday of the first week, and before the Monday of the second.
+  "2026-03-23",
+  "2026-10-26",
+] as const;
+// Some pairs look alike and are not the same label: only case and accents are ignored.
+const TYPES = ["easy", "easy", "easy", "easy", "seance tempo", "vo\u2082 max", "vo2 max"] as const;
+const SPORT_NAMES = ["padel", "padel", "squash", "fu\u00dfball", "fussball"] as const;
+const REASONS = [
+  "Generated.",
+  "Generated.",
+  "\u0423\u0441\u0442\u0430\u043b",
+  "\u2026",
+  "0",
+] as const;
 const BLANKS = ["", " ", "\n\t", "\u00a0"] as const;
 const MARKS = ["\u0301", "\u0327", "\u030a", "\u0308"] as const;
 const NEUTRAL_NOTES = [
@@ -84,7 +103,8 @@ function disguise({ pick, chance }: Random, text: string): string {
 
 function drawSport(random: Random): SessionSport {
   const { pick, chance } = random;
-  if (chance(0.12)) return named(disguise(random, chance(0.7) ? "padel" : "squash"));
+  if (random.sports !== undefined && chance(0.85)) return pick(random.sports);
+  if (chance(0.12)) return named(disguise(random, pick(SPORT_NAMES)));
   return pick([run, run, run, gym, gym, gym, climb]);
 }
 
@@ -97,6 +117,7 @@ type Odds = {
   readonly oddEdit: number;
   readonly badTarget: number;
   readonly explain: number;
+  readonly dropKey: number;
 };
 
 function drawOdds({ pick }: Random): Odds {
@@ -108,13 +129,14 @@ function drawOdds({ pick }: Random): Odds {
     oddEdit: pick([0, 0, 0.1]),
     badTarget: pick([0, 0.05, 0.4]),
     explain: pick([0, 0.4, 1]),
+    dropKey: pick([0, 0, 0.8]),
   };
 }
 
 function drawSlot(random: Random, id: string, date: string): Slot {
   const { upTo, pick, chance } = random;
-  const usualStart = chance(0.08) ? pick([0, 0, 30 * upTo(47)]) : 360 + 30 * upTo(26);
-  const start = usualStart + (chance(0.1) ? pick([1, 5, 29]) : 0);
+  const usualStart = chance(0.08) ? pick([0, 0, 1380, 1410, 30 * upTo(47)]) : 360 + 30 * upTo(26);
+  const start = Math.min(usualStart + (chance(0.15) ? pick([1, 1, 5, 29]) : 0), 1438);
   const length = pick([45, 60, 60, 90, 90, 120, 180]);
   const sports = Array.from({ length: 1 + upTo(3) }, () => drawSport(random));
   const end = Math.min(start + length, 1439);
@@ -186,7 +208,7 @@ function drawLogs(
     const date = isOnItsDay ? session.date : addDays(monday, today - upTo(today + 4));
     const most = chance(0.2) ? 900 : session.minutes + 60;
     const minutes = chance(0.6) ? session.minutes : 1 + upTo(most);
-    const { sessionType } = session;
+    const sessionType = chance(0.15) ? pick(TYPES) : session.sessionType;
     const sport = chance(0.05) ? drawSport(random) : session;
     log({ ...sport, date, sessionType, minutes }, session.id);
   }
@@ -225,7 +247,7 @@ function drawNote(random: Random): string | undefined {
   const word = chance(0.8)
     ? pick(["pain", ...ENGLISH_HEALTH_WORDS, ...FRENCH_HEALTH_WORDS])
     : pick(["malaise", ...ENGLISH_EMERGENCY_WORDS, ...FRENCH_EMERGENCY_WORDS]);
-  const spaced = word.replaceAll(" ", pick([" ", "  ", "-", ", "]));
+  const spaced = word.replaceAll(" ", pick([" ", " ", "  ", "-", ", ", "\n", " 2 ", " x "]));
   const text = disguise(random, spaced);
   return pick([
     `Some ${text}, sorry`,
@@ -295,7 +317,7 @@ function drawAssumptions(random: Random, odds: Odds, request: ReplanRequest): As
           sports: Array.from({ length: upTo(3) }, () => drawSport(random)),
         };
       case 3: {
-        const day = pick([request.weekStart, ...request.slots.map((slot) => slot.date)]);
+        const day = pick([request.weekStart, ...request.plan.map((session) => session.date)]);
         return { kind: "order", date: day, first: pick(["strength", "endurance"]) };
       }
       case 4:
@@ -303,7 +325,9 @@ function drawAssumptions(random: Random, odds: Odds, request: ReplanRequest): As
       default: {
         // The note may describe a slot that the template already has.
         if (known && chance(0.15)) return { kind: "add-slot", slot: known };
-        const id = chance(0.8) ? `added-${index}` : pick(["added-0", ...slots]);
+        const id = chance(0.6)
+          ? `added-${index}`
+          : pick(["added-0", "added-0", "added-1", ...slots]);
         return {
           kind: "add-slot",
           slot: drawSlot(random, id, addDays(request.weekStart, upTo(9) - 1)),
@@ -368,6 +392,11 @@ function drawEdits(
     const isMissed = session.date < request.requestedOn;
     const needsHelp = isMissed || (session.fixed && session.cantAttend);
     if (session.fixed && !session.cantAttend && !chance(0.1)) continue;
+    if (session.tier === "key" && !needsHelp && chance(odds.dropKey)) {
+      edits.push({ kind: "drop", sessionId: session.id, reason });
+      taken.delete(session.slotId);
+      continue;
+    }
     if (!chance(needsHelp ? 0.7 : 0.25)) continue;
     if (chance(needsHelp ? 0.2 : 0.45)) {
       edits.push({ kind: "drop", sessionId: session.id, reason });
@@ -396,7 +425,7 @@ function drawExceptions(
   const sessionIds = [...plan.map((session) => session.id), sessionId("unknown")];
   return sessionIds.flatMap((id) =>
     (["P1", "P2", "P3"] as const).flatMap((rule): Exception[] => {
-      const why = chance(0.9) ? "Generated." : pick(BLANKS);
+      const why = chance(0.85) ? pick(REASONS) : pick(BLANKS);
       return chance(odds.explain) ? [{ rule, sessionId: id, why }] : [];
     }),
   );
@@ -426,12 +455,13 @@ export function generateWeek(seed: number): GeneratedWeek {
   const random = randomFrom(seed);
   const { upTo, pick, chance } = random;
   const odds = drawOdds(random);
+  if (chance(0.4)) random.sports = pick([[gym, run], [run], [run, climb], [named("padel"), run]]);
   const monday = pick(MONDAYS);
   const today = pick([0, 1, 2, 3, 4, 5, 6, 2, 3, 4]);
   // A quarter of the weeks start from a missed session whose only way back is
   // the slot of another one, which has somewhere else to go. P3 needs that.
   const slots = chance(0.25) ? drawTightSlots(random, monday, today) : [];
-  for (let index = 3 + upTo(7); index > 0; index -= 1) {
+  for (let index = 1 + upTo(9); index > 0; index -= 1) {
     const slot = drawSlot(random, `slot-${index}`, addDays(monday, upTo(7)));
     const overlaps = slots.some(
       ({ date, start, end }) => date === slot.date && start < slot.end && slot.start < end,

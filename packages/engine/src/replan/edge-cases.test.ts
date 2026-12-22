@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { SessionType } from "../record/sport.ts";
 import type { CalendarDate } from "../record/time.ts";
 import {
   accepted,
@@ -605,4 +606,159 @@ test("a session that the note names can rate high next to a hard one", () => {
     }),
     propose("two days before", accepted(), { assume: [hills("thu-pm")] }),
   );
+});
+
+test("dropping a session that the note names breaks L1 alone, even when a key one takes its slot", () => {
+  const request = week({
+    today: "wed",
+    slots: [slot("thu-pm", "19:00", "20:30", run), slot("sat-am", "09:00", "11:00", run)],
+    plan: [session("club-run", run, "thu-pm", 60, "key", "can't attend")],
+    note: "Easy run with Sam on Saturday",
+  });
+  const assume = [withSession("easy-run", run, "sat-am", 40)];
+  const taken = substitute("club-run", "sat-am");
+  check(
+    request,
+    propose("it is dropped", rejected("L1 easy-run"), { assume, edits: [drop("easy-run"), taken] }),
+    propose("it stays", rejected("L2 club-run"), { assume, edits: [taken] }),
+  );
+});
+
+test("two slots that the note adds under one new ID are not available", () => {
+  const request = week({ today: "wed", plan: [strength], note: "Free on Sunday" });
+  const morning = withSlot(slot("sun-any", "08:00", "10:00", gym));
+  const evening = withSlot(slot("sun-any", "18:00", "20:00", gym));
+  const edits = [move("strength", "sun-any")];
+  check(
+    request,
+    propose("one of them", accepted(), { assume: [evening], edits }),
+    propose("both", rejected("L3 strength"), { assume: [morning, evening], edits }),
+  );
+});
+
+test("a session that the note names may not take the ID of a planned one, in whatever state", () => {
+  const request = week({
+    today: "wed",
+    plan: [strength, longRun],
+    past: [hardRuns],
+    note: "No long run, an easy one on Thursday",
+  });
+  const [earlier] = request.earlierPlan;
+  if (earlier === undefined) throw new Error("the earlier plan is empty");
+  const as = (name: string) => withSession(name, run, "thu-pm", 40);
+  check(
+    request,
+    propose("a new ID", accepted(), { assume: [giveUp("long-run"), as("easy-run")] }),
+    propose("the ID of the given-up run", rejected("L1 long-run"), {
+      assume: [giveUp("long-run"), as("long-run")],
+    }),
+    propose("the ID of a missed session", rejected("L1 strength"), { assume: [as("strength")] }),
+    propose("the ID of last week's run", rejected(`L1 ${earlier.id}`), {
+      assume: [as(earlier.id)],
+    }),
+  );
+});
+
+test("L4 counts a slot earlier in the week than the key session was planned", () => {
+  const request = week({
+    today: "wed",
+    slots: [slot("thu-pm", "18:00", "20:00", run), slot("sat-am", "09:00", "10:00", run)],
+    plan: [
+      session("long-run", run, "sat-am", 120, "key"),
+      session("easy-run", run, "thu-pm", 40, "optional"),
+    ],
+  });
+  check(
+    request,
+    propose("the long run is dropped", rejected("L4 long-run"), { edits: [drop("long-run")] }),
+  );
+});
+
+test("labels that differ by more than case and accents stay apart", () => {
+  const match = session("cup-match", named("Fußball"), "tue-pm", 60, "supporting");
+  const at = (name: string) => [
+    slot("tue-pm", "18:00", "20:00", named("Fußball")),
+    slot("fri-pm", "18:00", "20:00", named(name)),
+  ];
+  const edits = [move("cup-match", "fri-pm")];
+  const fussball = propose("another name", rejected("L3 cup-match"), { edits });
+  check(week({ today: "wed", slots: at("Fussball"), plan: [match] }), fussball);
+  check(
+    week({ today: "wed", slots: at("FUßBALL"), plan: [match] }),
+    propose("the same name", accepted(), { edits }),
+  );
+  const plan = [session("vo2-max", run, "sun-am", 60, "optional"), longRun];
+  const past = (type: string) => [hardRuns, { ...hardHills, type }];
+  const vo2 = week({ today: "wed", plan, past: past("vo₂ max") });
+  check(vo2, propose("a subscript 2 is another character", accepted()));
+  check(
+    week({ today: "wed", plan, past: past("VO2 màx") }),
+    propose("the same type", rejected("P2 long-run vo2-max")),
+  );
+});
+
+test("a reason counts in any script", () => {
+  const request = week({
+    today: "wed",
+    plan: [longRun, session("hill-run", run, "sun-am", 60, "supporting")],
+    past: [hardRuns, hardHills],
+  });
+  for (const why of ["Устал", "疲れ", "…", "0"]) {
+    const expected = accepted("P2 hill-run long-run");
+    check(request, propose(why, expected, { because: [because("P2", "long-run", why)] }));
+  }
+});
+
+test("a done session is expected to rate like the type that was logged, not the one planned", () => {
+  const request = week({
+    today: "thu",
+    plan: [
+      session("long-run", run, "wed-am", 60, "key"),
+      session("hill-run", run, "thu-pm", 60, "supporting"),
+    ],
+    logged: [done("long-run")],
+    past: [
+      hardRuns,
+      hardHills,
+      { type: "walk", sport: run, tier: "key", ratings: [...legs(1), ...legs(1)] },
+    ],
+  });
+  const walked = {
+    ...request,
+    logged: request.logged.map((log) =>
+      log.plannedSessionId === "long-run" ? { ...log, sessionType: "walk" as SessionType } : log,
+    ),
+  };
+  check(request, propose("a long run", rejected("P2 hill-run")));
+  check(walked, propose("only a walk", accepted()));
+});
+
+test("a slot that ends at 23:59 is a minute shorter than one that lasts until midnight", () => {
+  const night = (minutes: number) =>
+    week({
+      today: "wed",
+      slots: [slot("sat-pm", "23:00", "23:59", gym)],
+      plan: [session("strength", gym, "sat-pm", minutes, "supporting")],
+    });
+  check(night(59), propose("59 minutes", accepted()));
+  check(night(60), propose("60 minutes", rejected("L3 strength")));
+});
+
+test("the day after a clock change is the next day", () => {
+  const request = week({
+    today: "wed",
+    plan: [session("hill-run", run, "sun-am", 60, "supporting"), longRun],
+    past: [hardRuns, hardHills],
+  });
+  const logged = week({
+    today: "mon",
+    plan: [session("hill-run", run, "mon-pm", 60, "supporting")],
+    logged: [unplanned("race", run, "2026-03-01", 60, { legs: 9 })],
+    past: [hardHills],
+  });
+  // In Europe the clocks change on Sunday 2026-03-29 and Sunday 2026-10-25.
+  for (const days of [21, 28, 231, 238]) {
+    check(later(request, days), propose(`${days}`, rejected("P2 hill-run long-run")));
+    check(later(logged, days), propose(`${days}`, rejected("P2 hill-run")));
+  }
 });

@@ -47,7 +47,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "if (edit.kind === \"move\") return session.fixed;",
       "replace": "if (edit.kind === \"move\") return session.fixed && edit.slotId !== session.slotId;",
-      "change": "L2 accepts a move of a fixed session when the move names the slot that the session already has."
+      "change": "L2 accepts a move of a fixed session when the move names the slot that the session already has.",
+      "ported": {
+        "find": "if (edit.kind === \"move\") return session?.fixed;",
+        "replace": "if (edit.kind === \"move\") return session?.fixed && edit.slotId !== session.slotId;"
+      }
     },
     {
       "id": "r2-07",
