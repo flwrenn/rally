@@ -25,6 +25,7 @@ const card = renderToStaticMarkup(
     plannedDay: "Wed 16 Dec",
     sport: "Gym",
     saving: false,
+    onLog: async () => undefined,
   }),
 );
 

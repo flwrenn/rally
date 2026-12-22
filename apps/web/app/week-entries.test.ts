@@ -31,6 +31,7 @@ function render(body: unknown, date = "2026-12-14") {
       saving: false,
       notice: undefined,
       onTierChange: () => {},
+      onLog: async () => undefined,
     }),
   );
 }

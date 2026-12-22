@@ -1,12 +1,8 @@
-import { createContext, type SubmitEvent, use, useRef, useState } from "react";
+import { type SubmitEvent, useRef, useState } from "react";
 import type { ListedPlan } from "../lib/week-record";
 
 /** Logs the session that carried out `plan`. Answers what to show when it was not saved. */
 export type LogSession = (plan: ListedPlan, form: FormData) => Promise<string | undefined>;
-
-export const LogSessionContext = createContext<LogSession>(
-  async () => "The session was not logged.",
-);
 
 // The wording of D45. Every sport gets the same three questions.
 const questions = [
@@ -21,10 +17,10 @@ type CardProps = {
   plannedDay: string;
   sport: string;
   saving: boolean;
+  onLog: LogSession;
 };
 
-export function LoggingCard({ plan, plannedDay, sport, saving }: CardProps) {
-  const logSession = use(LogSessionContext);
+export function LoggingCard({ plan, plannedDay, sport, saving, onLog }: CardProps) {
   const [notice, setNotice] = useState<string>();
   // A second submit can arrive before the disabled fieldset is rendered.
   const sending = useRef(false);
@@ -34,7 +30,7 @@ export function LoggingCard({ plan, plannedDay, sport, saving }: CardProps) {
     if (sending.current) return;
     sending.current = true;
     try {
-      setNotice(await logSession(plan, new FormData(event.currentTarget)));
+      setNotice(await onLog(plan, new FormData(event.currentTarget)));
     } finally {
       sending.current = false;
     }

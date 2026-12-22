@@ -1,7 +1,7 @@
 import { TIERS } from "@rally/engine";
 import { Fragment } from "react";
 import type { ListedLog, ListedPlan, WeekEntry } from "../lib/week-record";
-import { LoggingCard } from "./logging-card";
+import { LoggingCard, type LogSession } from "./logging-card";
 import { sports, tiers } from "./session-form";
 
 const weekday = new Intl.DateTimeFormat("en-GB", {
@@ -18,6 +18,7 @@ type EntriesProps = {
   /** The result of the last change to one planned session, shown beside it. */
   notice: { id: ListedPlan["id"]; text: string } | undefined;
   onTierChange: (plan: ListedPlan, tier: string) => void;
+  onLog: LogSession;
 };
 
 function sportOf(session: ListedPlan | ListedLog) {
@@ -28,7 +29,7 @@ function done(log: ListedLog) {
   return `${log.minutes} min, effort ${log.effort}`;
 }
 
-export function DayEntries({ day, entries, saving, notice, onTierChange }: EntriesProps) {
+export function DayEntries({ day, entries, saving, notice, onTierChange, onLog }: EntriesProps) {
   if (entries.length === 0) return <span className="empty">No sessions</span>;
   return entries.map((entry) => {
     if (entry.kind !== "plan") {
@@ -84,6 +85,7 @@ export function DayEntries({ day, entries, saving, notice, onTierChange }: Entri
             plannedDay={weekday.format(new Date(plan.date))}
             sport={sportOf(plan)}
             saving={saving}
+            onLog={onLog}
           />
         )}
       </Fragment>
