@@ -1,5 +1,6 @@
 import {
   type Assumption,
+  type CalendarDate,
   type Edit,
   ENGLISH_EMERGENCY_WORDS,
   ENGLISH_HEALTH_WORDS,
@@ -473,7 +474,12 @@ function drawNamedSession(setting: Setting, request: ReplanRequest, index: numbe
   const planned = pick([undefined, ...plan, ...earlierPlan]);
   const ownId = sessionId(`named-${chance(0.15) ? 0 : index}`);
   // An ID that only looks like a planned one, or that a log has, is still a new one.
-  const lookAlike = pick([drawStranger(setting, request), sessionId(logged[0]?.id ?? "log-0")]);
+  const lookAlike = pick([
+    drawStranger(setting, request),
+    sessionId(logged[0]?.id ?? "log-0"),
+    logged.find((log) => log.plannedSessionId?.startsWith("deleted"))?.plannedSessionId ??
+      sessionId("deleted-1"),
+  ]);
   const isRepeated = isOdd && chance(0.6);
   const id = (isRepeated && planned?.id) || (chance(0.1) ? lookAlike : ownId);
   const { sessionType, minutes } = value(
@@ -498,7 +504,10 @@ function drawNamedSession(setting: Setting, request: ReplanRequest, index: numbe
 /** One or two orders on a day that holds a session, so that some repeat or contradict each other. */
 function drawOrders({ random }: Setting, { plan, weekStart }: ReplanRequest): Assumption[] {
   const { pick, chance } = random;
-  const date = pick([undefined, ...plan])?.date ?? weekStart;
+  // Often a day that no planned session is on, because an edit can bring two sessions there.
+  const anyDay = addDays(weekStart, random.upTo(7)) as CalendarDate;
+  const planned = pick([undefined, ...plan])?.date ?? weekStart;
+  const date = chance(0.5) ? anyDay : planned;
   const order = (): Assumption => ({
     kind: "order",
     date,

@@ -64,6 +64,11 @@ const EDITS: readonly Edit[][] = [
   [substitute("one", "sat-late")],
   [substitute("one", "sat-new")],
 ];
+const BOTH_EDITS: readonly Edit[][] = [
+  [drop("one"), move("two", "sat-late")],
+  [move("one", "sat-new"), move("two", "sat-late")],
+  [move("one", "sat-late"), move("two", "sat-new")],
+];
 const OTHER_EDITS: readonly Edit[][] = [[], [drop("two")], [move("two", "sat-late")]];
 
 function compare(
@@ -115,19 +120,24 @@ test("every assumption, with every state, mark, tier, and edit of a session", ()
 test("every two assumptions together, in either order", () => {
   for (const tier of ["key", "optional"] as const) {
     for (const mark of [undefined, "can't attend"] as const) {
-      for (const own of ["mon-one", "sat-one"] as const) {
+      for (const [own, otherSport] of [
+        ["mon-one", run],
+        ["mon-one", gym],
+        ["sat-one", run],
+        ["sat-one", gym],
+      ] as const) {
         const request = week({
           today: "fri",
           slots: SLOTS,
           plan: [
             session("one", run, own, 60, tier, mark),
-            session("two", run, "fri-two", 60, "supporting"),
+            session("two", otherSport, "fri-two", 60, "supporting"),
           ],
           note: "About this week",
         });
         for (const one of ASSUMPTIONS) {
           for (const other of ASSUMPTIONS) {
-            for (const edits of [...EDITS, [drop("one"), move("two", "sat-late")]]) {
+            for (const edits of [...EDITS, ...BOTH_EDITS]) {
               compare(request, { edits: [...edits], assume: [one, other], lighter: false });
             }
           }

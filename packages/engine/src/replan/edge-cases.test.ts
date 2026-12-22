@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { PlannedSessionId } from "../record/ids.ts";
 import type { SessionType } from "../record/sport.ts";
 import type { CalendarDate } from "../record/time.ts";
 import {
@@ -1121,5 +1122,72 @@ test("P1 pairs any gym session with any run, whatever their types are called", (
       plan,
     });
     check(request, propose(type, rejected("P1 lift jog")));
+  }
+});
+
+test("an order counts on a day that no session was planned for", () => {
+  const request = week({
+    today: "wed",
+    slots: [
+      slot("thu-pm", "18:00", "19:30", run),
+      slot("fri-pm", "18:00", "19:30", gym),
+      slot("sun-am", "08:00", "09:00", run, gym),
+      slot("sun-noon", "13:00", "14:00", run, gym),
+    ],
+    plan: [
+      session("easy-run", run, "thu-pm", 60, "supporting"),
+      session("strength", gym, "fri-pm", 60, "supporting"),
+    ],
+    note: "Both on Sunday, lifting first",
+  });
+  const edits = [move("easy-run", "sun-am"), move("strength", "sun-noon")];
+  check(
+    request,
+    propose("without the order", accepted(), { edits }),
+    propose("against the order", rejected("P1 easy-run strength"), {
+      edits,
+      assume: [first("strength", "sun")],
+    }),
+  );
+});
+
+test("the ID of a plan that was deleted is free for a session that the note names", () => {
+  const request = week({
+    today: "wed",
+    plan: [longRun],
+    logged: [unplanned("walk", run, "mon", 30)],
+    note: "Easy run with Sam on Thursday",
+  });
+  const logged = request.logged.map((log) => ({
+    ...log,
+    plannedSessionId: "old-run" as PlannedSessionId,
+  }));
+  const assume = [withSession("old-run", run, "thu-pm", 40)];
+  check({ ...request, logged }, propose("only a log still names it", accepted(), { assume }));
+});
+
+test("names in a script without case or accents are compared letter for letter", () => {
+  for (const [mine, other] of [
+    ["야구", "양궁"],
+    ["수영", "수염"],
+    ["野球", "野原"],
+    ["やきゅう", "ゃきゅう"],
+    ["теннис", "бокс"],
+    ["क्रिकेट", "कबड्डी"],
+  ] as const) {
+    const request = week({
+      today: "wed",
+      slots: [
+        slot("tue-pm", "18:00", "19:00", named(mine)),
+        slot("thu-pm", "18:00", "19:00", named(other)),
+        slot("fri-pm", "18:00", "19:00", named(mine)),
+      ],
+      plan: [session("match", named(mine), "tue-pm", 60, "supporting")],
+    });
+    check(
+      request,
+      propose(other, rejected("L3 match"), { edits: [move("match", "thu-pm")] }),
+      propose(mine, accepted(), { edits: [move("match", "fri-pm")] }),
+    );
   }
 });

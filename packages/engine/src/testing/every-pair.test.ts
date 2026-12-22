@@ -93,13 +93,23 @@ test("a sport named with any letter is the same sport only up to case and accent
     [0x2100, 0x214f],
     [0xfb00, 0xfb06],
     [0xff21, 0xff5a],
+    [0x900, 0x97f],
+    [0xe01, 0xe4f],
+    [0x3041, 0x30ff],
+    [0x4e00, 0x4e80],
+    [0xac00, 0xad00],
+    [0xc591, 0xc600],
   ] as const;
   const letters = ranges.flatMap(([from, to]) =>
     Array.from({ length: to - from + 1 }, (_, index) => String.fromCodePoint(from + index)),
   );
   for (const letter of letters.filter((each) => /[^\s\p{C}]/u.test(each))) {
     const plain = letter.normalize("NFKD").replace(/\p{M}/gu, "");
-    const others = [letter.toUpperCase(), letter.toLowerCase(), plain, "a", "", "-"];
+    const code = letter.codePointAt(0) ?? 0;
+    // A Hangul syllable is one character made of letters, 28 and 588 apart when they share some.
+    const near = [1, 2, 16, 28, 588].map((step) => String.fromCodePoint(code + step));
+    const forms = [letter.toUpperCase(), letter.toLowerCase(), plain, "a", "", "-"];
+    const others = [...forms, ...near.filter((each) => /[^\s\p{C}]/u.test(each))];
     for (const other of new Set(others)) {
       for (const shape of [(part: string) => `b${part}`, (part: string) => `${part}b`]) {
         const [mine, listed] = [named(shape(letter)), named(shape(other))];
@@ -116,6 +126,44 @@ test("a sport named with any letter is the same sport only up to case and accent
     }
   }
 }, 120_000);
+
+test("a slot next to, inside, around, or across a held one is free only without a shared minute", () => {
+  const times = [8, 9, 10, 11, 12, 13];
+  const spans = times.flatMap((from) =>
+    times.filter((to) => to > from).map((to) => [`${from}`, `${to}`] as const),
+  );
+  const clock = (hour: string) => `${hour.padStart(2, "0")}:00`;
+  for (const [from, to] of spans) {
+    for (const [heldFrom, heldTo] of spans) {
+      for (const minutes of [60, 120, 180]) {
+        const request = week({
+          today: "wed",
+          slots: [
+            slot("tue-pm", "18:00", "21:00", gym),
+            slot("thu-free", clock(from), clock(to), gym),
+            slot("thu-held", clock(heldFrom), clock(heldTo), run),
+            slot("fri-pm", "18:00", "21:00", gym, run),
+            slot("sat-am", "09:00", "12:00", run),
+          ],
+          plan: [
+            session("strength", gym, "tue-pm", minutes, "supporting"),
+            session("held", run, "thu-held", 60, "key"),
+            session("moving", run, "fri-pm", 60, "key"),
+          ],
+        });
+        const edits = [move("moving", "sat-am"), move("strength", "fri-pm")];
+        const { proposal } = propose("", accepted(), { edits });
+        const isShared = Number(from) < Number(heldTo) && Number(heldFrom) < Number(to);
+        const isFree = !isShared && (Number(to) - Number(from)) * 60 >= minutes;
+        const { kind, breaks } = checkProposal(request, proposal);
+        const title = `${from} to ${to}, held ${heldFrom} to ${heldTo}, ${minutes} minutes`;
+        expect([kind, ...breaks.map(({ rule }) => rule)], title).toEqual(
+          isFree ? ["accepted"] : ["rejected", "P3"],
+        );
+      }
+    }
+  }
+});
 
 test("a gym session and a run, whatever their states, tiers, and the order that the note asks for", () => {
   for (const [tierA, tierB] of TIERS.flatMap((a) => TIERS.map((b) => [a, b] as const))) {
