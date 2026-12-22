@@ -67,7 +67,7 @@ Notes on the preferences:
 
 Milestone 3 has to settle one question before the engine can implement the rules. It is O13 in `docs/DECISIONS.md`.
 
-- Whether a key session may move to a slot that a session of a lower tier holds.
+- Whether a move or an alternative for a key session may take a slot that a session of a lower tier holds.
 
 D64 to D66 settled the earlier list on 2026-12-21: what "high" and "full" mean, how many logged sessions make an expected profile usable, and how the engine recognises a note for L5.
 
