@@ -70,7 +70,7 @@ test("a log sends the plan's session, the edited minutes, a zero rating and no b
     { url: "/api/sessions/logged", method: "POST", mediaType: "application/json", body: linked },
   ]);
   const { userId: _, ...listed } = saved;
-  expect(outcome).toStrictEqual({ kind: "saved", log: listed });
+  expect(outcome).toStrictEqual({ kind: "saved", date: "2026-12-16", log: listed });
 });
 
 test("zero effort is sent as zero, and unanswered ratings send no ratings", async () => {
@@ -163,8 +163,9 @@ test.each([
   expect(requests).toHaveLength(1);
 });
 
-test("a saved session the week cannot show is still saved", async () => {
+test("a saved session the week cannot show is still saved on the day the card gave", async () => {
   const { send } = server(() => Response.json({ saved: true }, { status: 201 }));
-  const outcome = await saveLog(strength, card({ ...day, minutes: "40", effort: "6" }), send);
-  expect(outcome).toStrictEqual({ kind: "saved", log: undefined });
+  const form = card({ date: "2026-12-22", minutes: "40", effort: "6" });
+  const outcome = await saveLog(strength, form, send);
+  expect(outcome).toStrictEqual({ kind: "saved", date: "2026-12-22", log: undefined });
 });
