@@ -58,7 +58,7 @@ Other sources: [API Agreement](https://www.strava.com/legal/api), [API FAQ](http
 
 | Platform | Open to a solo developer | Finding |
 |---|---|---|
-| Suunto | No | The partner API is free and for "companies, organizations… We currently don't offer the API access for personal use." Applicants are reviewed and sign an API agreement. [P] AI terms are shown only during application [U]. Whether a sole trader counts as a company is unconfirmed [U]. |
+| Suunto | No | The partner API is free and for "companies, organizations… We currently don't offer the API access for personal use." Applicants are reviewed and sign an API agreement. [P] AI terms are shown only during application [U]. Whether a sole trader counts as a company is unconfirmed [U]. Suunto's [EU Data Act notice](https://www.suunto.com/legal-pages/suunto-eu-data-act-notice/) lets a user have their data shared with a service that is not a partner, "by submitting a request to Suunto Customer Support". It does not say what the service has to do, how long it takes, or whether sharing can be continuous. [P 2026-12-22] |
 | Garmin | Own data only | The program reopened on 2026-10-21 with three tiers. Personal: a self-generated key for your own data, "not intended for commercial applications serving multiple end users." Starter: by application, for organizations. Enterprise: commercial terms. [P] Fees and the Starter cap of about 1,000 users are secondary [S]. The Starter form returned 403, and Garmin's AI terms are unread [U]. |
 | COROS | Yes | Partner API: needs a "registered company" and an "established platform with demonstrated user base". Build on COROS MCP: "No application or approval required", OAuth 2.0 per user, and COROS lists "AI coaching apps" as an intended use. No webhooks, so an app must poll. [P] |
 | Polar | Yes | "Any registered Polar Flow user can create API client." [P] Its licence was not checked for AI terms [U]. |
@@ -229,6 +229,16 @@ No franchise app that was checked offers an API or an export.
 - **Arkose**: its own Arkose+ app, with no API found [P].
 - Griptonite, Stōkt, Boulderwelt, Boulderbar, Climb Up, Block'Out, and Vertical'Art: no API or export documentation found [U].
 
-## A possible route that no one checked
+## intervals.icu
 
-intervals.icu ingests Suunto data and has an [open API](https://www.intervals.icu/features/open-api/). No one checked its terms for this use. Check them before you rely on it.
+intervals.icu is a free training site that syncs several platforms and has an [open API](https://www.intervals.icu/features/open-api/). It is a candidate route for Suunto runs and Hevy gym sessions at once. No one has called its API for rally. The owner tries it in [#66](https://github.com/flwrenn/rally/issues/66).
+
+An agent read the pages linked here on 2026-12-22. [P 2026-12-22]
+
+- **What it syncs.** The [integrations page](https://www.intervals.icu/integrations/) shows Suunto, Garmin, COROS, Polar, and Wahoo among others, and a "Works with Hevy" badge.
+- **The Hevy integration is new and approved by Hevy.** The [developer's post of 14 December 2026](https://forum.intervals.icu/t/integration-with-hevy/114887/62) says that it "has been approved and is visible to everyone". It [downloads sets, reps, and weights](https://forum.intervals.icu/t/intervals-icu-news-2026-12-18/134358). When a watch recorded the same session, it copies the sets onto that activity and deletes the Hevy one.
+- **The terms allow AI use and storage.** The [API terms](https://www.intervals.icu/api-terms/) state an effective date of 31 December 2026. Clause 4.2 lets a developer "store, combine, transform" the data and use it in "artificial-intelligence or machine-learning systems". Clause 10.4 asks the app to explain AI processing and data transfers to its users. The [older terms](https://forum.intervals.icu/t/intervals-icu-api-terms-and-conditions/114087) of 23 October 2025 allow "any lawful purpose, including commercial use".
+- **An app with several users needs OAuth.** Clause 3.1 bars "collecting or sharing personal API keys" for such an app. A personal key is for data that its holder may access.
+- **A source's own limits can follow the data.** Clause 7.1: "Availability of a field or endpoint does not mean that every downstream use is authorised." Clause 7.3 asks for "reasonable enquiries" where that is unclear. The API returns an empty stub for a Strava activity. Clause 6 of Hevy's developer terms bars an integration from being "a general-purpose proxy" for third parties, so intervals.icu may have to hold Hevy data back. Whether Suunto or Hevy data carries a limit was not stated in anything that was read [U]. Ask intervals.icu before rally uses this route for anyone but the owner.
+- **The fields look sufficient.** In the [API specification](https://intervals.icu/api/v1/docs), an activity has a `source` that can be `SUUNTO` or `HEVY`, a UTC start, a local start, a `timezone`, a duration, and strength sets with `reps` and `kg`. It has fields for effort, and whether any is filled is unknown [U].
+- **It is one more company that holds the user's data.** The user connects Suunto and Hevy to intervals.icu, and rally reads from there.
