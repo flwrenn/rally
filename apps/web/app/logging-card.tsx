@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { LogDraft } from "../lib/ground";
 import type { ListedPlan } from "../lib/week-record";
 import { MinutesField } from "./minutes-field";
@@ -25,6 +26,8 @@ type CardProps = {
 
 export function LoggingCard({ plan, draft, saving, onDraft, onLog }: CardProps) {
   const { notice, submit } = useSubmit((form) => onLog(plan, form));
+  // Read once, so that clearing the last rating does not close the panel under the user.
+  const [rated] = useState(() => questions.some(([area]) => draft[area] !== ""));
   const enter = (field: keyof LogDraft) => (value: string) =>
     onDraft(plan, { ...draft, [field]: value });
 
@@ -70,6 +73,7 @@ export function LoggingCard({ plan, draft, saving, onDraft, onLog }: CardProps) 
         {/* A browser cannot point at an invalid answer inside a closed panel, so the panel opens. */}
         <details
           className="areas"
+          open={rated}
           onInvalidCapture={(event) => {
             event.currentTarget.open = true;
           }}
