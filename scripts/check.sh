@@ -19,7 +19,7 @@ pnpm typecheck
 step "Test"
 pnpm test
 
-step "CodeRabbit coverage policy (offline)"
+step "Review check (offline)"
 python3 -B -m unittest discover -s .github/review
 
 step "Engine purity"
