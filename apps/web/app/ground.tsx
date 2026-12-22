@@ -332,7 +332,13 @@ function Week({ days, today, onOpen }: WeekProps) {
   const entries = [...days.values()].flat();
   const plans = entries.filter(({ kind }) => kind === "plan");
   const waiting = unlogged(days).filter(({ date }) => date <= today);
-  if (entries.length === 0) return <Title>No sessions</Title>;
+  if (entries.length === 0) {
+    return (
+      <div className="so-far">
+        <Title>No sessions</Title>
+      </div>
+    );
+  }
   return (
     <div className="so-far">
       <p id={TITLE} tabIndex={-1}>
