@@ -124,7 +124,7 @@ Each rating uses the scale in D38. A blank means unrated. Zero is a rating. The 
 
 **D24. Two kinds of test.** Rule tests run on every push. The model scenario suite runs on demand and saves its report in the repo, with the model named. (Q46, brief)
 
-**D25. About 30 eval scenarios.** Each scenario is one week: the plan, the sessions done, the availability, and the note. Each has automatic checks that every limit holds, plus two or three hand-written expectations such as "the long run is kept". Scenarios are written before the code they judge, starting from the user's real missed weeks. (Q56, brief. D69 keeps the owner's real weeks out of the repo and puts the scenarios in the engine package.)
+**D25. About 30 eval scenarios.** Each scenario is one week: the plan, the sessions done, the availability, and the note. Each has automatic checks that every limit holds, plus two or three hand-written expectations such as "the long run is kept". Scenarios are written before the code they judge, starting from the user's real missed weeks. (Q56, brief. D69 replaces the start from real missed weeks: the scenarios in the repo are invented and sit in the engine package, and the owner's retold weeks stay out of the repo.)
 
 **D26. The README says that no coach has reviewed the rules, until one has.** (Q63, brief)
 
