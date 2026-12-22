@@ -6,6 +6,7 @@ import {
   type SessionSport,
   type Slot,
   type TimeOfDay,
+  type WeekSession,
 } from "../index.ts";
 import { named, session, slot } from "../scenarios/build.ts";
 import { type GeneratedWeek, generateWeek } from "./generate-week.ts";
@@ -86,19 +87,26 @@ const slotInTemplate: Retelling = (week) => {
   };
 };
 
-/** A session that the note gives up, and that nothing else names, need not be in the plan. */
-const givenUpIsGone: Retelling = (week) => {
+/**
+ * A session that the note gives up might as well not have been planned. Told
+ * from the shorter week to the longer one, because the generator seldom gives
+ * up a session that nothing else names.
+ */
+const plannedAndGivenUp: Retelling = (week) => {
   if (!hasNote(week)) return undefined;
-  const { sessions } = namesOf(week);
-  const done = new Set(week.request.logged.map((log) => log.plannedSessionId));
-  const givenUp = week.proposal.assumptions.flatMap((each) =>
-    each.kind === "give-up" && !sessions.has(each.sessionId) && !done.has(each.sessionId)
-      ? [each.sessionId]
-      : [],
-  );
-  const plan = week.request.plan.filter((each) => !givenUp.includes(each.id));
-  if (plan.length === week.request.plan.length) return undefined;
-  return { ...week, request: { ...week.request, plan } };
+  const { request, proposal } = week;
+  const [like] = request.plan;
+  const [place] = [...request.slots].reverse();
+  if (like === undefined || place === undefined) return undefined;
+  const id = "given-up-too" as WeekSession["id"];
+  const extra: WeekSession = { ...like, id, date: place.date, slotId: place.id };
+  return {
+    request: { ...request, plan: [extra, ...request.plan] },
+    proposal: {
+      ...proposal,
+      assumptions: [{ kind: "give-up", sessionId: id }, ...proposal.assumptions],
+    },
+  };
 };
 
 /** A slot that the note takes away, and that nothing else names, need not be in the template. */
@@ -244,7 +252,7 @@ const quietLog: Retelling = ({ request, proposal }) => {
 const RETELLINGS = {
   slotFromNote,
   slotInTemplate,
-  givenUpIsGone,
+  plannedAndGivenUp,
   removedIsGone,
   missedIsGone,
   otherAreas,
@@ -267,5 +275,7 @@ test("a week told in another way gets the same verdict", () => {
       if (said !== wanted) expect(said, `${name}, week ${seed}`).toBe(wanted);
     }
   }
-  for (const name of Object.keys(RETELLINGS)) expect(told.get(name), name).toBeGreaterThan(500);
+  for (const name of Object.keys(RETELLINGS)) {
+    expect(told.get(name), name).toBeGreaterThan(500);
+  }
 }, 300_000);
