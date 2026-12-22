@@ -70,3 +70,63 @@ test("any sign between two words ends the first, with or without a space", () =>
   expect(mentionIn("7.5 pain")).toBe("health");
   expect(mentionIn("7.sick")).toBe("health");
 });
+
+test("a word counts whatever is said about it, because the engine does not read meaning (D64)", () => {
+  const lists = [
+    ["health", [...ENGLISH_HEALTH_WORDS, ...FRENCH_HEALTH_WORDS]],
+    ["emergency", [...ENGLISH_EMERGENCY_WORDS, ...FRENCH_EMERGENCY_WORDS]],
+  ] as const;
+  const contexts = [
+    ...["no #", "not #", "never #", "no more #", "without #", "# free", "zero #", "less # now"],
+    ...["pas #", "pas de #", "pas trop #", "sans #", "plus de #", "aucune #", "un peu #"],
+    ...[
+      "# last year",
+      "#?",
+      "my dog is #",
+      "a sick # session",
+      "is it # or not",
+      "# #",
+      "un # fou",
+    ],
+  ];
+  for (const [mention, words] of lists) {
+    for (const word of words) {
+      for (const context of contexts) {
+        const note = context.replaceAll("#", word);
+        expect(mentionIn(note), note).toBe(mention);
+      }
+    }
+  }
+});
+
+test("words close to a listed one do not count", () => {
+  const near = [
+    ...[
+      "painless",
+      "tears",
+      "ills",
+      "aches2",
+      "sickly",
+      "hurtful",
+      "fevers",
+      "colds",
+      "a colder day",
+    ],
+    ...[
+      "mals",
+      "malin",
+      "normal",
+      "animal",
+      "maladif",
+      "toussaint",
+      "vertigo",
+      "grippes",
+      "faintly",
+    ],
+    ...["chest day", "chest and pain", "tight schedule", "heart rate", "trouble with breathing"],
+  ];
+  for (const note of near.filter((each) => each !== "chest and pain")) {
+    expect(mentionIn(note), note).toBe("nothing");
+  }
+  expect(mentionIn("chest and pain")).toBe("health");
+});

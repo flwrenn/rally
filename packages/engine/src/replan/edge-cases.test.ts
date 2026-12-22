@@ -982,3 +982,49 @@ test("two key sessions may share the time of one dropped session", () => {
     propose("it stays", rejected("L3 easy-run", "L3 tempo-run", "L3 track-run"), { edits: both }),
   );
 });
+
+test("two session types are one only when case and accents are all that differs", () => {
+  const plan = (type: string) => {
+    const hills = session("hill-run", run, "sun-am", 60, "optional");
+    return [{ ...hills, sessionType: type as SessionType }, longRun];
+  };
+  const past = (type: string) => [hardRuns, { ...hardHills, type }];
+  const apart = [
+    ...[
+      ["cœur", "coeur"],
+      ["æble", "aeble"],
+      ["łuk", "luk"],
+      ["søvn", "sovn"],
+      ["straße", "strasse"],
+    ],
+    ...[
+      ["l'effort", "l’effort"],
+      ["run - easy", "run – easy"],
+      ["hill_run", "hill run"],
+    ],
+    ...[
+      ["v.o2", "vo2"],
+      ["tempo run", "run tempo"],
+      ["the long run", "long run 2"],
+      ["5 µs", "5 μs"],
+    ],
+    ...[
+      ["run & lift", "run and lift"],
+      ["hike", "hikes"],
+      ["ﬁt", "fit"],
+      ["easy", "easy."],
+    ],
+  ] as const;
+  for (const [one = "", other = ""] of apart) {
+    const title = `${one} and ${other}`;
+    check(week({ today: "wed", plan: plan(one), past: past(other) }), propose(title, accepted()));
+    check(week({ today: "wed", plan: plan(other), past: past(one) }), propose(title, accepted()));
+    check(
+      week({ today: "wed", plan: plan(one), past: past(one.toUpperCase().toLowerCase()) }),
+      propose(
+        `${one} itself`,
+        one.toUpperCase().toLowerCase() === one ? rejected("P2 hill-run long-run") : accepted(),
+      ),
+    );
+  }
+});

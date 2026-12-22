@@ -128,6 +128,18 @@ const TYPE_SETS = [
   ["\u0131l\u0131k", "ilik"],
   ["\u03bf\u03b4\u03cc\u03c2", "\u03bf\u03b4\u03cc\u03c3"],
   ["\u017fet", "set"],
+  ["c\u0153ur", "coeur"],
+  ["\u00e6ble", "aeble"],
+  ["\u0142uk", "luk"],
+  ["l'effort", "l\u2019effort"],
+  ["run - easy", "run \u2013 easy"],
+  ["hill_repeats", "hill repeats"],
+  ["v.o2", "vo2"],
+  ["tempo run", "run tempo"],
+  ["the long run", "long run"],
+  ["run & lift", "run and lift"],
+  ["hike", "hiking"],
+  ["\uff25asy", "easy"],
 ] as const;
 const NAME_SETS = [
   ["padel"],
@@ -141,6 +153,9 @@ const MARKS = ["\u0301", "\u0327", "\u030a", "\u0308", "\u064e", "\u20dd"] as co
 const BLANKS = ["", " ", "\n\t", "\u00a0", "\u3000"] as const;
 const REASONS = [
   reason,
+  "-",
+  "n/a",
+  "none",
   "Sore legs, some pain",
   "Chest pain",
   "\u0423\u0441\u0442\u0430\u043b",
@@ -162,16 +177,8 @@ const FRAGMENTS = [
   ),
 ];
 const PLAIN = [
-  "no",
-  "gym",
-  "this",
-  "week",
-  "paint",
-  "hills",
-  "malgr\u00e9",
-  "I'll",
-  "8",
-  "\u{1f642}",
+  ...["no", "not", "never", "without", "free", "pas", "sans", "aucune", "plus", "un peu"],
+  ...["gym", "this", "week", "paint", "hills", "malgr\u00e9", "I'll", "8", "\u{1f642}"],
 ];
 const SEPARATORS = [
   ...[" ", " ", " ", " ", " ", " ", "  ", "\t", "\n", "\r\n", "-", ", ", ". ", "' ", "\u2019"],
@@ -253,8 +260,9 @@ function drawTightSlots({ random, monday, today }: Setting): Slot[] {
 function drawSlots(setting: Setting): Slot[] {
   const { random, odds, monday } = setting;
   const slots = random.chance(0.3) ? drawTightSlots(setting) : [];
+  const prefix = random.chance(0.2) ? "cr\u00e9neau" : "slot";
   for (let index = 1 + random.upTo(9); index > 0; index -= 1) {
-    const slot = drawSlot(setting, `slot-${index}`, addDays(monday, random.upTo(7)));
+    const slot = drawSlot(setting, `${prefix}-${index}`, addDays(monday, random.upTo(7)));
     const overlaps = slots.some(
       ({ date, start, end }) => date === slot.date && start < slot.end && slot.start < end,
     );
@@ -290,9 +298,9 @@ function drawSession(setting: Setting, id: string, slot: Slot): WeekSession {
 }
 
 function drawPlan(setting: Setting, slots: readonly Slot[]): WeekSession[] {
-  const { chance, shuffled } = setting.random;
+  const { pick, chance, shuffled } = setting.random;
   // A session and a slot may share an ID, because the two are never compared.
-  const prefix = chance(0.2) ? "slot" : "session";
+  const prefix = pick(["session", "session", "s\u00e9ance", "slot"]);
   const plan = slots.flatMap((slot, index) => {
     const isEmpty = slot.id === "slot-room" || (slot.id === "slot-way-out" && chance(0.7));
     if (isEmpty || chance(setting.odds.emptySlot)) return [];
@@ -512,6 +520,7 @@ function drawStranger({ random }: Setting, { plan, earlierPlan }: ReplanRequest)
     "unknown",
     earlierPlan[0]?.id ?? "unknown",
     like.toUpperCase(),
+    like.normalize("NFD").replace(/\p{M}/gu, ""),
     `${like}0`,
     like.slice(0, -1),
   ]);
@@ -579,7 +588,8 @@ function drawEdits(
     }
     if (goodSlots(session).length === 0 && chance(0.8)) makeRoom(session);
     const [first, ...rest] = goodSlots(session);
-    const like = slotId(session.slotId.toUpperCase());
+    const plain = session.slotId.normalize("NFD").replace(/\p{M}/gu, "");
+    const like = slotId(pick([session.slotId.toUpperCase(), plain, `${session.slotId}0`]));
     const anywhere = pick([slotId("nowhere"), like, ...slots.map((slot) => slot.id)]);
     if (first && !chance(odds.badTarget)) place(session, pick([first, ...rest]).id);
     else if (chance(odds.badTarget)) place(session, anywhere);
