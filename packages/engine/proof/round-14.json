@@ -1,0 +1,147 @@
+{
+  "round": 14,
+  "testsAt": "e86a3bd",
+  "survivedFirst": ["r14-07", "r14-18", "r14-19", "r14-20"],
+  "bugs": [
+    {
+      "id": "r14-01",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "log.minutes === session.minutes",
+      "replace": "log.minutes === session.minutes &&\n          (session.fromLogs.includes(\"sessionType\") ||\n            foldLabel(log.sessionType) === foldLabel(session.sessionType))",
+      "change": "When the note gives the session type and only the length comes from the logged sessions, L1 wants that length from a logged session of the same type, although any session of the sport will do."
+    },
+    {
+      "id": "r14-02",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "log.minutes === session.minutes",
+      "replace": "Math.round(log.minutes / 5) === Math.round(session.minutes / 5)",
+      "change": "L1 rounds lengths to five minutes, so it accepts 60 minutes as coming from the logged sessions when the closest one lasted 58."
+    },
+    {
+      "id": "r14-03",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "return session && slot && daysBetween(session.date, slot.date) <= 0;",
+      "replace": "const weekday = (date: typeof request.weekStart) =>\n      (daysBetween(request.weekStart, date) + 1) % 7;\n    return session && slot && weekday(slot.date) <= weekday(session.date);",
+      "change": "L5 numbers the days of the week from Sunday, so a lighter week may not move a session to Sunday and may move one from Sunday to an earlier day."
+    },
+    {
+      "id": "r14-04",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "if (slot === undefined) return false;",
+      "replace": "if (slot === undefined || !fits(session, { ...slot, sports: [session] })) return false;",
+      "change": "L2 does not call a slot free when it is too short for the alternative, so the break is reported under L2 and not under L3."
+    },
+    {
+      "id": "r14-05",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "export function breaksOfL4({ entries, after, available }: ReplanWeek): Break[] {\n  const kept = after.filter(({ session }) => session.tier === \"optional\");",
+      "replace": "export function breaksOfL4({ entries, after, available, request }: ReplanWeek): Break[] {\n  const kept = after.filter(\n    ({ session, slot }) => session.tier === \"optional\" && slot?.date !== request.requestedOn,\n  );",
+      "change": "L4 does not count an optional session of today as kept, even when it is still ahead, so a key session of the same sport may be dropped beside it."
+    },
+    {
+      "id": "r14-06",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "if (edit.kind === \"move\") return session?.fixed;",
+      "replace": "if (edit.kind === \"move\") {\n      return session?.fixed && slotNamed(week.slots, edit.slotId)?.date !== session.date;\n    }",
+      "change": "L2 only keeps a fixed session on its day, so a move to another hour of the same day is accepted."
+    },
+    {
+      "id": "r14-07",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "return !isNew || pushedOut.every((held) => mayPushOut(session, held.session));",
+      "replace": "return (\n    !isNew ||\n    pushedOut.every((held) =>\n      [{ session, slot: offered }, ...week.heldAfter].some(\n        (taker) => mayPushOut(taker.session, held.session) && clashes(taker.slot, held.slot),\n      ),\n    )\n  );",
+      "change": "Once a key session has taken part of the time of a dropped session, L3 lets a session that is not key take the rest of that time."
+    },
+    {
+      "id": "r14-08",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "if (offered === undefined || !fits(session, offered)) return false;",
+      "replace": "if (offered === undefined) return false;\n  const listed = offered.sports.some((sport) => isSameSport(sport, session));\n  if (!listed || (isNew && !fits(session, offered))) return false;",
+      "change": "L3 checks the length only for a session that an edit or the note places, so an untouched session that is longer than its own slot is not reported."
+    },
+    {
+      "id": "r14-09",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "return !session || !isMarkedAway(session) ||",
+      "replace": "const lostSlot = session?.fixed && !slotNamed(week.available, session.slotId);\n    return !session || !(isMarkedAway(session) || lostSlot) ||",
+      "change": "L2 accepts an alternative for a fixed session that the user did not mark \"can't attend\" when the note takes its slot away."
+    },
+    {
+      "id": "r14-10",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "const lost = removed.flatMap((each) => each.sports ?? []);",
+      "replace": "const lost = removals\n      .filter((each) => slotNamed(slots, each.slotId)?.date === slot.date)\n      .flatMap((each) => each.sports ?? []);",
+      "change": "When the note takes a sport away from one slot, every other slot of that day loses the sport too."
+    },
+    {
+      "id": "r14-11",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "return holds ? [{ session, slot: ownSlot, edits }] : [];",
+      "replace": "if (!holds) return [];\n    if (log === undefined) return [{ session, slot: ownSlot, edits }];\n    const start = Date.parse(`${ownSlot.date}T${ownSlot.start}Z`);\n    const end = new Date(start + log.minutes * 60_000).toISOString().slice(11, 16);\n    return [{ session, slot: { ...ownSlot, end: end as Slot[\"end\"] }, edits }];",
+      "change": "A session done today holds its slot only for the minutes that were logged and not until the slot ends, so another session may go into a slot that overlaps the rest of it."
+    },
+    {
+      "id": "r14-12",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "...holdsOf(planned.filter(({ isNew }) => isNew)),",
+      "replace": "...holdsOf(planned.filter(({ isNew, wasMissed }) => isNew && !wasMissed)),",
+      "change": "A missed session that the proposal moves does not take up its new slot, so L3 does not report the other session that is in that slot."
+    },
+    {
+      "id": "r14-13",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "toEntries(request, assumptions, proposal.edits)",
+      "replace": "toEntries(request, proposal.week === \"lighter\" ? [] : assumptions, proposal.edits)",
+      "change": "In a lighter week a session that the note gives up stays ahead, so it is still in the week and still holds its slot."
+    },
+    {
+      "id": "r14-14",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "return { session: { ...session, tier: \"optional\" }, wasMissed: false, isNew: true, slot };",
+      "replace": "const length = slot\n      ? (Date.parse(`${slot.date}T${slot.end}Z`) - Date.parse(`${slot.date}T${slot.start}Z`)) / 60_000\n      : session.minutes;\n    const minutes = session.fromLogs.includes(\"minutes\")\n      ? (Math.min(session.minutes, length) as Member[\"minutes\"])\n      : session.minutes;\n    return {\n      session: { ...session, minutes, tier: \"optional\" },\n      wasMissed: false,\n      isNew: true,\n      slot,\n    };",
+      "change": "A session that the note names is cut to the length of its slot when its own length comes from the logged sessions, so L3 does not report that the slot is too short for it."
+    },
+    {
+      "id": "r14-15",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "const named = assumptions.flatMap((each) => (each.kind === \"add-session\" ? [each.session] : []));",
+      "replace": "const named = assumptions.flatMap((each) => {\n    if (each.kind !== \"add-session\") return [];\n    const date = slotNamed(slots, each.session.slotId)?.date;\n    const isPlanned = request.plan.some(\n      (session) =>\n        session.date === date &&\n        isSameSport(session, each.session) &&\n        session.sessionType === each.session.sessionType,\n    );\n    return isPlanned ? [] : [each.session];\n  });",
+      "change": "A session that the note names is taken for the planned one, and is not judged at all, when the plan has a session of the same sport and type on that day."
+    },
+    {
+      "id": "r14-16",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "const words = foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];\n  const text = ` ${words.join(\" \")} `;",
+      "replace": "const sentences = note\n    .split(/[.!?]\\s+(?=\\p{Lu})/u)\n    .map((sentence) => (foldLabel(sentence).match(/[\\p{L}\\p{N}]+/gu) ?? []).join(\" \"));\n  const text = ` ${sentences.join(\" . \")} `;",
+      "change": "A phrase counts only inside one sentence, so an emergency sign is missed when a full stop and a capital letter stand between its words, as in My chest. Pain since noon."
+    },
+    {
+      "id": "r14-17",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "/[\\p{L}\\p{N}]+/gu",
+      "replace": "/[\\p{L}\\d]+/gu",
+      "change": "Only the digits 0 to 9 count as part of a word, so a superscript ends it, and the route name Sick³ reads as sick."
+    },
+    {
+      "id": "r14-18",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "foldLabel(note)",
+      "replace": "foldLabel(note.replace(/<[^>]*>/g, \" \"))",
+      "change": "Everything between a < and a later > is removed as if it were an HTML tag, so a health word between two comparisons, as in pace < 5:00, sore calf, effort > 7, is missed."
+    },
+    {
+      "id": "r14-19",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "foldLabel(note)",
+      "replace": "foldLabel(note.replace(/-\\r?\\n/g, \"\"))",
+      "change": "A hyphen at the end of a line is taken for a word break and joins the two words, so sore- on one line and ish on the next is missed."
+    },
+    {
+      "id": "r14-20",
+      "file": "packages/engine/src/replan/request.ts",
+      "find": "return (Date.parse(to) - Date.parse(from)) / 86_400_000;\n}",
+      "replace": "return dayNumber(to) - dayNumber(from);\n}\n\nfunction dayNumber(date: CalendarDate): number {\n  const thursday = new Date(date);\n  const weekday = (thursday.getUTCDay() + 6) % 7;\n  thursday.setUTCDate(thursday.getUTCDate() - weekday + 3);\n  const year = thursday.getUTCFullYear();\n  const week = Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / 604_800_000);\n  return (year * 53 + week) * 7 + weekday;\n}",
+      "change": "Days are counted by calendar week with 53 weeks in every year, so after a year of 52 weeks its last Sunday and the Monday after it are not consecutive, and P2 misses two hard sessions on them."
+    }
+  ]
+}
