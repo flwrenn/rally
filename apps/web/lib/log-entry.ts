@@ -5,7 +5,7 @@ const RATINGS = ["breathing", "legs", "upperBody"] as const;
 
 /** `log` is absent when the saved session came back in a shape the week cannot show. */
 export type LogOutcome =
-  | { kind: "saved"; log: ListedLog | undefined }
+  | { kind: "saved"; date: string; log: ListedLog | undefined }
   | { kind: "not-saved"; text: string };
 
 /** A blank answer is no answer. `Number("")` is 0, and zero is a rating (D45). */
@@ -86,7 +86,7 @@ export async function saveLog(
     });
     if (!response.ok) return { kind: "not-saved", text: await refusal(response) };
     const saved = listedLog.safeParse(await response.json().catch(() => null));
-    return { kind: "saved", log: saved.data };
+    return { kind: "saved", date, log: saved.data };
   } catch {
     return {
       kind: "not-saved",

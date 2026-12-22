@@ -163,10 +163,10 @@ function Plan() {
       setFeedback(undefined);
       return result.text;
     }
-    const { log } = result;
+    const { date, log } = result;
     // A week lists the logs dated in it, so a log dated elsewhere is shown in its own week.
-    if (log === undefined || typeof record !== "object") openWeek(week.date);
-    else if (log.date < week.from || log.date > week.to) openWeek(log.date);
+    if (date < week.from || date > week.to) openWeek(date);
+    else if (log === undefined || typeof record !== "object") openWeek(week.date);
     else setRecord({ ...record, logged: [...record.logged, log] });
     setFeedback({ target: plan.id, kind: "result", text: "Session logged." });
   }
