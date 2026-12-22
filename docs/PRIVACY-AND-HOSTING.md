@@ -60,7 +60,7 @@ Anthropic API terms, as read on 2026-12-04:
 | Retention | 30 days. Zero retention is through sales only [P]. |
 | Data agreement | The DPA with standard contractual clauses is incorporated in the Commercial Terms [P]. |
 | EU processing | None on the direct API. `inference_geo` is `global` or `us` only [P]. |
-| Health policy | The "Medical" high-risk area (diagnosis, treatment, symptom interpretation) needs a qualified human reviewer and AI disclosure [P]. Observations and schedule changes are outside it. Limit L5 keeps rally there. |
+| Health policy | The "Medical" high-risk area (diagnosis, treatment, symptom interpretation) needs a qualified human reviewer and AI disclosure [P]. Observations and schedule changes are outside it. Limit L5 keeps rally there: the model reports what the note mentions and never interprets a symptom, and the user picks the week (D64). |
 
 EU routes, if rally ever needs one: Claude through an AWS Bedrock EU inference profile keeps requests in the EU [P], and Vertex AI has regional EU endpoints [P]. Whether a new small account gets immediate access to either is unchecked [U].
 

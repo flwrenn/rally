@@ -77,6 +77,10 @@ The optional one line the user gives with a replan request, such as "no gym this
 One version of the week that the replanner offers: a set of edits, a reason for each, and the assumptions it made. Every replan offers more than one, and the user accepts one whole or rejects them all (D75).
 _Avoid_: suggestion, recommendation, advice
 
+**Lighter week**:
+The proposal that only drops sessions or moves them to a later day. The replanner offers it beside an ordinary replan when the note mentions pain, injury, or illness (D64).
+_Avoid_: rest week, deload, recovery week
+
 **Edit**:
 One structured change in a proposal. One of drop, move, or substitute. The replanner never shortens a session (D57).
 
