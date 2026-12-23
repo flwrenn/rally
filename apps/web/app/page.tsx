@@ -330,19 +330,19 @@ function Plan() {
 
   /**
    * What the ground says once `to` was put on the plan in the place of `from`. The week that was
-   * read back has the last word. A day of another week shows its month.
+   * read back has the last word.
    */
   function movedWords(plan: ListedPlan, to: ListedLog, from: ListedLog, after?: WeekRecord) {
     const held = after && logOn(plan.id, after.logged);
     if (held !== undefined && held.id !== to.id) return ANOTHER_LOG;
     const latest = (log: ListedLog) => after?.logged.find(({ id }) => id === log.id) ?? log;
     if (latest(to).plannedSessionId !== plan.id) return ANOTHER_LOG;
-    const here = [to, from].every(({ date }) => week.from <= date && date <= week.to);
-    const name = here ? dayName : dateName;
-    const moved = `${to.minutes} min on ${name(to.date)} is on the plan.`;
+    const moved = `${to.minutes} min on ${dayName(to.date)} is on the plan.`;
     // Another client can have put it on another plan meanwhile.
     const elsewhere = ![undefined, plan.id].includes(latest(from).plannedSessionId);
-    return elsewhere ? moved : `${moved} ${from.minutes} min on ${name(from.date)} is unplanned.`;
+    return elsewhere
+      ? moved
+      : `${moved} ${from.minutes} min on ${dayName(from.date)} is unplanned.`;
   }
 
   async function logAttempt(plan: ListedPlan, attempt: Attempt, form: FormData) {
@@ -367,24 +367,29 @@ function Plan() {
         if (after === undefined) {
           loseWeek();
           setNotice(text);
+        } else if (others.size > 0) {
+          setNotice([...others.values()].join(" "));
         }
         return text;
       }
       log = found;
     }
     keepDraft(plan, undefined);
+    const words = [holds(log, form) ? "Session logged." : savedWords(log, true)];
     if (log.date < week.from || log.date > week.to) {
+      // That week says by itself whether the log is on a plan.
       openWeek(log.date, { day: log.date, session: log.id });
       focusNext.current = TITLE;
-    } else if (after === undefined) {
-      loseWeek();
     } else {
-      show({ day: plan.date, session: plan.id });
-      focusNext.current = TITLE;
+      words.push(movedWords(plan, log, attempt.first, after));
+      if (after === undefined) {
+        loseWeek();
+      } else {
+        show({ day: plan.date, session: plan.id });
+        focusNext.current = TITLE;
+      }
     }
-    const words = holds(log, form) ? "Session logged." : savedWords(log, true);
-    const moved = movedWords(plan, log, attempt.first, after);
-    setNotice([words, moved, ...others.values()].join(" "));
+    setNotice([...words, ...others.values()].join(" "));
   }
 
   async function movePlan(plan: ListedPlan, from: ListedLog, to: ListedLog) {

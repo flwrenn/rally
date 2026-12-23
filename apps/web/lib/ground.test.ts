@@ -93,7 +93,12 @@ test("another attempt starts like the card, dated today, and is drawn at once", 
 test("the card of a first log is over once the plan has a log", () => {
   const drafts = { [core.id]: { fields: { ...emptyDraft(core), effort: "4" } } };
   expect(settleDrafts(drafts, [])).toEqual({ open: drafts, saved: [] });
-  expect(settleDrafts(drafts, [onPlan])).toEqual({ open: {}, saved: [] });
+  expect(settleDrafts(drafts, [{ ...onPlan, minutes: 20 }])).toEqual({ open: {}, saved: [] });
+  // The entry was changed after a save that nobody saw.
+  expect(settleDrafts(drafts, [onPlan])).toEqual({
+    open: {},
+    saved: [{ log: onPlan, changed: true }],
+  });
 });
 
 const blank = attemptDraft(core, onPlan, "2026-12-24");
