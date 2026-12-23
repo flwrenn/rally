@@ -1,0 +1,147 @@
+{
+  "round": 33,
+  "testsAt": "194302f",
+  "survivedFirst": ["r33-01", "r33-02"],
+  "bugs": [
+    {
+      "id": "r33-01",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "{ exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )",
+      "replace": "{ edits, exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    (exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    ) ||\n      // The reason of an edit can say why as well, when it names the rule.\n      edits.some((edit) => sessionIds.includes(edit.sessionId) && edit.reason.includes(rule)))",
+      "change": "The reason of an edit also explains a break when it cites the preference, as in \"Breaks P1, but Friday is full\", although only a reason that the proposal gives for that rule counts."
+    },
+    {
+      "id": "r33-02",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "each.rule === rule &&",
+      "replace": "(each.why.match(/\\bP[1-3]\\b/)?.[0] ?? each.rule) === rule &&",
+      "change": "When the text of a reason mentions a preference by its ID, the reason counts for that preference and not for the one it is given for, so a reason for P1 that also talks about P2 leaves P1 unexplained."
+    },
+    {
+      "id": "r33-03",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "const unexplained = found.filter((each) => !isExplained(each, proposal));",
+      "replace": "// An edit that says nothing for itself cannot be excused.\n    const silent = proposal.edits.filter((edit) => edit.reason.trim() === \"\");\n    const silentIds = silent.map((edit) => edit.sessionId);\n    const exceptions = proposal.exceptions.filter((each) => !silentIds.includes(each.sessionId));\n    const unexplained = found.filter((each) => !isExplained(each, { ...proposal, exceptions }));",
+      "change": "A reason for breaking a preference does not count when the edit of the session it names has a blank reason of its own."
+    },
+    {
+      "id": "r33-04",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "history.flatMap(({ log }) => log.ratings[area] ?? []);",
+      "replace": "history.flatMap(({ log }) =>\n    // An effort of 10 is a race and not a sample of training.\n    log.effort < 10 ? (log.ratings[area] ?? []) : [],\n  );",
+      "change": "A logged session with the highest overall effort, 10, is taken for a race and left out of the averages, so its body-area ratings do not count."
+    },
+    {
+      "id": "r33-05",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  const ratings = history.flatMap(({ log }) => log.ratings[area] ?? []);",
+      "replace": "  const rated = history.filter(({ log }) => log.ratings[area] !== undefined);\n  const newest = Math.max(...rated.map(({ log }) => Date.parse(log.date)));\n  const recent = rated.filter(({ log }) => newest - Date.parse(log.date) <= 90 * 86_400_000);\n  const counted = recent.length >= RATINGS_NEEDED ? recent : rated;\n  const ratings = counted.flatMap(({ log }) => log.ratings[area] ?? []);",
+      "change": "As soon as three ratings are from the last 90 days before the newest one, the average leaves out every older rating."
+    },
+    {
+      "id": "r33-06",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  if (byType !== undefined) return { average: byType, from: \"session type\" };",
+      "replace": "  const sameTier = sameSport.filter(({ tier }) => tier !== undefined && tier === session.tier);\n  const hasTier = sameTier.some(({ log }) => foldLabel(log.sessionType) === type);\n  // Ratings from another tier only, so the tier tells more when it has an average.\n  const tierWins = !hasTier && average(sameTier, area) !== undefined;\n  if (byType !== undefined && !tierWins) return { average: byType, from: \"session type\" };",
+      "change": "When all the logged sessions of a type had another tier than the session, the average for the sport and tier wins over the one for the session type."
+    },
+    {
+      "id": "r33-07",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  const ratings = history.flatMap(({ log }) => log.ratings[area] ?? []);",
+      "replace": "  const ratings = history.flatMap(({ log }) => {\n    const { breathing, legs, upperBody } = log.ratings;\n    // The same number three times is a form that was tapped through.\n    const isTapped = breathing !== undefined && breathing === legs && legs === upperBody;\n    return isTapped ? [] : (log.ratings[area] ?? []);\n  });",
+      "change": "A logged session that rates all three body areas the same is left out of the averages, as if the user had only tapped through the form."
+    },
+    {
+      "id": "r33-08",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "  return a.date === b.date && a.start < b.end && b.start < a.end;",
+      "replace": "  // A slot of ten hours or more is an open day, with room beside a session in it.\n  const isOpenDay = [a, b].some(({ start, end }) => minuteOfDay(end) - minuteOfDay(start) >= 600);\n  if (isOpenDay && a.id !== b.id) return false;\n  return a.date === b.date && a.start < b.end && b.start < a.end;",
+      "change": "A slot of ten hours or more counts as an open day, so it does not clash with a shorter slot that lies in it."
+    },
+    {
+      "id": "r33-09",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "return length >= session.minutes &&",
+      "replace": "const isFixed = \"fixed\" in session && session.fixed === true;\n  return (isFixed || length >= session.minutes) &&",
+      "change": "The length of the slot is not checked for a fixed session, as if the club decided how long it runs, so a fixed session that is longer than its slot fits it."
+    },
+    {
+      "id": "r33-10",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "label.toLowerCase().normalize(\"NFD\")",
+      "replace": "label.toLowerCase().replace(/[äöü]/gu, \"$&e\").normalize(\"NFD\")",
+      "change": "Folding writes the German ä, ö and ü as ae, oe and ue, so a label with an umlaut no longer matches the same label without it."
+    },
+    {
+      "id": "r33-11",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": ".replace(/\\p{M}/gu, \"\")",
+      "replace": ".replace(/[\\p{M}\\p{Cf}]/gu, \"\")",
+      "change": "Folding a label also removes invisible format characters such as a zero-width joiner, so two sport names that differ by more than case and accents become one."
+    },
+    {
+      "id": "r33-12",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))",
+      "replace": "        .filter((endurance) => {\n          if (!sitsWell(strength, endurance, week.orders)) return true;\n          if (strength.tier !== endurance.tier) return false;\n          if (week.orders.some(({ date }) => date === strength.date)) return false;\n          // Equal tiers give no order, so the one that the user planned stands.\n          const [a, b] = [strength, endurance].map(\n            ({ aheadId }) => week.entries.find(({ session }) => session.id === aheadId)?.ownSlot,\n          );\n          if (a === undefined || b === undefined || a.date !== b.date) return false;\n          return a.start < b.start !== Number(strength.start) < Number(endurance.start);\n        })",
+      "change": "With equal tiers P1 asks for the order that the plan gave the two sessions, so a proposal that swaps them on their day needs a reason."
+    },
+    {
+      "id": "r33-13",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const hard = toBouts(week, history).map(",
+      "replace": "  // A type that the model filled in says too little for an estimate.\n  const guessed = week.named.filter(({ fromLogs }) => fromLogs.includes(\"sessionType\"));\n  const bouts = toBouts(week, history).filter(\n    ({ aheadId }) => !guessed.some(({ id }) => id === aheadId),\n  );\n  const hard = bouts.map(",
+      "change": "P2 passes over a session that the note names when its session type comes from the logged sessions, as if a type that was filled in allowed no estimate."
+    },
+    {
+      "id": "r33-14",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "free.some((slot) => fits(session, slot))",
+      "replace": "free.some((slot) => {\n      const other = { gym: \"trail-running\", \"trail-running\": \"gym\", bouldering: \"\", other: \"\" };\n      // Next to a session of the other kind P1 would ask for hours apart.\n      const isMixed = after.some(\n        (each) => each.slot?.date === slot.date && each.session.sport === other[session.sport],\n      );\n      return !isMixed && fits(session, slot);\n    })",
+      "change": "P3 does not count a free slot for a missed gym session on a day that has a run, or for a run on a day with a gym session, so the week looks full when that is the only free slot that fits."
+    },
+    {
+      "id": "r33-15",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "first.areas.some((area) => second.areas.includes(area))",
+      "replace": "first.areas.length > 0 && first.areas.every((area) => second.areas.includes(area))",
+      "change": "P2 asks that the second session rates high on every area where the first one does, so a day that is hard on the breathing and the legs may come before one that is hard on the legs only."
+    },
+    {
+      "id": "r33-16",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    if (free.some((slot) => fits(session, slot))) return [];",
+      "replace": "  return after.flatMap(({ session, wasMissed, slot: chosen }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    const inTime = free.filter((slot) => chosen === undefined || slot.date <= chosen.date);\n    if (inTime.some((slot) => fits(session, slot))) return [];",
+      "change": "P3 looks for a free slot only up to the day to which the missed session moves, so the week looks full when the only free slot that fits comes later."
+    },
+    {
+      "id": "r33-17",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    if (free.some((slot) => fits(session, slot))) return [];",
+      "replace": "export function breaksOfP3({ entries, after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  // What is free belongs to the supporting sessions first.\n  const isShort = entries.some(\n    ({ session, state, edits }) =>\n      state === \"missed\" &&\n      session.tier === \"supporting\" &&\n      edits.some((edit) => edit.kind === \"drop\"),\n  );\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    const mayUse = session.tier === \"supporting\" || !isShort;\n    if (mayUse && free.some((slot) => fits(session, slot))) return [];",
+      "change": "Once the proposal drops a missed supporting session, P3 takes the week as full for every missed optional one, so moving that one needs a reason although a free slot fits it."
+    },
+    {
+      "id": "r33-18",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "      .filter((second) => first.areas.some((area) => second.areas.includes(area)))",
+      "replace": "      .filter((second) =>\n        first.areas.some((area) => {\n          // Two estimates that both fell back on the tier are too weak for a break.\n          const isKnown = [first.bout, second.bout].some(\n            (bout) =>\n              bout.ratings[area] !== undefined ||\n              expectedRating(bout, area, history)?.from === \"session type\",\n          );\n          return isKnown && second.areas.includes(area);\n        }),\n      )",
+      "change": "P2 passes over a pair when both sessions are estimated from the sport and tier, as if two estimates that fell back could not break it."
+    },
+    {
+      "id": "r33-19",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "        .filter((endurance) => endurance.date === strength.date)",
+      "replace": "        .filter((endurance) => endurance.date === strength.date)\n        .filter(({ date }) => {\n          const done = bouts.filter((bout) => bout.aheadId === undefined && bout.date === date);\n          const isMixed = done.some((a) => a.sport === \"gym\" && runs.some((b) => done.includes(b)));\n          // Both kinds already happened today, so there is nothing left to keep apart.\n          return !isMixed;\n        })",
+      "change": "Once the user has done both a gym session and a run on a day, P1 no longer judges a third session on that day."
+    },
+    {
+      "id": "r33-20",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "daysBetween(first.bout.date, second.bout.date) === 1)",
+      "replace": "daysBetween(first.bout.date, second.bout.date) === 1)\n      .filter((second) => first.bout.sport === second.bout.sport)",
+      "change": "P2 pairs only sessions of the same sport, so a gym session that is hard on the legs may come the day before a run that is hard on the legs."
+    }
+  ]
+}
