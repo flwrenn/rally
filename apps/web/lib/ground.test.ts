@@ -10,7 +10,7 @@ import {
   unsavedIn,
   viewOf,
 } from "./ground";
-import { compareWeek, weekResponse } from "./week-record";
+import { compareWeek, type ListedLog, weekResponse } from "./week-record";
 
 const WED = "2026-12-23";
 const ids = [
@@ -90,15 +90,19 @@ test("another attempt starts like the card, dated today, and is drawn at once", 
   expect(unsavedIn(fields, core, true)).toEqual({ minutes: 20, effort: 0 });
 });
 
+const settle = (drafts: Parameters<typeof settleDrafts>[0], logged: ListedLog[]) =>
+  settleDrafts(drafts, { planned: [core], logged });
+
 test("the card of a first log is over once the plan has a log", () => {
   const drafts = { [core.id]: { fields: { ...emptyDraft(core), effort: "4" } } };
-  expect(settleDrafts(drafts, [])).toEqual({ open: drafts, saved: [] });
-  expect(settleDrafts(drafts, [{ ...onPlan, minutes: 20 }])).toEqual({ open: {}, saved: [] });
-  // The entry was changed after a save that nobody saw.
-  expect(settleDrafts(drafts, [onPlan])).toEqual({
+  expect(settle(drafts, [])).toEqual({ open: drafts, saved: [] });
+  expect(settle(drafts, [{ ...onPlan, minutes: 20 }])).toEqual({ open: {}, saved: [] });
+  expect(settle(drafts, [onPlan])).toEqual({
     open: {},
     saved: [{ log: onPlan, changed: true }],
   });
+  const untouched = { [core.id]: { fields: emptyDraft(core) } };
+  expect(settle(untouched, [onPlan])).toEqual({ open: {}, saved: [] });
 });
 
 const blank = attemptDraft(core, onPlan, "2026-12-24");
@@ -115,7 +119,7 @@ test.each([
   { change: { minutes: "25" }, changed: true },
 ])("an attempt is saved once its log is listed, on the plan or not: %j", ({ change, changed }) => {
   const draft = { ...entered, fields: { ...entered.fields, ...change } };
-  expect(settleDrafts({ [core.id]: draft }, [onPlan, saved])).toEqual({
+  expect(settle({ [core.id]: draft }, [onPlan, saved])).toEqual({
     open: {},
     saved: [{ log: saved, changed }],
   });
@@ -123,11 +127,11 @@ test.each([
 
 test("an attempt that is not listed stays open and takes the place of the log on the plan", () => {
   const drafts = { [core.id]: entered };
-  expect(settleDrafts(drafts, [onPlan])).toEqual({ open: drafts, saved: [] });
-  expect(settleDrafts(drafts, [])).toEqual({ open: drafts, saved: [] });
+  expect(settle(drafts, [onPlan])).toEqual({ open: drafts, saved: [] });
+  expect(settle(drafts, [])).toEqual({ open: drafts, saved: [] });
   // A log with the same values is another log.
   const other = { ...saved, id: spare.id, plannedSessionId: core.id };
-  expect(settleDrafts(drafts, [other])).toEqual({
+  expect(settle(drafts, [other])).toEqual({
     open: { [core.id]: { ...entered, attempt: { ...entered.attempt, first: other } } },
     saved: [],
   });

@@ -1,5 +1,12 @@
 import { type AREAS, type Attempt, holds, newLogId } from "./log-entry";
-import { type ListedLog, type ListedPlan, logOn, sameKind, type WeekEntry } from "./week-record";
+import {
+  type ListedLog,
+  type ListedPlan,
+  logOn,
+  sameKind,
+  type WeekEntry,
+  type WeekRecord,
+} from "./week-record";
 
 /** The open day, and the session in it that was asked for, if one was. */
 export type Open = { day: string; session?: string };
@@ -66,18 +73,18 @@ export function attemptDraft(plan: ListedPlan, first: ListedLog, today: string):
 type Settled = {
   /** The drafts that still hold something to save, by plan. */
   open: Record<string, Draft>;
-  /** The logs that were saved unseen, and whether their cards were changed after that. */
+  /** The logs that were saved unseen, and whether their cards held something else. */
   saved: { log: ListedLog; changed: boolean }[];
 };
 
 /**
  * What the logs of a week that was read say about the drafts. An attempt is saved once its id is
  * listed, even when the answer was lost. Until then it takes the place of the log that is on the
- * plan now. The card of a first log is over once the plan has a log.
+ * plan now. The card of a first log is over once the plan has a log, whoever saved it.
  */
 export function settleDrafts(
   drafts: Readonly<Record<string, Draft>>,
-  logged: readonly ListedLog[],
+  { planned, logged }: WeekRecord,
 ): Settled {
   const settled: Settled = { open: {}, saved: [] };
   for (const [planId, draft] of Object.entries(drafts)) {
@@ -85,8 +92,11 @@ export function settleDrafts(
     const entered = new Map(Object.entries(fields));
     const onPlan = logOn(planId, logged);
     if (attempt === undefined) {
+      const plan = planned.find(({ id }) => id === planId);
+      const untouched = plan !== undefined && unsavedIn(fields, plan) === undefined;
       if (onPlan === undefined) settled.open[planId] = draft;
-      else if (!holds(onPlan, entered)) settled.saved.push({ log: onPlan, changed: true });
+      else if (!untouched && !holds(onPlan, entered))
+        settled.saved.push({ log: onPlan, changed: true });
       continue;
     }
     const log = logged.find(({ id }) => id === attempt.id);
