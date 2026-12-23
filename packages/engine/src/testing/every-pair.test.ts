@@ -2,8 +2,10 @@ import { expect, test } from "vitest";
 import { checkProposal, type Edit, TIERS, type Tier } from "../index.ts";
 import {
   accepted,
+  because,
   done,
   drop,
+  first,
   giveUp,
   gym,
   move,
@@ -197,6 +199,59 @@ test("a gym session and a run, whatever their states, tiers, and the order that 
               const engine = verdictText(checkProposal(request, proposal));
               const checker = verdictText(bruteForceVerdict(request, proposal));
               if (engine !== checker) expect(engine, `${tierA} ${tierB} ${other}`).toBe(checker);
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+test("three sessions on one day, whatever their order, tiers, and states, and the order asked for", () => {
+  const slots = [
+    slot("sat-one", "06:00", "07:00", run, gym),
+    slot("sat-two", "10:30", "11:30", run, gym),
+    slot("sat-three", "15:00", "16:00", run, gym),
+  ];
+  const names = ["one", "two", "three"] as const;
+  const days = [
+    [gym, gym, run],
+    [gym, run, gym],
+    [run, gym, gym],
+    [gym, run, run],
+    [run, gym, run],
+    [run, run, gym],
+  ] as const;
+  const tiers = TIERS.flatMap((a) => TIERS.flatMap((b) => TIERS.map((c) => [a, b, c] as const)));
+  for (const sports of days) {
+    for (const own of tiers) {
+      for (const carriedOut of [[], ["one"], ["two"], ["three"], ["one", "two", "three"]]) {
+        const request = week({
+          today: "sat",
+          slots,
+          plan: names.map((name, index) =>
+            session(name, sports[index] ?? run, `sat-${name}`, 60, own[index] ?? "key"),
+          ),
+          logged: carriedOut.map((name) => done(name)),
+          note: "About Saturday",
+        });
+        for (const orders of [
+          [],
+          ["strength"],
+          ["endurance"],
+          ["strength", "strength"],
+          ["strength", "endurance"],
+        ] as const) {
+          for (const reason of [undefined, ...names]) {
+            const { proposal } = propose("", accepted(), {
+              assume: orders.map((each) => first(each, "sat")),
+              because: reason === undefined ? [] : [because("P1", reason)],
+            });
+            const engine = verdictText(checkProposal(request, proposal));
+            const checker = verdictText(bruteForceVerdict(request, proposal));
+            if (engine !== checker) {
+              const title = JSON.stringify({ sports, own, carriedOut, orders, reason });
+              expect(engine, title).toBe(checker);
             }
           }
         }
