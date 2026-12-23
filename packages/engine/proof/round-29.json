@@ -1,0 +1,147 @@
+{
+  "round": 29,
+  "testsAt": "5a4eece",
+  "survivedFirst": ["r29-15", "r29-20"],
+  "bugs": [
+    {
+      "id": "r29-01",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "entries.find((entry) => entry.log === log)?.ownSlot;",
+      "replace": "entries.find(\n      (entry) => entry.log?.plannedSessionId === log.plannedSessionId,\n    )?.ownSlot;",
+      "change": "A logged session that was not planned has no planned ID, and so has a planned session that is not done, so the two match: it takes the start of the first planned session of the week that is not done, whatever its sport, when that one is on the same day."
+    },
+    {
+      "id": "r29-02",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))\n        .flatMap((endurance) => breakOf(\"P1\", strength, endurance)),\n    );\n}\n\nfunction sitsWell(strength: Bout, endurance: Bout, orders: ReplanWeek[\"orders\"]): boolean {\n  if (strength.start === undefined || endurance.start === undefined) return false;\n  const strengthFirst = strength.start < endurance.start;\n  const gap = strengthFirst\n    ? endurance.start - strength.start - strength.minutes\n    : strength.start - endurance.start - endurance.minutes;\n  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;\n  // An order that the note asks for on that day counts, and the tiers then do not (D67).\n  const asked = orders.filter((order) => order.date === strength.date);\n  if (asked.length > 0) return asked.every(({ first }) => (first === \"strength\") === strengthFirst);\n",
+      "replace": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders, bouts))\n        .flatMap((endurance) => breakOf(\"P1\", strength, endurance)),\n    );\n}\n\nfunction sitsWell(\n  strength: Bout,\n  endurance: Bout,\n  orders: ReplanWeek[\"orders\"],\n  bouts: readonly Bout[],\n): boolean {\n  if (strength.start === undefined || endurance.start === undefined) return false;\n  const strengthFirst = strength.start < endurance.start;\n  const gap = strengthFirst\n    ? endurance.start - strength.start - strength.minutes\n    : strength.start - endurance.start - endurance.minutes;\n  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;\n  // An order that the note asks for on that day counts, and the tiers then do not (D67).\n  const asked = orders.filter((order) => order.date === strength.date);\n  const opensAt = (sport: Bout[\"sport\"]) =>\n    Math.min(\n      ...bouts\n        .filter((bout) => bout.date === strength.date && bout.sport === sport)\n        .map(({ start }) => start ?? Number.POSITIVE_INFINITY),\n    );\n  const opensWithStrength = opensAt(\"gym\") < opensAt(\"trail-running\");\n  if (asked.length > 0)\n    return asked.every(({ first }) => (first === \"strength\") === opensWithStrength);\n",
+      "change": "The order that the note asks for only says which sport opens the day, so with strength asked first a second gym session may still come after the run."
+    },
+    {
+      "id": "r29-03",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": ".filter((second) => daysBetween(first.bout.date, second.bout.date) === 1)",
+      "replace": ".filter((second) => {\n        const days = daysBetween(first.bout.date, second.bout.date);\n        // The weekly template repeats, so its Sunday comes right before its Monday.\n        return days === 1 || (days === -6 && second.bout.date === week.request.weekStart);\n      })",
+      "change": "P2 takes the week for a circle, so a hard session on Sunday also counts as the day before a hard session on the Monday of that same week."
+    },
+    {
+      "id": "r29-04",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "if (asked.length > 0) return",
+      "replace": "if (asked.length === 1) return",
+      "change": "When the note yields two orders for one day, P1 goes back to the tiers, even when both ask for the same order."
+    },
+    {
+      "id": "r29-05",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    return { ...log, tier, start };",
+      "replace": "    const planned = entries.find((entry) => entry.log === log)?.session.minutes ?? 0;\n    return { ...log, tier, start, minutes: Math.max(log.minutes, planned) };",
+      "change": "A done session counts for the longer of its planned and its logged minutes, so one that was cut short still ends as late as planned and P1 reads too few hours after it."
+    },
+    {
+      "id": "r29-06",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "gap > HOURS_APART.most",
+      "replace": "Math.floor(gap / 60) * 60 > HOURS_APART.most",
+      "change": "P1 counts the upper limit in whole hours, so a gap of 6 hours and up to 59 minutes passes for 6 hours."
+    },
+    {
+      "id": "r29-07",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  return hard.flatMap((first) =>",
+      "replace": "  type Hard = (typeof hard)[number];\n  const leadsTo = (one: Hard, next: Hard) =>\n    daysBetween(one.bout.date, next.bout.date) === 1 &&\n    one.areas.some((area) => next.areas.includes(area));\n  // Hard days in a row are one matter, so they are reported where the row begins.\n  const beginnings = hard.filter((each) => !hard.some((before) => leadsTo(before, each)));\n  return beginnings.flatMap((first) =>",
+      "change": "P2 reports a row of hard days only where the row begins, so after two hard days that are already done a third one needs no reason."
+    },
+    {
+      "id": "r29-08",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const [first, second] = strengthFirst ? [strength, endurance] : [endurance, strength];\n  return !ranksAbove(second.tier, first.tier);",
+      "replace": "  return strengthFirst || !ranksAbove(strength.tier, endurance.tier);",
+      "change": "P1 asks for an order only when strength is in the higher tier, because the trials cover strength first only, so a key run may come after a supporting gym session without a reason."
+    },
+    {
+      "id": "r29-09",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "({ log, tier }): Bout => {\n    const slot = entries.find((entry) => entry.log === log)?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier, start };",
+      "replace": "({ log }): Bout => {\n    const entry = entries.find((each) => each.log === log);\n    const slot = entry?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier: entry?.session.tier, start };",
+      "change": "A done session takes its own tier only from the plan of this week, so last Sunday's session with an unrated area gets no estimate from its sport and tier, and P2 misses it before a hard Monday."
+    },
+    {
+      "id": "r29-10",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "[{ ...session, aheadId: session.id, date, start: minuteOfDay(slot.start), ratings: {} }]",
+      "replace": "[{ aheadId: session.id, date, start: minuteOfDay(slot.start), ratings: {}, ...session }]",
+      "change": "The fields of the planned session are spread last and bring its planned date along, so P1 and P2 judge a moved session on the day that the plan gave it."
+    },
+    {
+      "id": "r29-11",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  return ratings.reduce((sum: number, rating) => sum + rating, 0) / ratings.length;",
+      "replace": "  return [...ratings].sort((a, b) => a - b)[Math.floor(ratings.length / 2)];",
+      "change": "The expected rating is the middle rating and not the average, so 9, 9 and 2 count as high."
+    },
+    {
+      "id": "r29-12",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "/ ratings.length;",
+      "replace": "/ RATINGS_NEEDED;",
+      "change": "The sum of the ratings is always divided by the three that are needed, so the average is too high as soon as there are more than three."
+    },
+    {
+      "id": "r29-13",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  return ratings.reduce((sum: number, rating) => sum + rating, 0) / ratings.length;",
+      "replace": "  return ratings.slice(1).reduce((mean: number, rating) => (mean + rating) / 2, ratings[0] ?? 0);",
+      "change": "The average is updated as the middle between the old average and the next rating, so the ratings that are listed last count for more than the ones before them."
+    },
+    {
+      "id": "r29-14",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  return byTier === undefined ? undefined : { average: byTier, from: \"sport and tier\" };",
+      "replace": "  if (byTier === undefined) return undefined;\n  // The one or two ratings that the type has still count, and the tier fills up the rest.\n  const own = sameSport.flatMap(({ log }) =>\n    foldLabel(log.sessionType) === type ? (log.ratings[area] ?? []) : [],\n  );\n  const filledUp = byTier * (RATINGS_NEEDED - own.length);\n  const sum = own.reduce((total: number, rating) => total + rating, filledUp);\n  return { average: sum / RATINGS_NEEDED, from: \"sport and tier\" };",
+      "change": "When a session type has one or two ratings, the average for the sport and tier only fills up the missing ones, where it should replace them."
+    },
+    {
+      "id": "r29-15",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "each.why.trim() !== \"\"",
+      "replace": "!/^\\s*$/m.test(each.why)",
+      "change": "The test for a blank reason looks at each line on its own, so a good reason that ends with a line break or holds an empty line counts as blank."
+    },
+    {
+      "id": "r29-16",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",",
+      "replace": "const TEXT = /\\S/g;\n\nfunction isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && TEXT.test(each.why),",
+      "change": "The pattern that looks for text in a reason is shared and remembers where its last match ended, so after a few good reasons the next short one counts as blank."
+    },
+    {
+      "id": "r29-17",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "      (each) => each.rule === rule &&",
+      "replace": "      (each, index) =>\n        // The same sentence pasted for every break explains none but the first.\n        exceptions.findIndex((other) => other.rule === rule && other.why === each.why) === index &&",
+      "change": "When two reasons for the same preference have the same words, only the first one counts, so the session that the second one names stays unexplained."
+    },
+    {
+      "id": "r29-18",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": ".replace(/\\p{M}/gu, \"\")",
+      "replace": ".replace(/(\\p{L})\\p{M}+/gu, \"$1\")",
+      "change": "Folding a label removes marks only after a letter, so a sport named with an emoji that carries the invisible variation sign, as phones type it, does not match the same emoji without it."
+    },
+    {
+      "id": "r29-19",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "Number(time.slice(0, 2)) * 60",
+      "replace": "(Number(time.slice(0, 2)) || 24) * 60",
+      "change": "The hour 00 is read as 24, so a slot that starts in the first hour of the day seems to end before it starts and no session fits it."
+    },
+    {
+      "id": "r29-20",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "  const length = minuteOfDay(slot.end) - minuteOfDay(slot.start);",
+      "replace": "  // A longer slot stands for a day off, and nobody trains for more than half of it.\n  const length = Math.min(minuteOfDay(slot.end) - minuteOfDay(slot.start), 12 * 60);",
+      "change": "A slot counts for at most 12 hours, so a session of 13 hours, such as an ultra, does not fit a slot of 15 hours."
+    }
+  ]
+}

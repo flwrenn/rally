@@ -1,0 +1,147 @@
+{
+  "round": 28,
+  "testsAt": "5a4eece",
+  "survivedFirst": ["r28-01", "r28-18", "r28-19"],
+  "bugs": [
+    {
+      "id": "r28-01",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "  return slots.flatMap((slot) => {\n    const isAhead = isInWeek(weekStart, slot.date) && slot.date >= requestedOn;\n    const isOnlyOne = slots.filter((other) => other.id === slot.id).length === 1;\n    const removed = removals.filter((each) => each.slotId === slot.id);\n    if (!isAhead || !isOnlyOne || removed.some((each) => each.sports === undefined)) return [];",
+      "replace": "  // One bit for each slot that the note takes away as a whole.\n  const gone = slots.reduce((bits, { id }, index) => {\n    const isGone = removals.some((each) => each.slotId === id && each.sports === undefined);\n    return isGone ? bits | (1 << index) : bits;\n  }, 0);\n  return slots.flatMap((slot, index) => {\n    const isAhead = isInWeek(weekStart, slot.date) && slot.date >= requestedOn;\n    const isOnlyOne = slots.filter((other) => other.id === slot.id).length === 1;\n    const removed = removals.filter((each) => each.slotId === slot.id);\n    if (!isAhead || !isOnlyOne || (gone & (1 << index)) !== 0) return [];",
+      "change": "The slots that the note takes away are kept as the bits of one 32-bit number, so in a week with more than 32 slots taking away the first one also takes away the 33rd."
+    },
+    {
+      "id": "r28-02",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "  return slots.flatMap((slot) => {",
+      "replace": "  const left = [...slots];\n  for (const { slotId, sports } of removals) {\n    if (sports === undefined) left.splice(left.findIndex(({ id }) => id === slotId), 1);\n  }\n  return left.flatMap((slot) => {",
+      "change": "When the note takes away a slot that is not in the list, because no slot has that ID or because the same slot was already taken away, the last slot of the list goes instead."
+    },
+    {
+      "id": "r28-03",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "  const givenUp = new Set<PlannedSessionId>(\n    assumptions.flatMap((each) => (each.kind === \"give-up\" ? [each.sessionId] : [])),\n  );",
+      "replace": "  const givenUp = new Set<string>(\n    assumptions.flatMap((each): string[] => {\n      if (each.kind === \"give-up\") return [each.sessionId];\n      return each.kind === \"remove-slot\" && each.sports === undefined ? [each.slotId] : [];\n    }),\n  );",
+      "change": "The IDs of the slots that the note takes away go in one set with the IDs of the sessions that it gives up, so a session whose ID is also the ID of such a slot counts as given up."
+    },
+    {
+      "id": "r28-04",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "    const holds = state === \"ahead\" || log?.date === ownSlot.date;\n    return holds ? [{ session, slot: ownSlot, edits }] : [];",
+      "replace": "    if (log === undefined || log.date === ownSlot.date) {\n      return log || state === \"ahead\" ? [{ session, slot: ownSlot, edits }] : [];\n    }\n    // A session done on another day took up a slot of that day.\n    const slot = slots.find(\n      ({ date, sports }) => date === log.date && sports.some((sport) => isSameSport(sport, log)),\n    );\n    return slot ? [{ session, slot, edits }] : [];",
+      "change": "A session that was done today although the plan had it on another day holds the first slot of today that lists its sport, so another session may not go there."
+    },
+    {
+      "id": "r28-05",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "    return { session: { ...session, tier: \"optional\" }, wasMissed: false, isNew: true, slot };",
+      "replace": "    const usual = request.logged.filter((log) => isSameSport(log, session)).at(-1);\n    const minutes = (session.fromLogs.includes(\"minutes\") && usual?.minutes) || session.minutes;\n    const joined: Member = { ...session, minutes, tier: \"optional\" };\n    return { session: joined, wasMissed: false, isNew: true, slot };",
+      "change": "A session that the note names and that takes its length from the logged sessions gets the length of the last logged one of the sport and not the length that the proposal gives, so L3 and P1 judge another length."
+    },
+    {
+      "id": "r28-06",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "  const available = availableSlots(slots, request, assumptions);\n  const entries = toEntries(request, assumptions, proposal.edits);",
+      "replace": "  const entries = toEntries(request, assumptions, proposal.edits);\n  // The user is somewhere else at the time of a session that they can't attend.\n  const away = entries.flatMap(({ session, ownSlot, state }) =>\n    state === \"ahead\" && session.fixed && session.cantAttend ? [ownSlot.id] : [],\n  );\n  const available = availableSlots(slots, request, assumptions).filter(\n    ({ id }) => !away.includes(id),\n  );",
+      "change": "The slot of a session marked \"can't attend\" is not available, so a key session may not take it when the proposal drops that session, and L4 does not count it as a slot for a dropped key session."
+    },
+    {
+      "id": "r28-07",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "        ? log.minutes === session.minutes",
+      "replace": "        ? logged\n            .filter(({ date }) => date === log.date)\n            .reduce((sum, { minutes }) => sum + minutes, 0) === session.minutes",
+      "change": "L1 adds up the logged sessions of the sport on one day, so when the user logged two on that day the length of either one is refused and their sum is accepted."
+    },
+    {
+      "id": "r28-08",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "  const logged = request.logged.filter((log) => isSameSport(log, session));",
+      "replace": "  const logged = request.logged.filter(\n    (log) => isSameSport(log, session) && log.date < request.requestedOn,\n  );",
+      "change": "L1 does not look at the sessions logged on the day of the request, so a length or a type that only a session of today has is refused."
+    },
+    {
+      "id": "r28-09",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "  const kept = after.filter(({ session }) => session.tier === \"optional\");",
+      "replace": "  const kept = after.filter(({ session, slot }) => slot && session.tier === \"optional\");",
+      "change": "L4 does not count an optional session as kept when a move puts it in a slot that no one knows, so only L3 is reported and not the dropped key session."
+    },
+    {
+      "id": "r28-10",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "  const known = [...request.plan, ...request.earlierPlan, ...named];",
+      "replace": "  const recent = request.earlierPlan.filter(\n    ({ date }) => daysBetween(date, request.weekStart) <= 365,\n  );\n  const known = [...request.plan, ...recent, ...named];",
+      "change": "L1 looks for a repeated ID only among the planned sessions of the last year, so a session that the note names may reuse the ID of an older one."
+    },
+    {
+      "id": "r28-11",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "  const broken = entries.filter(({ session, state, edits }) => {\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    const canTakePlace =\n      state === \"ahead\" && !isMarkedAway(session) && available.some((slot) => fits(session, slot));",
+      "replace": "  const fitting = new Map<string, boolean>();\n  const broken = entries.filter(({ session, state, edits }) => {\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    const hasSlot = available.some((slot) => {\n      const isFitting = fitting.get(slot.id) ?? fits(session, slot);\n      fitting.set(slot.id, isFitting);\n      return isFitting;\n    });\n    const canTakePlace = state === \"ahead\" && !isMarkedAway(session) && hasSlot;",
+      "change": "L4 remembers for each slot whether it fits and forgets for which session, so a second dropped key session is judged by the slots that fit the first one."
+    },
+    {
+      "id": "r28-12",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "    .filter((held) => clashes(held.slot, slot))",
+      "replace": "    .filter((held) => clashes(held.slot, slot))\n    .filter(\n      (held) =>\n        held.session.id === session.id ||\n        !week.entries.some((each) => each.session.id === held.session.id && isMarkedAway(each.session)),\n    )",
+      "change": "L2 calls the slot of another session marked \"can't attend\" free, so the alternatives of two such sessions may go into each other's slot."
+    },
+    {
+      "id": "r28-13",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "    const slot = slotNamed(slots, edit.slotId);\n    return session && slot && daysBetween(session.date, slot.date) <= 0;",
+      "replace": "    const slot = slotNamed(slots, edit.slotId);\n    // Two sessions that trade places leave the week as heavy as it was.\n    const other = request.plan.find(({ slotId }) => slotId === edit.slotId);\n    const isTrade = proposal.edits.some(\n      (each) =>\n        each.kind === \"move\" && each.sessionId === other?.id && each.slotId === session?.slotId,\n    );\n    return session && slot && !isTrade && daysBetween(session.date, slot.date) <= 0;",
+      "change": "In a lighter week two sessions may trade slots, so L5 does not report the one that moves to an earlier day."
+    },
+    {
+      "id": "r28-14",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "list.some((word) => text.includes(` ${word} `));",
+      "replace": "\n    list.some((word) => {\n      const at = text.indexOf(word);\n      return at > 0 && text[at - 1] === \" \" && text[at + word.length] === \" \";\n    });",
+      "change": "Only the first place where the letters of a listed word stand is looked at, so ill is missed in a note that has will or still before it."
+    },
+    {
+      "id": "r28-15",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "foldLabel(note).match(",
+      "replace": "foldLabel(note)\n      .replace(/['’]s\\b/g, \"\")\n      .match(",
+      "change": "An English 's is taken off the word before it, so the words on both sides of it join up, and my chest's pain-free reads as the emergency sign chest pain."
+    },
+    {
+      "id": "r28-16",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "/[\\p{L}\\p{N}]+/gu",
+      "replace": "/[\\p{Alphabetic}\\p{N}]+/gu",
+      "change": "Unicode also calls signs such as 🅿 and Ⓜ alphabetic, so a health word that touches one of them becomes part of a longer word and is missed."
+    },
+    {
+      "id": "r28-17",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "foldLabel(note)",
+      "replace": "foldLabel(note.replace(/^> .*$/gm, \"\"))",
+      "change": "A line that starts with > is taken for a quotation from another message and left out of the search, so a health word or an emergency sign in it is missed."
+    },
+    {
+      "id": "r28-18",
+      "file": "packages/engine/src/replan/request.ts",
+      "find": "  return (Date.parse(to) - Date.parse(from)) / 86_400_000;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = daysBetween(weekStart, date);",
+      "replace": "  return dayNumber(to) - dayNumber(from);\n}\n\nfunction dayNumber(date: CalendarDate): number {\n  const [year = 0, month = 1, day = 1] = date.split(\"-\").map(Number);\n  return Date.UTC(year, month - 1, day) / 86_400_000;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = (Date.parse(date) - Date.parse(weekStart)) / 86_400_000;",
+      "change": "Date.UTC reads a year below 100 as one of the 1900s, so 1 January 0100 counts as long before 31 December 0099, and L5 refuses a move from the one to the other."
+    },
+    {
+      "id": "r28-19",
+      "file": "packages/engine/src/replan/request.ts",
+      "find": "  return (Date.parse(to) - Date.parse(from)) / 86_400_000;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = daysBetween(weekStart, date);",
+      "replace": "  const start = Date.parse(from);\n  const end = Date.parse(to);\n  // A date that cannot be read has no day count.\n  if (!start || !end) return Number.NaN;\n  return (end - start) / 86_400_000;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = (Date.parse(date) - Date.parse(weekStart)) / 86_400_000;",
+      "change": "1 January 1970 is 0 on the clock of the computer and counts as a date that cannot be read, so a lighter week may move a session from that day to an earlier one, and P2 misses a hard session on it."
+    },
+    {
+      "id": "r28-20",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "    return !session || !isMarkedAway(session) || !isFreeFor(session, edit, week);",
+      "replace": "    // Once the note takes the slot away as well, there is no session left to replace.\n    const isGone = week.proposal.assumptions.some(\n      (each) =>\n        each.kind === \"remove-slot\" && !each.sports && each.slotId === session?.slotId,\n    );\n    return !session || !isMarkedAway(session) || isGone || !isFreeFor(session, edit, week);",
+      "change": "L2 refuses the alternative for a session marked \"can't attend\" when the note also takes away the slot of that session."
+    }
+  ]
+}
