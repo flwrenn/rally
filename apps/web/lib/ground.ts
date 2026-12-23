@@ -1,4 +1,4 @@
-import { type AREAS, type Attempt, newLogId } from "./log-entry";
+import { type AREAS, type Attempt, holds, newLogId } from "./log-entry";
 import { type ListedLog, type ListedPlan, logOn, sameKind, type WeekEntry } from "./week-record";
 
 /** The open day, and the session in it that was asked for, if one was. */
@@ -63,21 +63,39 @@ export function attemptDraft(plan: ListedPlan, first: ListedLog, today: string):
   return { fields: { ...emptyDraft(plan), date: today }, attempt: { id: newLogId(), first } };
 }
 
+type Settled = {
+  /** The drafts that still hold something to save, by plan. */
+  open: Record<string, Draft>;
+  /** The attempts that were saved, and whether their cards were changed after that. */
+  saved: { log: ListedLog; changed: boolean }[];
+};
+
 /**
- * The drafts that still hold something to save, by plan. An attempt is saved once the week lists
- * its id, even when the answer was lost on the way. A first log is, once the plan has a log.
+ * What the logs of a week that was read say about the drafts. An attempt is saved once its id is
+ * listed, even when the answer was lost. Until then it takes the place of the log that is on the
+ * plan now. The card of a first log is over once the plan has a log.
  */
-export function openDrafts(
+export function settleDrafts(
   drafts: Readonly<Record<string, Draft>>,
   logged: readonly ListedLog[],
-): Record<string, Draft> {
-  return Object.fromEntries(
-    Object.entries(drafts).filter(([planId, { attempt }]) =>
-      attempt === undefined
-        ? logOn(planId, logged) === undefined
-        : logged.every(({ id }) => id !== attempt.id),
-    ),
-  );
+): Settled {
+  const settled: Settled = { open: {}, saved: [] };
+  for (const [planId, draft] of Object.entries(drafts)) {
+    const { fields, attempt } = draft;
+    const onPlan = logOn(planId, logged);
+    if (attempt === undefined) {
+      if (onPlan === undefined) settled.open[planId] = draft;
+      continue;
+    }
+    const log = logged.find(({ id }) => id === attempt.id);
+    if (log === undefined) {
+      const first = onPlan ?? attempt.first;
+      settled.open[planId] = { fields, attempt: { ...attempt, first } };
+    } else {
+      settled.saved.push({ log, changed: !holds(log, new Map(Object.entries(fields))) });
+    }
+  }
+  return settled;
 }
 
 /**

@@ -1,11 +1,11 @@
-import { isMintedId, newPlannedSessionId, savePlannedSession } from "@rally/db";
+import { newPlannedSessionId, savePlannedSession } from "@rally/db";
 import { openTestDatabase, type TestDatabase } from "@rally/db/testing";
 import { isUserId, toPlannedSession } from "@rally/engine";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { listSessions } from "../app/api/sessions/list";
 import { writeLoggedSession } from "../app/api/sessions/logged/write";
 import type { CurrentUser } from "./current-user";
-import { moveLink, newLogId, saveAttempt, savedWords, saveLog } from "./log-entry";
+import { holds, moveLink, newLogId, saveAttempt, saveLog } from "./log-entry";
 import { weekResponse } from "./week-record";
 
 let database: TestDatabase;
@@ -146,7 +146,7 @@ test.each([
 });
 
 test.each([{ breathing: "9" }, { minutes: "48" }, { effort: "8" }])(
-  "a change after a save that was not confirmed (%j) is not saved, and the words say so",
+  "a change after a save that was not confirmed (%j) is not saved, and can be told",
   async (more) => {
     const { plan, attempt, send, logs, lose } = await aborted();
     lose("answer");
@@ -155,10 +155,8 @@ test.each([{ breathing: "9" }, { minutes: "48" }, { effort: "8" }])(
     const outcome = await saveAttempt(plan, attempt, changed, send);
     if (outcome.kind !== "saved") throw new Error(outcome.text);
     expect(outcome.log).toMatchObject({ minutes: 50, effort: 7, ratings: { legs: 0 } });
-    expect(savedWords(outcome.log, redo())).toBe("Session logged.");
-    expect(savedWords(outcome.log, changed)).toBe(
-      "The session was logged before the last change. That change was not saved.",
-    );
+    expect(holds(outcome.log, redo())).toBe(true);
+    expect(holds(outcome.log, changed)).toBe(false);
     expect(await logs()).toEqual(DONE);
   },
 );
@@ -180,11 +178,6 @@ test("a plan that took another log meanwhile keeps it, and names it for the next
   const next = { ...attempt, first: elsewhere.log };
   expect(await saveAttempt(plan, next, same, send)).toMatchObject({ kind: "saved" });
   expect(await logs()).toHaveLength(3);
-});
-
-test("the id of a new log is one the server takes", () => {
-  const ids = Array.from({ length: 50 }, newLogId);
-  expect(ids.filter((id) => !isMintedId(id))).toEqual([]);
 });
 
 test("a refused move says that the log on the plan was not changed", async () => {

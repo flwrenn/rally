@@ -582,10 +582,6 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
   .offer { min-width: 0; width: 100%; }
   .again { justify-content: space-between; margin: 0.75rem 0 0; }
   .attempts { margin-top: 0.75rem; }
-  /* What was said comes after the logs, and the head has room for tabs, so that a move never puts
-     another log under a second tap. */
-  .ground:has(.attempts) .head { min-height: 3.25rem; }
-  .ground:has(.attempts) { grid-template-areas: "head add close" "title title title" "what what what" "far far far" "work work work" "said said said" "food food food"; }
   .attempts > div { display: grid; }
   .attempts button { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; min-height: 3rem; }
   .choose { flex-direction: column; }
@@ -610,7 +606,6 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
 @media (width < 20em) {
   .masthead button { min-width: 0; padding-inline: 0.4rem; }
   .ground, .ground.showing-week { grid-template: ". add close" auto "head head head" auto "title title title" auto "what what what" auto "said said said" auto "far far far" auto "work work work" auto "below below below" auto "food food food" auto / minmax(0, 1fr) auto auto; }
-  .ground:has(.attempts) { grid-template-areas: ". add close" "head head head" "title title title" "what what what" "far far far" "work work work" "said said said" "below below below" "food food food"; }
   .head { padding-top: 0.5rem; }
   /* Its words need a row of their own. The plus beside the tabs does not. */
   .ground .add { grid-area: below; margin-top: 1rem; }

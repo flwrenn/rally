@@ -7,7 +7,7 @@ import {
   emptySession,
   type NewSession,
   type Open,
-  openDrafts,
+  settleDrafts,
   unsavedIn,
   viewOf,
 } from "../lib/ground";
@@ -16,9 +16,9 @@ import {
   ANSWER_MS,
   type Attempt,
   afterLog,
+  holds,
   moveLink,
   saveAttempt,
-  savedWords,
   saveLog,
 } from "../lib/log-entry";
 import { invalidEntry, type TierChange } from "../lib/planned-session";
@@ -84,6 +84,12 @@ async function readList(
 /** The button that reads a week again. */
 const RETRY = "retry-week";
 
+/** What to say about an attempt that a week shows as saved, though no answer said so. */
+function savedWords({ sessionType, date }: ListedLog, changed: boolean) {
+  const logged = `${sessionType} on ${dateName(date)} was logged`;
+  return changed ? `${logged} before the last change. That change was not saved.` : `${logged}.`;
+}
+
 export default function HomePage() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -119,10 +125,15 @@ function Plan() {
     target.focus();
   });
 
-  /** Puts a week that was read on the screen. A draft that it shows as saved is over for good. */
-  function takeWeek(result: WeekRecord) {
+  /**
+   * Puts a week that was read on the screen, and settles the drafts by it. Answers what to say
+   * about each attempt that it shows as saved, by the id of its log.
+   */
+  function takeWeek(result: WeekRecord): Map<string, string> {
+    const { open: left, saved } = settleDrafts(drafts, result.logged);
     setRecord(result);
-    setDrafts((current) => openDrafts(current, result.logged));
+    setDrafts(left);
+    return new Map(saved.map(({ log, changed }) => [log.id, savedWords(log, changed)]));
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a week is read once, and no draft changes while it loads
@@ -132,10 +143,9 @@ function Plan() {
       try {
         const result = weekResponse.parse(await readList("sessions", week, controller.signal));
         if (controller.signal.aborted) return;
-        takeWeek(result);
-        for (const { fields, attempt } of Object.values(drafts)) {
-          const log = attempt && result.logged.find(({ id }) => id === attempt.id);
-          if (log) setNotice(savedWords(log, new Map(Object.entries(fields))));
+        const found = [...takeWeek(result).values()];
+        if (found.length > 0) {
+          setNotice((said) => [said, ...found].filter(Boolean).join(" "));
         }
       } catch {
         if (controller.signal.aborted) return;
@@ -301,15 +311,14 @@ function Plan() {
     );
   }
 
-  /** Reads the week again and leaves it on the screen meanwhile. Undefined when that failed. */
-  async function readBack(): Promise<WeekRecord | undefined> {
+  /** Reads the week again and leaves it on the screen meanwhile. No `after` when that failed. */
+  async function readBack(): Promise<{ after?: WeekRecord; found: Map<string, string> }> {
     try {
       const signal = AbortSignal.timeout(ANSWER_MS);
-      const result = weekResponse.parse(await readList("sessions", week, signal));
-      takeWeek(result);
-      return result;
+      const after = weekResponse.parse(await readList("sessions", week, signal));
+      return { after, found: takeWeek(after) };
     } catch {
-      return undefined;
+      return { found: new Map() };
     }
   }
 
@@ -324,6 +333,8 @@ function Plan() {
    * read back has the last word. A day of another week shows its month.
    */
   function movedWords(plan: ListedPlan, to: ListedLog, from: ListedLog, after?: WeekRecord) {
+    const held = after && logOn(plan.id, after.logged);
+    if (held !== undefined && held.id !== to.id) return ANOTHER_LOG;
     const latest = (log: ListedLog) => after?.logged.find(({ id }) => id === log.id) ?? log;
     if (latest(to).plannedSessionId !== plan.id) return ANOTHER_LOG;
     const here = [to, from].every(({ date }) => week.from <= date && date <= week.to);
@@ -336,7 +347,8 @@ function Plan() {
 
   async function logAttempt(plan: ListedPlan, attempt: Attempt, form: FormData) {
     const result = await saveAttempt(plan, attempt, form);
-    const after = await readBack();
+    const { after, found: others } = await readBack();
+    others.delete(attempt.id);
     let log: ListedLog;
     if (result.kind === "saved") {
       log = result.log;
@@ -370,18 +382,21 @@ function Plan() {
       show({ day: plan.date, session: plan.id });
       focusNext.current = TITLE;
     }
-    setNotice(`${savedWords(log, form)} ${movedWords(plan, log, attempt.first, after)}`);
+    const words = holds(log, form) ? "Session logged." : savedWords(log, true);
+    const moved = movedWords(plan, log, attempt.first, after);
+    setNotice([words, moved, ...others.values()].join(" "));
   }
 
   async function movePlan(plan: ListedPlan, from: ListedLog, to: ListedLog) {
     setNotice("Saving…");
     const refused = await moveLink(plan, to);
-    const after = await readBack();
+    const { after, found } = await readBack();
     if (after === undefined) loseWeek();
     const held = after && logOn(plan.id, after.logged);
     const moved = refused === undefined || held?.id === to.id;
     const linked = { ...to, plannedSessionId: plan.id };
-    setNotice(moved ? movedWords(plan, linked, from, after) : refused);
+    const words = moved ? movedWords(plan, linked, from, after) : refused;
+    setNotice([words, ...found.values()].join(" "));
   }
 
   const days = typeof record === "object" ? compareWeek(record) : undefined;

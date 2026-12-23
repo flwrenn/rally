@@ -181,18 +181,16 @@ export async function saveAttempt(
     : { kind: "saved", log: outcome.log };
 }
 
-/** What to say once `log` is saved. An earlier try can have saved it before the card was changed. */
-export function savedWords(log: ListedLog, fields: Fields): string {
+/** Whether a saved log holds what its card holds. An earlier try can have saved it before a change. */
+export function holds(log: ListedLog, fields: Fields): boolean {
   const entry = entryIn(fields);
-  const same =
+  return (
     typeof entry !== "string" &&
     log.date === entry.date &&
     log.minutes === entry.minutes &&
     log.effort === entry.effort &&
-    AREAS.every((area) => log.ratings[area] === entry.ratings?.[area]);
-  return same
-    ? "Session logged."
-    : "The session was logged before the last change. That change was not saved.";
+    AREAS.every((area) => log.ratings[area] === entry.ratings?.[area])
+  );
 }
 
 /** Moves the link of `plan` to `log` (D43). Answers what to show when that was not confirmed. */
