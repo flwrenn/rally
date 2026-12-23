@@ -2,9 +2,9 @@ import { TIERS } from "@rally/engine";
 import { type ReactNode, useEffect, useRef } from "react";
 import {
   attemptDraft,
+  type Draft,
   emptyDraft,
   idOf,
-  type LogDraft,
   logsFor,
   type Open,
   unlogged,
@@ -31,15 +31,15 @@ export type GroundProps = {
   saving: boolean;
   /** The result of the last change that the ground does not show by itself. */
   notice: string | undefined;
-  drafts: Readonly<Record<ListedPlan["id"], LogDraft>>;
+  drafts: Readonly<Record<ListedPlan["id"], Draft>>;
   onOpen: (open: Required<Open>) => void;
   onClose: () => void;
   onAdd: () => void;
   onTierChange: (plan: ListedPlan, tier: string) => void;
   /** Keeps what the card of a plan holds, or drops it. */
-  onDraft: (plan: ListedPlan, draft: LogDraft | undefined) => void;
+  onDraft: (plan: ListedPlan, draft: Draft | undefined) => void;
   onLog: LogSession;
-  /** Logs another attempt at a plan, whose log is `first`. Answers like `onLog`. */
+  /** Logs another attempt at a plan, in the place of the log `first`. Answers like `onLog`. */
   onAttempt: (plan: ListedPlan, first: ListedLog, form: FormData) => ReturnType<LogSession>;
   /** Moves the link of a plan from the log `from` to the log `to`. */
   onMove: (plan: ListedPlan, from: ListedLog, to: ListedLog) => void;
@@ -240,35 +240,27 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
   const { plan, log } = entry;
   const draft = drafts[plan.id];
   // Each of these takes the place of the control that was pressed, so the focus goes to the title.
-  const setCard = (next: LogDraft | undefined) => {
+  const setCard = (next: Draft | undefined) => {
     onDraft(plan, next);
     document.getElementById(TITLE)?.focus();
   };
-  const card = (filled: LogDraft, onLog: LogSession) => (
+  const card = ({ fields, ...rest }: Draft, onLog: LogSession) => (
     <LoggingCard
       key={plan.id}
       plan={plan}
-      draft={filled}
+      draft={fields}
       saving={saving}
-      onDraft={onDraft}
+      onDraft={(_, next) => onDraft(plan, { ...rest, fields: next })}
       onLog={onLog}
     />
   );
-  if (log === undefined) {
-    // A session ahead is seldom logged, so its card waits for a click.
-    if (draft !== undefined || day <= today) return card(draft ?? emptyDraft(plan), on.onLog);
-    return (
-      <button type="button" className="offer" onClick={() => setCard(emptyDraft(plan))}>
-        Log session
-      </button>
-    );
-  }
-  if (draft !== undefined) {
+  if (draft?.first !== undefined) {
+    const { first } = draft;
     return (
       <>
         <p className="again">
           <span>
-            Another attempt. {log.minutes} min on {dayName(log.date)} stays, as unplanned.
+            Another attempt. {first.minutes} min on {dayName(first.date)} stays, as unplanned.
           </span>
           <button
             type="button"
@@ -278,8 +270,18 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
             Cancel
           </button>
         </p>
-        {card(draft, (_, form) => on.onAttempt(plan, log, form))}
+        {card(draft, (_, form) => on.onAttempt(plan, first, form))}
       </>
+    );
+  }
+  if (log === undefined) {
+    const start = draft ?? { fields: emptyDraft(plan) };
+    // A session ahead is seldom logged, so its card waits for a click.
+    if (draft !== undefined || day <= today) return card(start, on.onLog);
+    return (
+      <button type="button" className="offer" onClick={() => setCard(start)}>
+        Log session
+      </button>
     );
   }
   const logs = logsFor(plan, logged);
@@ -300,7 +302,7 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
         type="button"
         className="offer"
         aria-disabled={saving}
-        onClick={() => !saving && setCard(attemptDraft(plan, today))}
+        onClick={() => !saving && setCard(attemptDraft(plan, log, today))}
       >
         Log another attempt
       </button>

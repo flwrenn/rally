@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import { attemptDraft, type LogDraft, type Open } from "../lib/ground";
+import { attemptDraft, type Draft, type Open } from "../lib/ground";
 import { compareWeek, weekResponse } from "../lib/week-record";
 import { Ground } from "./ground";
 
@@ -31,7 +31,7 @@ function render(
   body: Body,
   open: Open | undefined,
   today = DAY,
-  drafts: Record<string, LogDraft> = {},
+  drafts: Record<string, Draft> = {},
 ) {
   const record = weekResponse.parse(body);
   return renderToStaticMarkup(
@@ -133,9 +133,9 @@ test("an unplanned log of another kind is not offered for the plan", () => {
 
 test("the card of another attempt says what happens to the first log", () => {
   const body = { planned: [plan], logged: [aborted] };
-  const [listed] = weekResponse.parse(body).planned;
-  if (listed === undefined) throw new Error("the test built no plan");
-  const drafts = { [plan.id]: attemptDraft(listed, "2026-12-16") };
+  const { planned, logged } = weekResponse.parse(body);
+  if (!planned[0] || !logged[0]) throw new Error("the test built no pair");
+  const drafts = { [plan.id]: attemptDraft(planned[0], logged[0], "2026-12-16") };
   const html = render(body, onPlan, "2026-12-16", drafts);
   expect(words(html)).toBe(
     "Mon 14 Easy run Trail running 40 min planned Another attempt. 10 min on Mon 14 stays, " +

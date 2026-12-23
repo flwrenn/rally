@@ -1,5 +1,5 @@
 import { invalidEntry } from "./planned-session";
-import { type ListedLog, type ListedPlan, listedLog, sameKind, weekResponse } from "./week-record";
+import { type ListedLog, type ListedPlan, listedLog, logOn, weekResponse } from "./week-record";
 
 export const AREAS = ["breathing", "legs", "upperBody"] as const;
 
@@ -21,16 +21,19 @@ export function afterLog(
   return log === undefined ? { kind: "read", date: week.date } : { kind: "add", log };
 }
 
+/** The text of each field of a card, by its name: a form, or a map of what was typed. */
+type Fields = { get: (name: string) => unknown };
+
 /** A blank answer is no answer. `Number("")` is 0, and zero is a rating (D45). */
-function answer(form: FormData, name: string): number | undefined {
-  const text = form.get(name);
+function answer(fields: Fields, name: string): number | undefined {
+  const text = fields.get(name);
   return typeof text !== "string" || text.trim() === "" ? undefined : Number(text);
 }
 
-async function refusal(response: Response): Promise<string> {
+async function refusal(response: Response, conflict: string): Promise<string> {
   switch (response.status) {
     case 409:
-      return "This planned session already has a logged session.";
+      return conflict;
     case 404:
       return "This planned session is no longer available.";
     case 400:
@@ -59,23 +62,23 @@ async function refusal(response: Response): Promise<string> {
   }
 }
 
-type Entry = {
+export type Entry = {
   date: string;
   minutes: number;
   effort: number;
   ratings: Partial<Record<(typeof AREAS)[number], number>> | undefined;
 };
 
-/** The fields of the logging card, or what to show when one is blank. */
-function entryIn(form: FormData): Entry | string {
-  const minutes = answer(form, "minutes");
-  const effort = answer(form, "effort");
-  const date = form.get("date");
+/** What a card holds, or what to show when a field is blank. */
+export function entryIn(fields: Fields): Entry | string {
+  const minutes = answer(fields, "minutes");
+  const effort = answer(fields, "effort");
+  const date = fields.get("date");
   if (minutes === undefined) return "The duration was blank.";
   if (effort === undefined) return "Effort was blank.";
   if (typeof date !== "string" || date === "") return "The date was blank.";
   const answered = AREAS.flatMap((area) => {
-    const rating = answer(form, area);
+    const rating = answer(fields, area);
     return rating === undefined ? [] : [[area, rating] as const];
   });
   return {
@@ -86,27 +89,47 @@ function entryIn(form: FormData): Entry | string {
   };
 }
 
+/** Whether a log holds exactly what was entered. */
+export function sameEntry(log: ListedLog, entry: Entry): boolean {
+  return (
+    log.date === entry.date &&
+    log.minutes === entry.minutes &&
+    log.effort === entry.effort &&
+    AREAS.every((area) => log.ratings[area] === entry.ratings?.[area])
+  );
+}
+
+/** The plan that a new log goes on, and the log that is on it, if one is. */
+type Link = { plannedSessionId: ListedPlan["id"]; replaces?: ListedLog["id"] };
+
 async function sendLog(
   { sport, sportName, sessionType }: ListedPlan,
   entry: Entry,
-  plannedSessionId: ListedPlan["id"] | undefined,
+  link: Link,
   send: typeof fetch,
 ): Promise<LogOutcome> {
   try {
     const response = await send("/api/sessions/logged", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...entry, sport, sportName, sessionType, plannedSessionId }),
+      body: JSON.stringify({ ...entry, sport, sportName, sessionType, ...link }),
     });
-    if (!response.ok) return { kind: "not-saved", text: await refusal(response) };
+    if (!response.ok) {
+      const conflict =
+        link.replaces === undefined
+          ? "This planned session already has a logged session."
+          : ANOTHER_LOG;
+      return { kind: "not-saved", text: await refusal(response, conflict) };
+    }
     const saved = listedLog.safeParse(await response.json().catch(() => null));
     return { kind: "saved", date: entry.date, log: saved.data };
   } catch {
-    return { kind: "not-saved", text: UNCONFIRMED };
+    return { kind: "not-saved", text: "The connection failed. The log could not be confirmed." };
   }
 }
 
-const UNCONFIRMED = "The connection failed. The log could not be confirmed.";
+/** What to show when the plan holds another log than the screen did. */
+export const ANOTHER_LOG = "Another log is on the plan now.";
 
 /**
  * Logs the session that carried out `plan`, from the fields of the logging card.
@@ -120,7 +143,42 @@ export async function saveLog(
 ): Promise<LogOutcome> {
   const entry = entryIn(form);
   if (typeof entry === "string") return { kind: "not-saved", text: entry };
-  return sendLog(plan, entry, plan.id, send);
+  return sendLog(plan, entry, { plannedSessionId: plan.id }, send);
+}
+
+export type AttemptOutcome =
+  | { kind: "saved"; log: ListedLog }
+  /** `first` is the log on the plan by now, when it is another one than before. */
+  | (NotSaved & { first?: ListedLog });
+
+/**
+ * Logs another attempt at `plan`, in the place of the log `first`, which stays as unplanned (D43).
+ * The server saves it only while `first` is on the plan, so a second try never makes a second copy.
+ */
+export async function saveAttempt(
+  plan: ListedPlan,
+  first: ListedLog,
+  form: FormData,
+  send: typeof fetch = fetch,
+): Promise<AttemptOutcome> {
+  const entry = entryIn(form);
+  if (typeof entry === "string") return { kind: "not-saved", text: entry };
+  const outcome = await sendLog(
+    plan,
+    entry,
+    { plannedSessionId: plan.id, replaces: first.id },
+    send,
+  );
+  if (outcome.kind === "saved" && outcome.log) return { kind: "saved", log: outcome.log };
+
+  // The answer can be lost after the server saved the log, and the next try is then refused.
+  // Either way, the log on the plan says what happened.
+  const text = outcome.kind === "saved" ? "The log could not be confirmed." : outcome.text;
+  const held = logOn(plan.id, await loggedAround([plan.date, first.date, entry.date], send));
+  if (held === undefined || held.id === first.id) return { kind: "not-saved", text };
+  return sameEntry(held, entry)
+    ? { kind: "saved", log: held }
+    : { kind: "not-saved", text, first: held };
 }
 
 /** Moves the link of `plan` to `log` (D43). Answers what to show when that was not confirmed. */
@@ -144,57 +202,14 @@ export async function moveLink(
   }
 }
 
-type Attempt = {
-  plan: ListedPlan;
-  /** The log that is on the plan. It stays, as an unplanned one. */
-  first: ListedLog;
-  form: FormData;
-  /** Whether an earlier try at this card failed. */
-  retry: boolean;
-};
-
-/**
- * Logs another attempt at `plan` and puts it on the plan. A try that fails halfway can leave the
- * log behind, and nothing refuses a second copy of an unplanned one. So a retry looks for it first.
- */
-export async function saveAttempt(
-  { plan, first, form, retry }: Attempt,
-  send: typeof fetch = fetch,
-): Promise<{ kind: "saved"; log: ListedLog } | NotSaved> {
-  const entry = entryIn(form);
-  if (typeof entry === "string") return { kind: "not-saved", text: entry };
-  let log: ListedLog | undefined;
-  if (retry) {
-    const logged = await loggedOn(entry.date, send);
-    if (logged === undefined) return { kind: "not-saved", text: UNCONFIRMED };
-    log = logged.find(
-      (other) =>
-        other.id !== first.id &&
-        (other.plannedSessionId === undefined || other.plannedSessionId === plan.id) &&
-        sameKind(other, plan) &&
-        other.minutes === entry.minutes &&
-        other.effort === entry.effort,
-    );
-  }
-  if (log === undefined) {
-    const outcome = await sendLog(plan, entry, undefined, send);
-    if (outcome.kind === "not-saved") return outcome;
-    if (outcome.log === undefined) {
-      return { kind: "not-saved", text: "The log could not be confirmed." };
-    }
-    log = outcome.log;
-  }
-  const refused = await moveLink(plan, log, send);
-  return refused === undefined
-    ? { kind: "saved", log }
-    : { kind: "not-saved", text: `The session was logged as unplanned. ${refused}` };
-}
-
-async function loggedOn(day: string, send: typeof fetch): Promise<ListedLog[] | undefined> {
+/** The logs from the first to the last of `days`, or none when they could not be read. */
+async function loggedAround(days: readonly string[], send: typeof fetch): Promise<ListedLog[]> {
+  const sorted = [...days].sort();
+  const range = `from=${sorted[0]}&to=${sorted.at(-1)}`;
   try {
-    const response = await send(`/api/sessions?from=${day}&to=${day}`, { cache: "no-store" });
-    return response.ok ? weekResponse.parse(await response.json()).logged : undefined;
+    const response = await send(`/api/sessions?${range}`, { cache: "no-store" });
+    return response.ok ? weekResponse.parse(await response.json()).logged : [];
   } catch {
-    return undefined;
+    return [];
   }
 }

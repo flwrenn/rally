@@ -36,15 +36,13 @@ type StackProps = {
   open: Open | undefined;
   /** The New session form, drawn on its day while it is filled in. */
   adding: NewSession | undefined;
-  /** What a card holds that is not saved. `attempt` when the plan already has a log. */
-  unsavedOf: (plan: ListedPlan, attempt: boolean) => Unsaved | undefined;
+  unsavedOf: (plan: ListedPlan) => Unsaved | undefined;
   onDay: (day: string) => void;
   onSession: (open: Required<Open>) => void;
 };
 
 export function WeekStack({ days, today, entries, open, adding, unsavedOf, ...on }: StackProps) {
-  const unsaved = (entry: WeekEntry) =>
-    entry.kind === "plan" ? unsavedOf(entry.plan, entry.log !== undefined) : undefined;
+  const unsaved = (entry: WeekEntry) => (entry.kind === "plan" ? unsavedOf(entry.plan) : undefined);
   const added = adding === undefined ? 0 : drawnMinutes(adding.minutes);
   const tallest = tallestDay(
     days.map((day) => {
@@ -188,6 +186,14 @@ function Layer({ entry, past, open, unsaved, onOpen }: LayerProps) {
   const { sessionType } = entry.kind === "plan" ? entry.plan : entry.log;
   const { short, minutes, note } = layerWords(entry, past);
   const full = note === undefined ? minutes : `${minutes}, ${note}`;
+  // Behind a shorter log and in front of a longer one, so that the log never hides it.
+  const inFront = unsaved !== undefined && unsaved.minutes <= logged;
+  const draft = unsaved && (
+    <>
+      <Box className="box-unsaved" minutes={unsaved.minutes} />
+      {unsaved.effort > 0 && <Box className="ledge unsaved" {...unsaved} />}
+    </>
+  );
   const words = <Words name={sessionType} short={short} minutes={minutes} note={note} />;
   return (
     <li
@@ -212,15 +218,14 @@ function Layer({ entry, past, open, unsaved, onOpen }: LayerProps) {
         {entry.kind === "plan" && (
           <span className="box-planned">{entry.log === undefined && words}</span>
         )}
-        {/* Below the log, so that another attempt never hides the one that is saved. */}
-        {unsaved && <Box className="box-unsaved" minutes={unsaved.minutes} />}
-        {unsaved && unsaved.effort > 0 && <Box className="ledge unsaved" {...unsaved} />}
+        {!inFront && draft}
         {entry.log !== undefined && (
           <Box className="box-logged" minutes={logged}>
             {words}
           </Box>
         )}
         {effort > 0 && <Box className="ledge" minutes={logged} effort={effort} />}
+        {inFront && draft}
       </button>
       {open && <Skip to={sessionType} />}
     </li>
