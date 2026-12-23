@@ -80,7 +80,8 @@ The body says why, wrapped at 72 columns.
 ## Branches and pull requests
 
 - `main` is the only long-lived branch. Branch from it as `type/slug`, for example `feat/bridge-endpoint` or `fix/duplicate-workouts`. The type is the commit type of the branch's main change.
-- Update a branch by a rebase onto `origin/main`. Never merge `main` into it. The commit lint rejects merge commits.
+- Merge by rebase. Each commit lands on `main` as it is. A pull request doesn't have to be up to date with `main` (D81).
+- When a branch needs a change from `main`, or conflicts with it, rebase onto `origin/main`. Never merge `main` into it. The commit lint rejects merge commits.
 - The pull request title follows the commit format. The body follows `.github/pull_request_template.md`.
 - Follow the [contribution guide](../CONTRIBUTING.md#review-and-merge) for review and merging. The author merges their own PR. An agent needs the PR author's explicit request to merge.
 - The setup commits went directly to `main`, because a new repo has no base to open a pull request against. Every change after setup goes through a pull request.
