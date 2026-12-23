@@ -29,4 +29,4 @@ The files of the running app change during step 3, so avoid a moment when the ph
 
 ## Import receipts again
 
-The two trial shortcuts still write files only. Until the phone uses the current shortcut, repeat steps 2 and 3 of [the receipt import](APPLE-HEALTH-BRIDGE.md#importing-receipts), and do it once more just before the first live read. Load `database/app.env` for `DATABASE_URL`.
+Since 2026-12-23 the phone runs the current shortcut, so each read reaches the record by itself. Import again only after a post got a 503, before the next read of that type. Follow steps 2 and 3 of [the receipt import](APPLE-HEALTH-BRIDGE.md#importing-receipts), and load `database/app.env` for `DATABASE_URL`.
