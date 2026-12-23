@@ -280,7 +280,7 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
     );
   }
   if (log === undefined) {
-    const start = draft ?? { fields: emptyDraft(plan) };
+    const start = draft ?? { plan, fields: emptyDraft(plan) };
     // A session ahead is seldom logged, so its card waits for a click.
     if (draft !== undefined || day <= today) return card(start, on.onLog);
     return (

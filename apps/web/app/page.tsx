@@ -113,7 +113,7 @@ function Plan() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string>();
   const focusNext = useRef<string>(undefined);
-  const onTap = useDoubleTap();
+  useDoubleTap(saving || record === "loading");
 
   useEffect(() => {
     if (focusNext.current === undefined) return;
@@ -135,7 +135,7 @@ function Plan() {
    * about each log that it shows as saved unseen, by its id.
    */
   function takeWeek(result: WeekRecord): Map<string, string> {
-    const { open: left, saved } = settleDrafts(drafts, result);
+    const { open: left, saved } = settleDrafts(drafts, result.logged);
     setRecord(result);
     setDrafts(left);
     return new Map(saved.map(({ log, changed }) => [log.id, savedWords(log, changed)]));
@@ -445,7 +445,7 @@ function Plan() {
           </button>
         </nav>
       </Masthead>
-      <main onClickCapture={onTap}>
+      <main>
         {record === "loading" ? (
           <p className="week message">Loading the week…</p>
         ) : days === undefined ? (
