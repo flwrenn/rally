@@ -168,6 +168,42 @@ test("a slot next to, inside, around, or across a held one is free only without 
   }
 });
 
+test("two free slots are room for a missed session only when one of them is long enough", () => {
+  const times = [8, 9, 10, 11, 12];
+  const spans = times.flatMap((from) => times.filter((to) => to > from).map((to) => [from, to]));
+  const clock = (hour = 0) => `${String(hour).padStart(2, "0")}:00`;
+  for (const [from = 0, to = 0] of spans) {
+    for (const [otherFrom = 0, otherTo = 0] of spans) {
+      for (const day of ["thu", "fri"] as const) {
+        for (const hours of [1, 2, 3, 4]) {
+          const request = week({
+            today: "wed",
+            slots: [
+              slot("tue-pm", "18:00", "22:00", gym),
+              slot("thu-one", clock(from), clock(to), gym),
+              slot(`${day}-two`, clock(otherFrom), clock(otherTo), gym),
+              slot("sat-am", "08:00", "12:00", gym, run),
+              slot("sun-am", "08:00", "12:00", run),
+            ],
+            plan: [
+              session("strength", gym, "tue-pm", hours * 60, "supporting"),
+              session("moving", run, "sat-am", 60, "key"),
+            ],
+          });
+          const edits = [move("moving", "sun-am"), move("strength", "sat-am")];
+          const { proposal } = propose("", accepted(), { edits });
+          const { kind, breaks } = checkProposal(request, proposal);
+          const isRoom = to - from >= hours || otherTo - otherFrom >= hours;
+          const title = `${from} to ${to}, ${day} ${otherFrom} to ${otherTo}, ${hours} hours`;
+          expect([kind, ...breaks.map(({ rule }) => rule)], title).toEqual(
+            isRoom ? ["accepted"] : ["rejected", "P3"],
+          );
+        }
+      }
+    }
+  }
+});
+
 test("a gym session and a run, whatever their states, tiers, and the order that the note asks for", () => {
   for (const [tierA, tierB] of TIERS.flatMap((a) => TIERS.map((b) => [a, b] as const))) {
     for (const minutes of [30, 60, 100, 700]) {

@@ -1,5 +1,12 @@
 import { test } from "vitest";
-import { isSessionType, isSlotId, isSportName, type PlannedSessionId } from "../index.ts";
+import {
+  checkProposal,
+  isSessionType,
+  isSlotId,
+  isSportName,
+  type PlannedSessionId,
+  RULES,
+} from "../index.ts";
 import {
   accepted,
   because,
@@ -15,7 +22,8 @@ import {
 } from "../scenarios/build.ts";
 import { compare } from "./compare.ts";
 import { comparePair, legs } from "./compare-text.ts";
-import { COMMON, LABEL_WORDS, LISTED, NEIGHBORS } from "./words.ts";
+import { SITUATIONS } from "./situations.ts";
+import { COMMON, LABEL_WORDS, LISTED, NEIGHBORS, SAME_MEANING } from "./words.ts";
 
 // Text that looks like other text, in every place where the engine compares
 // text. The checker folds and splits text on its own.
@@ -129,6 +137,14 @@ test("a label with one word more is another label", () => {
       comparePair(`${word} ${label}`, label);
       comparePair(`${label} ${word}`, `${word} ${label}`);
       comparePair(`${label}-${word}`, `${label}${word}`);
+    }
+  }
+});
+
+test("two names that mean the same to a person are two labels", () => {
+  for (const names of SAME_MEANING) {
+    for (const [at, one] of names.entries()) {
+      for (const other of names.slice(at + 1)) comparePair(one, other);
     }
   }
 });
@@ -443,6 +459,40 @@ test("a reason or a note is blank only when it holds nothing but white space", (
     judge(`${" ".repeat(length)}a`);
     judge(`${"\n".repeat(length)}a${" ".repeat(length)}`);
     judge(" ".repeat(length));
+  }
+});
+
+const NO_REASONS = [
+  ...["n/a", "N/A", "none", "None", "no reason", "aucune", "aucune raison", "because", "TBD", "?"],
+  ...["see above", "same as above", "same", "idem", "ditto", "yes", "no", "ok", "why not", "just"],
+  ...["The rule does not apply.", "Rule broken", "Exception", "Not needed", "I don't know", "null"],
+  ...["The user asked for it", "The note asks for it", "undefined", "[object Object]", "{}", "[]"],
+];
+
+/** Every text and number anywhere in a value. */
+function textsIn(value: unknown): string[] {
+  if (typeof value === "string" || typeof value === "number") return [`${value}`];
+  if (typeof value !== "object" || value === null) return [];
+  return Object.values(value).flatMap(textsIn);
+}
+
+test("a reason may say anything, also what the rule, the week, or the proposal already says", () => {
+  const said = [...textsIn(RULES), ...LISTED, ...COMMON, ...NO_REASONS, ...SAME_MEANING.flat()];
+  for (const { title, request, proposal } of SITUATIONS) {
+    const { breaks } = checkProposal(request, { ...proposal, exceptions: [] });
+    const reasons = breaks.flatMap(({ rule, sessionIds }) =>
+      rule === "P1" || rule === "P2" || rule === "P3"
+        ? sessionIds.map((sessionId) => ({ rule, sessionId }))
+        : [],
+    );
+    if (reasons.length === 0) continue;
+    const own = [...textsIn(request), ...textsIn(proposal)];
+    for (const text of new Set([...said, ...own, ...own.map((each) => `${each}.`)])) {
+      for (const why of [text, text.toUpperCase()]) {
+        const exceptions = reasons.map((each) => ({ ...each, why }));
+        compare(request, { ...proposal, exceptions }, () => `${title}, because "${why}"`);
+      }
+    }
   }
 });
 

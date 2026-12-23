@@ -143,7 +143,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "  const inTheWay = week.heldAfter.filter((held) => held.session.id !== session.id);",
       "replace": "  // Where the plan put two sessions at one time, the one that the user can't attend gives way.\n  const givesWay = week.entries.filter(\n    (entry) => entry.state === \"ahead\" && isMarkedAway(entry.session) && entry.edits.length === 0,\n  );\n  const inTheWay = week.heldAfter.filter(\n    (held) =>\n      held.session.id !== session.id &&\n      (isNew || !givesWay.some((entry) => entry.session.id === held.session.id)),\n  );",
-      "change": "When the plan itself put two sessions at the same time and the user marked one \"can't attend\", L3 no longer reports the other one, although the marked session still holds its slot."
+      "change": "When the plan itself put two sessions at the same time and the user marked one \"can't attend\", L3 no longer reports the other one, although the marked session still holds its slot.",
+      "retired": "L2 of #51 now says that a session marked \"can't attend\" leaves the week, so it holds no slot and L3 does not report the other session. The mistake is the rule now."
     },
     {
       "id": "r36-20",

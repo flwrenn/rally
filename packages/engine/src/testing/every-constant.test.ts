@@ -107,6 +107,15 @@ test("a label or an ID with a constant or a match of a pattern in it", () => {
   }
 });
 
+test("any two constants are two labels", () => {
+  const isLabel = (text: string) => isSportName(text) && text.split(" ").length <= 3;
+  const labels = STRINGS.filter((each) => isLabel(each) && !/[\\[(|^$*+?{]/u.test(each));
+  expect(labels.length).toBeGreaterThan(20);
+  for (const [at, one] of labels.entries()) {
+    for (const other of labels.slice(at + 1)) comparePair(one, other);
+  }
+});
+
 test("a reason with a constant or a match of a pattern in it, or of a length from the source", () => {
   const broken = week({
     today: "wed",

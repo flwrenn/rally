@@ -5,6 +5,6 @@
   "exports": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "TZ=Europe/Paris vitest run --passWithNoTests --testTimeout=600000"
+    "test": "TZ=Europe/Paris vitest run --passWithNoTests --testTimeout=600000 --maxWorkers=100%"
   }
 }
