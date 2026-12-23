@@ -17,8 +17,12 @@ function breaksOf(rule: LimitId, sessionIds: readonly Member["id"][]): Break[] {
   return [...new Set(sessionIds)].map((id) => ({ rule, sessionIds: [id] }));
 }
 
-function isMarkedAway(session: Entry["session"]): boolean {
-  return session.fixed && session.cantAttend;
+/** A session that is still ahead, with a slot left that fits it. A fixed one has only its own (D62). */
+function canTakePlace({ session, state, isAway }: Entry, { available }: ReplanWeek): boolean {
+  if (state !== "ahead" || isAway) return false;
+  return available.some(
+    (slot) => fits(session, slot) && (!session.fixed || slot.id === session.slotId),
+  );
 }
 
 export function breaksOfL1(week: ReplanWeek): Break[] {
@@ -36,10 +40,12 @@ function mayBeEdited({ state, edits }: Entry): boolean {
   return state !== "given up" || edits.every((edit) => edit.kind === "drop");
 }
 
-function mayJoin(session: NamedSession, { request, named }: ReplanWeek): boolean {
+function mayJoin(session: NamedSession, week: ReplanWeek): boolean {
+  const { request, named } = week;
   // Counted by ID and not told apart as objects, because one object can stand in the list twice.
   const known = [...request.plan, ...request.earlierPlan, ...named];
   if (known.filter(({ id }) => id === session.id).length > 1) return false;
+  if (dayHasSportOf(session, week)) return false;
   const logged = request.logged.filter((log) => isSameSport(log, session));
   return session.fromLogs.every((field) =>
     logged.some((log) =>
@@ -50,12 +56,27 @@ function mayJoin(session: NamedSession, { request, named }: ReplanWeek): boolean
   );
 }
 
+/** Whether the week has a session of the sport on that day, so that the note adds none (D59). */
+function dayHasSportOf(session: NamedSession, week: ReplanWeek): boolean {
+  const { request, entries, named, slots } = week;
+  const dayOf = (each: NamedSession) => slotNamed(slots, each.slotId)?.date;
+  const day = dayOf(session);
+  if (day === undefined) return false;
+  const known = new Set([...request.plan, ...request.earlierPlan].map(({ id }) => id));
+  return [
+    ...entries.flatMap((entry) => (canTakePlace(entry, week) ? [entry.session] : [])),
+    // An unplanned session leaves room for one that the note adds.
+    ...request.logged.filter((log) => log.plannedSessionId && known.has(log.plannedSessionId)),
+    ...named.flatMap((each) => (each.id === session.id ? [] : [{ ...each, date: dayOf(each) }])),
+  ].some((each) => each.date === day && isSameSport(each, session));
+}
+
 export function breaksOfL2(week: ReplanWeek): Break[] {
   const broken = week.proposal.edits.filter((edit) => {
     if (edit.kind === "drop") return false;
-    const session = week.entries.find((entry) => entry.session.id === edit.sessionId)?.session;
-    if (edit.kind === "move") return session?.fixed;
-    return !session || !isMarkedAway(session) || !isFreeFor(session, edit, week);
+    const entry = week.entries.find(({ session }) => session.id === edit.sessionId);
+    if (edit.kind === "move") return entry?.session.fixed;
+    return !entry?.isAway || !isFreeFor(entry, edit, week);
   });
   return breaksOf(
     "L2",
@@ -64,12 +85,13 @@ export function breaksOfL2(week: ReplanWeek): Break[] {
 }
 
 function isFreeFor(
-  session: Member,
+  { session, ownSlot }: Entry,
   edit: Edit & { kind: "substitute" },
   week: ReplanWeek,
 ): boolean {
   const slot = slotNamed(week.available, edit.slotId);
-  if (slot === undefined) return false;
+  // The user can't attend at the time of the session itself (O37).
+  if (slot === undefined || clashes(ownSlot, slot)) return false;
   return week.heldBefore
     .filter((held) => clashes(held.slot, slot))
     .every((held) => isDropped(held) && mayPushOut(session, held.session));
@@ -104,13 +126,12 @@ function isWellPlaced({ session, slot, isNew }: Placement, week: ReplanWeek): bo
   return !isNew || pushedOut.every((held) => mayPushOut(session, held.session));
 }
 
-export function breaksOfL4({ entries, after, available }: ReplanWeek): Break[] {
-  const kept = after.filter(({ session }) => session.tier === "optional");
-  const broken = entries.filter(({ session, state, edits }) => {
+export function breaksOfL4(week: ReplanWeek): Break[] {
+  const kept = week.after.filter(({ session }) => session.tier === "optional");
+  const broken = week.entries.filter((entry) => {
+    const { session, edits } = entry;
     if (session.tier !== "key" || !edits.some((edit) => edit.kind === "drop")) return false;
-    const canTakePlace =
-      state === "ahead" && !isMarkedAway(session) && available.some((slot) => fits(session, slot));
-    return canTakePlace && kept.some((other) => isSameSport(other.session, session));
+    return canTakePlace(entry, week) && kept.some((other) => isSameSport(other.session, session));
   });
   return breaksOf(
     "L4",
