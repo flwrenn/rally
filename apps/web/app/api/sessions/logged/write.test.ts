@@ -21,6 +21,8 @@ const endpoint = "http://rally.test/api/sessions";
 const strength = { date: "2026-12-16", sport: "gym", sessionType: "Strength" };
 const entry = { ...strength, minutes: 40, effort: 6 };
 
+const LOG_ID = "0d9cdb41-bcf8-4423-846c-32127c86d596";
+
 function attemptIds() {
   const [id, replaces] = [newLoggedSessionId(), newLoggedSessionId()];
   return { id, replaces, plannedSessionId: newPlannedSessionId() };
@@ -194,7 +196,7 @@ test.each([
   { ...attemptIds(), replaces: "log-1" },
   { ...attemptIds(), id: undefined },
   { ...attemptIds(), id: "log-1" },
-  { ...attemptIds(), id: newLoggedSessionId().toUpperCase() },
+  { ...attemptIds(), id: LOG_ID.toUpperCase() },
   { userId: "other-user" },
   { id: newLoggedSessionId() },
   { tier: "key" },
