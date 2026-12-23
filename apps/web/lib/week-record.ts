@@ -27,6 +27,15 @@ export type ListedLog = z.infer<typeof listedLog>;
 export const weekResponse = z.object({ planned: z.array(listedPlan), logged: z.array(listedLog) });
 export type WeekRecord = z.infer<typeof weekResponse>;
 
+/** Whether a log could be of a plan's session. Two sessions of one kind can still be different ones. */
+export function sameKind(log: ListedLog, plan: ListedPlan): boolean {
+  return (
+    log.sport === plan.sport &&
+    log.sportName === plan.sportName &&
+    log.sessionType === plan.sessionType
+  );
+}
+
 const listedTotal = z.object({
   type: z.string(),
   day: z.unknown().refine(isCalendarDate),

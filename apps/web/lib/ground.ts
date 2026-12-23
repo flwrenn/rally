@@ -1,5 +1,5 @@
 import type { AREAS } from "./log-entry";
-import type { ListedPlan, WeekEntry } from "./week-record";
+import { type ListedLog, type ListedPlan, sameKind, type WeekEntry } from "./week-record";
 
 /** The open day, and the session in it that was asked for, if one was. */
 export type Open = { day: string; session?: string };
@@ -55,6 +55,23 @@ export function emptyDraft(plan: ListedPlan): LogDraft {
   };
 }
 
+/** Another attempt is mostly logged on the day it is done, so its date starts today. */
+export function attemptDraft(plan: ListedPlan, today: string): LogDraft {
+  return { ...emptyDraft(plan), date: today };
+}
+
+/**
+ * The logs that can carry out `plan`: the one that does, and the unplanned ones of the same sport
+ * and session type. By date, so a move leaves them in their places.
+ */
+export function logsFor(plan: ListedPlan, logged: readonly ListedLog[]): ListedLog[] {
+  return logged
+    .filter((log) =>
+      log.plannedSessionId === undefined ? sameKind(log, plan) : log.plannedSessionId === plan.id,
+    )
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /** What a layer draws of entries that are not saved. */
 export type Unsaved = { minutes: number; effort: number };
 
@@ -67,12 +84,19 @@ export function drawnMinutes(text: string, planned = 0): number {
   return Number.isInteger(minutes) && minutes > 0 ? Math.min(minutes, tallest) : 0;
 }
 
-/** Undefined while the card holds only what it started with. */
-export function unsavedIn(draft: LogDraft | undefined, plan: ListedPlan): Unsaved | undefined {
+/**
+ * Undefined while the card holds only what it started with. The card of another attempt was asked
+ * for, so it is drawn from the start.
+ */
+export function unsavedIn(
+  draft: LogDraft | undefined,
+  plan: ListedPlan,
+  attempt = false,
+): Unsaved | undefined {
   if (draft === undefined) return undefined;
   const start = emptyDraft(plan);
   const fields = Object.keys(start) as (keyof LogDraft)[];
-  if (fields.every((field) => draft[field] === start[field])) return undefined;
+  if (!attempt && fields.every((field) => draft[field] === start[field])) return undefined;
   return { minutes: drawnMinutes(draft.minutes, plan.minutes), effort: Number(draft.effort) };
 }
 

@@ -1,5 +1,14 @@
 import { expect, test } from "vitest";
-import { drawnMinutes, emptyDraft, idOf, unlogged, unsavedIn, viewOf } from "./ground";
+import {
+  attemptDraft,
+  drawnMinutes,
+  emptyDraft,
+  idOf,
+  logsFor,
+  unlogged,
+  unsavedIn,
+  viewOf,
+} from "./ground";
 import { compareWeek, weekResponse } from "./week-record";
 
 const WED = "2026-12-23";
@@ -66,6 +75,33 @@ if (core === undefined) throw new Error("the test built no plan");
 test("an untouched card has nothing unsaved", () => {
   expect(unsavedIn(undefined, core)).toBeUndefined();
   expect(unsavedIn(emptyDraft(core), core)).toBeUndefined();
+});
+
+test("another attempt starts like the card, dated today, and is drawn at once", () => {
+  for (const today of [WED, "2026-12-24"]) {
+    const draft = attemptDraft(core, today);
+    expect(draft).toEqual({ ...emptyDraft(core), date: today });
+    expect(unsavedIn(draft, core, true)).toEqual({ minutes: 20, effort: 0 });
+  }
+});
+
+test("a plan can take its own log and the unplanned ones of its kind, by date", () => {
+  const [linked, later, earlier] = [LOG, ids[1], ids[2]];
+  const { logged } = weekResponse.parse({
+    planned: [],
+    logged: [
+      log(core.id),
+      { ...log(), id: later, date: "2026-12-24" },
+      { ...log(), id: earlier, date: "2026-12-22" },
+      {
+        ...log("9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b10"),
+        id: "3e1c5a0e-9d0b-4a55-8a35-0c8f3a1d7e01",
+      },
+      { ...log(), id: "3e1c5a0e-9d0b-4a55-8a35-0c8f3a1d7e02", sessionType: "Strength" },
+      { ...log(), id: "3e1c5a0e-9d0b-4a55-8a35-0c8f3a1d7e03", sport: "other", sportName: "Yoga" },
+    ],
+  });
+  expect(logsFor(core, logged).map(({ id }) => id)).toEqual([earlier, linked, later]);
 });
 
 test("a chosen effort is unsaved, and zero counts as chosen", () => {
