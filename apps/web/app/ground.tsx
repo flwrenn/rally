@@ -213,7 +213,7 @@ function Session({ view, day, today, saving, onOpen, onTierChange, ...props }: S
         )}
       </div>
       <div className="work">
-        <Work entry={entry} day={day} today={today} saving={saving} {...props} />
+        <Work key={idOf(entry)} entry={entry} day={day} today={today} saving={saving} {...props} />
       </div>
     </>
   );
@@ -255,7 +255,7 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
     document.getElementById(TITLE)?.focus();
   };
   const card = ({ fields, ...rest }: Draft, onLog: LogSession) => (
-    <NoEarlyTaps key={plan.id}>
+    <NoEarlyTaps>
       <LoggingCard
         plan={plan}
         draft={fields}
