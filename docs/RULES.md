@@ -69,7 +69,7 @@ Milestone 3 has to settle six questions before the engine can implement the rule
 
 - Whether a move or an alternative for a key session may take a slot that a session of a lower tier holds.
 - Whether a slot holds one session only.
-- What a note does when it says that the user can't attend a fixed session that has no mark.
+- What a note does when it says that the user can't attend a fixed session that has no mark, or will train alone instead of one that has the mark.
 - Whether a planned session can have no slot.
 - Whether a note that places a planned session on another day moves it.
 - What a time in the note does.
