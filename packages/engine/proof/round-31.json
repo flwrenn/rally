@@ -1,0 +1,147 @@
+{
+  "round": 31,
+  "testsAt": "105124f",
+  "survivedFirst": [],
+  "bugs": [
+    {
+      "id": "r31-01",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const tiers = new Map(\n    [...request.plan, ...request.earlierPlan].map((session) => [session.id, session.tier]),\n  );\n  return request.logged.map((log) => ({\n    log,\n    tier: log.plannedSessionId && tiers.get(log.plannedSessionId),\n  }));",
+      "replace": "  return request.logged.map((log) => {\n    const plan = log.date < request.weekStart ? request.earlierPlan : request.plan;\n    return { log, tier: plan.find(({ id }) => id === log.plannedSessionId)?.tier };\n  });",
+      "change": "The tier of a logged session is looked up in the plan of the week in which it was logged, so a session that was done across the week's edge (this week's one early on Sunday, or last week's one late on Monday) has no tier and does not count towards the average for the sport and tier."
+    },
+    {
+      "id": "r31-02",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const tiers = new Map(\n    [...request.plan, ...request.earlierPlan].map((session) => [session.id, session.tier]),\n  );\n  return request.logged.map((log) => ({\n    log,\n    tier: log.plannedSessionId && tiers.get(log.plannedSessionId),\n  }));",
+      "replace": "  const tiers = new Map<string, Tier>(\n    [...request.plan, ...request.earlierPlan].map((session) => [session.id, session.tier]),\n  );\n  return request.logged.map((log) => ({\n    log,\n    tier: tiers.get(log.plannedSessionId ?? log.id),\n  }));",
+      "change": "A logged session that was not planned is looked up by its own ID, so when a planned session happens to have the same ID it takes that one's tier and counts towards the average for the sport and tier."
+    },
+    {
+      "id": "r31-03",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "[...request.plan, ...request.earlierPlan].map(",
+      "replace": "[\n      ...request.plan.filter((session) => !session.fixed || !session.cantAttend),\n      ...request.earlierPlan,\n    ].map(",
+      "change": "A session marked \"can't attend\" that the user carried out all the same has no tier, so it does not count towards the average for the sport and tier."
+    },
+    {
+      "id": "r31-04",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const bouts = toBouts(week, tieredLogs(week));",
+      "replace": "  const { earlierPlan } = week.request;\n  const logs = tieredLogs(week).filter(\n    ({ log }) => !earlierPlan.some(({ id }) => id === log.plannedSessionId),\n  );\n  const bouts = toBouts(week, logs);",
+      "change": "P1 leaves out the logged sessions that belong to the plan of an earlier week, so one that was carried out late, today, does not count against a session of the other kind on this day."
+    },
+    {
+      "id": "r31-05",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "  return length >= session.minutes && slot.sports.some((sport) => isSameSport(sport, session));",
+      "replace": "  return (\n    (length >= session.minutes && slot.sports.some(({ sport }) => sport !== \"other\" && sport === session.sport)) ||\n    slot.sports.some((sport) => sport.sport === \"other\" && isSameSport(sport, session))\n  );",
+      "change": "The check of the length binds only to the sports of rally's list, so a session of a sport outside it, such as padel, fits a slot that is too short for it."
+    },
+    {
+      "id": "r31-06",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "  for (const group of GROUPS) {",
+      "replace": "  // Dropping a session brings no two others closer together.\n  const onlyDrops =\n    proposal.assumptions.length === 0 &&\n    proposal.edits.length > 0 &&\n    proposal.edits.every((edit) => edit.kind === \"drop\");\n  for (const group of GROUPS) {\n    if (group === \"preferences\" && onlyDrops) continue;",
+      "change": "A proposal that only drops sessions is not judged by the preferences, so two sessions that stay and break P1 or P2 need no reason."
+    },
+    {
+      "id": "r31-07",
+      "file": "packages/engine/src/replan/rules.ts",
+      "find": "    kind: \"limit\",\n    text: \"No optional session is kept",
+      "replace": "    kind: \"preference\",\n    text: \"No optional session is kept",
+      "change": "L4 is listed as a preference, so a proposal may drop a key session and keep an optional one when it gives a reason for L4."
+    },
+    {
+      "id": "r31-08",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "expectedRating(bout, area, history)?.average;",
+      "replace": "expectedRating(bout, area, history)?.average ?? (\"effort\" in bout ? Number(bout.effort) : undefined);",
+      "change": "When a done session has neither a rating nor an estimate for a body area, P2 takes its overall effort, although such an area is not high."
+    },
+    {
+      "id": "r31-09",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "rating >= HIGH",
+      "replace": "rating > HIGH - 0.01",
+      "change": "P2 allows for a rounding error of 0.01 that cannot happen, so over a long history an average just under 7, such as 706 over 101 sessions, counts as high."
+    },
+    {
+      "id": "r31-10",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "sameSport.filter(({ tier }) => tier === session.tier)",
+      "replace": "history.filter(({ tier }) => tier === session.tier)",
+      "change": "The fallback average goes by the tier alone and not by the sport and the tier, so key gym sessions count towards what a key run is expected to rate."
+    },
+    {
+      "id": "r31-11",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  const type = foldLabel(session.sessionType);\n  const byType = average(\n    sameSport.filter(({ log }) => foldLabel(log.sessionType) === type),",
+      "replace": "  const nameOf = (label: SessionType) => foldLabel(label).replace(/ run$/, \"\");\n  const type = nameOf(session.sessionType);\n  const byType = average(\n    sameSport.filter(({ log }) => nameOf(log.sessionType) === type),",
+      "change": "The word run at the end of a session type does not count, so long and long run are one type and share their ratings."
+    },
+    {
+      "id": "r31-12",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "breaks: unexplained }",
+      "replace": "breaks: unexplained.slice(0, 20) }",
+      "change": "A rejection lists at most 20 breaks, although it should report every one."
+    },
+    {
+      "id": "r31-13",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  const byType = average(\n    sameSport.filter(({ log }) => foldLabel(log.sessionType) === type),\n    area,\n  );",
+      "replace": "  const ofType = sameSport.filter(({ log }) => foldLabel(log.sessionType) === type);\n  const planned = ofType.filter(({ log }) => log.plannedSessionId !== undefined);\n  const byType = average(planned, area) ?? average(ofType, area);",
+      "change": "When three sessions of the type were planned, the average for the type leaves out the ones that were logged without a plan."
+    },
+    {
+      "id": "r31-14",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const hard = toBouts(week, history).map(",
+      "replace": "  const { earlierPlan, logged } = week.request;\n  const unlogged = earlierPlan\n    .filter(({ id }) => !logged.some((log) => log.plannedSessionId === id))\n    .map((session): Bout => ({ ...session, start: undefined, ratings: {} }));\n  const hard = [...unlogged, ...toBouts(week, history)].map(",
+      "change": "P2 takes a planned session of an earlier week that was never logged as done, so a hard one that was missed last Sunday counts against a hard one on Monday."
+    },
+    {
+      "id": "r31-15",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "entries.find((entry) => entry.log === log)?.ownSlot",
+      "replace": "entries.find(\n      ({ log: other }) => other?.date === log.date && other.sport === log.sport,\n    )?.ownSlot",
+      "change": "The slot of a done session is looked up by its day and its sport, so when two planned runs were done on one day both start with the slot of the first, and P1 reads a wrong gap for the second."
+    },
+    {
+      "id": "r31-16",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    .flatMap((strength) =>\n      runs\n        .filter((endurance) => endurance.date === strength.date)\n        .filter((endurance) => !sitsWell(strength, endurance, week.orders))\n        .flatMap((endurance) => breakOf(\"P1\", strength, endurance)),\n    );",
+      "replace": "    .flatMap((strength) => {\n      const wrong = runs\n        .filter((endurance) => endurance.date === strength.date)\n        .filter((endurance) => !sitsWell(strength, endurance, week.orders));\n      return wrong.length === 0 ? [] : breakOf(\"P1\", strength, ...wrong);\n    });",
+      "change": "A gym session that breaks P1 with two runs of the day gives one break that names all three and not one for each pair, so a reason that names one run explains the other pair too."
+    },
+    {
+      "id": "r31-17",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "highAreas(bout, history) }",
+      "replace": "highAreas(bout, bout.aheadId || bout.date < week.request.requestedOn ? history : []) }",
+      "change": "A session that was done today and is not rated yet gets no estimate, so P2 does not see it before a hard session of tomorrow."
+    },
+    {
+      "id": "r31-18",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "      .filter((second) => daysBetween(first.bout.date, second.bout.date) === 1)",
+      "replace": "      .filter((second) => {\n        const { date, start = 0, minutes } = first.bout;\n        const nights = Math.floor((start + minutes) / (24 * 60));\n        return daysBetween(date, second.bout.date) - nights === 1;\n      })",
+      "change": "P2 counts the days from the end of the first session, so a logged run that went on past midnight no longer stands next to the day after the one it was logged on, but next to the day after that."
+    },
+    {
+      "id": "r31-19",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "[mentionIn(request.note ?? \"\"), proposal.noteMentions]",
+      "replace": "[\n    mentionIn(request.note ?? \"\"),\n    proposal.noteMentions,\n    request.continuesPastEmergency ? \"emergency\" : \"nothing\",\n  ]",
+      "change": "A user who chose to go on past an emergency sign counts as a signal of one, so the verdict still says that the note mentions an emergency when neither the word lists nor the model finds one."
+    },
+    {
+      "id": "r31-20",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  if (session.tier === undefined) return undefined;",
+      "replace": "  if (session.tier === undefined) {\n    const few = sameSport\n      .filter(({ log }) => foldLabel(log.sessionType) === type)\n      .flatMap(({ log }) => log.ratings[area] ?? []);\n    if (few.length === 0) return undefined;\n    const sum = few.reduce((total: number, rating) => total + rating, 0);\n    return { average: sum / few.length, from: \"session type\" };\n  }",
+      "change": "A logged session that was not planned has no tier to fall back on and makes do with one or two ratings of its session type, where it should get no estimate."
+    }
+  ]
+}
