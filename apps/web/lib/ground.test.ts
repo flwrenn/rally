@@ -77,7 +77,6 @@ const [onPlan, spare] = weekResponse.parse({
   logged: [log(core.id), { ...log(), id: ids[1] }],
 }).logged;
 if (onPlan === undefined || spare === undefined) throw new Error("the test built no logs");
-const other = spare.id;
 
 test("an untouched card has nothing unsaved", () => {
   expect(unsavedIn(undefined, core)).toBeUndefined();
@@ -86,9 +85,9 @@ test("an untouched card has nothing unsaved", () => {
 
 test("another attempt starts like the card, dated today, and is drawn at once", () => {
   for (const today of [WED, "2026-12-24"]) {
-    const { fields, first } = attemptDraft(core, onPlan, today);
+    const { fields, attempt } = attemptDraft(core, onPlan, today);
     expect(fields).toEqual({ ...emptyDraft(core), date: today });
-    expect(first).toBe(onPlan);
+    expect(attempt?.first).toBe(onPlan);
     expect(unsavedIn(fields, core, true)).toEqual({ minutes: 20, effort: 0 });
   }
 });
@@ -99,18 +98,19 @@ test("the card of a first log is over once the plan has a log", () => {
   expect(openDrafts(drafts, [onPlan])).toEqual({});
 });
 
-test("the card of another attempt is over once that attempt is on the plan", () => {
-  const blank = attemptDraft(core, onPlan, "2026-12-24");
-  const drafts = {
-    [core.id]: { ...blank, fields: { ...blank.fields, effort: "7", legs: "0" } },
-  };
+test("the card of another attempt is over once the week lists its log, on the plan or not", () => {
+  const draft = attemptDraft(core, onPlan, "2026-12-24");
+  const drafts = { [core.id]: draft };
   expect(openDrafts(drafts, [onPlan])).toEqual(drafts);
+  // A log with the same values is another log.
+  expect(openDrafts(drafts, [{ ...onPlan, id: spare.id }])).toEqual(drafts);
 
-  const saved = { ...onPlan, id: other, date: "2026-12-24", minutes: 20, effort: 7 };
-  expect(openDrafts(drafts, [{ ...saved, ratings: { legs: 0 } }])).toEqual({});
-  // Another log than the one that was entered leaves the entry to be saved.
-  expect(openDrafts(drafts, [{ ...saved, ratings: {} }])).toEqual(drafts);
-  expect(openDrafts({ [core.id]: blank }, [saved])).toHaveProperty(core.id);
+  const [saved] = weekResponse.parse({
+    planned: [],
+    logged: [{ ...log(), id: draft.attempt?.id }],
+  }).logged;
+  if (saved === undefined) throw new Error("the test built no log");
+  expect(openDrafts(drafts, [onPlan, saved])).toEqual({});
 });
 
 test("a plan can take its own log and the unplanned ones of its kind, by date", () => {
