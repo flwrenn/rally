@@ -296,7 +296,7 @@ option { color: var(--ink); background: var(--canvas); }
   @container box (height < 0.9375rem) { .words { display: none; } }
   @container layer (height >= 2.5rem) {
     @container box (height < 0.9375rem) {
-      .box-planned + .box-logged .words { bottom: calc(100% + 0.2rem); display: flex; height: auto; }
+      .box-planned ~ .box-logged .words { bottom: calc(100% + 0.2rem); display: flex; height: auto; }
     }
   }
   /* A name with its minutes below. In a narrow box the minutes can take two lines. */
@@ -382,8 +382,19 @@ main { display: flex; flex: 1; flex-direction: column; }
   font-weight: 700;
 }
 .offer { min-width: 14rem; margin-top: 0.75rem; min-height: 3rem; color: var(--primary); }
-/* A tap leaves a phone hovering over the tab it opened, which is already filled. */
-.ground button:hover:enabled:not([type="submit"], [aria-current], [aria-disabled="true"]) { border-color: var(--accent); color: var(--accent); }
+.facts ~ .offer, .attempts ~ .offer { margin-top: 1.1rem; }
+.again { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; font: var(--label); }
+.again span { min-width: 0; }
+.again button { flex: none; }
+/* The logs of one plan. Bone marks the one on it, like any chosen option. */
+.attempts > div { display: flex; flex-wrap: wrap; gap: 0.625rem; margin-top: 0.4rem; }
+.attempts button { min-width: 11rem; padding: 0.5rem 0.875rem; border-color: var(--on-dark-muted); border-radius: 0; text-align: left; }
+.attempts button > * { display: block; }
+.attempts b { font: var(--action); }
+.attempts span { font: var(--small); }
+.ground .attempts button[aria-pressed="true"] { border-color: var(--canvas); color: var(--ink); background: var(--canvas); cursor: default; }
+/* A tap leaves a phone hovering over what it chose, which is already filled. */
+.ground button:hover:enabled:not([type="submit"], [aria-current], [aria-pressed="true"], [aria-disabled="true"]) { border-color: var(--accent); color: var(--accent); }
 
 fieldset { min-width: 0; padding: 0; border: 0; }
 legend { padding: 0; font: var(--label); }
@@ -569,6 +580,10 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
   .ground.showing-form { grid-template-areas: "title title close" "said said said" "work work work"; grid-template-rows: none; }
   .ground.showing-form h2 { margin: 0.625rem 0; }
   .offer { min-width: 0; width: 100%; }
+  .again { justify-content: space-between; margin: 0.75rem 0 0; }
+  .attempts { margin-top: 0.75rem; }
+  .attempts > div { display: grid; }
+  .attempts button { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; min-height: 3rem; }
   .choose { flex-direction: column; }
   .choose button, .ground.showing-day .choose button:not(:has(.icon)) { justify-content: space-between; min-width: 0; width: 100%; }
   .choose .icon { margin: 0; }

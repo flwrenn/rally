@@ -242,7 +242,11 @@ The week runs Monday to Sunday and never moves when something opens. The header 
 | The day has no sessions | **No sessions**. Today also shows the latest session with no log and the next planned one |
 | Nothing is open | The week, with the sessions so far that have no log and the nutrition totals of each day |
 
-An open session shows its date, its place in the day, type, sport, planned minutes and tier. With no log it holds the logging card ([D45](../DECISIONS.md)). Minutes start at the plan, effort starts blank and one closed panel holds the body-area ratings. A blank effort lights no number, and a zero lights the 0. With a log it shows the logged minutes, effort and ratings instead. A session with no plan in this week has no planned minutes and no tier to show. After today, the card waits behind **Log session**.
+An open session shows its date, its place in the day, type, sport, planned minutes and tier. With no log it holds the logging card ([D45](../DECISIONS.md)). Minutes start at the plan, effort starts blank and one closed panel holds the body-area ratings. A blank effort lights no number, and a zero lights the 0. With a log it shows the logged minutes, effort and ratings instead, and **Log another attempt**. A session with no plan in this week has no planned minutes and no tier to show. After today, the card waits behind **Log session**.
+
+**Another attempt.** A session can be stopped and done again, and a plan takes one log ([D43](../DECISIONS.md)). **Log another attempt** opens the card with today's date and says what happens to the log that is there. The week draws the attempt at once, dashed and striped, beside that log. Saving puts the new log on the plan, and the earlier one stays as unplanned. **Cancel** closes the card.
+
+When a plan has more than one log to choose from, the ground shows them under **Log on the plan**, by date. They are the log on the plan and the unplanned logs of the week with the same sport and session type. The one on the plan is filled with Bone and says so. A click on another moves the plan to it, and nothing else moves on the ground.
 
 **Nutrition.** The totals of the open day sit at the right of the ground. On a phone, and where the ground is too narrow for a column, they sit below the card.
 

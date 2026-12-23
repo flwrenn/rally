@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import type { Open } from "../lib/ground";
+import { attemptDraft, type LogDraft, type Open } from "../lib/ground";
 import { compareWeek, weekResponse } from "../lib/week-record";
 import { Ground } from "./ground";
 
@@ -27,21 +27,30 @@ const log = {
 
 type Body = { planned: unknown[]; logged: unknown[] };
 
-function render(body: Body, open: Open | undefined, today = DAY) {
+function render(
+  body: Body,
+  open: Open | undefined,
+  today = DAY,
+  drafts: Record<string, LogDraft> = {},
+) {
+  const record = weekResponse.parse(body);
   return renderToStaticMarkup(
     createElement(Ground, {
-      days: compareWeek(weekResponse.parse(body)),
+      days: compareWeek(record),
+      logged: record.logged,
       open,
       today,
       saving: false,
       notice: undefined,
-      drafts: {},
+      drafts,
       onOpen: () => {},
       onClose: () => {},
       onAdd: () => {},
       onTierChange: () => {},
       onDraft: () => {},
       onLog: async () => undefined,
+      onAttempt: async () => undefined,
+      onMove: () => {},
     }),
   );
 }
@@ -64,7 +73,8 @@ test("each of two similar plans shows its own outcome", () => {
     "Today, Mon 14 1 of 2 Easy run Trail running 40 min planned [card] Add session",
   );
   expect(words(render(body, { day: DAY, session: second.id }))).toBe(
-    "Today, Mon 14 2 of 2 Easy run Trail running 50 min planned Logged 35 min Effort 3 of 10 Add session",
+    "Today, Mon 14 2 of 2 Easy run Trail running 50 min planned Logged 35 min Effort 3 of 10 " +
+      "Log another attempt Add session",
   );
 });
 
@@ -80,6 +90,64 @@ test("a pair logged on another day names that day", () => {
   expect(
     words(render({ planned: [plan], logged: [late] }, { day: DAY, session: plan.id })),
   ).toContain("40 min planned Logged 35 min on Tue 15 Dec Effort 3 of 10");
+});
+
+const aborted = { ...log, minutes: 10, effort: 2, plannedSessionId: plan.id };
+const redo = {
+  ...log,
+  id: "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b10",
+  date: "2026-12-16",
+  minutes: 40,
+  effort: 7,
+  ratings: { legs: 0 },
+};
+const onPlan = { day: DAY, session: plan.id };
+/** The logs offered for the plan, and whether each one is pressed. */
+const choices = (html: string) =>
+  [...html.matchAll(/<button type="button" aria-pressed="(\w+)".*?>(.*?)<\/button>/g)].map(
+    ([, pressed, text = ""]) => [text.replace(/<[^>]+>/g, " ").trim(), pressed],
+  );
+
+test("a plan with two logs to choose from shows both, and which one is on it", () => {
+  const before = render({ planned: [plan], logged: [aborted, redo] }, onPlan);
+  expect(choices(before)).toEqual([
+    ["10 min, effort 2  Mon 14, on the plan", "true"],
+    ["40 min, effort 7  Wed 16, unplanned", "false"],
+  ]);
+  expect(words(before)).toContain("Log on the plan");
+  expect(words(before)).not.toContain("Legs");
+
+  const { plannedSessionId, ...first } = aborted;
+  const moved = render({ planned: [plan], logged: [first, { ...redo, plannedSessionId }] }, onPlan);
+  expect(choices(moved)).toEqual([
+    ["10 min, effort 2  Mon 14, unplanned", "false"],
+    ["40 min, effort 7  Wed 16, on the plan", "true"],
+  ]);
+  expect(words(moved)).toContain("Breathing Unrated Legs 0 Upper body Unrated");
+});
+
+test("an unplanned log of another kind is not offered for the plan", () => {
+  const strength = { ...redo, sport: "gym", sessionType: "Strength" };
+  expect(choices(render({ planned: [plan], logged: [aborted, strength] }, onPlan))).toEqual([]);
+});
+
+test("the card of another attempt says what happens to the first log", () => {
+  const body = { planned: [plan], logged: [aborted] };
+  const [listed] = weekResponse.parse(body).planned;
+  if (listed === undefined) throw new Error("the test built no plan");
+  const drafts = { [plan.id]: attemptDraft(listed, "2026-12-16") };
+  const html = render(body, onPlan, "2026-12-16", drafts);
+  expect(words(html)).toBe(
+    "Mon 14 Easy run Trail running 40 min planned Another attempt. 10 min on Mon 14 stays, " +
+      "as unplanned. Cancel [card] Add session",
+  );
+  expect(html).toMatch(/type="date"[^>]*value="2026-12-16"/);
+});
+
+test("only a planned session offers another attempt", () => {
+  const { plannedSessionId: _, ...unplanned } = aborted;
+  const html = render({ planned: [], logged: [unplanned] }, { day: DAY, session: log.id });
+  expect(words(html)).not.toContain("Log another attempt");
 });
 
 test("a log whose plan the week does not list claims nothing about that plan", () => {

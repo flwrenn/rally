@@ -36,21 +36,22 @@ type StackProps = {
   open: Open | undefined;
   /** The New session form, drawn on its day while it is filled in. */
   adding: NewSession | undefined;
-  unsavedOf: (plan: ListedPlan) => Unsaved | undefined;
+  /** What a card holds that is not saved. `attempt` when the plan already has a log. */
+  unsavedOf: (plan: ListedPlan, attempt: boolean) => Unsaved | undefined;
   onDay: (day: string) => void;
   onSession: (open: Required<Open>) => void;
 };
 
 export function WeekStack({ days, today, entries, open, adding, unsavedOf, ...on }: StackProps) {
   const unsaved = (entry: WeekEntry) =>
-    entry.kind === "plan" && entry.log === undefined ? unsavedOf(entry.plan) : undefined;
+    entry.kind === "plan" ? unsavedOf(entry.plan, entry.log !== undefined) : undefined;
   const added = adding === undefined ? 0 : drawnMinutes(adding.minutes);
   const tallest = tallestDay(
     days.map((day) => {
       const list = entries.get(day) ?? [];
       const drafts = list.reduce((sum, entry) => {
-        const { planned } = measuresOf(entry);
-        return sum + Math.max(0, (unsaved(entry)?.minutes ?? 0) - planned);
+        const { planned, logged } = measuresOf(entry);
+        return sum + Math.max(0, (unsaved(entry)?.minutes ?? 0) - Math.max(planned, logged));
       }, 0);
       return { entries: list, extra: drafts + (adding?.date === day ? added : 0) };
     }),
@@ -184,7 +185,6 @@ type LayerProps = {
 
 function Layer({ entry, past, open, unsaved, onOpen }: LayerProps) {
   const { planned, logged, effort } = measuresOf(entry);
-  const drawn = unsaved ?? { minutes: logged, effort };
   const { sessionType } = entry.kind === "plan" ? entry.plan : entry.log;
   const { short, minutes, note } = layerWords(entry, past);
   const full = note === undefined ? minutes : `${minutes}, ${note}`;
@@ -194,8 +194,7 @@ function Layer({ entry, past, open, unsaved, onOpen }: LayerProps) {
       className="layer"
       style={measure({
         "--planned-minutes": planned,
-        "--logged-minutes": drawn.minutes,
-        "--effort": drawn.effort,
+        "--logged-minutes": Math.max(logged, unsaved?.minutes ?? 0),
       })}
     >
       <button
@@ -213,12 +212,31 @@ function Layer({ entry, past, open, unsaved, onOpen }: LayerProps) {
         {entry.kind === "plan" && (
           <span className="box-planned">{entry.log === undefined && words}</span>
         )}
-        {entry.log !== undefined && <span className="box-logged">{words}</span>}
-        {unsaved && <span className="box-unsaved" />}
-        {drawn.effort > 0 && <span className={unsaved ? "ledge unsaved" : "ledge"} />}
+        {/* Below the log, so that another attempt never hides the one that is saved. */}
+        {unsaved && <Box className="box-unsaved" minutes={unsaved.minutes} />}
+        {unsaved && unsaved.effort > 0 && <Box className="ledge unsaved" {...unsaved} />}
+        {entry.log !== undefined && (
+          <Box className="box-logged" minutes={logged}>
+            {words}
+          </Box>
+        )}
+        {effort > 0 && <Box className="ledge" minutes={logged} effort={effort} />}
       </button>
       {open && <Skip to={sessionType} />}
     </li>
+  );
+}
+
+type BoxProps = { className: string; minutes: number; effort?: number; children?: ReactNode };
+
+function Box({ className, minutes, effort = 0, children }: BoxProps) {
+  return (
+    <span
+      className={className}
+      style={measure({ "--logged-minutes": minutes, "--effort": effort })}
+    >
+      {children}
+    </span>
   );
 }
 

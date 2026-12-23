@@ -10,11 +10,12 @@ import {
   unsavedIn,
   viewOf,
 } from "../lib/ground";
-import { afterLog, saveLog } from "../lib/log-entry";
+import { afterLog, moveLink, saveAttempt, saveLog } from "../lib/log-entry";
 import { invalidEntry, type TierChange } from "../lib/planned-session";
 import { weekOf } from "../lib/week";
 import {
   compareWeek,
+  type ListedLog,
   type ListedPlan,
   type ListedTotal,
   listedPlan,
@@ -26,6 +27,7 @@ import { totalsOf } from "../lib/week-stack";
 import { DayNutrition, WeekNutrition } from "./day-nutrition";
 import { ADD, Ground, TITLE } from "./ground";
 import { Icon } from "./icons";
+import { dateName, dayName } from "./labels";
 import { Masthead } from "./masthead";
 import { SessionForm } from "./session-form";
 import { dateId, WeekStack } from "./week-stack";
@@ -68,6 +70,9 @@ async function readList(
   return response.json();
 }
 
+/** A save holds the week still until it is read back, so that read cannot wait for ever. */
+const READ_BACK_MS = 15_000;
+
 export default function HomePage() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -84,6 +89,8 @@ function Plan() {
   const [adding, setAdding] = useState<NewSession>();
   // Kept by plan, so that looking at another day does not lose what was entered.
   const [drafts, setDrafts] = useState<Record<string, LogDraft>>({});
+  // The plans whose last try at another attempt failed.
+  const failedAttempts = useRef(new Set<string>());
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string>();
   const focusNext = useRef<string>(undefined);
@@ -251,7 +258,7 @@ function Plan() {
   async function logSession(plan: ListedPlan, form: FormData) {
     const result = await saveLog(plan, form);
     if (result.kind === "not-saved") return result.text;
-    setDrafts(({ [plan.id]: _, ...others }) => others);
+    keepDraft(plan, undefined);
     const after = afterLog(result, week);
     if (after.kind === "add" && typeof record === "object") {
       setRecord({ ...record, logged: [...record.logged, after.log] });
@@ -263,6 +270,68 @@ function Plan() {
     }
     setNotice("Session logged.");
     focusNext.current = TITLE;
+  }
+
+  function keepDraft(plan: ListedPlan, draft: LogDraft | undefined) {
+    setDrafts(({ [plan.id]: _, ...others }) =>
+      draft === undefined ? others : { ...others, [plan.id]: draft },
+    );
+  }
+
+  /** Reads the week again and leaves it on the screen meanwhile. Undefined when that failed. */
+  async function readBack(): Promise<WeekRecord | undefined> {
+    try {
+      const signal = AbortSignal.timeout(READ_BACK_MS);
+      const result = weekResponse.parse(await readList("sessions", week, signal));
+      setRecord(result);
+      return result;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** What the ground says about a moved link. A day of another week shows its month. */
+  function movedWords(to: ListedLog, from: ListedLog) {
+    const here = [to, from].every(({ date }) => week.from <= date && date <= week.to);
+    const name = here ? dayName : dateName;
+    return `${to.minutes} min on ${name(to.date)} is on the plan. ${from.minutes} min on ${name(from.date)} is unplanned.`;
+  }
+
+  async function logAttempt(plan: ListedPlan, first: ListedLog, form: FormData) {
+    const retry = failedAttempts.current.has(plan.id);
+    const result = await saveAttempt({ plan, first, form, retry });
+    const after = await readBack();
+    let log: ListedLog;
+    if (result.kind === "saved") {
+      log = result.log;
+    } else {
+      // The answer of a move can be lost after the server made it. The week that was read back knows.
+      const held = after?.logged.find(({ plannedSessionId }) => plannedSessionId === plan.id);
+      if (held === undefined || held.id === first.id) {
+        failedAttempts.current.add(plan.id);
+        return result.text;
+      }
+      log = held;
+    }
+    failedAttempts.current.delete(plan.id);
+    keepDraft(plan, undefined);
+    if (log.date < week.from || log.date > week.to) {
+      openWeek(log.date, { day: log.date, session: log.id });
+    } else if (after === undefined) {
+      setRecord("failed");
+    } else {
+      show({ day: plan.date, session: plan.id });
+    }
+    setNotice(`Session logged. ${movedWords(log, first)}`);
+    focusNext.current = TITLE;
+  }
+
+  async function movePlan(plan: ListedPlan, from: ListedLog, to: ListedLog) {
+    setNotice("Saving…");
+    const refused = await moveLink(plan, to);
+    const after = await readBack();
+    if (refused === undefined && after === undefined) setRecord("failed");
+    setNotice(refused ?? movedWords(to, from));
   }
 
   const days = typeof record === "object" ? compareWeek(record) : undefined;
@@ -319,13 +388,14 @@ function Plan() {
             entries={days}
             open={open}
             adding={adding}
-            unsavedOf={(plan) => unsavedIn(drafts[plan.id], plan)}
+            unsavedOf={(plan, attempt) => unsavedIn(drafts[plan.id], plan, attempt)}
             onDay={openDay}
             onSession={openSession}
           />
         )}
         <Ground
           days={days}
+          logged={typeof record === "object" ? record.logged : []}
           open={open}
           today={week.today}
           saving={saving}
@@ -340,8 +410,10 @@ function Plan() {
             focusNext.current = TITLE;
           }}
           onTierChange={whileSaving(changeTier)}
-          onDraft={(plan, draft) => setDrafts((current) => ({ ...current, [plan.id]: draft }))}
+          onDraft={keepDraft}
           onLog={whileSaving(logSession)}
+          onAttempt={whileSaving(logAttempt)}
+          onMove={whileSaving(movePlan)}
           form={
             adding && (
               <SessionForm
