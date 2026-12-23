@@ -19,6 +19,7 @@ import {
   gym,
   move,
   named,
+  type Past,
   propose,
   run,
   session,
@@ -425,6 +426,88 @@ test("a session that the note names, however much the logs supply, next to one o
             }
           }
         }
+      }
+    }
+  }
+});
+
+test("L1: the note adds a session to a day, whatever the week has there", () => {
+  const slots = [
+    slot("tue-own", "09:00", "10:00", run, gym),
+    slot("fri-own", "09:00", "10:00", run, gym),
+    slot("fri-late", "12:00", "13:00", run, gym),
+    slot("fri-short", "15:00", "15:30", run, gym),
+    slot("sat-am", "09:00", "10:00", run, gym),
+  ];
+  const plans: { at: "tue-own" | "fri-own" | "fri-short"; minutes: number }[] = [
+    { at: "tue-own", minutes: 60 },
+    { at: "fri-own", minutes: 60 },
+    { at: "fri-own", minutes: 61 },
+    { at: "fri-short", minutes: 60 },
+  ];
+  const logs: Log[][] = [
+    [],
+    [done("own", { on: "tue" })],
+    [done("own", { on: "wed" })],
+    [done("own", { on: "fri" })],
+    [unplanned("own", run, "fri", 60)],
+  ];
+  const notes: Assumption[][] = [
+    [],
+    [giveUp("own")],
+    [skip("own")],
+    [without("fri-own")],
+    [without("fri-own", run)],
+    [without("fri-own"), without("fri-late"), without("sat-am")],
+    [without("sat-am"), without("tue-own")],
+    [withSession("too", run, "sat-am", 60)],
+    [withSession("too", gym, "fri-short", 30)],
+    [withSession("too", run, "fri-short", 30)],
+    [bringing(slot("fri-new", "18:00", "19:00", run), withSession("too", run, "fri-new", 60))],
+    [bringing(slot("fri-new", "18:00", "20:00", gym, run), withSession("too", gym, "fri-new", 60))],
+  ];
+  const editLists: Edit[][] = [[], [drop("own")], [move("own", "sat-am")]];
+  for (const { at, minutes } of plans) {
+    for (const mark of [undefined, "fixed", "can't attend"] as const) {
+      for (const planned of [run, gym]) {
+        for (const logged of logs) {
+          for (const today of ["wed", "fri"] as const) {
+            // Nothing is logged after the day of the request.
+            if (today === "wed" && logged.length > 0 && logs.indexOf(logged) > 2) continue;
+            const plan = [session("own", planned, at, minutes, "supporting", mark)];
+            const request = week({ today, slots, plan, logged, note: "About Friday" });
+            for (const target of ["fri-late", "fri-own", "sat-am", "tue-own", "nowhere"]) {
+              for (const sport of [run, gym]) {
+                const extra = withSession("extra", sport, target, 60);
+                for (const note of notes) {
+                  for (const edits of editLists) {
+                    judge(request, { assume: [extra, ...note], edits }, { plan, today });
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+test("L1: a session logged today counts only when it carries out a plan that is known", () => {
+  const slots = [slot("wed-am", "09:00", "10:00", run), slot("wed-pm", "18:00", "19:00", run, gym)];
+  const past = [run, gym].map(
+    (sport): Past => ({ type: "old", sport, tier: "key", ratings: [{ legs: 5 }] }),
+  );
+  const base = week({ today: "wed", slots, plan: [], past, note: "Again tonight" });
+  const known = base.earlierPlan.map(({ id }) => id);
+  for (const points of [undefined, ...known, sessionId("gone"), sessionId("extra")]) {
+    for (const date of [base.requestedOn, ...base.logged.map((log) => log.date)]) {
+      const logged = base.logged.slice(0, 1).map(({ plannedSessionId: _, ...log }) => {
+        return points === undefined ? { ...log, date } : { ...log, date, plannedSessionId: points };
+      });
+      for (const sport of [run, gym]) {
+        const assume = [withSession("extra", sport, "wed-pm", 60)];
+        judge({ ...base, logged }, { assume }, { points, date });
       }
     }
   }

@@ -1,9 +1,7 @@
 {
   "round": 3,
   "testsAt": "97081b3",
-  "survivedFirst": [
-    "r3-09"
-  ],
+  "survivedFirst": ["r3-09"],
   "bugs": [
     {
       "id": "r3-01",

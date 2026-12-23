@@ -1,9 +1,7 @@
 {
   "round": 26,
   "testsAt": "ffc1032",
-  "survivedFirst": [
-    "r26-19"
-  ],
+  "survivedFirst": ["r26-19"],
   "bugs": [
     {
       "id": "r26-01",
