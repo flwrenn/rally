@@ -215,8 +215,16 @@ const SEPARATORS = [
   ],
 ] as const;
 
+const knownDays = new Map<string, string>();
+
+/** Remembers its answers, because the same few dates come up in every week. */
 function addDays(date: string, days: number): string {
-  return new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
+  const key = `${date} ${days}`;
+  const known = knownDays.get(key);
+  if (known !== undefined) return known;
+  const day = new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
+  knownDays.set(key, day);
+  return day;
 }
 
 function time(minutes: number): string {

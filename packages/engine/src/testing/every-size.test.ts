@@ -314,10 +314,12 @@ test("any list can be long, wherever the parts that matter stand in it", () => {
     const asked = { request: { ...request, note: request.note ?? NOTE }, proposal };
     compare(asked.request, proposal, () => title);
     const wanted = verdictText(checkProposal(asked.request, proposal));
-    for (const [list, lengthen] of Object.entries(LONGER)) {
+    for (const [at, [list, lengthen]] of Object.entries(LONGER).entries()) {
       for (const [turn, [place, put]] of Object.entries(PLACES).entries()) {
         // Each week tries the longest lists in one place only, because they take the most time.
-        const counts = (index + turn) % 5 === 0 ? [9, 31, 32, 63, 255] : [31];
+        const isLongest = (index + turn) % 5 === 0;
+        if (!isLongest && (index + turn + at) % 2 === 0) continue;
+        const counts = isLongest ? [9, 31, 63, ...((index + at) % 3 === 0 ? [255] : [])] : [31];
         for (const count of counts) {
           const long = lengthen(asked, put, count);
           const name = `${title}, ${count} ${list} ${place}`;

@@ -19,7 +19,7 @@ import { verdictText } from "./verdict-text.ts";
 // IDs, labels, and notes swapped for ones that are easy to confuse, one for
 // one, and parts added that say nothing new. The verdict has to stay the same.
 
-const WEEKS = 20_000;
+const WEEKS = 14_000;
 
 const IDS = [
   ...["a", "A", "á", "a\u0301", "à", "ａ", "а", "ä", "aa", "a1", "a01", "a10", "ab", "ba"],

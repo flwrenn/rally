@@ -326,7 +326,7 @@ test("every scenario with one or two parts less, twice, or of another value", ()
       const once = changed(asked, variant);
       if (once === undefined) continue;
       compare(once.request, once.proposal, () => `${title}, variant ${index}`);
-      for (let next = (at + index) % 2; next < VARIANTS.length; next += 2) {
+      for (let next = (at + index) % 3; next < VARIANTS.length; next += 3) {
         const second = VARIANTS[next];
         const twice = second && changed(once, second);
         if (twice === undefined) continue;

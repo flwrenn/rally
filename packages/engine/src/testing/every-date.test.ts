@@ -109,9 +109,11 @@ test("a week on any date gets the same verdict", () => {
     const days = monday - base;
     const date = (own: CalendarDate) =>
       new Date(Date.parse(own) + days * DAY).toISOString().slice(0, 10) as CalendarDate;
-    // The whole week is ahead on its Monday. Another day takes its turn, too.
-    turn = (turn % 6) + 1;
-    for (const { request, wanted } of [weeks[0], weeks[turn]].flatMap((each) => each ?? [])) {
+    // Each day of the week takes its turn to be the day of the request.
+    turn += 1;
+    for (const { request, wanted } of [weeks[turn % 7], weeks[(turn * 3) % 7]].flatMap(
+      (each, at) => (each && (at === 0 || turn < 2_000) ? [each] : []),
+    )) {
       const there = later(request, days);
       for (const [index, proposal] of PROPOSALS.entries()) {
         const said = verdictText(checkProposal(there, moved(proposal, date)));

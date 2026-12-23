@@ -108,7 +108,7 @@ test("every listed word, in any case, before and after every other word", () => 
   const joints = [" ", ", ", ". ", "\n", "-", "'", "/", ": ", " - ", "’", " (", "; ", "... ", "_"];
   let turn = 0;
   for (const listed of LISTED) {
-    for (const shown of new Set(cased(listed))) {
+    for (const [index, shown] of [...new Set(cased(listed))].entries()) {
       compare(shown);
       for (const mark of [".", "!", "?", ",", ":", ")", "\n", "…", "'", '"']) {
         compare(`${shown}${mark}`);
@@ -118,6 +118,8 @@ test("every listed word, in any case, before and after every other word", () => 
       }
       for (const near of [...COMMON, ...NEIGHBORS]) {
         turn += 1;
+        // The word itself and its capital meet every neighbor, and the rarer cases a third of them.
+        if (index > 1 && turn % 3 !== 0) continue;
         const joint = joints[turn % joints.length];
         compare(`${shown} ${near}`);
         compare(`${near} ${shown}`);

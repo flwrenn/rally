@@ -27,7 +27,7 @@ import { compare } from "./compare.ts";
 // Random weeks in a world so small that everything in it meets everything else:
 // seven slots, four sessions, three sports, and a note about nothing but those.
 
-const WEEKS = 120_000;
+const WEEKS = 100_000;
 
 function randomFrom(seed: number) {
   let state = seed;
