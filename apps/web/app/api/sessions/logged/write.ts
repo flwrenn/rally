@@ -3,13 +3,14 @@ import {
   DatabaseError,
   movePlanLink,
   newLoggedSessionId,
+  saveAttempt,
   saveLoggedSession,
 } from "@rally/db";
 import { isLoggedSessionId, isPlannedSessionId, toLoggedSession, type UserId } from "@rally/engine";
 import { z } from "zod";
 import type { CurrentUser } from "../../../../lib/current-user";
 
-const logEntry = z.strictObject({
+const logFields = z.strictObject({
   date: z.string(),
   sport: z.string(),
   sportName: z.string().optional(),
@@ -24,7 +25,12 @@ const logEntry = z.strictObject({
     })
     .optional(),
   plannedSessionId: z.string().optional(),
+  /** The log on the plan that this one takes the place of. */
+  replaces: z.unknown().refine(isLoggedSessionId).optional(),
 });
+const logEntry = logFields.refine(
+  ({ plannedSessionId, replaces }) => replaces === undefined || plannedSessionId !== undefined,
+);
 
 const linkMove = z.strictObject({
   id: z.unknown().refine(isLoggedSessionId),
@@ -58,7 +64,8 @@ export async function writeLoggedSession(
 async function saveEntry(body: unknown, db: Database, userId: UserId): Promise<Response> {
   const entry = logEntry.safeParse(body);
   if (!entry.success) return Response.json({ error: "invalid logged session" }, { status: 400 });
-  const parsed = toLoggedSession({ ...entry.data, id: newLoggedSessionId(), userId });
+  const { replaces, ...fields } = entry.data;
+  const parsed = toLoggedSession({ ...fields, id: newLoggedSessionId(), userId });
   if (!parsed.ok) {
     return Response.json(
       { error: "invalid logged session", issues: parsed.issues },
@@ -66,7 +73,10 @@ async function saveEntry(body: unknown, db: Database, userId: UserId): Promise<R
     );
   }
 
-  const result = await saveLoggedSession(db, parsed.value);
+  const result =
+    replaces === undefined
+      ? await saveLoggedSession(db, parsed.value)
+      : await saveAttempt(db, parsed.value, replaces);
   switch (result.kind) {
     case "saved":
       return Response.json(parsed.value, { status: 201 });
@@ -74,6 +84,8 @@ async function saveEntry(body: unknown, db: Database, userId: UserId): Promise<R
       return Response.json({ error: "planned session not found" }, { status: 404 });
     case "planned-session-already-logged":
       return Response.json({ error: "planned session already logged" }, { status: 409 });
+    case "first-not-on-plan":
+      return Response.json({ error: "another log on the planned session" }, { status: 409 });
   }
 }
 

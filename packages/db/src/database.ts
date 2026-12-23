@@ -1,11 +1,17 @@
 import { join } from "node:path";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { migrate, type PgAsyncDatabase, type PgQueryResultHKT } from "drizzle-orm/pg-core";
+import {
+  migrate,
+  type PgAsyncDatabase,
+  type PgAsyncTransaction,
+  type PgQueryResultHKT,
+} from "drizzle-orm/pg-core";
 import pg from "pg";
 
 /** Any PostgreSQL driver Drizzle wraps: node-postgres in the app, PGlite in the tests. */
 export type Driver = PgAsyncDatabase<PgQueryResultHKT>;
+export type Transaction = PgAsyncTransaction<PgQueryResultHKT>;
 
 type Call<T> = (driver: Driver) => PromiseLike<T>;
 type Run = <T>(call: Call<T>) => Promise<T>;

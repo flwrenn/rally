@@ -6,13 +6,10 @@ import {
   type UserId,
 } from "@rally/engine";
 import { and, asc, between, eq, gte, inArray, lte, sql } from "drizzle-orm";
-import type { PgAsyncTransaction, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { type Database, run } from "./database.ts";
+import { type Database, run, type Transaction } from "./database.ts";
 import { dailyTotalColumns, dailyTotalFromRow, sampleColumns, sampleFromRow } from "./from-row.ts";
 import { dailyTotals, healthReads, healthSamples } from "./schema.ts";
 import type { DateRange } from "./sessions.ts";
-
-type Transaction = PgAsyncTransaction<PgQueryResultHKT>;
 
 const HOUR = 3_600_000;
 
