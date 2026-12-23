@@ -109,3 +109,4 @@ ts	phase	decision	why	evidence	result
 2026-12-23T09:24:26Z	bugs	Retired r36-19	L2 describes this mistake as the rule now, and it no longer compiles	packages/engine/proof/round-36.json	no planted bug is left that cannot compile
 2026-12-23T09:24:26Z	test	Ran the engine tests on every core	CI took 8 of its 10 minutes and left one core of four idle	packages/engine/package.json	the same tests
 2026-12-23T09:25:45Z	test	Put every value of a week in every other place that takes it, before rounds 44 and 45 were read	Eight of the bugs that got through since round 26 compare two things that no test had made equal	packages/engine/src/testing/every-value.test.ts	over 100,000 weeks, and no disagreement
+2026-12-23T09:56:26Z	bugs	Ran rounds 44 and 45 against the tests of f341fa3	Two rounds in a row have to be fully caught on their first run, for the engine that follows f739eaa	packages/engine/proof/round-44.json, round-45.json	40 of 40 caught on the first run
