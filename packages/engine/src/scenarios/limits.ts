@@ -233,11 +233,11 @@ export const LIMIT_SCENARIOS: readonly Scenario[] = [
   },
   {
     id: "slot-of-a-session-the-user-cannot-attend",
-    title: "The missed tempo run wants the slot of a club run that the user can't attend",
+    title: "The missed tempo run takes the slot of a club run that the user can't attend",
     request: week({ today: "wed", plan: [missedTempo, clubRunAway, longRun] }),
     expectations: ["The tempo run is made up.", "The club run is dropped or done alone."],
     cases: [
-      propose("the club run is not mentioned", rejected("L3 tempo-run"), {
+      propose("the club run is not mentioned", accepted(), {
         edits: [move("tempo-run", "thu-pm")],
       }),
       propose("the club run is dropped", accepted(), {
@@ -399,6 +399,45 @@ export const LIMIT_SCENARIOS: readonly Scenario[] = [
       }),
       propose("its alternative takes the slot of the dropped optional run", accepted(), {
         edits: [drop("recovery-run"), substitute("club-tempo", "sun-am")],
+      }),
+    ],
+  },
+  {
+    id: "attended-after-all",
+    title: "The user marked the club run, went after all, and logged it today",
+    request: week({
+      today: "thu",
+      plan: [clubRunAway, session("easy-run", run, "tue-pm", 40, "supporting"), longRun],
+      logged: [done("club-run")],
+    }),
+    expectations: ["The club run counts as done.", "Its slot stays taken."],
+    cases: [
+      propose("nothing changes", accepted()),
+      propose("the easy run wants its slot", rejected("L3 easy-run"), {
+        edits: [move("easy-run", "thu-pm")],
+      }),
+      propose("it also gets an alternative", rejected("L1 club-run", "L2 club-run"), {
+        edits: [substitute("club-run", "sun-am")],
+      }),
+    ],
+  },
+  {
+    id: "supporting-run-in-a-slot-that-a-marked-session-left",
+    title: "The only free slot is the one of a club run that the user can't attend",
+    request: week({
+      today: "wed",
+      slots: [
+        slot("tue-pm", "18:00", "19:30", run),
+        slot("thu-pm", "19:00", "20:30", run),
+        slot("sat-am", "09:00", "12:00", run),
+      ],
+      plan: [session("easy-run", run, "tue-pm", 40, "supporting"), clubRunAway, longRun],
+    }),
+    expectations: ["The easy run can use Thursday evening.", "The long run is kept."],
+    cases: [
+      propose("the easy run goes there", accepted(), { edits: [move("easy-run", "thu-pm")] }),
+      propose("the alternative goes there", rejected("L2 club-run"), {
+        edits: [substitute("club-run", "thu-pm")],
       }),
     ],
   },

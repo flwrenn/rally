@@ -31,6 +31,8 @@ export type NamedSession = SessionSport & {
 /** What the model took from the note (D63). */
 export type Assumption =
   | { readonly kind: "give-up"; readonly sessionId: PlannedSessionId }
+  /** The user skipped a session of today, so it is missed and its slot has passed (D62, D66). */
+  | { readonly kind: "skip"; readonly sessionId: PlannedSessionId }
   /** Takes away the whole slot, or only the sports it names. */
   | {
       readonly kind: "remove-slot";
@@ -38,7 +40,12 @@ export type Assumption =
       readonly sports?: readonly SessionSport[];
     }
   | { readonly kind: "add-slot"; readonly slot: Slot }
-  | { readonly kind: "add-session"; readonly session: NamedSession }
+  | {
+      readonly kind: "add-session";
+      readonly session: NamedSession;
+      /** The slot that only this session brings. The lighter week has neither of them (D59, D64). */
+      readonly slot?: Slot;
+    }
   /** Which of the two goes first on a day that has both (D67). */
   | {
       readonly kind: "order";

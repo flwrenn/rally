@@ -247,6 +247,10 @@ export function giveUp(name: string): Assumption {
   return { kind: "give-up", sessionId: sessionId(name) };
 }
 
+export function skip(name: string): Assumption {
+  return { kind: "skip", sessionId: sessionId(name) };
+}
+
 export function without(slotName: string, ...sports: SessionSport[]): Assumption {
   const removed = { kind: "remove-slot", slotId: slotId(slotName) } as const;
   return sports.length === 0 ? removed : { ...removed, sports };
@@ -270,6 +274,11 @@ export function withSession(
     kind: "add-session",
     session: { ...sport, id, slotId: slotId(at), sessionType, minutes: length, fromLogs },
   };
+}
+
+/** The same, with the slot that only this session brings to the week. */
+export function bringing(slot: Slot, named: Assumption): Assumption {
+  return named.kind === "add-session" ? { ...named, slot } : named;
 }
 
 export function first(kind: "strength" | "endurance", day: Day): Assumption {

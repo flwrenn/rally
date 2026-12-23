@@ -152,6 +152,7 @@ function mapWeek(
   const assumption = (each: Assumption): Assumption => {
     switch (each.kind) {
       case "give-up":
+      case "skip":
         return { ...each, sessionId: sessionId(each.sessionId) };
       case "remove-slot": {
         const removed = { ...each, slotId: slotId(each.slotId) };
@@ -163,7 +164,8 @@ function mapWeek(
       case "add-session": {
         const { session } = each;
         const ids = { id: sessionId(session.id), slotId: slotId(session.slotId) };
-        return { ...each, session: { ...typed(session), ...ids } };
+        const named = { ...each, session: { ...typed(session), ...ids } };
+        return each.slot === undefined ? named : { ...named, slot: slot(each.slot) };
       }
       case "order":
         return each;

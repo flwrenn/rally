@@ -196,14 +196,17 @@ const rename: Change = ({ request, proposal }, seed) => {
         sessionId: called(each.sessionId),
       })),
       assumptions: proposal.assumptions.map((each) => {
-        if (each.kind === "give-up") return { ...each, sessionId: called(each.sessionId) };
+        if (each.kind === "give-up" || each.kind === "skip") {
+          return { ...each, sessionId: called(each.sessionId) };
+        }
         if (each.kind === "remove-slot") return { ...each, slotId: placed(each.slotId) };
         if (each.kind === "add-slot")
           return { ...each, slot: { ...each.slot, id: placed(each.slot.id) } };
         if (each.kind === "order") return each;
         const { session } = each;
         const renamed = { ...session, id: called(session.id), slotId: placed(session.slotId) };
-        return { ...each, session: renamed };
+        if (each.slot === undefined) return { ...each, session: renamed };
+        return { ...each, session: renamed, slot: { ...each.slot, id: placed(each.slot.id) } };
       }),
     },
   };
