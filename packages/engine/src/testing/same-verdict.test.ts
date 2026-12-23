@@ -241,4 +241,4 @@ test("no rule notices a new label, cost, owner, reason, order, date, or ID", () 
       if (said !== wanted) expect(said, `${name}, week ${seed}`).toBe(wanted);
     }
   });
-}, 120_000);
+});

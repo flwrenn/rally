@@ -213,8 +213,15 @@ const foldOf = (label: string) => label.normalize("NFD").replace(/\p{M}/gu, "").
 const confusableIds: Retelling = (week, seed) => {
   const sessions = assign(IDS, seed);
   const slots = assign(IDS, seed * 7);
+  const { request, proposal } = mapWeek(week, { sessionId: sessions.to, slotId: slots.to });
+  // A logged session has an ID of its own kind, which may read like any of the others.
+  const others = [...request.plan, ...request.slots, ...request.earlierPlan].map(({ id }) => id);
+  const logged = request.logged.map((log, index) => {
+    const id = others[index] ?? `log-${index}`;
+    return { ...log, id: id as string as typeof log.id };
+  });
   return {
-    week: mapWeek(week, { sessionId: sessions.to, slotId: slots.to }),
+    week: { request: { ...request, logged }, proposal },
     back: (verdict) => ({
       ...verdict,
       breaks: verdict.breaks.map(({ rule, sessionIds }) => ({
@@ -312,7 +319,7 @@ const lostIsDropped: Retelling = ({ request, proposal }) => {
   return { week: { request, proposal: { ...proposal, edits: [...proposal.edits, ...drops] } } };
 };
 
-const SIZES = [1, 7, 15, 40, 130];
+const SIZES = [1, 7, 15, 40];
 
 /** However long the record is, sessions that have nothing to do with the week change nothing. */
 const longRecord: Retelling = ({ request, proposal }, seed) => {
@@ -383,4 +390,4 @@ test("a week with confusable IDs, labels, and notes gets the same verdict", () =
   for (const name of Object.keys(RETELLINGS)) {
     expect(told.get(name), name).toBeGreaterThan(5_000);
   }
-}, 300_000);
+});

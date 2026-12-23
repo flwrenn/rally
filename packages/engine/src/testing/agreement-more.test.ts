@@ -12,4 +12,4 @@ test("the engine and the brute-force checker agree on the next generated weeks",
     const checker = verdictText(bruteForceVerdict(request, proposal));
     if (engine !== checker) expect(engine, `week ${seed}`).toBe(checker);
   }
-}, 300_000);
+});

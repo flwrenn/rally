@@ -280,7 +280,7 @@ test("a label or an ID next to every text that looks like it", () => {
       for (const other of new Set(likenesses(mine))) comparePair(mine, other);
     }
   }
-}, 300_000);
+});
 
 /** Every character, with what its cases and its compatible forms turn it into. */
 function* characters(): Generator<{ letter: string; forms: string[] }> {
@@ -312,7 +312,7 @@ test("a note reads each character as itself, alone and in a listed word", () => 
       }
     }
   }
-}, 300_000);
+});
 
 test("a label reads each character as itself", () => {
   for (const { letter, forms } of characters()) {
@@ -321,7 +321,7 @@ test("a label reads each character as itself", () => {
     if (letter >= "\uac00" && letter <= "\ud7a3" && letter.charCodeAt(0) % 7 !== 0) continue;
     for (const form of forms) comparePair(`b${letter}`, `b${form}`);
   }
-}, 300_000);
+});
 
 const SEPARATORS = [
   ..."-_.,:;|/\\+~#@&=*!?$%^'\"`<>()[]{}",
@@ -524,4 +524,55 @@ test("a note made of listed words, plain words, near words, markup, and signs", 
     for (let left = 1 + (count % 9); left > 0; left -= 1) note += `${pick(pools)()}${pick(GAPS)}`;
     compare({ ...empty, note }, proposal, () => JSON.stringify(note));
   }
-}, 300_000);
+});
+
+test("a reason or a note is blank only when it holds nothing but white space", () => {
+  const broken = week({
+    today: "wed",
+    plan: [
+      session("long-run", run, "sat-am", 60, "key"),
+      session("hill-run", run, "sun-am", 60, "supporting"),
+    ],
+    past: ["long run", "hill run"].map((type) => {
+      return { type, sport: run, tier: "key", ratings: legs(9) } as const;
+    }),
+  });
+  const assume = [giveUp("hill-run")];
+  const judge = (text: string) => {
+    const reason = propose("", accepted(), { because: [because("P2", "long-run", text)] });
+    compare(broken, reason.proposal, () => `the reason ${JSON.stringify(text)}`);
+    const noted = propose("", accepted(), { assume });
+    compare({ ...broken, note: text }, noted.proposal, () => `the note ${JSON.stringify(text)}`);
+  };
+  for (const { letter } of characters()) judge(letter);
+  const blanks = ["", " ", "\n", "\r\n", "\t", "\u00a0", "\u2028", "\ufeff", "\v", "\f"];
+  const words = [
+    "Rest",
+    "ok",
+    "-",
+    ".",
+    "0",
+    "\u200b",
+    "\u00ad",
+    "1.",
+    "* a",
+    "// x",
+    "<!-- x -->",
+    "null",
+  ];
+  const pieces = [...blanks, ...words];
+  for (const one of pieces) {
+    for (const two of pieces) {
+      for (const three of pieces) {
+        judge(`${one}${two}${three}`);
+        judge(`${one}\n${two}\n${three}`);
+      }
+    }
+  }
+  for (let length = 1; length <= 600; length += 1) {
+    judge("a".repeat(length));
+    judge(`${" ".repeat(length)}a`);
+    judge(`${"\n".repeat(length)}a${" ".repeat(length)}`);
+    judge(" ".repeat(length));
+  }
+});

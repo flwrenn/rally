@@ -115,7 +115,7 @@ test("every assumption, with every state, mark, tier, and edit of a session", ()
       }
     }
   }
-}, 300_000);
+});
 
 test("every two assumptions together, in either order", () => {
   for (const tier of ["key", "optional"] as const) {
@@ -145,4 +145,4 @@ test("every two assumptions together, in either order", () => {
       }
     }
   }
-}, 300_000);
+});

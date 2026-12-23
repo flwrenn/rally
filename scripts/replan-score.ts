@@ -46,20 +46,15 @@ type Round = {
 };
 type Fate = { bug: Bug; caughtBy: string[]; problem?: string };
 
-/** The tests that try generated or enumerated input by the thousand. They take most of the time. */
+/**
+ * The tests that try generated or enumerated input by the thousand. They take
+ * most of the time, so the ones that catch the most bugs a second go first.
+ */
 const MASS_TESTS = [
-  "agreement.test.ts",
-  "agreement-more.test.ts",
-  "every-date.test.ts",
-  "every-note.test.ts",
-  "every-pair.test.ts",
-  "every-surrounding.test.ts",
-  "every-text.test.ts",
-  "every-word.test.ts",
-  "every-world.test.ts",
-  "same-sense.test.ts",
-  "same-verdict.test.ts",
-  "same-week.test.ts",
+  ["agreement.test.ts", "every-note.test.ts", "every-surrounding.test.ts", "every-word.test.ts"],
+  ["agreement-more.test.ts", "every-pair.test.ts", "every-world.test.ts", "same-verdict.test.ts"],
+  ["every-date.test.ts", "every-size.test.ts", "every-text.test.ts"],
+  ["same-sense.test.ts", "same-week.test.ts"],
 ];
 
 const root = join(import.meta.dirname, "..");
@@ -201,12 +196,16 @@ async function failures(copy: string): Promise<{ caughtBy: string[]; problem?: s
   if (types.code !== 0) return { caughtBy: [], problem: `does not compile: ${types.out.trim()}` };
   const quick = await failingTests(
     copy,
-    MASS_TESTS.map((name) => `--exclude=**/${name}`),
+    MASS_TESTS.flat().map((name) => `--exclude=**/${name}`),
   );
   const table = await run(copy, "node", "scripts/check-rule-table.ts");
   if (table.code !== 0) quick.push("check-rule-table.ts");
   if (quick.length > 0) return { caughtBy: quick };
-  return { caughtBy: await failingTests(copy, ["--bail=1", ...MASS_TESTS]) };
+  for (const names of MASS_TESTS) {
+    const caughtBy = await failingTests(copy, ["--bail=1", ...names]);
+    if (caughtBy.length > 0) return { caughtBy };
+  }
+  return { caughtBy: [] };
 }
 
 async function failingTests(copy: string, options: readonly string[]): Promise<string[]> {
@@ -214,9 +213,30 @@ async function failingTests(copy: string, options: readonly string[]): Promise<s
   rmSync(report, { force: true });
   const vitest = join(root, "node_modules/.bin/vitest");
   const engine = join(copy, "packages/engine");
-  await run(engine, vitest, "run", "--reporter=json", `--outputFile=${report}`, ...options);
-  type Report = { success: boolean; testResults: { name: string; status: string }[] };
+  const patience = "--testTimeout=600000";
+  await run(
+    engine,
+    vitest,
+    "run",
+    patience,
+    "--reporter=json",
+    `--outputFile=${report}`,
+    ...options,
+  );
+  type Test = { fullName: string; failureMessages: string[] };
+  type Report = {
+    success: boolean;
+    testResults: { name: string; status: string; assertionResults: Test[] }[];
+  };
   const { success, testResults }: Report = JSON.parse(readFileSync(report, "utf8"));
+  // A slow machine must not look like a caught bug.
+  for (const { fullName, failureMessages } of testResults.flatMap(
+    (each) => each.assertionResults,
+  )) {
+    if (failureMessages.some((message) => /timed out in \d+ms/.test(message))) {
+      throw new Error(`"${fullName}" ran out of time, which proves nothing about a bug`);
+    }
+  }
   const failed = testResults.flatMap(({ name, status }) =>
     status === "failed" ? [basename(name)] : [],
   );
@@ -283,7 +303,7 @@ async function scoreBugs(chosen: readonly Round[]): Promise<boolean> {
     const own = bugs.flatMap((bug) => fateOf.get(bug) ?? []);
     const caught = own.filter((fate) => fate.caughtBy.length > 0);
     const onlyWeeks = caught.filter((fate) =>
-      fate.caughtBy.every((name) => MASS_TESTS.includes(name)),
+      fate.caughtBy.every((name) => MASS_TESTS.flat().includes(name)),
     );
     const cells = [
       round,

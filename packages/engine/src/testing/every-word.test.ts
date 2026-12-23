@@ -89,7 +89,7 @@ test("one letter more, less, doubled, swapped, accented, or in capitals", () => 
       }
     }
   }
-}, 60_000);
+});
 
 test("one word of a phrase more, less, doubled, swapped, or replaced", () => {
   const phrases = LISTED.filter((each) => each.includes(" ")).map((each) => each.split(" "));
@@ -113,7 +113,7 @@ test("one word of a phrase more, less, doubled, swapped, or replaced", () => {
       }
     }
   }
-}, 60_000);
+});
 
 test("a common word before, after, or around a listed one", () => {
   for (const listed of ["sick", "Sore", "mal", "a cold", "flu", "chest pain", "malaise", "faint"]) {
@@ -128,7 +128,7 @@ test("a common word before, after, or around a listed one", () => {
       }
     }
   }
-}, 60_000);
+});
 
 test("a listed word at any place of a long note", () => {
   const filler = "no gym but hills ".repeat(300);
@@ -136,7 +136,7 @@ test("a listed word at any place of a long note", () => {
     const listed = LISTED[place % LISTED.length] ?? "sick";
     compare(`${filler.slice(0, place)} ${listed} ok`);
   }
-}, 60_000);
+});
 
 test("a listed word inside a longer one, however long that is", () => {
   const letters = "trailrunningtrainingwithfriendsinthehillsonsundaymorningbeforebreakfast";
@@ -149,4 +149,4 @@ test("a listed word inside a longer one, however long that is", () => {
       compare(`${long} ${listed}`);
     }
   }
-}, 60_000);
+});

@@ -108,7 +108,7 @@ test("P2: three days in a row, with any history, state, and edit", () => {
       }
     }
   }
-}, 300_000);
+});
 
 test("P3: a missed session in a week that is full but for one slot", () => {
   const base = [
@@ -186,7 +186,7 @@ test("P3: a missed session in a week that is full but for one slot", () => {
       }
     }
   }
-}, 300_000);
+});
 
 test("L4: a dropped key session, with every session that could be kept in its place", () => {
   const slots = [
@@ -246,7 +246,7 @@ test("L4: a dropped key session, with every session that could be kept in its pl
       }
     }
   }
-}, 300_000);
+});
 
 test("L1: what a note leaves out comes from any logged session of the sport", () => {
   const entries = [
@@ -288,4 +288,4 @@ test("L1: what a note leaves out comes from any logged session of the sport", ()
       }
     }
   }
-}, 300_000);
+});

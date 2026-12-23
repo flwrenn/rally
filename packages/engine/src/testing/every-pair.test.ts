@@ -83,7 +83,7 @@ test("any two sessions, in any state, with any edit of each", () => {
       }
     }
   }
-}, 300_000);
+});
 
 test("a sport named with any letter is the same sport only up to case and accents", () => {
   const ranges = [
@@ -127,7 +127,7 @@ test("a sport named with any letter is the same sport only up to case and accent
       }
     }
   }
-}, 120_000);
+});
 
 test("a slot next to, inside, around, or across a held one is free only without a shared minute", () => {
   const times = [8, 9, 10, 11, 12, 13];

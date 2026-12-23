@@ -225,7 +225,7 @@ test("on any date, only the day before and the day after are consecutive", () =>
     check(later(saturday, weeks * 7), propose(`${weeks} Saturday`, accepted()));
     check(later(inWeek, weeks * 7), propose(`${weeks} week`, rejected("P2 hill-run long-run")));
   }
-}, 60_000);
+});
 
 test("a hard session counts against today only when it was yesterday", () => {
   for (let days = 0; days <= 1500; days += 1) {

@@ -278,4 +278,4 @@ test("a week told in another way gets the same verdict", () => {
   for (const name of Object.keys(RETELLINGS)) {
     expect(told.get(name), name).toBeGreaterThan(500);
   }
-}, 300_000);
+});
