@@ -1,5 +1,12 @@
 import { expect, test } from "vitest";
-import { type Assumption, checkProposal, type Edit, type SessionSport, TIERS } from "../index.ts";
+import {
+  type Assumption,
+  checkProposal,
+  type Edit,
+  type Proposal,
+  type SessionSport,
+  TIERS,
+} from "../index.ts";
 import {
   accepted,
   because,
@@ -28,7 +35,9 @@ import { compare } from "./compare.ts";
 // Random weeks in a world so small that everything in it meets everything else:
 // seven slots, four sessions, three sports, and a note about nothing but those.
 
-const WEEKS = 100_000;
+const WEEKS = 50_000;
+/** Drawing a week takes most of the time, so each one is asked about more than once. */
+const ASKED = 4;
 
 function randomFrom(seed: number) {
   let state = seed;
@@ -132,81 +141,93 @@ function smallWeek(seed: number) {
     }),
   };
 
-  // Most weeks are asked about with care, so that the later rules get their turn.
   const { logged } = request;
-  const isWild = upTo(4) === 0;
-  const ahead = slots.filter(({ date }) => date >= request.requestedOn);
-  const taken = new Set<string>(plan.map(({ slotId }) => slotId));
-  const target = (sport?: SessionSport): string => {
-    if (isWild && upTo(3) === 0) return pick([...chosen, "sat-new", "fri-new", "nowhere"]);
-    const listed = ahead.filter(({ sports: own }) => own.some((one) => one.sport === sport?.sport));
-    const free = listed.filter(({ id }) => !taken.has(id));
-    const best = free.length > 0 && upTo(8) > 0 ? free : listed.length > 0 ? listed : slots;
-    const { id } = pick(best);
-    taken.add(id);
-    return id;
-  };
-  const name = () => (isWild && upTo(4) === 0 ? pick(["extra", "nobody"]) : pick(names));
-  const assume = some(3, (index): Assumption => {
-    switch (upTo(8)) {
-      case 0:
-        return giveUp(name());
-      case 1:
-        return without(target());
-      case 2:
-        return without(target(), pick(SPORTS));
-      case 3:
-        return withSlot(drawSlot(pick(["sat-new", "fri-new", "tue-new"])));
-      case 4: {
-        const from = isWild ? pick([["minutes"], ["sessionType"], ["minutes", "sessionType"]]) : [];
-        const sport = pick(SPORTS);
-        const id = isWild ? pick(["extra", name()]) : `extra-${index}`;
-        return withSession(id, sport, target(sport), pick([30, 60]), ...(from as "minutes"[]));
+  return { request, proposals: Array.from({ length: ASKED }, drawProposal) };
+
+  function drawProposal(): Proposal {
+    // Most weeks are asked about with care, so that the later rules get their turn.
+    const isWild = upTo(4) === 0;
+    const ahead = slots.filter(({ date }) => date >= request.requestedOn);
+    const taken = new Set<string>(plan.map(({ slotId }) => slotId));
+    const target = (sport?: SessionSport): string => {
+      if (isWild && upTo(3) === 0) return pick([...chosen, "sat-new", "fri-new", "nowhere"]);
+      const listed = ahead.filter(({ sports: own }) =>
+        own.some((one) => one.sport === sport?.sport),
+      );
+      const free = listed.filter(({ id }) => !taken.has(id));
+      const best = free.length > 0 && upTo(8) > 0 ? free : listed.length > 0 ? listed : slots;
+      const { id } = pick(best);
+      taken.add(id);
+      return id;
+    };
+    const name = () => (isWild && upTo(4) === 0 ? pick(["extra", "nobody"]) : pick(names));
+    const assume = some(3, (index): Assumption => {
+      switch (upTo(8)) {
+        case 0:
+          return giveUp(name());
+        case 1:
+          return without(target());
+        case 2:
+          return without(target(), pick(SPORTS));
+        case 3:
+          return withSlot(drawSlot(pick(["sat-new", "fri-new", "tue-new"])));
+        case 4: {
+          const from = isWild
+            ? pick([["minutes"], ["sessionType"], ["minutes", "sessionType"]])
+            : [];
+          const sport = pick(SPORTS);
+          const id = isWild ? pick(["extra", name()]) : `extra-${index}`;
+          return withSession(id, sport, target(sport), pick([30, 60]), ...(from as "minutes"[]));
+        }
+        default:
+          return first(pick(["strength", "endurance"]), pick(["fri", "sat"]));
       }
-      default:
-        return first(pick(["strength", "endurance"]), pick(["fri", "sat"]));
+    });
+    const edits = plan.flatMap((each): Edit[] => {
+      const isDone = logged.some(({ plannedSessionId }) => plannedSessionId === each.id);
+      if ((isDone && !isWild) || upTo(5) < 3) return [];
+      if (each.fixed && !isWild) return each.cantAttend ? [substitute(each.id, target(each))] : [];
+      if (upTo(3) === 0) return [drop(each.id)];
+      return [
+        isWild && upTo(6) === 0 ? substitute(each.id, target(each)) : move(each.id, target(each)),
+      ];
+    });
+    if (isWild && upTo(3) === 0) edits.push(drop(name()));
+    // The one that is missed takes the slot that another one leaves.
+    const [one, other] = plan;
+    if (isTight && other?.fixed === false && upTo(3) > 0) {
+      const isOwn = (sport: SessionSport | undefined) => other && sport?.sport === other.sport;
+      const elsewhere = ahead.filter(
+        ({ id, sports: own }) => id !== other?.slotId && own.some(isOwn),
+      );
+      if (one && other && elsewhere.length > 0) {
+        edits.splice(0, 9, move(one.id, other.slotId), move(other.id, pick(elsewhere).id));
+      }
     }
-  });
-  const edits = plan.flatMap((each): Edit[] => {
-    const isDone = logged.some(({ plannedSessionId }) => plannedSessionId === each.id);
-    if ((isDone && !isWild) || upTo(5) < 3) return [];
-    if (each.fixed && !isWild) return each.cantAttend ? [substitute(each.id, target(each))] : [];
-    if (upTo(3) === 0) return [drop(each.id)];
-    return [
-      isWild && upTo(6) === 0 ? substitute(each.id, target(each)) : move(each.id, target(each)),
-    ];
-  });
-  if (isWild && upTo(3) === 0) edits.push(drop(name()));
-  // The one that is missed takes the slot that another one leaves.
-  const [one, other] = plan;
-  if (isTight && other?.fixed === false && upTo(3) > 0) {
-    const isOwn = (sport: SessionSport | undefined) => other && sport?.sport === other.sport;
-    const elsewhere = ahead.filter(
-      ({ id, sports: own }) => id !== other?.slotId && own.some(isOwn),
+    const rule = isTight ? "P3" : pick(["P1", "P2"] as const);
+    const reasons = some(4, () =>
+      because(
+        upTo(3) === 0 ? pick(["P1", "P2", "P3"]) : rule,
+        name(),
+        pick(["Invented.", "x", " "]),
+      ),
     );
-    if (one && other && elsewhere.length > 0) {
-      edits.splice(0, 9, move(one.id, other.slotId), move(other.id, pick(elsewhere).id));
-    }
+    const lighter = upTo(9) === 0;
+    return propose("", accepted(), { edits, assume, because: reasons, lighter }).proposal;
   }
-  const rule = isTight ? "P3" : pick(["P1", "P2"] as const);
-  const reasons = some(4, () =>
-    because(upTo(3) === 0 ? pick(["P1", "P2", "P3"]) : rule, name(), pick(["Invented.", "x", " "])),
-  );
-  const lighter = upTo(9) === 0;
-  return {
-    request,
-    proposal: propose("", accepted(), { edits, assume, because: reasons, lighter }).proposal,
-  };
 }
 
 test("random weeks in a very small world", () => {
   const met = new Map<string, number>();
   for (let seed = 1; seed <= WEEKS; seed += 1) {
-    const { request, proposal } = smallWeek(seed);
-    compare(request, proposal, () => `small week ${seed}`);
-    const { kind, breaks } = checkProposal(request, proposal);
-    for (const { rule } of breaks)
-      met.set(`${rule} ${kind}`, (met.get(`${rule} ${kind}`) ?? 0) + 1);
+    const { request, proposals } = smallWeek(seed);
+    for (const [index, proposal] of proposals.entries()) {
+      compare(request, proposal, () => `small week ${seed}, proposal ${index}`);
+      const { kind, breaks } = checkProposal(request, proposal);
+      for (const { rule } of breaks) {
+        met.set(`${rule} ${kind}`, (met.get(`${rule} ${kind}`) ?? 0) + 1);
+      }
+    }
   }
   const wanted = ["L1", "L2", "L3", "L4", "L5", "P1", "P2", "P3"].map((rule) => `${rule} rejected`);
   for (const each of [...wanted, "P1 accepted", "P2 accepted", "P3 accepted"]) {

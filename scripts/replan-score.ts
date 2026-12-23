@@ -286,6 +286,17 @@ async function plant(copy: string, bug: Bug): Promise<Fate> {
   }
 }
 
+/** Written after each bug, so that a score that is stopped halfway keeps what it learned. */
+function remember({ bug, caughtBy }: Fate): void {
+  // The rule table gate is no test file, and it runs with the quick tests.
+  const test = caughtBy.find((name) => name.endsWith(".test.ts"));
+  if (test === undefined) return;
+  caughtLast[bug.id] = test;
+  const ids = rounds.flatMap(({ bugs }) => bugs.map(({ id }) => id));
+  const known = ids.flatMap((id) => (caughtLast[id] ? [[id, caughtLast[id]] as const] : []));
+  writeFileSync(memory, `${JSON.stringify(Object.fromEntries(known), null, 2)}\n`);
+}
+
 async function plantAll(bugs: readonly Bug[]): Promise<Fate[]> {
   const queue = [...bugs];
   const fates: Fate[] = [];
@@ -301,7 +312,11 @@ async function plantAll(bugs: readonly Bug[]): Promise<Fate[]> {
             `the unchanged engine fails: ${clean.problem ?? clean.caughtBy.join(", ")}`,
           );
         }
-        for (let bug = queue.shift(); bug; bug = queue.shift()) fates.push(await plant(copy, bug));
+        for (let bug = queue.shift(); bug; bug = queue.shift()) {
+          const fate = await plant(copy, bug);
+          fates.push(fate);
+          if (options.remember) remember(fate);
+        }
       } finally {
         rmSync(copy, { recursive: true, force: true });
       }
@@ -318,17 +333,6 @@ async function scoreBugs(chosen: readonly Round[]): Promise<boolean> {
   const texts = rounds.flatMap(({ bugs }) =>
     bugs.map(({ file, find, replace }) => `${file}\n${find}\n${replace}`),
   );
-  if (options.remember) {
-    // The rule table gate is no test file, and it runs with the quick tests.
-    const tests = fates.flatMap(({ bug, caughtBy }) => {
-      const test = caughtBy.find((name) => name.endsWith(".test.ts"));
-      return test === undefined ? [] : [[bug.id, test] as const];
-    });
-    const known = { ...caughtLast, ...Object.fromEntries(tests) };
-    const ids = rounds.flatMap(({ bugs }) => bugs.map(({ id }) => id));
-    const kept = ids.flatMap((id) => (known[id] === undefined ? [] : [[id, known[id]] as const]));
-    writeFileSync(memory, `${JSON.stringify(Object.fromEntries(kept), null, 2)}\n`);
-  }
   const areNew = new Set(texts).size === texts.length;
   console.log("\n3. Planted bugs");
   console.log("   round  bugs  caught when first run  retired  caught now  caught by a mass test");
