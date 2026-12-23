@@ -18,7 +18,7 @@ import { Attempts } from "./attempts";
 import { Icon, SportIcon } from "./icons";
 import { dateName, dayName, sportOf, tiers } from "./labels";
 import { LoggingCard, type LogSession } from "./logging-card";
-import { useSettling } from "./use-settling";
+import { useEarlyTap } from "./use-early-tap";
 
 /** The heading of the ground. It takes the focus when what it names has changed. */
 export const TITLE = "ground-title";
@@ -59,13 +59,9 @@ export function Ground(props: GroundProps) {
   const view = viewOf(days ?? new Map(), open);
   const shut = !adding && (open === undefined || days === undefined);
   const label = adding ? "New session" : open === undefined ? "Week" : dayName(open.day);
-  const settling = useSettling();
+  const isEarly = useEarlyTap(props.saving);
   return (
-    <section
-      className={`ground showing-${adding ? "form" : view.kind}`}
-      aria-label={label}
-      ref={settling}
-    >
+    <section className={`ground showing-${adding ? "form" : view.kind}`} aria-label={label}>
       {adding ? (
         <>
           <Title>New session</Title>
@@ -83,7 +79,13 @@ export function Ground(props: GroundProps) {
       </p>
       {!adding && children && <div className="food">{children}</div>}
       {!adding && (
-        <button type="button" id={ADD} className="add" aria-label="Add session" onClick={onAdd}>
+        <button
+          type="button"
+          id={ADD}
+          className="add"
+          aria-label="Add session"
+          onClick={(event) => !isEarly(event) && onAdd()}
+        >
           <Icon name="more" />
           <span>Add session</span>
         </button>
@@ -253,14 +255,15 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
     document.getElementById(TITLE)?.focus();
   };
   const card = ({ fields, ...rest }: Draft, onLog: LogSession) => (
-    <LoggingCard
-      key={plan.id}
-      plan={plan}
-      draft={fields}
-      saving={saving}
-      onDraft={(_, next) => onDraft(plan, { ...rest, fields: next })}
-      onLog={onLog}
-    />
+    <NoEarlyTaps key={plan.id}>
+      <LoggingCard
+        plan={plan}
+        draft={fields}
+        saving={saving}
+        onDraft={(_, next) => onDraft(plan, { ...rest, fields: next })}
+        onLog={onLog}
+      />
+    </NoEarlyTaps>
   );
   if (draft?.attempt !== undefined) {
     const { attempt } = draft;
@@ -290,9 +293,9 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
     // A session ahead is seldom logged, so its card waits for a click.
     if (draft !== undefined || day <= today) return card(start, on.onLog);
     return (
-      <button type="button" className="offer" onClick={() => setCard(start)}>
+      <Offer saving={saving} onClick={() => setCard(start)}>
         Log session
-      </button>
+      </Offer>
     );
   }
   const logs = logsFor(plan, logged);
@@ -309,16 +312,47 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
         <Facts log={log} day={day} />
       )}
       <Ratings log={log} />
-      <button
-        type="button"
-        className="offer"
-        aria-disabled={saving}
+      <Offer
+        saving={saving}
         // Not the day the week was read, which can be yesterday in a tab that stayed open.
-        onClick={() => !saving && setCard(attemptDraft(plan, log, localDay(new Date())))}
+        onClick={() => setCard(attemptDraft(plan, log, localDay(new Date())))}
       >
         Log another attempt
-      </button>
+      </Offer>
     </>
+  );
+}
+
+/** A card opens under the finger, and an early tap would change its minutes or its effort. */
+function NoEarlyTaps({ children }: { children: ReactNode }) {
+  const isEarly = useEarlyTap();
+  return (
+    <div
+      onClickCapture={(event) => {
+        if (!isEarly(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+type OfferProps = { saving: boolean; onClick: () => void; children: string };
+
+/** Opens a card. It can lie where a save has just taken another card away. */
+function Offer({ saving, onClick, children }: OfferProps) {
+  const isEarly = useEarlyTap(saving);
+  return (
+    <button
+      type="button"
+      className="offer"
+      aria-disabled={saving}
+      onClick={(event) => !saving && !isEarly(event) && onClick()}
+    >
+      {children}
+    </button>
   );
 }
 

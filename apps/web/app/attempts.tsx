@@ -1,5 +1,6 @@
 import type { ListedLog } from "../lib/week-record";
 import { dayName } from "./labels";
+import { useEarlyTap } from "./use-early-tap";
 
 type AttemptsProps = {
   /** The logs that can carry out the plan, `held` among them. */
@@ -10,8 +11,12 @@ type AttemptsProps = {
   onMove: (log: ListedLog) => void;
 };
 
-/** The logs of one plan. The filled one is on the plan, and a click on another moves the link (D43). */
+/**
+ * The logs of one plan. The filled one is on the plan, and a click on another moves the link (D43).
+ * It is the one control that changes the record with a single tap, so an early one does nothing.
+ */
 export function Attempts({ logs, held, saving, onMove }: AttemptsProps) {
+  const isEarly = useEarlyTap(saving);
   return (
     <fieldset className="attempts">
       <legend>Log on the plan</legend>
@@ -23,7 +28,9 @@ export function Attempts({ logs, held, saving, onMove }: AttemptsProps) {
             type="button"
             aria-pressed={log === held}
             aria-disabled={saving}
-            onClick={() => !saving && log !== held && onMove(log)}
+            // An early press would still give the focus to a log that nobody chose.
+            onMouseDown={(event) => isEarly(event) && event.preventDefault()}
+            onClick={(event) => !saving && log !== held && !isEarly(event) && onMove(log)}
           >
             <b>
               {log.minutes} min, effort {log.effort}
