@@ -141,7 +141,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "function toBouts({ entries, after }: ReplanWeek, history: readonly TieredLog[]): Bout[] {\n  const done = history.map(({ log, tier }): Bout => {\n    const slot = entries.find((entry) => entry.log === log)?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier, start };\n  });\n  const ahead = after.flatMap(({ session, slot }): Bout[] => {\n    if (slot === undefined) return [];",
       "replace": "function toBouts({ entries, heldAfter }: ReplanWeek, history: readonly TieredLog[]): Bout[] {\n  const done = history.map(({ log, tier }): Bout => {\n    const slot = entries.find((entry) => entry.log === log)?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier, start };\n  });\n  const isDone = (id: PlannedSessionId) =>\n    entries.some(({ session, state }) => session.id === id && state === \"done\");\n  const ahead = heldAfter.flatMap(({ session, slot }): Bout[] => {\n    if (isDone(session.id)) return [];",
-      "change": "A session marked \"can't attend\" that the proposal leaves alone still counts in P1 and P2, because they read who holds a slot and not who takes part in the week after."
+      "change": "A session marked \"can't attend\" that the proposal leaves alone still counts in P1 and P2, because they read who holds a slot and not who takes part in the week after.",
+      "ported": {
+        "find": "const ahead = after.flatMap(({ session, slot }): Bout[] => {",
+        "replace": "const left = entries.flatMap(({ session, state, isAway, ownSlot, edits }) =>\n    state === \"ahead\" && isAway && edits.length === 0 ? [{ session, slot: ownSlot }] : [],\n  );\n  const ahead = [...after, ...left].flatMap(({ session, slot }): Bout[] => {"
+      }
     }
   ]
 }

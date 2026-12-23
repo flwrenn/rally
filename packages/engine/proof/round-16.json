@@ -57,7 +57,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "const state = log ? \"done\"",
       "replace": "const isAway = session.fixed && session.cantAttend;\n    const state = log && !isAway ? \"done\"",
-      "change": "A fixed session that is marked \"can't attend\" and was carried out all the same does not count as done, so the proposal may still drop it."
+      "change": "A fixed session that is marked \"can't attend\" and was carried out all the same does not count as done, so the proposal may still drop it.",
+      "ported": {
+        "find": "const state = log ? \"done\"",
+        "replace": "const state = log && !(session.fixed && session.cantAttend) ? \"done\""
+      }
     },
     {
       "id": "r16-09",
@@ -149,7 +153,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "week.heldAfter.filter((held) => held.session.id !== session.id);",
       "replace": "week.heldAfter.filter((held) => {\n    const other = week.entries.find((entry) => entry.session.id === held.session.id);\n    const isLeftEmpty = other?.edits.length === 0 && isMarkedAway(other.session);\n    return held.session.id !== session.id && !(isLeftEmpty && mayPushOut(session, held.session));\n  });",
-      "change": "L3 lets a key session take the slot of a lower-tier session marked \"can't attend\" that the proposal does not drop."
+      "change": "L3 lets a key session take the slot of a lower-tier session marked \"can't attend\" that the proposal does not drop.",
+      "retired": "L2 of #51 now says that a session marked \"can't attend\" leaves the week, so any session may take its slot. The mistake is the rule now."
     }
   ]
 }

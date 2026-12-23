@@ -57,7 +57,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "    const own = edits.filter((edit) => edit.sessionId === session.id);",
       "replace": "    const own = edits.filter((edit) => edit.sessionId === session.id);\n    // A fixed session goes on without the user, so giving it up means that they can't attend.\n    if (session.fixed && state === \"given up\") {\n      return [{ session: { ...session, cantAttend: true }, ownSlot, state: unlogged, log, edits: own }];\n    }",
-      "change": "A fixed session that the note gives up is treated as marked \"can't attend\" and not as given up, so it still holds its slot and may get an alternative."
+      "change": "A fixed session that the note gives up is treated as marked \"can't attend\" and not as given up, so it still holds its slot and may get an alternative.",
+      "ported": {
+        "find": "const own = edits.filter((edit) => edit.sessionId === session.id);",
+        "replace": "const own = edits.filter((edit) => edit.sessionId === session.id);\n    // A fixed session goes on without the user, so giving it up means that they can't attend.\n    if (session.fixed && state === \"given up\") {\n      return [{ session, ownSlot, state: unlogged, isAway: true, log, edits: own }];\n    }"
+      }
     },
     {
       "id": "r36-09",

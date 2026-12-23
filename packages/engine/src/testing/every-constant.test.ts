@@ -267,3 +267,52 @@ test("as many of something as a constant says", () => {
     }
   }
 });
+
+test("a constant or a match of a pattern in every place of a week that holds a text", () => {
+  const samples = matching(20, ["long run", "row", " easy", "2"]);
+  const texts = [...new Set([...STRINGS.flatMap(cased), ...samples])];
+  for (const [turn, text] of texts.entries()) {
+    // Each text meets every other situation, in one place of it.
+    for (let at = turn % 2; at < SITUATIONS.length; at += 2) {
+      const { title, request, proposal } = SITUATIONS[at] ?? {};
+      if (request === undefined || proposal === undefined) continue;
+      const place = (Math.floor(turn / 2) + Math.floor(at / 2)) % 5;
+      const typed = <T extends { readonly sessionType: SessionType }>(
+        each: T,
+        index: number,
+      ): T => {
+        const own = `${each.sessionType} ${text.trim()}`;
+        const type = place === 0 ? text : place === 1 ? own : index === 0 ? text : each.sessionType;
+        return isSessionType(type) ? { ...each, sessionType: type } : each;
+      };
+      const sayIt = <T extends { readonly reason: string }>(each: T): T => ({
+        ...each,
+        reason: text,
+      });
+      const changed =
+        place < 3
+          ? {
+              request: {
+                ...request,
+                plan: request.plan.map(typed),
+                logged: request.logged.map(typed),
+                earlierPlan: request.earlierPlan.map(typed),
+              },
+              proposal: {
+                ...proposal,
+                assumptions: proposal.assumptions.map((each, index) =>
+                  each.kind === "add-session"
+                    ? { ...each, session: typed(each.session, index) }
+                    : each,
+                ),
+              },
+            }
+          : {
+              request:
+                place === 3 ? { ...request, note: `${request.note ?? ""} ${text}` } : request,
+              proposal: { ...proposal, edits: proposal.edits.map(sayIt) },
+            };
+      compare(changed.request, changed.proposal, () => `${title}, with ${JSON.stringify(text)}`);
+    }
+  }
+});

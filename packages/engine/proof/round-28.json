@@ -97,7 +97,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "    .filter((held) => clashes(held.slot, slot))",
       "replace": "    .filter((held) => clashes(held.slot, slot))\n    .filter(\n      (held) =>\n        held.session.id === session.id ||\n        !week.entries.some((each) => each.session.id === held.session.id && isMarkedAway(each.session)),\n    )",
-      "change": "L2 calls the slot of another session marked \"can't attend\" free, so the alternatives of two such sessions may go into each other's slot."
+      "change": "L2 calls the slot of another session marked \"can't attend\" free, so the alternatives of two such sessions may go into each other's slot.",
+      "retired": "L2 of #51 now says that a session marked \"can't attend\" leaves the week, so its slot is free for the alternative of another one. The mistake is the rule now."
     },
     {
       "id": "r28-13",

@@ -64,7 +64,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "...heldByPlan.filter(({ edits }) => edits.length === 0),",
       "replace": "...heldByPlan.filter(({ edits }) => edits.every((edit) => edit.kind === \"substitute\")),",
-      "change": "A fixed session that gets an alternative still holds its old slot, so no other session may move into the slot that the substitute left."
+      "change": "A fixed session that gets an alternative still holds its old slot, so no other session may move into the slot that the substitute left.",
+      "ported": {
+        "find": "...heldByPlan.filter(({ edits }) => edits.length === 0),",
+        "replace": "...heldByPlan.filter(({ edits }) => edits.length === 0),\n      ...entries.flatMap(({ session, ownSlot, state, isAway, edits }): Hold[] =>\n        state === \"ahead\" && isAway && edits.some((edit) => edit.kind === \"substitute\")\n          ? [{ session, slot: ownSlot, edits }]\n          : [],\n      ),"
+      }
     },
     {
       "id": "r6-10",

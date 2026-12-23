@@ -160,7 +160,8 @@ test("a slot or an order of the note counts on its own date only", () => {
         { kind: "order", date: at(days), first: "strength" },
       ],
     });
-    for (const edits of [[], [move("jog", "sun-new")], [drop("jog")]]) {
+    // The lifting session goes to the hour of the run, which clashes only on the same date.
+    for (const edits of [[], [move("jog", "sun-new")], [drop("jog")], [move("lift", "sun-new")]]) {
       for (const kind of ["ordinary", "lighter"] as const) {
         const asked = { ...proposal, edits, week: kind };
         compare(request, asked, () => `${days} days from Saturday, ${kind}`);

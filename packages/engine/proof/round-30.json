@@ -36,7 +36,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "  if (inTheWay.some((held) => clashes(held.slot, offered))) return false;",
       "replace": "  const isAway = (held: Hold) =>\n    week.entries.some(\n      (entry) =>\n        entry.session.id === held.session.id &&\n        entry.edits.length === 0 &&\n        isMarkedAway(entry.session),\n    );\n  if (\n    inTheWay.some((held) =>\n      isAway(held) ? held.slot.id === offered.id : clashes(held.slot, offered),\n    )\n  ) {\n    return false;\n  }",
-      "change": "A session marked \"can't attend\" blocks only its very own slot, so another session may move to a different slot that overlaps it."
+      "change": "A session marked \"can't attend\" blocks only its very own slot, so another session may move to a different slot that overlaps it.",
+      "retired": "L2 of #51 now says that a session marked \"can't attend\" leaves the week, so it blocks no slot at all. The mistake is the rule now."
     },
     {
       "id": "r30-06",
