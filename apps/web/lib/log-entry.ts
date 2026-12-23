@@ -121,14 +121,11 @@ async function sendLog(
     const onPlan = taken.safeParse(body).data?.log;
     return onPlan === undefined
       ? { kind: "not-saved", text: refusal(response.status, body) }
-      : { kind: "not-saved", text: ANOTHER_LOG, onPlan };
+      : { kind: "not-saved", text: "Another log was on the plan.", onPlan };
   } catch {
     return { kind: "not-saved", text: "The connection failed. The log could not be confirmed." };
   }
 }
-
-/** What to show when the plan holds another log than the screen did. */
-export const ANOTHER_LOG = "Another log is on the plan now.";
 
 /**
  * Logs the session that carried out `plan`, from the fields of the logging card.

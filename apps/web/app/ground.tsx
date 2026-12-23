@@ -12,13 +12,12 @@ import {
 } from "../lib/ground";
 import type { Attempt } from "../lib/log-entry";
 import { localDay } from "../lib/week";
-import type { ListedLog, ListedPlan, WeekEntry } from "../lib/week-record";
+import { type ListedLog, type ListedPlan, onOtherPlan, type WeekEntry } from "../lib/week-record";
 import { duration, layerWords, totalsOf } from "../lib/week-stack";
 import { Attempts } from "./attempts";
 import { Icon, SportIcon } from "./icons";
 import { dateName, dayName, sportOf, tiers } from "./labels";
 import { LoggingCard, type LogSession } from "./logging-card";
-import { useDoubleTap } from "./use-double-tap";
 
 /** The heading of the ground. It takes the focus when what it names has changed. */
 export const TITLE = "ground-title";
@@ -121,7 +120,6 @@ function Session({ view, day, today, saving, onOpen, onTierChange, ...props }: S
   const next = entries[index + 1];
   const several = entries.length > 1;
   const tabs = useRef<HTMLUListElement>(null);
-  const onTap = useDoubleTap();
 
   // Scrolls the row of tabs alone. `scrollIntoView` could move the page too.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the row scrolls only when another session opens
@@ -206,7 +204,7 @@ function Session({ view, day, today, saving, onOpen, onTierChange, ...props }: S
           </select>
         )}
       </div>
-      <div className="work" onClickCapture={onTap}>
+      <div className="work">
         <Work entry={entry} day={day} today={today} saving={saving} {...props} />
       </div>
     </>
@@ -265,7 +263,9 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
       <>
         <p className="again">
           <span>
-            Another attempt. {first.minutes} min on {dayName(first.date)} stays, as unplanned.
+            Another attempt.
+            {!onOtherPlan(first, plan, logged) &&
+              ` ${first.minutes} min on ${dayName(first.date)} stays, as unplanned.`}
           </span>
           <button
             type="button"

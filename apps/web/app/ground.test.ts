@@ -142,6 +142,12 @@ test("the card of another attempt says what happens to the first log", () => {
       "as unplanned. Cancel [card] Add session",
   );
   expect(html).toMatch(/type="date"[^>]*value="2026-12-16"/);
+
+  // The first log can have been put on another plan since.
+  const moved = { planned: [plan, second], logged: [{ ...aborted, plannedSessionId: second.id }] };
+  expect(words(render(moved, onPlan, "2026-12-16", drafts))).toContain(
+    "Another attempt. Cancel [card]",
+  );
 });
 
 test("only a planned session offers another attempt", () => {

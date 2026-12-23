@@ -32,6 +32,12 @@ export function logOn(planId: string, logged: readonly ListedLog[]): ListedLog |
   return logged.find(({ plannedSessionId }) => plannedSessionId === planId);
 }
 
+/** Whether `logged` lists a log on another plan than this one. */
+export function onOtherPlan(log: ListedLog, plan: ListedPlan, logged: readonly ListedLog[]) {
+  const planId = logged.find(({ id }) => id === log.id)?.plannedSessionId;
+  return planId !== undefined && planId !== plan.id;
+}
+
 /** Whether a log could be of a plan's session. Two sessions of one kind can still be different ones. */
 export function sameKind(log: ListedLog, plan: ListedPlan): boolean {
   return (

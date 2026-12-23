@@ -170,7 +170,7 @@ test("a plan that took another log meanwhile keeps it, and names it for the next
   const same = redo("2026-12-28");
   expect(await saveAttempt(plan, attempt, same, send)).toEqual({
     kind: "not-saved",
-    text: "Another log is on the plan now.",
+    text: "Another log was on the plan.",
     onPlan: elsewhere.log,
   });
   expect(await logs()).toEqual(DONE);

@@ -12,7 +12,6 @@ import {
   viewOf,
 } from "../lib/ground";
 import {
-  ANOTHER_LOG,
   ANSWER_MS,
   type Attempt,
   afterLog,
@@ -30,6 +29,7 @@ import {
   type ListedTotal,
   listedPlan,
   logOn,
+  onOtherPlan,
   readTotals,
   type WeekRecord,
   weekResponse,
@@ -41,6 +41,7 @@ import { Icon } from "./icons";
 import { dateName, dayName } from "./labels";
 import { Masthead } from "./masthead";
 import { SessionForm } from "./session-form";
+import { useDoubleTap } from "./use-double-tap";
 import { dateId, WeekStack } from "./week-stack";
 import "./plan.css";
 
@@ -84,11 +85,14 @@ async function readList(
 /** The button that reads a week again. */
 const RETRY = "retry-week";
 
-/** What to say about an attempt that a week shows as saved, though no answer said so. */
+/** What to say about a log that a week shows as saved, though no answer said so. */
 function savedWords({ sessionType, date }: ListedLog, changed: boolean) {
-  const logged = `${sessionType} on ${dateName(date)} was logged`;
-  return changed ? `${logged} before the last change. That change was not saved.` : `${logged}.`;
+  const logged = `${sessionType} on ${dateName(date)} was logged.`;
+  return changed ? `${logged} The card held other values, and they were not saved.` : logged;
 }
+
+/** What to say when the week shows another log on the plan than the one that was put there. */
+const ANOTHER_LOG = "Another log is on the plan now.";
 
 export default function HomePage() {
   const [mounted, setMounted] = useState(false);
@@ -109,6 +113,7 @@ function Plan() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string>();
   const focusNext = useRef<string>(undefined);
+  const onTap = useDoubleTap();
 
   useEffect(() => {
     if (focusNext.current === undefined) return;
@@ -127,10 +132,10 @@ function Plan() {
 
   /**
    * Puts a week that was read on the screen, and settles the drafts by it. Answers what to say
-   * about each attempt that it shows as saved, by the id of its log.
+   * about each log that it shows as saved unseen, by its id.
    */
   function takeWeek(result: WeekRecord): Map<string, string> {
-    const { open: left, saved } = settleDrafts(drafts, result.logged);
+    const { open: left, saved } = settleDrafts(drafts, result);
     setRecord(result);
     setDrafts(left);
     return new Map(saved.map(({ log, changed }) => [log.id, savedWords(log, changed)]));
@@ -339,8 +344,7 @@ function Plan() {
     if (latest(to).plannedSessionId !== plan.id) return ANOTHER_LOG;
     const moved = `${to.minutes} min on ${dayName(to.date)} is on the plan.`;
     // Another client can have put it on another plan meanwhile.
-    const elsewhere = ![undefined, plan.id].includes(latest(from).plannedSessionId);
-    return elsewhere
+    return after && onOtherPlan(from, plan, after.logged)
       ? moved
       : `${moved} ${from.minutes} min on ${dayName(from.date)} is unplanned.`;
   }
@@ -441,7 +445,7 @@ function Plan() {
           </button>
         </nav>
       </Masthead>
-      <main>
+      <main onClickCapture={onTap}>
         {record === "loading" ? (
           <p className="week message">Loading the week…</p>
         ) : days === undefined ? (
