@@ -1,4 +1,9 @@
 :root { --margin: 3.1875rem; }
+/*
+ * The page grows and shrinks with the ground, and a scrollbar that comes and goes would move the week.
+ * A narrower page needs the whole width.
+ */
+@media (width >= 22em) { html { scrollbar-gutter: stable; } }
 * { box-sizing: border-box; }
 body, h1, h2, p, dl, dd, ol, ul, fieldset { margin: 0; }
 ol, ul { padding: 0; list-style: none; }
@@ -349,7 +354,9 @@ main { display: flex; flex: 1; flex-direction: column; }
 .pager { display: flex; align-items: center; gap: 0.375rem; }
 .pager span { margin-right: 0.25rem; }
 .pager button { min-width: 2.75rem; padding: 0; }
-.ground button:is(:disabled, [aria-disabled="true"]) { opacity: 0.4; cursor: default; }
+.ground button:disabled { opacity: 0.4; cursor: default; }
+/* This one keeps the focus, so its ring must not dim with it. */
+.ground button[aria-disabled="true"] { color: color-mix(in srgb, currentcolor 40%, transparent); cursor: default; }
 .what { grid-area: what; display: flex; align-items: flex-start; gap: 0.75rem; }
 .what p { min-width: 0; margin-right: auto; }
 .what p span { display: block; }
