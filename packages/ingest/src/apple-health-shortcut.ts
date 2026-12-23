@@ -72,10 +72,10 @@ export function trialLimit(types: readonly string[], type: string): number | und
 
 export const bridgeTypes = trialTypes.map(({ type, second }) => ({ type, limit: second }));
 
-// One read of all the nutrition in Apple Health, for a record that starts with
-// past data. A read that returns fewer samples than its limit replaces the
-// whole type, so the limit has to exceed the history: ten years at five
-// entries a day is 18250. Nutrition is the first eight types.
+// One read of the nutrition of the past ten years, for a record that starts
+// with past data. A read that returns fewer samples than its limit replaces the
+// whole window, so the limit has to exceed what the window holds: ten years at
+// five entries a day is 18250. Nutrition is the first eight types.
 export const historyTypes = trialTypes.slice(0, 8).map(({ type }) => ({ type, limit: 20_000 }));
 
 // "Find Health Samples" has no filter for "any date", and it stops the whole

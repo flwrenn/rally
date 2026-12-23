@@ -47,17 +47,17 @@ After a 503, check the private directory for a receipt from that post. If none e
 
 The importer reports failures without printing file names, payloads or database errors. To check for corruption locally, use `parseBridgeReceipt` on each JSON file and `parseBridgeBody` on the body of each accepted receipt. Keep the files in place. After fixing the cause, run the import again.
 
-### Reading all past nutrition once
+### Reading past nutrition once
 
-A daily read of a nutrient reaches back weeks (see [how far back a read reaches](#repeats-between-runs)). For the entries before that, `node scripts/bridge-shortcut.ts <file> --history` writes a second shortcut. It reads only the eight nutrition types, with a limit of 20000 samples each. Sign and install it like the first one. Run it once by hand on the unlocked phone, after the receipts are imported and before the automation starts.
+A daily read of a nutrient reaches back weeks (see [how far back a read reaches](#repeats-between-runs)). For the entries before that, `node scripts/bridge-shortcut.ts <file> --history` writes a second shortcut. It reads only the eight nutrition types, over the same 3650 days as every read, with a limit of 20000 samples each. Older entries stay out. Sign and install it like the first one. Run it once by hand on the unlocked phone, after the receipts are imported and before the automation starts.
 
-- A type with fewer samples than the limit is replaced whole, so an old edit or deletion arrives too. A type that reaches the limit misses what lies beyond it.
+- A type with fewer samples than the limit is replaced over all 3650 days, so an old edit or deletion arrives too. A type that reaches the limit misses what lies beyond it.
 - A daily read changes only the span it covers, so it leaves the older entries in place.
-- If a post gets a 503, fix the cause and import the receipts again before the next daily read. After a daily read of that type, the import skips the older file, and the shortcut has to run again.
+- If a post gets a 503, fix the cause and look for its receipt. If it exists, import the receipts again before the next daily read. After a daily read of that type, the import skips the older file. In that case, or without a receipt, run the shortcut again.
 
 On 2026-12-22 a production build on the laptop stored invented bodies of up to 40000 samples (3.3 MB). Old receipts, one history read and a daily read, in that order, gave the right total on each of 1801 invented days, with one old edit and one old deletion among them.
 
-On 2026-12-23 the owner ran it on the iPhone. All eight types and the end arrived in 2 minutes 15 seconds, each below its limit, so the record holds everything Yazio wrote to Apple Health. An attempt minutes earlier stopped after two types, and its cause was not established. A daily run afterwards left the older days in place.
+On 2026-12-23 the owner ran it on the iPhone. All eight types and the end arrived in 2 minutes 15 seconds, each below its limit, so the record holds everything Yazio wrote to Apple Health in those 3650 days. An attempt minutes earlier stopped after two types, and its cause was not established. A daily run afterwards left the older days in place.
 
 The very first attempt sent nothing and showed "Get Contents of URL failed because Shortcuts couldn't convert from Rich Text to URL." It worked after both texts were cleared and pasted again as plain text. So that message points at the first text: it has to hold the address and nothing else.
 

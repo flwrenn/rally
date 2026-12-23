@@ -1,6 +1,6 @@
 // Writes the "rally bridge" shortcut for the Shortcuts app.
 // usage: node scripts/bridge-shortcut.ts <out.shortcut> [--history]
-//   --history  the shortcut to run once, which reads all past nutrition
+//   --history  the shortcut to run once, which reads ten years of nutrition
 // The file is unsigned. Sign it before sending it to the phone:
 //   shortcuts sign --mode anyone --input <out.shortcut> --output <signed.shortcut>
 import { writeFileSync } from "node:fs";
