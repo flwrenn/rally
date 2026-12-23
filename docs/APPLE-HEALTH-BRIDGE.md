@@ -55,7 +55,11 @@ A daily read of a nutrient reaches back weeks (see [how far back a read reaches]
 - A daily read changes only the span it covers, so it leaves the older entries in place.
 - If a post gets a 503, fix the cause and import the receipts again before the next daily read. After a daily read of that type, the import skips the older file, and the shortcut has to run again.
 
-On 2026-12-22 a production build on the laptop stored invented bodies of up to 40000 samples (3.3 MB). Old receipts, one history read and a daily read, in that order, gave the right total on each of 1801 invented days, with one old edit and one old deletion among them. Whether the phone finishes such a run, and how far back Yazio wrote to Apple Health, is not tested.
+On 2026-12-22 a production build on the laptop stored invented bodies of up to 40000 samples (3.3 MB). Old receipts, one history read and a daily read, in that order, gave the right total on each of 1801 invented days, with one old edit and one old deletion among them.
+
+On 2026-12-23 the owner ran it on the iPhone. All eight types and the end arrived in 2 minutes 15 seconds, each below its limit, so the record holds everything Yazio wrote to Apple Health. An attempt minutes earlier stopped after two types, and its cause was not established. A daily run afterwards left the older days in place.
+
+The very first attempt sent nothing and showed "Get Contents of URL failed because Shortcuts couldn't convert from Rich Text to URL." It worked after both texts were cleared and pasted again as plain text. So that message points at the first text: it has to hold the address and nothing else.
 
 ### What one run posts
 
