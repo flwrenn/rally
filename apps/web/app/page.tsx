@@ -91,7 +91,14 @@ function Plan() {
   useEffect(() => {
     if (focusNext.current === undefined) return;
     const target = document.getElementById(focusNext.current);
-    if (target === null) return;
+    if (target === null) {
+      // It waits for a read. Whoever moves the focus meanwhile keeps it.
+      const drop = () => {
+        focusNext.current = undefined;
+      };
+      document.addEventListener("focusin", drop);
+      return () => document.removeEventListener("focusin", drop);
+    }
     focusNext.current = undefined;
     target.focus();
   });
