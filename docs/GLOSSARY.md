@@ -38,7 +38,7 @@ Getting the user's plan into the app by paste or photo. The AI parses it and the
 _Avoid_: plan intake, intake (the user read "intake" as nutrition intake)
 
 **Session**:
-One bout of training. A planned session is in the plan and always has a duration in minutes. A logged session happened. At most one logged session carries out a planned session.
+One bout of training. A planned session is in the plan and always has a duration in minutes. A logged session happened. At most one logged session carries out a planned session. When a planned session is stopped and done again, each logged session is an attempt at it.
 _Avoid_: workout for a planned session, activity
 
 **Session type**:

@@ -108,6 +108,35 @@ test("minutes and effort that are not saved look and read differently from a log
   ]);
 });
 
+test("another attempt is drawn beside the log that is saved, and both keep their size", () => {
+  const html = render([past], [{ ...log, plannedSessionId: past.id }], {
+    unsaved: { [past.id]: { minutes: 90, effort: 7 } },
+  });
+  const drawn = [
+    ...html.matchAll(
+      /class="(box-\w+|ledge[ \w]*)" style="--logged-minutes:(\d+);--effort:(\d+)"/g,
+    ),
+  ].map(([, name, minutes, effort]) => [name, Number(minutes), Number(effort)]);
+  expect(drawn).toEqual([
+    ["box-unsaved", 90, 0],
+    ["ledge unsaved", 90, 7],
+    ["box-logged", 35, 0],
+    ["ledge", 35, 3],
+  ]);
+  // The layer itself is as tall as the longest of the three.
+  expect(html).toContain('class="layer" style="--planned-minutes:40;--logged-minutes:90"');
+  expect(names(html)).toEqual([
+    "Easy run, 35 of 40 min, effort 3, Trail running, entered, not saved",
+  ]);
+});
+
+test("a long attempt makes room for itself on its day", () => {
+  const html = render([past], [{ ...log, plannedSessionId: past.id }], {
+    unsaved: { [past.id]: { minutes: 300, effort: 0 } },
+  });
+  expect(html).toContain("--tallest:300");
+});
+
 test("a new session is drawn on its day once it has minutes", () => {
   const adding = { ...run, date: "2026-12-24", minutes: "", sportName: "", tier: "" };
   expect(count(render([], [], { adding }), "layer preview")).toBe(0);

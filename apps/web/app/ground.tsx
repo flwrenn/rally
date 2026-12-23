@@ -1,8 +1,18 @@
 import { TIERS } from "@rally/engine";
 import { type ReactNode, useEffect, useRef } from "react";
-import { emptyDraft, idOf, type LogDraft, type Open, unlogged, viewOf } from "../lib/ground";
+import {
+  attemptDraft,
+  emptyDraft,
+  idOf,
+  type LogDraft,
+  logsFor,
+  type Open,
+  unlogged,
+  viewOf,
+} from "../lib/ground";
 import type { ListedLog, ListedPlan, WeekEntry } from "../lib/week-record";
 import { duration, layerWords, totalsOf } from "../lib/week-stack";
+import { Attempts } from "./attempts";
 import { Icon, SportIcon } from "./icons";
 import { dateName, dayName, sportOf, tiers } from "./labels";
 import { LoggingCard, type LogSession } from "./logging-card";
@@ -14,6 +24,8 @@ export const ADD = "add-session";
 export type GroundProps = {
   /** The entries of each day, or undefined until the week is read. */
   days: ReadonlyMap<string, readonly WeekEntry[]> | undefined;
+  /** The logs of the week, as the server lists them. */
+  logged: readonly ListedLog[];
   open: Open | undefined;
   today: string;
   saving: boolean;
@@ -24,8 +36,13 @@ export type GroundProps = {
   onClose: () => void;
   onAdd: () => void;
   onTierChange: (plan: ListedPlan, tier: string) => void;
-  onDraft: (plan: ListedPlan, draft: LogDraft) => void;
+  /** Keeps what the card of a plan holds, or drops it. */
+  onDraft: (plan: ListedPlan, draft: LogDraft | undefined) => void;
   onLog: LogSession;
+  /** Logs another attempt at a plan, whose log is `first`. Answers like `onLog`. */
+  onAttempt: (plan: ListedPlan, first: ListedLog, form: FormData) => ReturnType<LogSession>;
+  /** Moves the link of a plan from the log `from` to the log `to`. */
+  onMove: (plan: ListedPlan, from: ListedLog, to: ListedLog) => void;
   /** The nutrition of what is open. */
   children?: ReactNode;
   /** The New session form. It takes the place of what is open. */
@@ -203,40 +220,111 @@ function standing(entry: WeekEntry): string {
   }
 }
 
-type WorkProps = Pick<GroundProps, "today" | "saving" | "drafts" | "onDraft" | "onLog"> & {
+type WorkProps = Pick<
+  GroundProps,
+  "logged" | "today" | "saving" | "drafts" | "onDraft" | "onLog" | "onAttempt" | "onMove"
+> & {
   entry: WeekEntry;
   day: string;
 };
 
-function Work({ entry, day, today, saving, drafts, onDraft, onLog }: WorkProps) {
-  if (entry.log !== undefined) return <Logged log={entry.log} day={day} />;
-  if (entry.kind !== "plan") return null;
-  const { plan } = entry;
-  const draft = drafts[plan.id];
-  // A session ahead is seldom logged, so its card waits for a click.
-  if (draft === undefined && day > today) {
+function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: WorkProps) {
+  if (entry.kind !== "plan") {
     return (
-      <button
-        type="button"
-        className="offer"
-        onClick={() => {
-          onDraft(plan, emptyDraft(plan));
-          document.getElementById(TITLE)?.focus();
-        }}
-      >
-        Log session
-      </button>
+      <>
+        <Facts log={entry.log} day={day} />
+        <Ratings log={entry.log} />
+      </>
     );
   }
-  return (
+  const { plan, log } = entry;
+  const draft = drafts[plan.id];
+  // Each of these takes the place of the control that was pressed, so the focus goes to the title.
+  const setCard = (next: LogDraft | undefined) => {
+    onDraft(plan, next);
+    document.getElementById(TITLE)?.focus();
+  };
+  const card = (filled: LogDraft, onLog: LogSession) => (
     <LoggingCard
       key={plan.id}
       plan={plan}
-      draft={draft ?? emptyDraft(plan)}
+      draft={filled}
       saving={saving}
       onDraft={onDraft}
       onLog={onLog}
     />
+  );
+  if (log === undefined) {
+    // A session ahead is seldom logged, so its card waits for a click.
+    if (draft !== undefined || day <= today) return card(draft ?? emptyDraft(plan), on.onLog);
+    return (
+      <button type="button" className="offer" onClick={() => setCard(emptyDraft(plan))}>
+        Log session
+      </button>
+    );
+  }
+  if (draft !== undefined) {
+    return (
+      <>
+        <p className="again">
+          <span>
+            Another attempt. {log.minutes} min on {dayName(log.date)} stays, as unplanned.
+          </span>
+          <button
+            type="button"
+            aria-disabled={saving}
+            onClick={() => !saving && setCard(undefined)}
+          >
+            Cancel
+          </button>
+        </p>
+        {card(draft, (_, form) => on.onAttempt(plan, log, form))}
+      </>
+    );
+  }
+  const logs = logsFor(plan, logged);
+  return (
+    <>
+      {logs.length > 1 ? (
+        <Attempts
+          logs={logs}
+          held={log}
+          saving={saving}
+          onMove={(to) => on.onMove(plan, log, to)}
+        />
+      ) : (
+        <Facts log={log} day={day} />
+      )}
+      <Ratings log={log} />
+      <button
+        type="button"
+        className="offer"
+        aria-disabled={saving}
+        onClick={() => !saving && setCard(attemptDraft(plan, today))}
+      >
+        Log another attempt
+      </button>
+    </>
+  );
+}
+
+function Facts({ log, day }: { log: ListedLog; day: string }) {
+  return (
+    <dl className="facts">
+      <div>
+        <dt>Logged</dt>
+        <dd>
+          {log.minutes} min
+          {log.date !== day && <small> on {dateName(log.date)}</small>}
+        </dd>
+      </div>
+      <div>
+        <dt>Effort</dt>
+        <dd>
+          {log.effort} <small>of 10</small>
+        </dd>
+      </div>
+    </dl>
   );
 }
 
@@ -246,36 +334,17 @@ const areas = [
   ["upperBody", "Upper body"],
 ] as const;
 
-function Logged({ log, day }: { log: ListedLog; day: string }) {
-  const rated = areas.some(([area]) => log.ratings[area] !== undefined);
+function Ratings({ log }: { log: ListedLog }) {
+  if (areas.every(([area]) => log.ratings[area] === undefined)) return null;
   return (
-    <>
-      <dl className="facts">
-        <div>
-          <dt>Logged</dt>
-          <dd>
-            {log.minutes} min
-            {log.date !== day && <small> on {dateName(log.date)}</small>}
-          </dd>
+    <dl className="facts rated">
+      {areas.map(([area, name]) => (
+        <div key={area}>
+          <dt>{name}</dt>
+          <dd>{log.ratings[area] ?? "Unrated"}</dd>
         </div>
-        <div>
-          <dt>Effort</dt>
-          <dd>
-            {log.effort} <small>of 10</small>
-          </dd>
-        </div>
-      </dl>
-      {rated && (
-        <dl className="facts rated">
-          {areas.map(([area, name]) => (
-            <div key={area}>
-              <dt>{name}</dt>
-              <dd>{log.ratings[area] ?? "Unrated"}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </>
+      ))}
+    </dl>
   );
 }
 

@@ -9,7 +9,7 @@ Paths below start at the repository root.
 | Question | Where to look |
 |---|---|
 | Which terms, choices and copy rules apply? | `docs/GLOSSARY.md`, `docs/DECISIONS.md` and the interface copy section of `docs/CONVENTIONS.md` |
-| Which components already own the week? | `apps/web/app/page.tsx`, and `masthead.tsx`, `week-stack.tsx`, `ground.tsx`, `logging-card.tsx`, `day-nutrition.tsx` and `session-form.tsx` in the same folder |
+| Which components already own the week? | `apps/web/app/page.tsx`, and `masthead.tsx`, `week-stack.tsx`, `ground.tsx`, `logging-card.tsx`, `attempts.tsx`, `day-nutrition.tsx` and `session-form.tsx` in the same folder |
 | Which states can a session have? | `WeekEntry` and `compareWeek` in `apps/web/lib/week-record.ts`. `week-stack.ts` beside it holds the minutes and the words of a layer. `viewOf` in `ground.ts` decides what the ground shows. |
 | Where do live styles come from? | `apps/web/app/tokens.css` holds the tokens of the guide. `plan.css` beside it uses them and holds no color of its own. |
 
@@ -27,6 +27,7 @@ Use invented records only. Run `pnpm demo` for current behavior. Its small fixtu
 | Log 45 minutes at effort 3, at effort 9 and at effort 0 | The layers are equally tall. The ledge is three times wider at 9 than at 3. At 0 there is no ledge, and the ground still states the effort. |
 | Try an empty day, a single session, a 5-hour session, six on Saturday and a seventh with a long session type | Every session remains reachable by keyboard and touch, including a layer too short for its name. The layers and the ground agree. The empty day still opens. |
 | Log on another day of the same week, then on a day of the next week | In the same week, the pair stays on the planned day with the logged date visible. Across two weeks, the plan's week says **No log this week** and still offers the card. The log's week says that the plan is not shown there. |
+| Log another attempt at a session that has a log, move the plan back to the first log, and do both again with the connection cut | Both logs stay, and one is on the plan. The week shows what the server holds. A second try after a lost answer leaves one copy of the attempt. |
 | Compare a log with no plan and a log whose plan is in another week | The two look alike and have distinct labels. |
 | Try missing protein, 0 g fat and a failed nutrition request | Zero is visible. A missing total stays missing. The week still works when nutrition fails. |
 | Try loading, a failed save and a second attempt | Show a pending state and the outcome near the affected control. Keep the entered values and avoid duplicate saves. |
