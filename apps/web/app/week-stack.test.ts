@@ -130,6 +130,18 @@ test("another attempt is drawn beside the log that is saved, and both keep their
   ]);
 });
 
+test("the saved log never hides an attempt", () => {
+  const boxes = (minutes: number) =>
+    [
+      ...render([past], [{ ...log, plannedSessionId: past.id }], {
+        unsaved: { [past.id]: { minutes, effort: 7 } },
+      }).matchAll(/class="(box-logged|box-unsaved)"/g),
+    ].map(([, name]) => name);
+  expect(boxes(20)).toEqual(["box-logged", "box-unsaved"]);
+  expect(boxes(log.minutes)).toEqual(["box-logged", "box-unsaved"]);
+  expect(boxes(90)).toEqual(["box-unsaved", "box-logged"]);
+});
+
 test("a long attempt makes room for itself on its day", () => {
   const html = render([past], [{ ...log, plannedSessionId: past.id }], {
     unsaved: { [past.id]: { minutes: 300, effort: 0 } },

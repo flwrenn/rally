@@ -25,11 +25,11 @@ function card(fields: Record<string, string>) {
   for (const [name, value] of Object.entries({ ...blank, ...fields })) form.set(name, value);
   return form;
 }
-const redo = () => card({ date: WED, minutes: "50", effort: "7", legs: "0" });
+const redo = (date = WED, more: Record<string, string> = {}) =>
+  card({ date, minutes: "50", effort: "7", legs: "0", ...more });
 
-type Step = "GET" | "POST" | "PATCH";
-/** Whether a request reaches the server, or only its answer is lost on the way back. */
-type Loss = { step: Step; lost: "request" | "answer" };
+/** Whether the request never arrives, only its answer is lost, or it arrives late, by `arrive`. */
+type Loss = { step: "GET" | "POST" | "PATCH"; lost: "request" | "answer" | "until later" };
 
 let users = 0;
 /** A user whose Tuesday run was stopped after ten minutes, and the app's own route handlers. */
@@ -38,18 +38,25 @@ async function aborted() {
   if (!isUserId(userId)) throw new Error("the test made a user id the record refuses");
   const currentUser = async (): Promise<CurrentUser> => ({ kind: "signed-in", userId });
   const losses: Loss[] = [];
+  const late: (() => Promise<Response>)[] = [];
   const send: typeof fetch = async (url, init) => {
     const request = new Request(new URL(String(url), "http://rally.test"), init);
     const at = losses.findIndex(({ step }) => step === request.method);
-    const [loss] = at === -1 ? [] : losses.splice(at, 1);
-    if (loss?.lost === "request") throw new TypeError("fetch failed");
-    const handle = request.method === "GET" ? listSessions : writeLoggedSession;
-    const response = await handle(request, database.db, currentUser);
-    if (loss?.lost === "answer") throw new TypeError("fetch failed");
+    const lost = at === -1 ? undefined : losses.splice(at, 1)[0]?.lost;
+    const handle = () =>
+      (request.method === "GET" ? listSessions : writeLoggedSession)(
+        request,
+        database.db,
+        currentUser,
+      );
+    if (lost === "until later") late.push(handle);
+    if (lost === "request" || lost === "until later") throw new TypeError("fetch failed");
+    const response = await handle();
+    if (lost === "answer") throw new TypeError("fetch failed");
     return response;
   };
   const week = async () => {
-    const response = await send("/api/sessions?from=2026-12-21&to=2026-12-27");
+    const response = await send("/api/sessions?from=2026-12-21&to=2027-01-03");
     return weekResponse.parse(await response.json());
   };
 
@@ -70,28 +77,39 @@ async function aborted() {
   if (plan === undefined) throw new Error("the plan was not listed");
   const saved = await saveLog(plan, card({ date: TUE, minutes: "10", effort: "2" }), send);
   if (saved.kind !== "saved" || saved.log === undefined) throw new Error("the log was not saved");
-  /** The logs of the week as minutes, and whether each is on the plan. */
-  const logs = async () =>
-    (await week()).logged.map(({ minutes, plannedSessionId }) => [
-      minutes,
-      plannedSessionId === plan.id ? "on the plan" : "unplanned",
-    ]);
-  return { plan, first: saved.log, send, week, logs, lose: (loss: Loss) => losses.push(loss) };
+  const first = saved.log;
+  return {
+    plan,
+    first,
+    send,
+    week,
+    lose: (...lost: Loss[]) => losses.push(...lost),
+    arrive: () => Promise.all(late.splice(0).map((handle) => handle())),
+    /** Every log, the first one and then the others, as minutes and whether it is on the plan. */
+    logs: async () => {
+      const { logged } = await week();
+      const own = logged.filter(({ id }) => id === first.id);
+      return [...own, ...logged.filter(({ id }) => id !== first.id)].map((log) => [
+        log.minutes,
+        log.plannedSessionId === plan.id ? "on the plan" : "unplanned",
+      ]);
+    },
+  };
 }
 
+const UNTOUCHED = [[10, "on the plan"]];
 const DONE = [
   [10, "unplanned"],
   [50, "on the plan"],
 ];
-const UNTOUCHED = [[10, "on the plan"]];
-const HALFWAY = [
-  [10, "on the plan"],
-  [50, "unplanned"],
-];
+const UNCONFIRMED = {
+  kind: "not-saved",
+  text: "The connection failed. The log could not be confirmed.",
+};
 
 test("another attempt goes on the plan, and the first one stays as unplanned", async () => {
   const { plan, first, send, week, logs } = await aborted();
-  const outcome = await saveAttempt({ plan, first, form: redo(), retry: false }, send);
+  const outcome = await saveAttempt(plan, first, redo(), send);
   expect(outcome).toMatchObject({ kind: "saved", log: { date: WED, minutes: 50, effort: 7 } });
   expect(await logs()).toEqual(DONE);
   expect((await week()).logged[1]).toMatchObject({
@@ -102,55 +120,87 @@ test("another attempt goes on the plan, and the first one stays as unplanned", a
   });
 });
 
-const connection = "The connection failed.";
-test.each([
-  {
-    loss: { step: "POST", lost: "request" },
-    left: UNTOUCHED,
-    text: `${connection} The log could not be confirmed.`,
-  },
-  {
-    loss: { step: "POST", lost: "answer" },
-    left: HALFWAY,
-    text: `${connection} The log could not be confirmed.`,
-  },
-  {
-    loss: { step: "PATCH", lost: "request" },
-    left: HALFWAY,
-    text: `The session was logged as unplanned. ${connection} The move could not be confirmed.`,
-  },
-  {
-    loss: { step: "PATCH", lost: "answer" },
-    left: DONE,
-    text: `The session was logged as unplanned. ${connection} The move could not be confirmed.`,
-  },
-] as const)(
-  "after a lost $loss.step $loss.lost, a second try ends with one copy of the attempt",
-  async ({ loss, left, text }) => {
-    const { plan, first, send, logs, lose } = await aborted();
-    lose(loss);
-    const outcome = await saveAttempt({ plan, first, form: redo(), retry: false }, send);
-    expect(outcome).toEqual({ kind: "not-saved", text });
-    expect(await logs()).toEqual(left);
+test.each([WED, "2026-12-28"])("a lost answer is settled by the plan, for %s", async (date) => {
+  const { plan, first, send, logs, lose } = await aborted();
+  lose({ step: "POST", lost: "answer" });
+  const outcome = await saveAttempt(plan, first, redo(date), send);
+  expect(outcome).toMatchObject({ kind: "saved", log: { date, minutes: 50 } });
+  expect(await logs()).toEqual(DONE);
+});
 
-    const second = await saveAttempt({ plan, first, form: redo(), retry: true }, send);
-    expect(second).toMatchObject({ kind: "saved", log: { minutes: 50 } });
+test.each([
+  { loss: "request", left: UNTOUCHED },
+  { loss: "answer", left: DONE },
+  { loss: "until later", left: UNTOUCHED },
+] as const)(
+  "after a connection that is gone ($loss), the next try leaves one copy",
+  async (row) => {
+    const { plan, first, send, logs, lose, arrive } = await aborted();
+    lose({ step: "POST", lost: row.loss }, { step: "GET", lost: "request" });
+    expect(await saveAttempt(plan, first, redo(), send)).toEqual(UNCONFIRMED);
+    expect(await logs()).toEqual(row.left);
+
+    expect(await saveAttempt(plan, first, redo(), send)).toMatchObject({ kind: "saved" });
+    await arrive();
     expect(await logs()).toEqual(DONE);
   },
 );
 
-test("a second try that cannot look for the first one saves nothing", async () => {
-  const { plan, first, send, logs, lose } = await aborted();
-  lose({ step: "GET", lost: "request" });
-  const outcome = await saveAttempt({ plan, first, form: redo(), retry: true }, send);
-  expect(outcome).toMatchObject({ kind: "not-saved" });
-  expect(await logs()).toEqual(UNTOUCHED);
+test("a first request that arrives just before the next try is the one that counts", async () => {
+  const { plan, first, send, logs, lose, arrive } = await aborted();
+  lose({ step: "POST", lost: "until later" });
+  expect(await saveAttempt(plan, first, redo(), send)).toEqual(UNCONFIRMED);
+  await arrive();
+  expect(await saveAttempt(plan, first, redo(), send)).toMatchObject({ kind: "saved" });
+  expect(await logs()).toEqual(DONE);
 });
 
-test("a second try does not take the first log for the attempt when the two are alike", async () => {
-  const { plan, first, send, logs } = await aborted();
+test("a rating added before the next try is never dropped in silence", async () => {
+  const { plan, first, send, logs, lose } = await aborted();
+  lose({ step: "POST", lost: "answer" }, { step: "GET", lost: "request" });
+  await saveAttempt(plan, first, redo(), send);
+
+  const more = redo(WED, { breathing: "9" });
+  const outcome = await saveAttempt(plan, first, more, send);
+  expect(outcome).toMatchObject({
+    kind: "not-saved",
+    text: "Another log is on the plan now.",
+    first: { minutes: 50, ratings: { legs: 0 } },
+  });
+  expect(await logs()).toEqual(DONE);
+});
+
+test("a plan that took another log meanwhile keeps it, and the entry is not called saved", async () => {
+  const { plan, first, send, logs, lose } = await aborted();
+  const elsewhere = await saveAttempt(plan, first, redo(WED, { minutes: "35" }), send);
+  if (elsewhere.kind !== "saved") throw new Error(elsewhere.text);
+  const taken = [
+    [10, "unplanned"],
+    [35, "on the plan"],
+  ];
+
+  expect(await saveAttempt(plan, first, redo(), send)).toEqual({
+    kind: "not-saved",
+    text: "Another log is on the plan now.",
+    first: elsewhere.log,
+  });
+  lose({ step: "POST", lost: "request" });
+  expect(await saveAttempt(plan, first, redo(), send)).toEqual({
+    ...UNCONFIRMED,
+    first: elsewhere.log,
+  });
+  expect(await logs()).toEqual(taken);
+
+  expect(await saveAttempt(plan, elsewhere.log, redo(), send)).toMatchObject({ kind: "saved" });
+  expect(await logs()).toHaveLength(3);
+});
+
+test("an attempt just like the first log is saved beside it", async () => {
+  const { plan, first, send, logs, lose } = await aborted();
   const alike = card({ date: TUE, minutes: "10", effort: "2" });
-  await saveAttempt({ plan, first, form: alike, retry: true }, send);
+  lose({ step: "POST", lost: "request" });
+  expect(await saveAttempt(plan, first, alike, send)).toEqual(UNCONFIRMED);
+  expect(await saveAttempt(plan, first, alike, send)).toMatchObject({ kind: "saved" });
   expect(await logs()).toEqual([
     [10, "unplanned"],
     [10, "on the plan"],
@@ -160,7 +210,7 @@ test("a second try does not take the first log for the attempt when the two are 
 test("a blank effort sends nothing", async () => {
   const { plan, first, send, logs } = await aborted();
   const form = card({ date: WED, minutes: "50" });
-  expect(await saveAttempt({ plan, first, form, retry: false }, send)).toEqual({
+  expect(await saveAttempt(plan, first, form, send)).toEqual({
     kind: "not-saved",
     text: "Effort was blank.",
   });
@@ -169,9 +219,12 @@ test("a blank effort sends nothing", async () => {
 
 test("the link moves back to the first log", async () => {
   const { plan, first, send, logs } = await aborted();
-  await saveAttempt({ plan, first, form: redo(), retry: false }, send);
+  await saveAttempt(plan, first, redo(), send);
   expect(await moveLink(plan, first, send)).toBeUndefined();
-  expect(await logs()).toEqual(HALFWAY);
+  expect(await logs()).toEqual([
+    [10, "on the plan"],
+    [50, "unplanned"],
+  ]);
 });
 
 test("a refused move says that the log on the plan was not changed", async () => {

@@ -3,14 +3,15 @@
 import { isCalendarDate, isTier } from "@rally/engine";
 import { useEffect, useRef, useState } from "react";
 import {
+  type Draft,
   emptySession,
-  type LogDraft,
   type NewSession,
   type Open,
+  openDrafts,
   unsavedIn,
   viewOf,
 } from "../lib/ground";
-import { afterLog, moveLink, saveAttempt, saveLog } from "../lib/log-entry";
+import { ANOTHER_LOG, afterLog, moveLink, saveAttempt, saveLog } from "../lib/log-entry";
 import { invalidEntry, type TierChange } from "../lib/planned-session";
 import { weekOf } from "../lib/week";
 import {
@@ -19,6 +20,7 @@ import {
   type ListedPlan,
   type ListedTotal,
   listedPlan,
+  logOn,
   readTotals,
   type WeekRecord,
   weekResponse,
@@ -88,9 +90,7 @@ function Plan() {
   const [open, setOpen] = useState<Open | undefined>(() => ({ day: week.today }));
   const [adding, setAdding] = useState<NewSession>();
   // Kept by plan, so that looking at another day does not lose what was entered.
-  const [drafts, setDrafts] = useState<Record<string, LogDraft>>({});
-  // The plans whose last try at another attempt failed.
-  const failedAttempts = useRef(new Set<string>());
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string>();
   const focusNext = useRef<string>(undefined);
@@ -272,7 +272,7 @@ function Plan() {
     focusNext.current = TITLE;
   }
 
-  function keepDraft(plan: ListedPlan, draft: LogDraft | undefined) {
+  function keepDraft(plan: ListedPlan, draft: Draft | undefined) {
     setDrafts(({ [plan.id]: _, ...others }) =>
       draft === undefined ? others : { ...others, [plan.id]: draft },
     );
@@ -290,30 +290,32 @@ function Plan() {
     }
   }
 
-  /** What the ground says about a moved link. A day of another week shows its month. */
-  function movedWords(to: ListedLog, from: ListedLog) {
+  /**
+   * What the ground says once `to` was put on the plan in the place of `from`. The week that was
+   * read back has the last word. A day of another week shows its month.
+   */
+  function movedWords(plan: ListedPlan, to: ListedLog, from: ListedLog, after?: WeekRecord) {
+    const held = after && logOn(plan.id, after.logged);
+    if (held !== undefined && held.id !== to.id) return ANOTHER_LOG;
     const here = [to, from].every(({ date }) => week.from <= date && date <= week.to);
     const name = here ? dayName : dateName;
     return `${to.minutes} min on ${name(to.date)} is on the plan. ${from.minutes} min on ${name(from.date)} is unplanned.`;
   }
 
   async function logAttempt(plan: ListedPlan, first: ListedLog, form: FormData) {
-    const retry = failedAttempts.current.has(plan.id);
-    const result = await saveAttempt({ plan, first, form, retry });
+    const result = await saveAttempt(plan, first, form);
     const after = await readBack();
-    let log: ListedLog;
-    if (result.kind === "saved") {
-      log = result.log;
-    } else {
-      // The answer of a move can be lost after the server made it. The week that was read back knows.
-      const held = after?.logged.find(({ plannedSessionId }) => plannedSessionId === plan.id);
-      if (held === undefined || held.id === first.id) {
-        failedAttempts.current.add(plan.id);
-        return result.text;
+    if (result.kind === "not-saved") {
+      // Another client changed the log on the plan. The next try takes the place of that one.
+      const { first: other } = result;
+      if (other !== undefined) {
+        setDrafts(({ [plan.id]: draft, ...others }) =>
+          draft === undefined ? others : { ...others, [plan.id]: { ...draft, first: other } },
+        );
       }
-      log = held;
+      return result.text;
     }
-    failedAttempts.current.delete(plan.id);
+    const { log } = result;
     keepDraft(plan, undefined);
     if (log.date < week.from || log.date > week.to) {
       openWeek(log.date, { day: log.date, session: log.id });
@@ -322,7 +324,7 @@ function Plan() {
     } else {
       show({ day: plan.date, session: plan.id });
     }
-    setNotice(`Session logged. ${movedWords(log, first)}`);
+    setNotice(`Session logged. ${movedWords(plan, log, first, after)}`);
     focusNext.current = TITLE;
   }
 
@@ -330,10 +332,14 @@ function Plan() {
     setNotice("Saving…");
     const refused = await moveLink(plan, to);
     const after = await readBack();
-    if (refused === undefined && after === undefined) setRecord("failed");
-    setNotice(refused ?? movedWords(to, from));
+    // The week on the screen could mark the wrong log, so it goes until it can be read.
+    if (after === undefined) setRecord("failed");
+    const held = after && logOn(plan.id, after.logged);
+    const moved = refused === undefined || held?.id === to.id;
+    setNotice(moved ? movedWords(plan, to, from, after) : refused);
   }
 
+  const cards = typeof record === "object" ? openDrafts(drafts, record.logged) : drafts;
   const days = typeof record === "object" ? compareWeek(record) : undefined;
   const isThisWeek = week.from <= week.today && week.today <= week.to;
 
@@ -388,7 +394,10 @@ function Plan() {
             entries={days}
             open={open}
             adding={adding}
-            unsavedOf={(plan, attempt) => unsavedIn(drafts[plan.id], plan, attempt)}
+            unsavedOf={(plan) => {
+              const card = cards[plan.id];
+              return unsavedIn(card?.fields, plan, card?.first !== undefined);
+            }}
             onDay={openDay}
             onSession={openSession}
           />
@@ -400,7 +409,7 @@ function Plan() {
           today={week.today}
           saving={saving}
           notice={notice}
-          drafts={drafts}
+          drafts={cards}
           onOpen={openFromGround}
           onClose={close}
           onAdd={() => {
@@ -410,7 +419,11 @@ function Plan() {
             focusNext.current = TITLE;
           }}
           onTierChange={whileSaving(changeTier)}
-          onDraft={keepDraft}
+          onDraft={(plan, draft) => {
+            // What was said is about the save before, and this card has its own words.
+            setNotice(undefined);
+            keepDraft(plan, draft);
+          }}
           onLog={whileSaving(logSession)}
           onAttempt={whileSaving(logAttempt)}
           onMove={whileSaving(movePlan)}
