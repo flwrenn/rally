@@ -520,3 +520,51 @@ test("a listed word with any beginning or ending, and any two words that no list
     for (const other of words) compare(`${one} ${other}`);
   }
 });
+
+test("a listed word stretched, spelled out, masked, or run together", () => {
+  const signs = [" ", ".", "-", "*", "_", "+", "/", "\u200b", "\u0301"];
+  for (const listed of LISTED) {
+    const letters = [...listed];
+    const words = listed.split(" ");
+    const capitals = words.map((word) => `${word[0]?.toUpperCase()}${word.slice(1)}`);
+    compare([...letters].reverse().join(""));
+    compare(words.join(""));
+    compare(capitals.join(""));
+    compare(`${words[0]}${capitals.slice(1).join("")}`);
+    compare(`#${capitals.join("")} #${words.join("_")} @${words.join(".")}`);
+    compare(`${words.map((word) => word[0]).join("")} ${words.join("")}s`);
+    for (const sign of signs) {
+      compare(letters.join(sign));
+      compare(`${letters.join(sign)}, ok`);
+      for (let at = 0; at < letters.length; at += 1) {
+        const [before, after] = [listed.slice(0, at), listed.slice(at + 1)];
+        compare(`${before}${sign}${after}`);
+        compare(`${before}${sign}${sign}${after}`);
+      }
+    }
+    for (let at = 0; at < letters.length; at += 1) {
+      for (const count of [3, 4, 9]) {
+        compare(
+          `${listed.slice(0, at)}${(letters[at] ?? "").repeat(count)}${listed.slice(at + 1)}`,
+        );
+      }
+      compare(`${listed.slice(0, at)}${listed.slice(at)}`.slice(0, at + 1));
+      compare(listed.slice(at));
+    }
+    for (const space of [
+      "\t",
+      "\r\n",
+      "\r",
+      "\v",
+      "\f",
+      "\u0085",
+      "\u00a0",
+      "\u2003",
+      "\u2028",
+      "\u2029",
+    ]) {
+      for (const count of [1, 2, 3, 50, 2_000]) compare(words.join(space.repeat(count)));
+    }
+    for (const count of [2, 3, 10, 500]) compare(`${words.join(" ".repeat(count))} ok`);
+  }
+});

@@ -159,7 +159,7 @@ function scoreWeeks(): boolean {
 }
 
 /** A copy of what the engine's own checks read, so that a planted bug never touches the repo. */
-function copyEngine(): string {
+function copyEngine(from: string): string {
   const copy = mkdtempSync(join(tmpdir(), "rally-planted-"));
   for (const path of [
     "docs/RULES.md",
@@ -170,7 +170,7 @@ function copyEngine(): string {
     "package.json",
     "tsconfig.base.json",
   ]) {
-    cpSync(join(root, path), join(copy, path), { recursive: true });
+    cpSync(join(from, path), join(copy, path), { recursive: true });
   }
   symlinkSync(join(root, "node_modules"), join(copy, "node_modules"));
   return copy;
@@ -275,7 +275,7 @@ async function plantAll(bugs: readonly Bug[]): Promise<Fate[]> {
   const workers = Array.from({ length: Math.max(2, Math.floor(availableParallelism() / 2)) });
   await Promise.all(
     workers.map(async () => {
-      const copy = copyEngine();
+      const copy = copyEngine(frozen);
       try {
         // A copy that fails with no bug in it would "catch" everything.
         const clean = await failures(copy);
@@ -353,10 +353,15 @@ function scoreCheck(): boolean {
   return code === 0;
 }
 
+// Taken once, before anything runs, so that an edit made in the meantime cannot change the score.
+const frozen = copyEngine(root);
+process.on("exit", () => rmSync(frozen, { recursive: true, force: true }));
+
 if (options.round !== undefined) {
   const chosen = rounds.filter(({ round }) => String(round) === options.round);
   await scoreBugs(chosen);
 } else {
+  const head = git("rev-parse", "HEAD");
   const parts: [string, boolean][] = [
     ["the pushed head, with a clean tree", scoreHead()],
     ["1. every scenario gets its expected verdict and rule IDs", scoreScenarios()],
@@ -364,6 +369,8 @@ if (options.round !== undefined) {
     ["3. the last two of at least five rounds were fully caught", await scoreBugs(rounds)],
   ];
   if (!options["skip-check"]) parts.push(["4. pnpm check exits 0", scoreCheck()]);
+  const stayed = git("rev-parse", "HEAD") === head && git("status", "--porcelain") === "";
+  parts.push(["the head and the tree are still the same", stayed]);
   console.log("\nScore");
   for (const [part, passed] of parts) console.log(`   ${passed ? "pass" : "FAIL"}  ${part}`);
   process.exit(parts.every(([, passed]) => passed) && !options["skip-check"] ? 0 : 1);

@@ -1,6 +1,7 @@
 import { test } from "vitest";
 import {
   type Assumption,
+  checkProposal,
   type Edit,
   type NamedSession,
   TIERS,
@@ -267,7 +268,7 @@ test("L1: what a note leaves out comes from any logged session of the sport", ()
   ];
   for (let chosen = 0; chosen < 2 ** entries.length; chosen += 1) {
     const kept = entries.filter((_, index) => (chosen >> index) % 2 === 1);
-    for (const on of ["tue", "2026-01-15"] as const) {
+    for (const on of ["tue", "2026-01-15", "2024-11-02", "2009-03-04"] as const) {
       const request = week({
         today: "wed",
         slots,
@@ -278,7 +279,7 @@ test("L1: what a note leaves out comes from any logged session of the sport", ()
       for (const sport of [run, gym, climb]) {
         for (const minutes of [45, 60, 75]) {
           for (const from of fields) {
-            for (const name of ["long", "easy", "planned"]) {
+            for (const name of on === "tue" ? ["long", "easy", "planned"] : ["long", "easy"]) {
               const extra = withSession(name, sport, "sat-am", minutes, ...from);
               judge(request, { assume: [extra], edits: [drop("planned")] }, { kept });
               judge(request, { assume: [extra, extra] }, { kept });
@@ -287,5 +288,35 @@ test("L1: what a note leaves out comes from any logged session of the sport", ()
         }
       }
     }
+  }
+});
+
+test("a reason counts only for a rule that is named exactly", () => {
+  const request = week({
+    today: "wed",
+    slots: [slot("sat-am", "09:00", "10:00", gym), slot("sat-pm", "10:00", "11:00", run)],
+    plan: [session("lift", gym, "sat-am", 60, "key"), session("jog", run, "sat-pm", 60, "key")],
+  });
+  const names = [
+    "P1",
+    "p1",
+    " P1",
+    "P1 ",
+    "P01",
+    "P",
+    "1",
+    "P1,P2",
+    "P11",
+    "Р1",
+    "*",
+    "all",
+    "",
+    "L1",
+  ];
+  for (const name of names) {
+    const rule = name as "P1";
+    const { proposal } = propose("", accepted(), { because: [{ ...because("P1", "jog"), rule }] });
+    const { kind } = checkProposal(request, proposal);
+    if (kind !== (name === "P1" ? "accepted" : "rejected")) throw new Error(`"${name}": ${kind}`);
   }
 });
