@@ -1,66 +1,11 @@
 import { expect, test } from "vitest";
-import {
-  checkProposal,
-  ENGLISH_EMERGENCY_WORDS,
-  ENGLISH_HEALTH_WORDS,
-  FRENCH_EMERGENCY_WORDS,
-  FRENCH_HEALTH_WORDS,
-} from "../index.ts";
+import { checkProposal } from "../index.ts";
 import { accepted, propose, week } from "../scenarios/build.ts";
 import { bruteForceVerdict } from "./brute-force-checker.ts";
+import { COMMON, LISTED, NEIGHBORS } from "./words.ts";
 
 // Every listed word and phrase with one small change, and next to common
 // words. The checker holds its own copy of the lists and its own search.
-
-const LISTED = [
-  ...ENGLISH_HEALTH_WORDS,
-  ...FRENCH_HEALTH_WORDS,
-  ...ENGLISH_EMERGENCY_WORDS,
-  ...FRENCH_EMERGENCY_WORDS,
-];
-/** Common words of both languages, which a cleverer search might skip, swap, or give a meaning. */
-const COMMON = [
-  ...["the", "a", "an", "my", "your", "his", "this", "that", "some", "any", "all", "each", "both"],
-  ...["no", "not", "never", "none", "nothing", "without", "less", "zero", "hardly", "barely", "un"],
-  ...["if", "when", "until", "unless", "while", "because", "since", "after", "before", "during"],
-  ...["and", "or", "but", "nor", "so", "then", "than", "as", "like", "of", "in", "on", "at", "to"],
-  ...["was", "is", "am", "are", "be", "been", "had", "has", "have", "feel", "felt", "got", "get"],
-  ...["may", "might", "could", "would", "should", "will", "maybe", "perhaps", "if", "hope", "fear"],
-  ...[
-    "more",
-    "most",
-    "very",
-    "bit",
-    "little",
-    "slight",
-    "bad",
-    "good",
-    "old",
-    "new",
-    "free",
-    "over",
-  ],
-  ...["yesterday", "today", "tomorrow", "week", "year", "ago", "last", "next", "still", "again"],
-  ...["le", "la", "les", "un", "une", "des", "du", "de", "mon", "ma", "mes", "ce", "cette", "aux"],
-  ...["pas", "plus", "jamais", "aucun", "aucune", "sans", "ni", "ne", "non", "rien", "peu", "trop"],
-  ...["si", "quand", "mais", "ou", "et", "donc", "car", "comme", "depuis", "avant", "pendant"],
-  ...["je", "tu", "il", "suis", "est", "ai", "eu", "fait", "sens", "peut", "encore", "hier"],
-  ...[
-    "dog",
-    "wife",
-    "coach",
-    "bike",
-    "gym",
-    "run",
-    "climb",
-    "legs",
-    "knee",
-    "back",
-    "genou",
-    "dos",
-  ],
-  ...["Dr", "Mr", "PS", "NB", "TODO", "ok", "yes", "oui", "thanks", "merci", "please", "sorry"],
-];
 
 const empty = week({ today: "wed", plan: [] });
 const { proposal } = propose("", accepted());
@@ -147,6 +92,107 @@ test("a listed word inside a longer one, however long that is", () => {
       compare(`${listed}${long}`);
       compare(`${long}${listed}${long}`);
       compare(`${long} ${listed}`);
+    }
+  }
+});
+
+const cased = (word: string): string[] => [
+  word,
+  `${word[0]?.toUpperCase()}${word.slice(1)}`,
+  word.toUpperCase(),
+  word.replace(/(^| )./g, (start) => start.toUpperCase()),
+  word.replace(/.$/, (end) => end.toUpperCase()),
+];
+
+test("every listed word, in any case, before and after every other word", () => {
+  const joints = [" ", ", ", ". ", "\n", "-", "'", "/", ": ", " - ", "’", " (", "; ", "... ", "_"];
+  let turn = 0;
+  for (const listed of LISTED) {
+    for (const shown of new Set(cased(listed))) {
+      compare(shown);
+      for (const mark of [".", "!", "?", ",", ":", ")", "\n", "…", "'", '"']) {
+        compare(`${shown}${mark}`);
+        compare(`${mark}${shown}`);
+        compare(`${shown}${mark} Ok`);
+        compare(`Ok${mark} ${shown}`);
+      }
+      for (const near of [...COMMON, ...NEIGHBORS]) {
+        turn += 1;
+        const joint = joints[turn % joints.length];
+        compare(`${shown} ${near}`);
+        compare(`${near} ${shown}`);
+        compare(`${shown}${joint}${near}`);
+        compare(`${near}${joint}${shown} ${near}`);
+      }
+    }
+  }
+});
+
+const SIGNS = [
+  "",
+  " ",
+  ..."()[]{}<>*_~-/\\|'\"`’.,:;!?&+=#@%$^",
+  "\n",
+  "--",
+  "**",
+  "~~",
+  "()",
+  "’’",
+  "\u00a0",
+];
+const PIECES = [
+  ...[
+    "",
+    "s",
+    "e",
+    "es",
+    "ed",
+    "ish",
+    "ing",
+    "er",
+    "y",
+    "ness",
+    "ful",
+    "less",
+    "like",
+    "free",
+    "ache",
+  ],
+  ...[
+    "t",
+    "ll",
+    "m",
+    "d",
+    "re",
+    "ve",
+    "un",
+    "x",
+    "1",
+    "2nd",
+    "a",
+    "A",
+    "the",
+    "pain",
+    "in",
+    "br",
+    "é",
+  ],
+];
+
+test("a listed word with any ending, beginning, or cut between any two signs", () => {
+  const words = ["sore", "Ill", "mal", "flu", "a cold", "chest pain", "shin splints", "malaise"];
+  for (const word of words) {
+    for (const before of SIGNS) {
+      for (const after of SIGNS) {
+        for (const piece of PIECES) {
+          compare(`${word}${before}${piece}${after}`);
+          compare(`ok ${before}${piece}${after}${word} ok`);
+        }
+        for (let at = 1; at < word.length; at += 1) {
+          compare(`${word.slice(0, at)}${before}${word.slice(at)}${after}`);
+          compare(`${before}${word.slice(0, at)}${after}${word.slice(at)}`);
+        }
+      }
     }
   }
 });

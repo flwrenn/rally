@@ -2,10 +2,6 @@ import { test } from "vitest";
 import {
   type Assumption,
   type Edit,
-  ENGLISH_EMERGENCY_WORDS,
-  ENGLISH_HEALTH_WORDS,
-  FRENCH_EMERGENCY_WORDS,
-  FRENCH_HEALTH_WORDS,
   isSessionType,
   isSlotId,
   isSportName,
@@ -33,16 +29,10 @@ import {
   withSession,
 } from "../scenarios/build.ts";
 import { compare } from "./compare.ts";
+import { COMMON, LABEL_WORDS, LISTED, NEIGHBORS } from "./words.ts";
 
 // Text that looks like other text, in every place where the engine compares
 // text. The checker folds and splits text on its own.
-
-const LISTED = [
-  ...ENGLISH_HEALTH_WORDS,
-  ...FRENCH_HEALTH_WORDS,
-  ...ENGLISH_EMERGENCY_WORDS,
-  ...FRENCH_EMERGENCY_WORDS,
-];
 
 const JOINTS = ["", " ", "-", "_", ".", ",", "'", "’", "/", "+", "&", " and ", " & ", " - "];
 const LETTERS = [
@@ -273,6 +263,17 @@ function comparePair(mine: string, theirs: string): void {
   if (isSessionType(mine) && isSessionType(theirs)) compareTypes(mine, theirs, title);
   if (mine !== theirs && isSlotId(mine) && isSlotId(theirs)) compareIds(mine, theirs, title);
 }
+
+test("a label with one word more is another label", () => {
+  for (const label of ["row", "long", "hill repeats", "Séance dure", "야구", "boxe"]) {
+    for (const word of new Set([...COMMON, ...NEIGHBORS, ...LABEL_WORDS])) {
+      comparePair(label, `${label} ${word}`);
+      comparePair(`${word} ${label}`, label);
+      comparePair(`${label} ${word}`, `${word} ${label}`);
+      comparePair(`${label}-${word}`, `${label}${word}`);
+    }
+  }
+});
 
 test("a label or an ID next to every text that looks like it", () => {
   for (const label of LABELS) {
@@ -516,12 +517,22 @@ test("a note made of listed words, plain words, near words, markup, and signs", 
     () => pick(LISTED),
     () => pick(pick(near)),
     () => pick(PLAIN),
-    () => pick(PLAIN),
+    () => pick(COMMON),
+    () => pick(NEIGHBORS),
     () => pick(MARKUP),
   ];
-  for (let count = 0; count < 250_000; count += 1) {
+  for (let count = 0; count < 300_000; count += 1) {
     let note = "";
-    for (let left = 1 + (count % 9); left > 0; left -= 1) note += `${pick(pools)()}${pick(GAPS)}`;
+    for (let left = 1 + (count % 9); left > 0; left -= 1) {
+      const piece = pick(pools)();
+      const shown = pick([
+        piece,
+        piece,
+        piece.toUpperCase(),
+        `${piece[0]?.toUpperCase()}${piece.slice(1)}`,
+      ]);
+      note += `${shown}${pick(GAPS)}`;
+    }
     compare({ ...empty, note }, proposal, () => JSON.stringify(note));
   }
 });

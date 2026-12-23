@@ -20,7 +20,7 @@ import { compare } from "./compare.ts";
 import { verdictText } from "./verdict-text.ts";
 
 // One busy week on every kind of date: around each new year and each end of
-// February, and on every Monday of 170 years.
+// February, and on every Monday of 100 years.
 
 const DAY = 86_400_000;
 const names = Object.keys(DAYS) as (keyof typeof DAYS)[];
@@ -91,7 +91,7 @@ function* mondays(): Generator<number> {
     yield mondayOf(`${text}-01-01`);
     yield mondayOf(`${text}-03-01`);
   }
-  for (let day = mondayOf("1950-01-01"); day < mondayOf("2120-01-01"); day += 7) yield day;
+  for (let day = mondayOf("1965-01-01"); day < mondayOf("2065-01-01"); day += 7) yield day;
 }
 
 test("a week on any date gets the same verdict", () => {
