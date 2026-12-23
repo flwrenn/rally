@@ -27,10 +27,14 @@ export function useSettling() {
       if (tapped && element.dataset.settling !== undefined) settle();
     };
     const observer = new MutationObserver((changes) => {
-      const nodes = changes.flatMap((change) => [...change.addedNodes, ...change.removedNodes]);
-      if (tapped && nodes.some((node) => node instanceof Element)) settle();
+      if (tapped && changes.some(movesControls)) settle();
     });
-    observer.observe(element, { childList: true, subtree: true });
+    // A move of the plan can change only which log is pressed, and the words above the logs.
+    observer.observe(element, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ["aria-pressed"],
+    });
     window.addEventListener("pointerdown", onPointerDown, true);
     return () => {
       observer.disconnect();
@@ -40,3 +44,11 @@ export function useSettling() {
   }, []);
   return ref;
 }
+
+/** Whether a change can put another control under the finger. The nutrition totals have their own place. */
+function movesControls({ type, target, addedNodes, removedNodes }: MutationRecord) {
+  const nodes = type === "attributes" ? [target] : [...addedNodes, ...removedNodes];
+  return nodes.some((node) => node instanceof Element && !isFood(node) && !isFood(target));
+}
+
+const isFood = (node: Node) => node instanceof Element && node.closest(".food") !== null;
