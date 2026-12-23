@@ -298,6 +298,11 @@ function remember({ bug, caughtBy }: Fate): void {
 }
 
 async function plantAll(bugs: readonly Bug[]): Promise<Fate[]> {
+  // An engine that fails with no bug in it would "catch" everything. Every copy is the same.
+  const clean = await failures(frozen);
+  if (clean.problem || clean.caughtBy.length > 0) {
+    throw new Error(`the unchanged engine fails: ${clean.problem ?? clean.caughtBy.join(", ")}`);
+  }
   const queue = [...bugs];
   const fates: Fate[] = [];
   const workers = Array.from({ length: Math.max(2, Math.floor(availableParallelism() / 2)) });
@@ -305,13 +310,6 @@ async function plantAll(bugs: readonly Bug[]): Promise<Fate[]> {
     workers.map(async () => {
       const copy = copyEngine(frozen);
       try {
-        // A copy that fails with no bug in it would "catch" everything.
-        const clean = await failures(copy);
-        if (clean.problem || clean.caughtBy.length > 0) {
-          throw new Error(
-            `the unchanged engine fails: ${clean.problem ?? clean.caughtBy.join(", ")}`,
-          );
-        }
         for (let bug = queue.shift(); bug; bug = queue.shift()) {
           const fate = await plant(copy, bug);
           fates.push(fate);
