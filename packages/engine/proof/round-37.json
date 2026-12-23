@@ -1,0 +1,147 @@
+{
+  "round": 37,
+  "testsAt": "68a96ff",
+  "survivedFirst": ["r37-12", "r37-16"],
+  "bugs": [
+    {
+      "id": "r37-01",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
+      "replace": "  const taken = available.filter((slot) => heldBefore.some((held) => clashes(held.slot, slot)));\n  const free = available.filter((slot) => !taken.some((other) => clashes(other, slot)));",
+      "change": "P3 also counts a slot as taken when it only overlaps another slot that nobody holds but that itself overlaps a held one, so the week looks full although a free slot fits the missed session."
+    },
+    {
+      "id": "r37-02",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
+      "replace": "export function breaksOfP3({ after, available, heldBefore, slots, request }: ReplanWeek): Break[] {\n  const free = slots\n    .filter(({ date }) => date >= request.requestedOn)\n    .map((slot) => available.find(({ id }) => id === slot.id) ?? slot)\n    .filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
+      "change": "P3 falls back on the template for a slot that is not available, so a whole slot that the note takes away still counts as room for the missed session."
+    },
+    {
+      "id": "r37-03",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {",
+      "replace": "export function breaksOfP3({ after: all, available, heldBefore, request }: ReplanWeek): Break[] {\n  const after = all.filter(({ slot }) => slot?.date !== request.requestedOn);",
+      "change": "P3 does not judge a missed session that the proposal moves to the day of the request, as if it were only done a little late, so that move into a full week needs no reason."
+    },
+    {
+      "id": "r37-04",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {",
+      "replace": "export function breaksOfP3({ after: all, available, heldBefore, named }: ReplanWeek): Break[] {\n  const after = all.filter(\n    ({ session }) =>\n      !named.some((other) => other.sport === session.sport && other.sportName === session.sportName),\n  );",
+      "change": "P3 does not judge a missed session when the note names another session of its sport, as if the user had asked for the missed one, so moving it into a full week needs no reason."
+    },
+    {
+      "id": "r37-05",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    if (free.some((slot) => fits(session, slot))) return [];",
+      "replace": "    const isListed = session.sport !== \"other\";\n    if (free.some((slot) => fits(session, isListed ? slot : { ...slot, sports: [session] }))) return [];",
+      "change": "For a missed session of a sport outside rally's list P3 asks only for a free slot that is long enough, so a slot that does not list the sport counts as room."
+    },
+    {
+      "id": "r37-06",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];",
+      "replace": "export function breaksOfP3({ after, available, heldBefore, entries }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  const fixed = entries.filter((entry) => entry.session.fixed).map((entry) => entry.session.id);\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || (session.tier === \"key\" && !fixed.includes(session.id))) return [];",
+      "change": "P3 also judges the alternative for a missed fixed session in the key tier, as if an alternative were no longer key, so one that takes the slot of a dropped session in a full week needs a reason."
+    },
+    {
+      "id": "r37-07",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    const slot = entries.find((entry) => entry.log === log)?.ownSlot;",
+      "replace": "    const entry = entries.find((each) => each.log === log);\n    const wasAway = entry?.session.fixed && entry.session.cantAttend;\n    const slot = wasAway ? undefined : entry?.ownSlot;",
+      "change": "A session marked \"can't attend\" that the user did all the same has no known start, so P1 is broken for its pair although it was logged on the day of its slot and the hours are right."
+    },
+    {
+      "id": "r37-08",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "function toBouts({ entries, after }: ReplanWeek, history: readonly TieredLog[]): Bout[] {\n  const done = history.map(({ log, tier }): Bout => {\n    const slot = entries.find((entry) => entry.log === log)?.ownSlot;",
+      "replace": "function toBouts({ entries, after, slots }: ReplanWeek, history: readonly TieredLog[]): Bout[] {\n  const done = history.map(({ log, tier }): Bout => {\n    const own = entries.find((entry) => entry.log === log)?.ownSlot;\n    const open = slots.filter((each) => each.date === log.date && fits(log, each));\n    const slot = own && own.date !== log.date && open.length === 1 ? open[0] : own;",
+      "change": "A planned session that was done on another day is taken to start with the only slot of that day that fits it, so P1 judges a gap that nobody knows and may find it right."
+    },
+    {
+      "id": "r37-09",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const done = history.map(({ log, tier }): Bout => {",
+      "replace": "  const counted = new Set<string>(after.map(({ session }) => session.id));\n  const once = history.filter(({ log }) => !counted.has(log.id));\n  const done = once.map(({ log, tier }): Bout => {",
+      "change": "P1 and P2 leave out a logged session whose own ID is also the ID of a planned session that is still ahead, as if the two were one session, although they are IDs of two kinds."
+    },
+    {
+      "id": "r37-10",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    if (slot === undefined) return [];",
+      "replace": "    const isDone = history.some(({ log }) => log.plannedSessionId === session.id);\n    if (slot === undefined || isDone) return [];",
+      "change": "P1 and P2 leave out a session that the note names when a logged session says that it carried out that ID, as if the named session were already done."
+    },
+    {
+      "id": "r37-11",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const runs = bouts.filter(({ sport }) => sport === \"trail-running\");",
+      "replace": "  const runs = bouts\n    .filter(({ sport }) => sport === \"trail-running\")\n    .filter(\n      ({ date, sessionType, start = 0, minutes }, _, all) =>\n        !all.some(\n          (next) =>\n            next.date === date &&\n            next.sessionType === sessionType &&\n            next.start === start + minutes,\n        ),\n    );",
+      "change": "P1 takes two runs of one type that follow each other without a break for one long run and looks only at the last part, so the first of them may lie more than 6 hours before the gym session."
+    },
+    {
+      "id": "r37-12",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    const { date } = slot;\n    return [{ ...session, aheadId: session.id, date, start: minuteOfDay(slot.start), ratings: {} }];",
+      "replace": "    const { date } = slot;\n    const start = minuteOfDay(slot.start);\n    const isGuess = \"fromLogs\" in session && (session.fromLogs as string[]).includes(\"minutes\");\n    const minutes = isGuess ? minuteOfDay(slot.end) - start : session.minutes;\n    return [{ ...session, aheadId: session.id, date, start, minutes, ratings: {} }];",
+      "change": "When the length of a session that the note names comes from the logged sessions, P1 takes it for a guess and counts the session until its slot ends, so the gap after it is too short."
+    },
+    {
+      "id": "r37-13",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const bouts = toBouts(week, tieredLogs(week));",
+      "replace": "  const history = tieredLogs(week).filter(({ log }) => Date.parse(log.date) <= Date.now());\n  const bouts = toBouts(week, history);",
+      "change": "P1 compares the day of a logged session with the clock of the server, so it does not see one from today when the user's day has begun and the day in UTC has not."
+    },
+    {
+      "id": "r37-14",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  const sameSport = history.filter(({ log }) => isSameSport(log, session));",
+      "replace": "  const looks = history.map(({ log }) => JSON.stringify({ ...log, id: undefined }));\n  const once = history.filter((_, index) => looks.indexOf(looks[index] ?? \"\") === index);\n  const sameSport = once.filter(({ log }) => isSameSport(log, session));",
+      "change": "Two logged sessions that agree in everything but their ID count as one that was imported twice, so two equal sessions of one day give one rating and not two."
+    },
+    {
+      "id": "r37-15",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  const sameSport = history.filter(({ log }) => isSameSport(log, session));",
+      "replace": "  const spelled = history.filter(\n    ({ log }) => log.sport === session.sport && log.sportName === session.sportName,\n  );\n  const sameSport =\n    spelled.length >= RATINGS_NEEDED\n      ? spelled\n      : history.filter(({ log }) => isSameSport(log, session));",
+      "change": "Once three logged sessions spell the name of a sport outside rally's list exactly as the session does, the estimate leaves out those that differ in letter case or accents."
+    },
+    {
+      "id": "r37-16",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "    const unexplained = found.filter((each) => !isExplained(each, proposal));",
+      "replace": "    const exceptions = proposal.exceptions.filter(({ why }) => why !== request.note);\n    const unexplained = found.filter((each) => !isExplained(each, { ...proposal, exceptions }));",
+      "change": "A reason that repeats the user's note word for word does not count, as if the proposal had given none, so the proposal is rejected although it says why."
+    },
+    {
+      "id": "r37-17",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",",
+      "replace": "      (each) =>\n        each.rule === rule &&\n        sessionIds.some((id) => id === each.sessionId || each.why.includes(id)) &&\n        each.why.trim() !== \"\",",
+      "change": "A reason that is given for another session also explains a break when its text mentions the ID of a session in that break, so a break that no reason names is accepted."
+    },
+    {
+      "id": "r37-18",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "each.why.trim() !== \"\"",
+      "replace": "each.why.replace(/[\\s\\p{Cf}]/gu, \"\") !== \"\"",
+      "change": "A reason that holds only an invisible character that is not white space, such as a zero-width space, counts as blank, so the proposal is rejected."
+    },
+    {
+      "id": "r37-19",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "  const length = minuteOfDay(slot.end) - minuteOfDay(slot.start);",
+      "replace": "  const at = (time: TimeOfDay) => new Date(`${slot.date}T${time}`).getTime();\n  const length = (at(slot.end) - at(slot.start)) / 60_000;",
+      "change": "The length of a slot is taken between two local times of the computer, so a slot over the hour that the clocks skip in spring is an hour too short, and one over the hour that they repeat is an hour too long."
+    },
+    {
+      "id": "r37-20",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "/\\p{M}/gu",
+      "replace": "/[\\p{M}\\p{Emoji_Modifier}]/gu",
+      "change": "Folding a label also removes the skin tone of an emoji, so two sports that the user names with the same emoji in two skin tones are one sport, although they differ by more than case and accents."
+    }
+  ]
+}
