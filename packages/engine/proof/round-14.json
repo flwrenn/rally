@@ -1,7 +1,12 @@
 {
   "round": 14,
   "testsAt": "e86a3bd",
-  "survivedFirst": ["r14-07", "r14-18", "r14-19", "r14-20"],
+  "survivedFirst": [
+    "r14-07",
+    "r14-18",
+    "r14-19",
+    "r14-20"
+  ],
   "bugs": [
     {
       "id": "r14-01",
@@ -29,7 +34,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "if (slot === undefined) return false;",
       "replace": "if (slot === undefined || !fits(session, { ...slot, sports: [session] })) return false;",
-      "change": "L2 does not call a slot free when it is too short for the alternative, so the break is reported under L2 and not under L3."
+      "change": "L2 does not call a slot free when it is too short for the alternative, so the break is reported under L2 and not under L3.",
+      "ported": {
+        "find": "if (slot === undefined || clashes(ownSlot, slot)) return false;",
+        "replace": "if (slot === undefined || clashes(ownSlot, slot)) return false;\n  if (!fits(session, { ...slot, sports: [session] })) return false;"
+      }
     },
     {
       "id": "r14-05",
@@ -43,7 +52,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "if (edit.kind === \"move\") return session?.fixed;",
       "replace": "if (edit.kind === \"move\") {\n      return session?.fixed && slotNamed(week.slots, edit.slotId)?.date !== session.date;\n    }",
-      "change": "L2 only keeps a fixed session on its day, so a move to another hour of the same day is accepted."
+      "change": "L2 only keeps a fixed session on its day, so a move to another hour of the same day is accepted.",
+      "ported": {
+        "find": "if (edit.kind === \"move\") return entry?.session.fixed;",
+        "replace": "if (edit.kind === \"move\") {\n      const slot = slotNamed(week.slots, edit.slotId);\n      return entry?.session.fixed && slot?.date !== entry.session.date;\n    }"
+      }
     },
     {
       "id": "r14-07",
@@ -64,7 +77,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "return !session || !isMarkedAway(session) ||",
       "replace": "const lostSlot = session?.fixed && !slotNamed(week.available, session.slotId);\n    return !session || !(isMarkedAway(session) || lostSlot) ||",
-      "change": "L2 accepts an alternative for a fixed session that the user did not mark \"can't attend\" when the note takes its slot away."
+      "change": "L2 accepts an alternative for a fixed session that the user did not mark \"can't attend\" when the note takes its slot away.",
+      "ported": {
+        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
+        "replace": "const lostSlot =\n      entry?.session.fixed && !slotNamed(week.available, entry.session.slotId);\n    return !entry || !(entry.isAway || lostSlot) || !isFreeFor(entry, edit, week);"
+      }
     },
     {
       "id": "r14-10",

@@ -474,13 +474,26 @@ function drawNote(setting: Setting): string | undefined {
 }
 
 /** A session that the note names, mostly in an empty slot that suits it. */
+function sportOf(each: SessionSport): SessionSport {
+  return each.sport === "other"
+    ? { sport: "other", sportName: each.sportName }
+    : { sport: each.sport };
+}
+
 function drawNamedSession(setting: Setting, request: ReplanRequest, index: number): NamedSession {
   const { random, odds } = setting;
   const { pick, chance } = random;
   const { slots, plan, logged, earlierPlan } = request;
   const isOdd = chance(odds.oddEdit);
   const taken = new Set<string>(plan.map((session) => session.slotId));
-  const empty = random.shuffled(slots).find((slot) => !taken.has(slot.id));
+  // The note adds no second session of a sport to a day, so most weeks do not ask for one.
+  const empty = random
+    .shuffled(slots)
+    .find(
+      ({ id, date, sports }) =>
+        !taken.has(id) &&
+        !plan.some((each) => each.date === date && each.sport === sports[0]?.sport),
+    );
   const slot = empty !== undefined && !isOdd ? empty : pick([empty, ...slots]);
   const sport = (!isOdd && slot?.sports[0]) || drawSport(setting);
   const history = [...logged, ...earlierPlan];
@@ -541,9 +554,14 @@ function drawAssumptions(setting: Setting, request: ReplanRequest): Assumption[]
     const planned = pick([sessionId("unknown"), ...request.plan.map((session) => session.id)]);
     // One slot comes up often, so that two assumptions meet on it.
     const removed = pick([slotId("added-0"), slotId("added-1"), often, often, ...slots]);
-    switch (upTo(6)) {
+    switch (upTo(7)) {
       case 0:
         return [{ kind: "give-up", sessionId: planned }];
+      case 5: {
+        const [today] = shuffled(request.plan).filter(({ date }) => date === request.requestedOn);
+        const skipped = chance(0.8) ? today?.id : undefined;
+        return [{ kind: "skip", sessionId: skipped ?? planned }];
+      }
       case 1:
         return [{ kind: "remove-slot", slotId: removed }];
       case 2: {
@@ -553,8 +571,15 @@ function drawAssumptions(setting: Setting, request: ReplanRequest): Assumption[]
       }
       case 3:
         return drawOrders(setting, request);
-      case 4:
-        return [{ kind: "add-session", session: drawNamedSession(setting, request, index) }];
+      case 4: {
+        const session = drawNamedSession(setting, request, index);
+        if (chance(0.6)) return [{ kind: "add-session", session }];
+        const id = chance(0.85) ? `brought-${index}` : pick(["added-0", ...slots]);
+        const own = drawSlot(setting, id, addDays(request.weekStart, upTo(7)));
+        const slot = { ...own, sports: [...own.sports, sportOf(session)] };
+        const slotted = chance(0.85) ? { ...session, slotId: slot.id } : session;
+        return [{ kind: "add-session", session: slotted, slot }];
+      }
       default: {
         // The note may describe a slot that the template already has.
         if (known && chance(0.15)) return [{ kind: "add-slot", slot: known }];

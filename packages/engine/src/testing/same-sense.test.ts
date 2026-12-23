@@ -301,13 +301,14 @@ const otherSignal: Retelling = (week) => {
 
 /** Saying the same thing twice, and naming what does not exist, adds nothing. */
 const saidAgain: Retelling = ({ request, proposal }, seed) => {
-  const again = proposal.assumptions.filter(
-    ({ kind }) => kind === "give-up" || kind === "remove-slot" || kind === "order",
+  const again = proposal.assumptions.filter(({ kind }) =>
+    ["give-up", "skip", "remove-slot", "order"].includes(kind),
   );
   const nobody = "nobody" as PlannedSessionId;
   const nowhere = "nowhere-at-all" as SlotId;
   const empty: Assumption[] = [
     { kind: "give-up", sessionId: nobody },
+    { kind: "skip", sessionId: nobody },
     { kind: "remove-slot", slotId: nowhere },
     { kind: "remove-slot", slotId: request.slots[0]?.id ?? nowhere, sports: [] },
     { kind: "remove-slot", slotId: request.slots[0]?.id ?? nowhere, sports: [named("quidditch")] },
@@ -327,19 +328,25 @@ const saidAgain: Retelling = ({ request, proposal }, seed) => {
   };
 };
 
-/** A session that is missed or given up is lost, whether or not the proposal says that it drops it. */
+/** A session that is missed, skipped, or given up is lost, whether or not the proposal says that it drops it. */
 const lostIsDropped: Retelling = ({ request, proposal }) => {
   const hasNote = (request.note ?? "").trim() !== "";
   const done = new Set(request.logged.map((log) => log.plannedSessionId));
   const edited = new Set(proposal.edits.map((edit) => edit.sessionId));
-  const givenUp = new Set(
-    proposal.assumptions.flatMap((each) =>
-      hasNote && each.kind === "give-up" ? [each.sessionId] : [],
-    ),
-  );
+  const assumed = (kind: "give-up" | "skip") =>
+    new Set(
+      proposal.assumptions.flatMap((each) =>
+        hasNote && each.kind === kind ? [each.sessionId] : [],
+      ),
+    );
+  const [givenUp, skipped] = [assumed("give-up"), assumed("skip")];
   const lost = request.plan.filter(
     ({ id, date }) =>
-      !done.has(id) && !edited.has(id) && (givenUp.has(id) || date < request.requestedOn),
+      !done.has(id) &&
+      !edited.has(id) &&
+      (givenUp.has(id) ||
+        date < request.requestedOn ||
+        (date === request.requestedOn && skipped.has(id))),
   );
   if (lost.length === 0) return undefined;
   const drops = lost.map(
@@ -431,14 +438,14 @@ const strayFields: Retelling = ({ request, proposal }, seed) => {
           stray(each, { sessionIds: [anySession], slotId: anySlot, kind: "drop", reason: "" }),
         ),
         assumptions: proposal.assumptions.map((each): Assumption => {
-          // An empty list of sports means something in this one, and so does its absence.
+          // Its sports mean something in this one, and so does their absence.
           if (each.kind === "remove-slot") return stray(each, person, { first: "strength" });
           if (each.kind !== "add-session") return stray(each, place, person, meaning);
           const joining = stray(each.session, marks, meaning, {
             tier: "key",
             ratings: { legs: 10 },
           });
-          return { ...stray(each, place, person, meaning), session: joining };
+          return { ...stray(each, { slotId: anySlot }, person, meaning), session: joining };
         }),
       },
     },

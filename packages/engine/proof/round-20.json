@@ -1,14 +1,22 @@
 {
   "round": 20,
   "testsAt": "d2b0a77",
-  "survivedFirst": ["r20-05", "r20-11", "r20-19"],
+  "survivedFirst": [
+    "r20-05",
+    "r20-11",
+    "r20-19"
+  ],
   "bugs": [
     {
       "id": "r20-01",
       "file": "packages/engine/src/replan/week.ts",
       "find": "    const holds = state === \"ahead\" || log?.date === ownSlot.date;",
       "replace": "    // The slots of the days before are over, so only one of today can still be taken.\n    const holds = state === \"ahead\" || (log !== undefined && ownSlot.date === request.requestedOn);",
-      "change": "A session planned for today that was already done on an earlier day still holds its slot of today, so another session placed there breaks L3."
+      "change": "A session planned for today that was already done on an earlier day still holds its slot of today, so another session placed there breaks L3.",
+      "ported": {
+        "find": "const holds = (state === \"ahead\" && !isAway) || log?.date === ownSlot.date;",
+        "replace": "// The slots of the days before are over, so only one of today can still be taken.\n    const holds =\n      (state === \"ahead\" && !isAway) ||\n      (log !== undefined && ownSlot.date === request.requestedOn);"
+      }
     },
     {
       "id": "r20-02",
@@ -50,14 +58,22 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "    return canTakePlace && kept.some((other) => isSameSport(other.session, session));",
       "replace": "    // The optional sessions of the sport went first.\n    const gaveWay = entries.some(\n      (other) =>\n        other.session.tier === \"optional\" &&\n        isSameSport(other.session, session) &&\n        other.edits.some((edit) => edit.kind === \"drop\"),\n    );\n    return canTakePlace && !gaveWay && kept.some((other) => isSameSport(other.session, session));",
-      "change": "L4 is content once the proposal drops one optional session of the sport, so a key session may be dropped while a second optional session of that sport is kept."
+      "change": "L4 is content once the proposal drops one optional session of the sport, so a key session may be dropped while a second optional session of that sport is kept.",
+      "ported": {
+        "find": "return (\n      canTakePlace(entry, available) && kept.some((other) => isSameSport(other.session, session))\n    );",
+        "replace": "// The optional sessions of the sport went first.\n    const gaveWay = entries.some(\n      (other) =>\n        other.session.tier === \"optional\" &&\n        isSameSport(other.session, session) &&\n        other.edits.some((edit) => edit.kind === \"drop\"),\n    );\n    return (\n      canTakePlace(entry, available) &&\n      !gaveWay &&\n      kept.some((other) => isSameSport(other.session, session))\n    );"
+      }
     },
     {
       "id": "r20-08",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "state === \"ahead\" && !isMarkedAway(session)",
       "replace": "state !== \"missed\" && !isMarkedAway(session)",
-      "change": "L4 counts a key session that the note gave up as one that can still take place, so a proposal that also drops it may not keep an optional session of the same sport."
+      "change": "L4 counts a key session that the note gave up as one that can still take place, so a proposal that also drops it may not keep an optional session of the same sport.",
+      "ported": {
+        "find": "if (state !== \"ahead\" || isAway) return false;",
+        "replace": "if ((state !== \"ahead\" && state !== \"given up\") || isAway) return false;"
+      }
     },
     {
       "id": "r20-09",
@@ -71,7 +87,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "week.entries.find((entry) => entry.session.id === edit.sessionId)?.session;",
       "replace": "week.entries.find(\n      (entry) => entry.session.id === edit.sessionId && entry.state !== \"done\",\n    )?.session;",
-      "change": "L2 does not know a session that is already done, so a move of a done fixed session is reported under L1 only, and an alternative for one is reported under L2 too."
+      "change": "L2 does not know a session that is already done, so a move of a done fixed session is reported under L1 only, and an alternative for one is reported under L2 too.",
+      "ported": {
+        "find": "week.entries.find(({ session }) => session.id === edit.sessionId);\n    if (edit.kind === \"move\")",
+        "replace": "week.entries.find(\n      ({ session, state }) => session.id === edit.sessionId && state !== \"done\",\n    );\n    if (edit.kind === \"move\")"
+      }
     },
     {
       "id": "r20-11",

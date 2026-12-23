@@ -21,6 +21,7 @@ import {
   propose,
   run,
   session,
+  skip,
   slot,
   week,
   without,
@@ -58,6 +59,9 @@ function compareSports(mine: SessionSport, theirs: SessionSport, title: string):
     { edits: [drop("main")] },
     { assume: [without("sat-am", theirs)] },
     { assume: [withSession("new", mine, "fri-pm", 60, "minutes", "sessionType")] },
+    // A second session of a sport on one day, if the two are one sport.
+    { assume: [withSession("new", theirs, "sat-am", 60)] },
+    { assume: [withSession("new", theirs, "fri-pm", 60), withSession("too", mine, "fri-pm", 60)] },
   ];
   for (const parts of proposals) {
     compare(
@@ -137,6 +141,8 @@ function compareIds(mine: string, theirs: string, title: string): void {
     { edits: [move(theirs, mine), move(mine, "thu-pm")] },
     { assume: [giveUp(mine)] },
     { assume: [giveUp(theirs)] },
+    { assume: [skip(mine)], edits: [drop(mine)] },
+    { assume: [skip(theirs)], edits: [drop(mine)] },
     { assume: [without(mine)] },
     { assume: [without(theirs)] },
     { assume: [named(theirs, "thu-pm")] },
@@ -144,6 +150,8 @@ function compareIds(mine: string, theirs: string, title: string): void {
   ];
   for (const parts of proposals) {
     const said = () => `${title} ${JSON.stringify(parts)}`;
+    const onDay = { ...both, requestedOn: slots[0]?.date ?? both.requestedOn };
+    compare(onDay, propose("", accepted(), parts).proposal, () => `${said()}, today`);
     compare(both, propose("", accepted(), parts).proposal, said);
     compare(alone, propose("", accepted(), parts).proposal, () => `${said()}, alone`);
   }

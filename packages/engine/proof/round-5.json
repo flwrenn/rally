@@ -1,7 +1,13 @@
 {
   "round": 5,
   "testsAt": "7958b76",
-  "survivedFirst": ["r5-05", "r5-06", "r5-08", "r5-15", "r5-18"],
+  "survivedFirst": [
+    "r5-05",
+    "r5-06",
+    "r5-08",
+    "r5-15",
+    "r5-18"
+  ],
   "bugs": [
     {
       "id": "r5-01",
@@ -134,7 +140,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "available.some((slot) => fits(session, slot))",
       "replace": "available.some(({ sports }) => sports.some((sport) => isSameSport(sport, session)))",
-      "change": "L4 takes any available slot that lists the sport of the dropped key session, even one that is too short for it, so a key session that can no longer take place counts as sacrificed."
+      "change": "L4 takes any available slot that lists the sport of the dropped key session, even one that is too short for it, so a key session that can no longer take place counts as sacrificed.",
+      "ported": {
+        "find": "(slot) => fits(session, slot) && (!session.fixed || slot.id === session.slotId),",
+        "replace": "(slot) =>\n      slot.sports.some((sport) => isSameSport(sport, session)) &&\n      (!session.fixed || slot.id === session.slotId),"
+      }
     },
     {
       "id": "r5-20",

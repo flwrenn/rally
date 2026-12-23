@@ -1,7 +1,12 @@
 {
   "round": 34,
   "testsAt": "a6cddc6",
-  "survivedFirst": ["r34-02", "r34-03", "r34-05", "r34-20"],
+  "survivedFirst": [
+    "r34-02",
+    "r34-03",
+    "r34-05",
+    "r34-20"
+  ],
   "bugs": [
     {
       "id": "r34-01",
@@ -64,14 +69,19 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "const holds = state === \"ahead\" || log?.date === ownSlot.date;",
       "replace": "const givesWay =\n      session.fixed && session.cantAttend && joining.some((each) => each.slot === ownSlot && isSameSport(each.session, session));\n    const holds = (state === \"ahead\" && !givesWay) || log?.date === ownSlot.date;",
-      "change": "A session marked \"can't attend\" no longer holds its slot when the note names a session of the same sport for that very slot, so L3 accepts the named one there."
+      "change": "A session marked \"can't attend\" no longer holds its slot when the note names a session of the same sport for that very slot, so L3 accepts the named one there.",
+      "retired": "L2 of #51 now says that a session marked \"can't attend\" leaves the week, so its slot is free for the one that the note adds. The mistake is the rule now."
     },
     {
       "id": "r34-10",
       "file": "packages/engine/src/replan/week.ts",
       "find": "const holds = state === \"ahead\" || log?.date === ownSlot.date;",
       "replace": "const isGivenUp = assumptions.some((each) => each.kind === \"give-up\" && each.sessionId === session.id);\n    const holds = !isGivenUp && (state === \"ahead\" || log?.date === ownSlot.date);",
-      "change": "A session that was done today and that the note also gives up stays done but no longer holds its slot, so another session may go there."
+      "change": "A session that was done today and that the note also gives up stays done but no longer holds its slot, so another session may go there.",
+      "ported": {
+        "find": "const holds = (state === \"ahead\" && !isAway) || log?.date === ownSlot.date;",
+        "replace": "const isGivenUp = assumptions.some(\n      (each) => each.kind === \"give-up\" && each.sessionId === session.id,\n    );\n    const holds =\n      !isGivenUp && ((state === \"ahead\" && !isAway) || log?.date === ownSlot.date);"
+      }
     },
     {
       "id": "r34-11",
@@ -85,7 +95,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "  const broken = entries.filter(({ session, state, edits }) => {\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    const canTakePlace =\n      state === \"ahead\" && !isMarkedAway(session) && available.some((slot) => fits(session, slot));\n    return canTakePlace &&",
       "replace": "  const open = [...available];\n  const broken = entries.filter(({ session, state, edits }) => {\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    if (state !== \"ahead\" || isMarkedAway(session)) return false;\n    const room = open.findIndex((slot) => fits(session, slot));\n    const canTakePlace = room >= 0 && open.splice(room, 1).length > 0;\n    return canTakePlace &&",
-      "change": "L4 lets each available slot count for one dropped key session only, so when one slot is the only one that fits two of them, the second counts as lost."
+      "change": "L4 lets each available slot count for one dropped key session only, so when one slot is the only one that fits two of them, the second counts as lost.",
+      "ported": {
+        "find": "  const broken = entries.filter((entry) => {\n    const { session, edits } = entry;\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    return (\n      canTakePlace(entry, available) && kept",
+        "replace": "  const open = [...available];\n  const broken = entries.filter((entry) => {\n    const { session, edits } = entry;\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    const room = open.findIndex((slot) => canTakePlace(entry, [slot]));\n    const hasRoom = room >= 0 && open.splice(room, 1).length > 0;\n    return (\n      hasRoom && kept"
+      }
     },
     {
       "id": "r34-13",
@@ -120,14 +134,19 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "    if (edit.kind === \"drop\") return false;\n    const session = week.entries.find(",
       "replace": "    if (edit.kind === \"drop\" || week.named.some(({ id }) => id === edit.sessionId)) return false;\n    const session = week.entries.find(",
-      "change": "A substitute that names a session of the note is reported under L1 only and not under L2, although it names no planned session."
+      "change": "A substitute that names a session of the note is reported under L1 only and not under L2, although it names no planned session.",
+      "ported": {
+        "find": "    if (edit.kind === \"drop\") return false;\n    const entry = week.entries.find(",
+        "replace": "    if (edit.kind === \"drop\" || week.named.some(({ id }) => id === edit.sessionId)) return false;\n    const entry = week.entries.find("
+      }
     },
     {
       "id": "r34-18",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "!isMarkedAway(session) || !isFreeFor(session, edit, week)",
       "replace": "!isMarkedAway(session) || edit.slotId === session.slotId || !isFreeFor(session, edit, week)",
-      "change": "L2 always calls the session's own slot taken, even when the note gave the session up or it was done on another day, so that it no longer holds that slot."
+      "change": "L2 always calls the session's own slot taken, even when the note gave the session up or it was done on another day, so that it no longer holds that slot.",
+      "retired": "A slot that clashes with the session's own is not free for its alternative (O37). The mistake is the rule now."
     },
     {
       "id": "r34-19",

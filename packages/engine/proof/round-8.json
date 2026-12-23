@@ -71,7 +71,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "state === \"ahead\" || log?.date === ownSlot.date;",
       "replace": "state === \"ahead\" || (log?.date === ownSlot.date && isSameSport(log, session));",
-      "change": "A session of today that was carried out as another sport no longer holds its slot, so another session may go there."
+      "change": "A session of today that was carried out as another sport no longer holds its slot, so another session may go there.",
+      "ported": {
+        "find": "const holds = (state === \"ahead\" && !isAway) || log?.date === ownSlot.date;",
+        "replace": "const holds =\n      (state === \"ahead\" && !isAway) ||\n      (log?.date === ownSlot.date && isSameSport(log, session));"
+      }
     },
     {
       "id": "r8-11",
@@ -103,7 +107,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "    return !session || !isMarkedAway(session) || !isFreeFor(session, edit, week);",
       "replace": "    if (!session || !isMarkedAway(session)) return true;\n    const slot = slotNamed(week.available, edit.slotId);\n    if (slot && slot.date < session.date) return true;\n    return !isFreeFor(session, edit, week);",
-      "change": "L2 refuses an alternative on an earlier day than the fixed session, although any free slot is allowed."
+      "change": "L2 refuses an alternative on an earlier day than the fixed session, although any free slot is allowed.",
+      "ported": {
+        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
+        "replace": "if (!entry?.isAway) return true;\n    const slot = slotNamed(week.available, edit.slotId);\n    if (slot && slot.date < entry.session.date) return true;\n    return !isFreeFor(entry, edit, week);"
+      }
     },
     {
       "id": "r8-15",
@@ -117,7 +125,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "available.some((slot) => fits(session, slot));",
       "replace": "available.some(\n        (slot) => fits(session, slot) && (!session.fixed || slot.id === session.slotId),\n      );",
-      "change": "L4 treats a dropped fixed key session as lost when its own slot no longer fits it, although another available slot does."
+      "change": "L4 treats a dropped fixed key session as lost when its own slot no longer fits it, although another available slot does.",
+      "retired": "D62 of #51 now says that for a fixed session, only its own slot counts. The mistake is the rule now."
     },
     {
       "id": "r8-17",

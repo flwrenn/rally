@@ -11,6 +11,7 @@ import type {
 } from "../index.ts";
 import {
   because,
+  bringing,
   done,
   drop,
   first,
@@ -18,6 +19,7 @@ import {
   move,
   named,
   session,
+  skip,
   slot,
   substitute,
   unplanned,
@@ -61,7 +63,16 @@ const SURROUNDINGS: ((as: "a" | "b") => Extra)[] = [
   (as) => planned(as, 1, (name) => ({ edits: [move(name, `sun-0${as}`)] }), "fixed"),
   (as) => planned(as, 1, (name) => ({ assume: [giveUp(name)] })),
   (as) => planned(as, 3, (name) => ({ assume: [giveUp(name)] })),
-  () => ({ assume: [giveUp("nobody")] }),
+  () => ({ assume: [giveUp("nobody"), skip("nobody")] }),
+  (as) => planned(as, 1, (name) => ({ assume: [skip(name)] })),
+  (as) => ({
+    assume: [
+      bringing(
+        slot(`sun-n${as}`, clock(as, 0), clock(as, 30), named(`squash ${as}`)),
+        withSession(`n${as}`, named(`squash ${as}`), `sun-n${as}`, 30),
+      ),
+    ],
+  }),
   (as) => ({ assume: [withSlot(slot(`sun-n${as}`, clock(as, 0), clock(as, 30), padel))] }),
   (as) => ({
     assume: [0, 1, 2].map((index) =>
@@ -69,17 +80,17 @@ const SURROUNDINGS: ((as: "a" | "b") => Extra)[] = [
     ),
   }),
   (as) => ({
-    slots: [slot(`sun-1${as}`, clock(as, 0), clock(as, 30), padel)],
-    assume: [withSession(`n${as}`, padel, `sun-1${as}`, 30)],
+    slots: [slot(`sun-1${as}`, clock(as, 0), clock(as, 30), named(`squash ${as}`))],
+    assume: [withSession(`n${as}`, named(`squash ${as}`), `sun-1${as}`, 30)],
   }),
   (as) => ({
     slots: [
-      slot(`sun-1${as}`, clock(as, 0), clock(as, 15), padel),
-      slot(`sun-2${as}`, clock(as, 15), clock(as, 30), padel),
+      slot(`sun-1${as}`, clock(as, 0), clock(as, 15), named(`squash ${as}`)),
+      slot(`sun-2${as}`, clock(as, 15), clock(as, 30), named(`rowing ${as}`)),
     ],
     assume: [
-      withSession(`n${as}`, padel, `sun-1${as}`, 15),
-      withSession(`m${as}`, padel, `sun-2${as}`, 15),
+      withSession(`n${as}`, named(`squash ${as}`), `sun-1${as}`, 15),
+      withSession(`m${as}`, named(`rowing ${as}`), `sun-2${as}`, 15),
     ],
   }),
   (as) => ({

@@ -11,6 +11,7 @@ import {
   type UserId,
 } from "../index.ts";
 import { SCENARIOS } from "../scenarios/index.ts";
+import { withAddedSlot } from "./assumptions.ts";
 import { type GeneratedWeek, generateWeek } from "./generate-week.ts";
 import { verdictText } from "./verdict-text.ts";
 
@@ -158,7 +159,7 @@ const redate: Change = ({ request, proposal }, seed) => {
       ...proposal,
       assumptions: proposal.assumptions.map((each) => {
         if (each.kind === "order") return dated(each);
-        return each.kind === "add-slot" ? { ...each, slot: dated(each.slot) } : each;
+        return withAddedSlot(each, dated);
       }),
     },
   };

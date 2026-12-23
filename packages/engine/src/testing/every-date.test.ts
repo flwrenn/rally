@@ -10,9 +10,11 @@ import {
   propose,
   run,
   session,
+  skip,
   slot,
   unplanned,
   week,
+  withSession,
   withSlot,
 } from "../scenarios/build.ts";
 import { later } from "./check.ts";
@@ -63,6 +65,18 @@ PROPOSALS.push(
   propose("", accepted(), {
     edits: [move("run-mon", "sun-new")],
     assume: [withSlot(added), first("strength", "sun"), first("endurance", "sat")],
+  }).proposal,
+);
+
+// Only the session of the day of the request can be skipped.
+PROPOSALS.push(
+  propose("", accepted(), {
+    edits: names.map((day) => drop(`run-${day}`)),
+    assume: names.map((day) => skip(`run-${day}`)),
+  }).proposal,
+  propose("", accepted(), {
+    edits: [move("run-sun", "sun-pm")],
+    assume: [...names.map((day) => skip(`run-${day}`)), withSession("sam", run, "sun-am", 60)],
   }).proposal,
 );
 

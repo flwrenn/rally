@@ -1,7 +1,14 @@
 {
   "round": 32,
   "testsAt": "194302f",
-  "survivedFirst": ["r32-01", "r32-02", "r32-09", "r32-12", "r32-13", "r32-14"],
+  "survivedFirst": [
+    "r32-01",
+    "r32-02",
+    "r32-09",
+    "r32-12",
+    "r32-13",
+    "r32-14"
+  ],
   "bugs": [
     {
       "id": "r32-01",
@@ -78,7 +85,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "...assumptions.flatMap((each) => (each.kind === \"add-slot\" ? [each.slot] : [])),",
       "replace": "...assumptions.flatMap((each): Slot[] => {\n      if (each.kind !== \"add-slot\") return [];\n      // A model can slip on the year, and the week says which one it is.\n      const date = `${request.weekStart.slice(0, 4)}${each.slot.date.slice(4)}` as Slot[\"date\"];\n      return [{ ...each.slot, date }];\n    }),",
-      "change": "A slot that the note adds is always read in the year of the week's Monday, so one that is dated a year too late is available, and one on 1 January is not available in a week that starts in December."
+      "change": "A slot that the note adds is always read in the year of the week's Monday, so one that is dated a year too late is available, and one on 1 January is not available in a week that starts in December.",
+      "ported": {
+        "find": "    ...assumptions.flatMap((each) =>\n      (each.kind === \"add-slot\" || each.kind === \"add-session\") && each.slot ? [each.slot] : [],\n    ),",
+        "replace": "    ...assumptions.flatMap((each): Slot[] => {\n      if ((each.kind !== \"add-slot\" && each.kind !== \"add-session\") || !each.slot) return [];\n      // A model can slip on the year, and the week says which one it is.\n      const date = `${request.weekStart.slice(0, 4)}${each.slot.date.slice(4)}` as Slot[\"date\"];\n      return [{ ...each.slot, date }];\n    }),"
+      }
     },
     {
       "id": "r32-12",
@@ -92,7 +103,12 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "return session.fixed && session.cantAttend;",
       "replace": "return \"cantAttend\" in session && session.cantAttend;",
-      "change": "A session that is not fixed but still carries the mark can't attend, as a stored row can, counts as a fixed one that the user can't attend, so L2 accepts an alternative for it."
+      "change": "A session that is not fixed but still carries the mark can't attend, as a stored row can, counts as a fixed one that the user can't attend, so L2 accepts an alternative for it.",
+      "ported": {
+        "file": "packages/engine/src/replan/week.ts",
+        "find": "const isAway = !log && session.fixed && session.cantAttend;",
+        "replace": "const isAway = !log && \"cantAttend\" in session && session.cantAttend;"
+      }
     },
     {
       "id": "r32-14",
@@ -106,7 +122,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "return !session || !isMarkedAway(session) || !isFreeFor(session, edit, week);",
       "replace": "// The reason is where the proposal labels it as the alternative.\n    const isLabelled = edit.reason.trim() !== \"\";\n    return (\n      !session || !isMarkedAway(session) || !isFreeFor(session, edit, week) || !isLabelled\n    );",
-      "change": "L2 refuses an alternative whose reason is blank, because it takes the reason for the label that the rule speaks of."
+      "change": "L2 refuses an alternative whose reason is blank, because it takes the reason for the label that the rule speaks of.",
+      "ported": {
+        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
+        "replace": "// The reason is where the proposal labels it as the alternative.\n    const isLabelled = edit.reason.trim() !== \"\";\n    return !entry?.isAway || !isFreeFor(entry, edit, week) || !isLabelled;"
+      }
     },
     {
       "id": "r32-16",

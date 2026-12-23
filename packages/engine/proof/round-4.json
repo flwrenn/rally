@@ -1,7 +1,12 @@
 {
   "round": 4,
   "testsAt": "7958b76",
-  "survivedFirst": ["r4-01", "r4-02", "r4-08", "r4-11"],
+  "survivedFirst": [
+    "r4-01",
+    "r4-02",
+    "r4-08",
+    "r4-11"
+  ],
   "bugs": [
     {
       "id": "r4-01",
@@ -15,7 +20,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "    ...assumptions.flatMap((each) => (each.kind === \"add-slot\" ? [each.slot] : [])),",
       "replace": "    ...new Map(\n      assumptions.flatMap((each) =>\n        each.kind === \"add-slot\" ? [[each.slot.id, each.slot] as const] : [],\n      ),\n    ).values(),",
-      "change": "When the note adds two slots with the same new ID, the last one replaces the first and is available, although no slot with a repeated ID may be available."
+      "change": "When the note adds two slots with the same new ID, the last one replaces the first and is available, although no slot with a repeated ID may be available.",
+      "ported": {
+        "find": "    ...assumptions.flatMap((each) =>\n      (each.kind === \"add-slot\" || each.kind === \"add-session\") && each.slot ? [each.slot] : [],\n    ),",
+        "replace": "    ...new Map(\n      assumptions.flatMap((each) =>\n        each.kind === \"add-slot\" || (each.kind === \"add-session\" && each.slot)\n          ? [each.slot].flatMap((slot) => (slot ? [[slot.id, slot] as const] : []))\n          : [],\n      ),\n    ).values(),"
+      }
     },
     {
       "id": "r4-03",
@@ -43,7 +52,8 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "    const holds = state === \"ahead\" || log?.date === ownSlot.date;",
       "replace": "    const isLeft =\n      session.fixed && session.cantAttend && edits.some((edit) => edit.kind === \"drop\");\n    const holds = (state === \"ahead\" && !isLeft) || log?.date === ownSlot.date;",
-      "change": "A session marked \"can't attend\" no longer holds its slot when the proposal drops it, so a session that is not key may take the slot of that dropped session."
+      "change": "A session marked \"can't attend\" no longer holds its slot when the proposal drops it, so a session that is not key may take the slot of that dropped session.",
+      "retired": "L2 of #51 now says that a session marked \"can't attend\" leaves the week, so it holds no slot. The mistake is the rule now."
     },
     {
       "id": "r4-07",
@@ -82,7 +92,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "available.some((slot) => fits(session, slot))",
       "replace": "available.some((slot) => slot.date >= session.date && fits(session, slot))",
-      "change": "L4 looks for a slot only from the planned day on, so a dropped key session counts as lost when the only slot that fits it is earlier in the week."
+      "change": "L4 looks for a slot only from the planned day on, so a dropped key session counts as lost when the only slot that fits it is earlier in the week.",
+      "ported": {
+        "find": "(slot) => fits(session, slot) && (!session.fixed || slot.id === session.slotId),",
+        "replace": "(slot) =>\n      slot.date >= session.date &&\n      fits(session, slot) &&\n      (!session.fixed || slot.id === session.slotId),"
+      }
     },
     {
       "id": "r4-12",

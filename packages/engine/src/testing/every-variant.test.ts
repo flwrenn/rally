@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  type Assumption,
   type CalendarDate,
   checkProposal,
   type LoggedSession,
@@ -8,11 +9,13 @@ import {
   type Proposal,
   type ReplanRequest,
   type SessionSport,
+  type Slot,
   TIERS,
   type TimeOfDay,
   toReplanRequest,
 } from "../index.ts";
 import { climb, gym, named, run } from "../scenarios/build.ts";
+import { addedSlots, withAddedSlot } from "./assumptions.ts";
 import { compare } from "./compare.ts";
 import { NOTE, SITUATIONS } from "./situations.ts";
 import { verdictText } from "./verdict-text.ts";
@@ -78,10 +81,9 @@ const onOtherDays = [-5, -3, -2, -1, 1, 2, 3].map(
         },
         proposal: {
           ...proposal,
-          assumptions: proposal.assumptions.map((each) => {
-            if (each.kind === "order") return dated(each);
-            return each.kind === "add-slot" ? { ...each, slot: dated(each.slot) } : each;
-          }),
+          assumptions: proposal.assumptions.map((each) =>
+            each.kind === "order" ? dated(each) : withAddedSlot(each, dated),
+          ),
         },
       };
     },
@@ -103,10 +105,7 @@ const toTime = (minute: number) =>
 const atOtherTimes = (["first", "last", 1, -7] as const).map(
   (by): Variant =>
     ({ request, proposal }) => {
-      const added = proposal.assumptions.flatMap((each) =>
-        each.kind === "add-slot" ? [each.slot] : [],
-      );
-      const all = [...request.slots, ...added];
+      const all = [...request.slots, ...addedSlots(proposal.assumptions)];
       const [first, last] = [
         Math.min(...all.map(({ start }) => toMinute(start))),
         Math.max(...all.map(({ end }) => toMinute(end))),
@@ -124,9 +123,7 @@ const atOtherTimes = (["first", "last", 1, -7] as const).map(
         request: { ...request, slots: request.slots.map(shifted) },
         proposal: {
           ...proposal,
-          assumptions: proposal.assumptions.map((each) =>
-            each.kind === "add-slot" ? { ...each, slot: shifted(each.slot) } : each,
-          ),
+          assumptions: proposal.assumptions.map((each) => withAddedSlot(each, shifted)),
         },
       };
     },
@@ -220,8 +217,10 @@ const ofOtherSports = OTHER_SPORTS.map(
         proposal: {
           ...proposal,
           assumptions: proposal.assumptions.map((each) => {
-            if (each.kind === "add-slot") return { ...each, slot: slotted(each.slot) };
-            if (each.kind === "add-session") return { ...each, session: traded(each.session) };
+            if (each.kind === "add-slot") return withAddedSlot(each, slotted);
+            if (each.kind === "add-session") {
+              return withAddedSlot({ ...each, session: traded(each.session) }, slotted);
+            }
             if (each.kind !== "remove-slot" || each.sports === undefined) return each;
             return { ...each, sports: each.sports.map(traded) };
           }),
@@ -307,20 +306,52 @@ const ofOtherLists = [
       proposal: {
         ...proposal,
         assumptions: proposal.assumptions.map((each) => {
-          if (each.kind === "add-slot") {
-            return { ...each, slot: { ...each.slot, sports: change(each.slot.sports) } };
-          }
+          const doubled = (slot: Slot): Slot => ({ ...slot, sports: change(slot.sports) });
+          if (each.kind === "add-slot") return withAddedSlot(each, doubled);
           if (each.kind === "add-session") {
-            return {
-              ...each,
-              session: { ...each.session, fromLogs: change(each.session.fromLogs) },
-            };
+            const session = { ...each.session, fromLogs: change(each.session.fromLogs) };
+            return withAddedSlot({ ...each, session }, doubled);
           }
           if (each.kind !== "remove-slot" || each.sports === undefined) return each;
           return { ...each, sports: change(each.sports) };
         }),
       },
     }),
+);
+
+/** The user skipped one planned session or every one, which counts only on the day of the request. */
+const skipping = ([0, 1, 2, -1, "all"] as const).map(
+  (at): Variant =>
+    ({ request, proposal }) => {
+      const chosen = at === "all" ? request.plan : [request.plan.at(at)];
+      const skips = chosen.flatMap((each): Assumption[] =>
+        each === undefined ? [] : [{ kind: "skip", sessionId: each.id }],
+      );
+      if (skips.length === 0) return undefined;
+      return {
+        request,
+        proposal: { ...proposal, assumptions: [...skips, ...proposal.assumptions] },
+      };
+    },
+);
+
+/** Each named session brings the slot it stands in, which the week then has twice or only from it. */
+const bringing = [true, false].map(
+  (isKept): Variant =>
+    ({ request, proposal }) => {
+      const all = [...request.slots, ...addedSlots(proposal.assumptions)];
+      const moved = new Set<string>();
+      const assumptions = proposal.assumptions.map((each): Assumption => {
+        const slot =
+          each.kind === "add-session" && all.find(({ id }) => id === each.session.slotId);
+        if (!slot || each.kind !== "add-session" || each.slot || moved.has(slot.id)) return each;
+        moved.add(slot.id);
+        return { ...each, slot };
+      });
+      if (moved.size === 0) return undefined;
+      const slots = request.slots.filter(({ id }) => isKept || !moved.has(id));
+      return { request: { ...request, slots }, proposal: { ...proposal, assumptions } };
+    },
 );
 
 /** The date of an earlier plan, which no rule reads, and lists in another order. */
@@ -445,6 +476,8 @@ const VARIANTS: readonly Variant[] = [
   ...marked,
   ...ofOtherIds,
   ...ofOtherNamed,
+  ...skipping,
+  ...bringing,
   ...ofOtherOrder,
   ...ofOtherLists,
   ...smaller,

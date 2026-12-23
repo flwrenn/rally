@@ -50,7 +50,11 @@
       "file": "packages/engine/src/replan/rules.ts",
       "find": "    kind: \"limit\",\n    text: \"No optional session is kept",
       "replace": "    kind: \"preference\",\n    text: \"No optional session is kept",
-      "change": "L4 is listed as a preference, so a proposal may drop a key session and keep an optional one when it gives a reason for L4."
+      "change": "L4 is listed as a preference, so a proposal may drop a key session and keep an optional one when it gives a reason for L4.",
+      "ported": {
+        "find": "    kind: \"limit\",\n    text: \"No optional session is left",
+        "replace": "    kind: \"preference\",\n    text: \"No optional session is left"
+      }
     },
     {
       "id": "r31-08",

@@ -1,7 +1,9 @@
 {
   "round": 12,
   "testsAt": "be23199",
-  "survivedFirst": ["r12-04"],
+  "survivedFirst": [
+    "r12-04"
+  ],
   "bugs": [
     {
       "id": "r12-01",
@@ -113,21 +115,33 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "return canTakePlace && kept.some((other) => isSameSport(other.session, session));",
       "replace": "return (\n      canTakePlace &&\n      kept.some(\n        ({ session: other, slot }) => isSameSport(other, session) && slot && fits(session, slot),\n      )\n    );",
-      "change": "L4 counts an optional session as kept only when the dropped key session would fit in its slot, so one that is kept in a short slot is missed."
+      "change": "L4 counts an optional session as kept only when the dropped key session would fit in its slot, so one that is kept in a short slot is missed.",
+      "ported": {
+        "find": "return (\n      canTakePlace(entry, available) && kept.some((other) => isSameSport(other.session, session))\n    );",
+        "replace": "return (\n      canTakePlace(entry, available) &&\n      kept.some(\n        ({ session: other, slot }) => isSameSport(other, session) && slot && fits(session, slot),\n      )\n    );"
+      }
     },
     {
       "id": "r12-17",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "return canTakePlace && kept.some((other) => isSameSport(other.session, session));",
       "replace": "const ofSport = after.filter((other) => isSameSport(other.session, session));\n    if (ofSport.some((other) => other.session.tier === \"key\")) return false;\n    return canTakePlace && kept.some((other) => isSameSport(other.session, session));",
-      "change": "L4 is content when another key session of the same sport stays in the week, so one of two key sessions may be dropped while an optional one is kept."
+      "change": "L4 is content when another key session of the same sport stays in the week, so one of two key sessions may be dropped while an optional one is kept.",
+      "ported": {
+        "find": "return (\n      canTakePlace(entry, available) && kept.some((other) => isSameSport(other.session, session))\n    );",
+        "replace": "const ofSport = after.filter((other) => isSameSport(other.session, session));\n    if (ofSport.some((other) => other.session.tier === \"key\")) return false;\n    return (\n      canTakePlace(entry, available) && kept.some((other) => isSameSport(other.session, session))\n    );"
+      }
     },
     {
       "id": "r12-18",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "export function breaksOfL4({ entries, after, available }: ReplanWeek): Break[] {\n  const kept = after.filter(({ session }) => session.tier === \"optional\");\n  const broken = entries.filter(({ session, state, edits }) => {",
       "replace": "export function breaksOfL4({ entries, after, available, request }: ReplanWeek): Break[] {\n  const kept = after.filter(({ session }) => session.tier === \"optional\");\n  const broken = entries.filter(({ session, state, edits }) => {\n    if (session.date <= request.requestedOn) return false;",
-      "change": "L4 treats a key session of today as already lost, so the proposal may drop it and keep an optional session of the same sport."
+      "change": "L4 treats a key session of today as already lost, so the proposal may drop it and keep an optional session of the same sport.",
+      "ported": {
+        "find": "({ entries, after, available }: ReplanWeek): Break[] {\n  const kept = after.filter(({ session }) => session.tier === \"optional\");\n  const broken = entries.filter((entry) => {\n    const { session, edits } = entry;",
+        "replace": "({ entries, after, available, request }: ReplanWeek): Break[] {\n  const kept = after.filter(({ session }) => session.tier === \"optional\");\n  const broken = entries.filter((entry) => {\n    const { session, edits } = entry;\n    if (session.date <= request.requestedOn) return false;"
+      }
     },
     {
       "id": "r12-19",

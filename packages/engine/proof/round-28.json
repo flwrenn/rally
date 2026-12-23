@@ -1,14 +1,22 @@
 {
   "round": 28,
   "testsAt": "5a4eece",
-  "survivedFirst": ["r28-01", "r28-18", "r28-19"],
+  "survivedFirst": [
+    "r28-01",
+    "r28-18",
+    "r28-19"
+  ],
   "bugs": [
     {
       "id": "r28-01",
       "file": "packages/engine/src/replan/week.ts",
       "find": "  return slots.flatMap((slot) => {\n    const isAhead = isInWeek(weekStart, slot.date) && slot.date >= requestedOn;\n    const isOnlyOne = slots.filter((other) => other.id === slot.id).length === 1;\n    const removed = removals.filter((each) => each.slotId === slot.id);\n    if (!isAhead || !isOnlyOne || removed.some((each) => each.sports === undefined)) return [];",
       "replace": "  // One bit for each slot that the note takes away as a whole.\n  const gone = slots.reduce((bits, { id }, index) => {\n    const isGone = removals.some((each) => each.slotId === id && each.sports === undefined);\n    return isGone ? bits | (1 << index) : bits;\n  }, 0);\n  return slots.flatMap((slot, index) => {\n    const isAhead = isInWeek(weekStart, slot.date) && slot.date >= requestedOn;\n    const isOnlyOne = slots.filter((other) => other.id === slot.id).length === 1;\n    const removed = removals.filter((each) => each.slotId === slot.id);\n    if (!isAhead || !isOnlyOne || (gone & (1 << index)) !== 0) return [];",
-      "change": "The slots that the note takes away are kept as the bits of one 32-bit number, so in a week with more than 32 slots taking away the first one also takes away the 33rd."
+      "change": "The slots that the note takes away are kept as the bits of one 32-bit number, so in a week with more than 32 slots taking away the first one also takes away the 33rd.",
+      "ported": {
+        "find": "  return slots.flatMap((slot) => {\n    const isAhead = isInWeek(weekStart, slot.date) && slot.date >= requestedOn;\n    const isOnlyOne = slots.filter((other) => other.id === slot.id).length === 1;\n    const hasPassed = skipped.some((session) => session.slotId === slot.id);\n    const removed = removals.filter((each) => each.slotId === slot.id);\n    if (!isAhead || hasPassed || !isOnlyOne) return [];\n    if (removed.some((each) => each.sports === undefined)) return [];",
+        "replace": "  // One bit for each slot that the note takes away as a whole.\n  const gone = slots.reduce((bits, { id }, index) => {\n    const isGone = removals.some((each) => each.slotId === id && each.sports === undefined);\n    return isGone ? bits | (1 << index) : bits;\n  }, 0);\n  return slots.flatMap((slot, index) => {\n    const isAhead = isInWeek(weekStart, slot.date) && slot.date >= requestedOn;\n    const isOnlyOne = slots.filter((other) => other.id === slot.id).length === 1;\n    const hasPassed = skipped.some((session) => session.slotId === slot.id);\n    const removed = removals.filter((each) => each.slotId === slot.id);\n    if (!isAhead || hasPassed || !isOnlyOne) return [];\n    if ((gone & (1 << index)) !== 0) return [];"
+      }
     },
     {
       "id": "r28-02",
@@ -29,7 +37,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "    const holds = state === \"ahead\" || log?.date === ownSlot.date;\n    return holds ? [{ session, slot: ownSlot, edits }] : [];",
       "replace": "    if (log === undefined || log.date === ownSlot.date) {\n      return log || state === \"ahead\" ? [{ session, slot: ownSlot, edits }] : [];\n    }\n    // A session done on another day took up a slot of that day.\n    const slot = slots.find(\n      ({ date, sports }) => date === log.date && sports.some((sport) => isSameSport(sport, log)),\n    );\n    return slot ? [{ session, slot, edits }] : [];",
-      "change": "A session that was done today although the plan had it on another day holds the first slot of today that lists its sport, so another session may not go there."
+      "change": "A session that was done today although the plan had it on another day holds the first slot of today that lists its sport, so another session may not go there.",
+      "ported": {
+        "find": "const holds = (state === \"ahead\" && !isAway) || log?.date === ownSlot.date;\n    return holds ? [{ session, slot: ownSlot, edits }] : [];",
+        "replace": "if (log === undefined || log.date === ownSlot.date) {\n      return log || (state === \"ahead\" && !isAway) ? [{ session, slot: ownSlot, edits }] : [];\n    }\n    // A session done on another day took up a slot of that day.\n    const slot = slots.find(\n      ({ date, sports }) => date === log.date && sports.some((sport) => isSameSport(sport, log)),\n    );\n    return slot ? [{ session, slot, edits }] : [];"
+      }
     },
     {
       "id": "r28-05",
@@ -78,7 +90,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "  const broken = entries.filter(({ session, state, edits }) => {\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    const canTakePlace =\n      state === \"ahead\" && !isMarkedAway(session) && available.some((slot) => fits(session, slot));",
       "replace": "  const fitting = new Map<string, boolean>();\n  const broken = entries.filter(({ session, state, edits }) => {\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    const hasSlot = available.some((slot) => {\n      const isFitting = fitting.get(slot.id) ?? fits(session, slot);\n      fitting.set(slot.id, isFitting);\n      return isFitting;\n    });\n    const canTakePlace = state === \"ahead\" && !isMarkedAway(session) && hasSlot;",
-      "change": "L4 remembers for each slot whether it fits and forgets for which session, so a second dropped key session is judged by the slots that fit the first one."
+      "change": "L4 remembers for each slot whether it fits and forgets for which session, so a second dropped key session is judged by the slots that fit the first one.",
+      "ported": {
+        "find": "  const broken = entries.filter((entry) => {\n    const { session, edits } = entry;\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    return (\n      canTakePlace(entry, available) && kept",
+        "replace": "  const fitting = new Map<string, boolean>();\n  const broken = entries.filter((entry) => {\n    const { session, edits } = entry;\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    const hasSlot = available.some((slot) => {\n      const isFitting = fitting.get(slot.id) ?? canTakePlace(entry, [slot]);\n      fitting.set(slot.id, isFitting);\n      return isFitting;\n    });\n    const isLeft = entry.state === \"ahead\" && !entry.isAway;\n    return (\n      isLeft && hasSlot && kept"
+      }
     },
     {
       "id": "r28-12",
@@ -141,7 +157,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "    return !session || !isMarkedAway(session) || !isFreeFor(session, edit, week);",
       "replace": "    // Once the note takes the slot away as well, there is no session left to replace.\n    const isGone = week.proposal.assumptions.some(\n      (each) =>\n        each.kind === \"remove-slot\" && !each.sports && each.slotId === session?.slotId,\n    );\n    return !session || !isMarkedAway(session) || isGone || !isFreeFor(session, edit, week);",
-      "change": "L2 refuses the alternative for a session marked \"can't attend\" when the note also takes away the slot of that session."
+      "change": "L2 refuses the alternative for a session marked \"can't attend\" when the note also takes away the slot of that session.",
+      "ported": {
+        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
+        "replace": "// Once the note takes the slot away as well, there is no session left to replace.\n    const isGone = week.proposal.assumptions.some(\n      (each) =>\n        each.kind === \"remove-slot\" && !each.sports && each.slotId === entry?.session.slotId,\n    );\n    return !entry?.isAway || isGone || !isFreeFor(entry, edit, week);"
+      }
     }
   ]
 }

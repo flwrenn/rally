@@ -30,7 +30,7 @@ export function bruteForceVerdict(request: ReplanRequest, proposal: Proposal): V
     if (breaks.length > 0) return { kind: "rejected", noteMentions, breaks };
   }
 
-  const preferences = withoutRepeats([...breaksOfP1AndP2(week), ...breaksOfP3(week)]);
+  const preferences = [...breaksOfP1AndP2(week), ...breaksOfP3(week)];
   const unexplained = preferences.filter((broken) => !isExplained(proposal, broken));
   if (unexplained.length > 0) return { kind: "rejected", noteMentions, breaks: unexplained };
   return { kind: "accepted", noteMentions, breaks: preferences };
@@ -117,6 +117,9 @@ function readSlots(request: ReplanRequest, assumptions: readonly Assumption[]): 
   const all: Slot[] = [...request.slots];
   for (const assumption of assumptions) {
     if (assumption.kind === "add-slot") all.push(assumption.slot);
+    if (assumption.kind === "add-session" && assumption.slot !== undefined) {
+      all.push(assumption.slot);
+    }
   }
   const weekDays: string[] = [];
   let day: string = request.weekStart;
@@ -130,6 +133,10 @@ function readSlots(request: ReplanRequest, assumptions: readonly Assumption[]): 
     if (known.some((earlier) => earlier.id === slot.id)) continue;
     let isAvailable = weekDays.includes(slot.date) && slot.date >= request.requestedOn;
     if (all.filter((other) => other.id === slot.id).length > 1) isAvailable = false;
+    for (const session of request.plan) {
+      if (session.slotId !== slot.id) continue;
+      if (isSkipped(request, assumptions, session)) isAvailable = false;
+    }
     let sports = slot.sports;
     for (const assumption of assumptions) {
       if (assumption.kind !== "remove-slot" || assumption.slotId !== slot.id) continue;
@@ -147,6 +154,22 @@ function readSlots(request: ReplanRequest, assumptions: readonly Assumption[]): 
     });
   }
   return known;
+}
+
+/** Whether the note says so of a session of today that is not done. It may be given up too. */
+function isSkipped(
+  request: ReplanRequest,
+  assumptions: readonly Assumption[],
+  session: WeekSession,
+): boolean {
+  if (session.date !== request.requestedOn || isDone(request, session)) return false;
+  return assumptions.some(
+    (assumption) => assumption.kind === "skip" && assumption.sessionId === session.id,
+  );
+}
+
+function isDone(request: ReplanRequest, session: WeekSession): boolean {
+  return request.logged.some((logged) => logged.plannedSessionId === session.id);
 }
 
 function dayAfter(date: string): string {
@@ -214,19 +237,32 @@ function namedSeats(week: Week): Seat[] {
 }
 
 function stateOf(week: Week, session: WeekSession): State {
-  if (logOf(week, session) !== undefined) return "done";
+  if (isDone(week.request, session)) return "done";
   for (const assumption of week.assumptions) {
     if (assumption.kind === "give-up" && assumption.sessionId === session.id) return "given up";
   }
-  return session.date < week.request.requestedOn ? "missed" : "ahead";
+  if (session.date < week.request.requestedOn) return "missed";
+  return isSkipped(week.request, week.assumptions, session) ? "missed" : "ahead";
 }
 
-function logOf(week: Week, session: WeekSession): LoggedSession | undefined {
-  return week.request.logged.find((logged) => logged.plannedSessionId === session.id);
+/** The mark counts only on a fixed session, and no longer once the session is done. */
+function isMarkedCantAttend(week: Week, session: WeekSession): boolean {
+  return session.fixed && session.cantAttend && stateOf(week, session) !== "done";
 }
 
-function isMarkedCantAttend(session: WeekSession): boolean {
-  return session.fixed && session.cantAttend;
+/** Whether the session has a slot to lose: it is ahead, and the user can attend it. */
+function isAheadAndAttended(week: Week, session: WeekSession): boolean {
+  return stateOf(week, session) === "ahead" && !isMarkedCantAttend(week, session);
+}
+
+/** Whether a session can still take place, as L4 defines it. L1 asks the same. */
+function canStillTakePlace(week: Week, session: WeekSession): boolean {
+  if (!isAheadAndAttended(week, session)) return false;
+  for (const slot of week.slots) {
+    if (session.fixed && slot.id !== session.slotId) continue;
+    if (slot.isAvailable && fits(slot, session)) return true;
+  }
+  return false;
 }
 
 function editsOf(week: Week, id: PlannedSessionId): Edit[] {
@@ -244,16 +280,19 @@ function seatInPlan(session: WeekSession): Seat {
 /** Done sessions that were logged on the day of their slot, so that the slot is used up. */
 function doneSeats(week: Week): Seat[] {
   return week.request.plan
-    .filter((session) => {
-      const logged = logOf(week, session);
-      return logged !== undefined && logged.date === slotNamed(week, session.slotId)?.date;
-    })
+    .filter((session) =>
+      week.request.logged.some(
+        (logged) =>
+          logged.plannedSessionId === session.id &&
+          logged.date === slotNamed(week, session.slotId)?.date,
+      ),
+    )
     .map(seatInPlan);
 }
 
 /** Who holds which slot when no edit has been made yet. */
 function holdersBefore(week: Week): Seat[] {
-  const ahead = week.request.plan.filter((session) => stateOf(week, session) === "ahead");
+  const ahead = week.request.plan.filter((session) => isAheadAndAttended(week, session));
   return [...ahead.map(seatInPlan), ...doneSeats(week), ...namedSeats(week)];
 }
 
@@ -265,18 +304,10 @@ function isFree(week: Week, slot: KnownSlot): boolean {
 
 // ---- The week after the edits ----
 
-/** Who holds a slot under the proposal, other than through an edit. */
-function holdersAfter(week: Week): Seat[] {
-  const unedited = week.request.plan.filter(
-    (session) => stateOf(week, session) === "ahead" && editsOf(week, session.id).length === 0,
-  );
-  return [...unedited.map(seatInPlan), ...doneSeats(week), ...namedSeats(week)];
-}
-
 function weekAfter(week: Week): Seat[] {
   const seats: Seat[] = [];
   for (const session of week.request.plan) {
-    if (stateOf(week, session) !== "ahead" || isMarkedCantAttend(session)) continue;
+    if (!isAheadAndAttended(week, session)) continue;
     if (editsOf(week, session.id).length === 0) seats.push(seatInPlan(session));
   }
   for (const edit of week.proposal.edits) {
@@ -305,7 +336,7 @@ function breaksOfL1(week: Week): Break[] {
 
   const { plan, earlierPlan, logged } = week.request;
   const named = namedSessions(week);
-  for (const session of named) {
+  for (const [index, session] of named.entries()) {
     const isPlanned = [...plan, ...earlierPlan].some((other) => other.id === session.id);
     const isRepeated = named.filter((other) => other.id === session.id).length > 1;
     if (isPlanned || isRepeated) broken.push(session.id);
@@ -317,8 +348,36 @@ function breaksOfL1(week: Week): Break[] {
     const isLengthLogged = ofSport.some((past) => past.minutes === session.minutes);
     if (session.fromLogs.includes("sessionType") && !isTypeLogged) broken.push(session.id);
     if (session.fromLogs.includes("minutes") && !isLengthLogged) broken.push(session.id);
+
+    const others = named.filter((_, otherIndex) => otherIndex !== index);
+    if (hasSessionThatDay(week, session, others)) broken.push(session.id);
   }
   return onePerSession("L1", broken);
+}
+
+/** Whether the week already has a session of the sport on the day of the added session's slot. */
+function hasSessionThatDay(
+  week: Week,
+  added: NamedSession,
+  othersAdded: readonly NamedSession[],
+): boolean {
+  const date = slotNamed(week, added.slotId)?.date;
+  if (date === undefined) return false;
+
+  const { plan, earlierPlan, logged } = week.request;
+  for (const session of plan) {
+    if (session.date !== date || !isSameSport(session, added)) continue;
+    if (canStillTakePlace(week, session)) return true;
+  }
+  for (const session of logged) {
+    if (session.date !== date || !isSameSport(session, added)) continue;
+    if ([...plan, ...earlierPlan].some((other) => other.id === session.plannedSessionId)) {
+      return true;
+    }
+  }
+  return othersAdded.some(
+    (other) => slotNamed(week, other.slotId)?.date === date && isSameSport(other, added),
+  );
 }
 
 function breaksOfL2(week: Week): Break[] {
@@ -327,24 +386,26 @@ function breaksOfL2(week: Week): Break[] {
     const session = planned(week, edit.sessionId);
     if (edit.kind === "move" && session?.fixed === true) broken.push(edit.sessionId);
     if (edit.kind === "substitute") {
-      if (session === undefined || !isMarkedCantAttend(session)) broken.push(edit.sessionId);
-      if (!isFreeForAlternative(week, session, edit.slotId)) broken.push(edit.sessionId);
+      if (session === undefined || !isMarkedCantAttend(week, session)) {
+        broken.push(edit.sessionId);
+      } else if (!isFreeForAlternative(week, session, edit.slotId)) {
+        broken.push(edit.sessionId);
+      }
     }
   }
   return onePerSession("L2", broken);
 }
 
-function isFreeForAlternative(
-  week: Week,
-  session: WeekSession | undefined,
-  slotId: SlotId,
-): boolean {
+function isFreeForAlternative(week: Week, session: WeekSession, slotId: SlotId): boolean {
   const slot = slotNamed(week, slotId);
   if (slot === undefined || !slot.isAvailable) return false;
+  if (clash(week, slotId, session.slotId)) return false;
   if (isFree(week, slot)) return true;
-  if (session?.tier !== "key") return false;
+  if (session.tier !== "key") return false;
+
+  // A drop counts even when L1 refuses it, as for a done session or one that the note adds.
   for (const holder of holdersBefore(week)) {
-    if (!clash(week, slot.id, holder.slotId)) continue;
+    if (!clash(week, slotId, holder.slotId)) continue;
     if (holder.session.tier === "key" || !isDropped(week, holder.session.id)) return false;
   }
   return true;
@@ -352,20 +413,21 @@ function isFreeForAlternative(
 
 function breaksOfL3(week: Week): Break[] {
   const seats = weekAfter(week);
-  const holders = holdersAfter(week);
-  const droppedAhead = week.request.plan.filter(
-    (session) => stateOf(week, session) === "ahead" && isDropped(week, session.id),
+  // A session that holds its slot after the edits is in the week after, or it is done.
+  const holders = [...seats, ...doneSeats(week)];
+  const heldUntilDropped = week.request.plan.filter(
+    (session) => isAheadAndAttended(week, session) && isDropped(week, session.id),
   );
   const broken: PlannedSessionId[] = [];
   for (const { session, slotId, isPlaced } of seats) {
     const slot = slotNamed(week, slotId);
     if (slot === undefined || !slot.isAvailable || !fits(slot, session)) broken.push(session.id);
-    for (const other of [...holders, ...seats]) {
+    for (const other of holders) {
       if (other.session.id === session.id) continue;
       if (clash(week, slotId, other.slotId)) broken.push(session.id);
     }
     if (!isPlaced) continue;
-    for (const dropped of droppedAhead) {
+    for (const dropped of heldUntilDropped) {
       if (session.tier === "key" && dropped.tier !== "key") continue;
       if (clash(week, slotId, dropped.slotId)) broken.push(session.id);
     }
@@ -380,8 +442,7 @@ function breaksOfL4(week: Week): Break[] {
   const broken: PlannedSessionId[] = [];
   for (const session of week.request.plan) {
     if (session.tier !== "key" || !isDropped(week, session.id)) continue;
-    if (stateOf(week, session) !== "ahead" || isMarkedCantAttend(session)) continue;
-    if (!week.slots.some((slot) => slot.isAvailable && fits(slot, session))) continue;
+    if (!canStillTakePlace(week, session)) continue;
     if (keptOptional.some((kept) => isSameSport(kept, session))) broken.push(session.id);
   }
   return onePerSession("L4", broken);
@@ -546,13 +607,4 @@ function isExplained(proposal: Proposal, broken: Break): boolean {
       broken.sessionIds.includes(exception.sessionId) &&
       !isBlank(exception.why),
   );
-}
-
-/** A session can break a preference with two logged sessions. Both breaks then name only it. */
-function withoutRepeats(breaks: readonly Break[]): Break[] {
-  const byText = new Map<string, Break>();
-  for (const broken of breaks) {
-    byText.set(JSON.stringify([broken.rule, [...broken.sessionIds].sort()]), broken);
-  }
-  return [...byText.values()];
 }

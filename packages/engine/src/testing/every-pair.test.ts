@@ -13,6 +13,7 @@ import {
   propose,
   run,
   session,
+  skip,
   slot,
   substitute,
   week,
@@ -22,7 +23,7 @@ import { verdictText } from "./verdict-text.ts";
 
 // Small worlds, tried in full. The generated weeks cover the rest by chance.
 
-const STATES = ["ahead", "done", "given up", "missed"] as const;
+const STATES = ["ahead", "done", "given up", "missed", "skipped"] as const;
 const MARKS = [undefined, "fixed", "can't attend"] as const;
 const EDITS = [
   (): Edit[] => [],
@@ -63,7 +64,7 @@ test("any two sessions, in any state, with any edit of each", () => {
         note: "About this week",
       });
       const assume = both.flatMap(({ name, state }) =>
-        state === "given up" ? [giveUp(name)] : [],
+        state === "given up" ? [giveUp(name)] : state === "skipped" ? [skip(name)] : [],
       );
       for (const editFirst of EDITS) {
         for (const editSecond of EDITS) {

@@ -67,9 +67,8 @@ export function toReplanWeek(request: ReplanRequest, proposal: Proposal): Replan
       (each.kind === "add-slot" || each.kind === "add-session") && each.slot ? [each.slot] : [],
     ),
   ];
-  const skipped = skippedToday(request, assumptions);
-  const available = availableSlots(slots, request, assumptions, skipped);
-  const entries = toEntries(request, assumptions, skipped, proposal.edits);
+  const available = availableSlots(slots, request, assumptions);
+  const entries = toEntries(request, assumptions, proposal.edits);
   const named = assumptions.flatMap((each) => (each.kind === "add-session" ? [each.session] : []));
   const orders = assumptions.filter((each) => each.kind === "order");
 
@@ -133,11 +132,12 @@ function skippedToday(
 }
 
 function toEntries(
-  { plan, slots, logged, requestedOn }: ReplanRequest,
+  request: ReplanRequest,
   assumptions: readonly Assumption[],
-  skipped: readonly WeekSession[],
   edits: readonly Edit[],
 ): Entry[] {
+  const { plan, slots, logged, requestedOn } = request;
+  const skipped = skippedToday(request, assumptions);
   const givenUp = new Set<PlannedSessionId>(
     assumptions.flatMap((each) => (each.kind === "give-up" ? [each.sessionId] : [])),
   );
@@ -157,10 +157,11 @@ function toEntries(
 
 function availableSlots(
   slots: readonly Slot[],
-  { weekStart, requestedOn }: ReplanRequest,
+  request: ReplanRequest,
   assumptions: readonly Assumption[],
-  skipped: readonly WeekSession[],
 ): Slot[] {
+  const { weekStart, requestedOn } = request;
+  const skipped = skippedToday(request, assumptions);
   const removals = assumptions.flatMap((each) => (each.kind === "remove-slot" ? [each] : []));
   return slots.flatMap((slot) => {
     const isAhead = isInWeek(weekStart, slot.date) && slot.date >= requestedOn;

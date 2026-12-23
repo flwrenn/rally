@@ -1,7 +1,10 @@
 {
   "round": 30,
   "testsAt": "105124f",
-  "survivedFirst": ["r30-14", "r30-18"],
+  "survivedFirst": [
+    "r30-14",
+    "r30-18"
+  ],
   "bugs": [
     {
       "id": "r30-01",
@@ -50,7 +53,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "    return canTakePlace && kept.some((other) => isSameSport(other.session, session));",
       "replace": "    const gaveWay = after.some(\n      (other) =>\n        other.isNew && other.session.tier === \"key\" && other.slot?.id === session.slotId,\n    );\n    return (\n      canTakePlace && !gaveWay && kept.some((other) => isSameSport(other.session, session))\n    );",
-      "change": "L4 does not count a dropped key session when the proposal moves another key session into its slot, so only the break of L3 is reported and not the one of L4."
+      "change": "L4 does not count a dropped key session when the proposal moves another key session into its slot, so only the break of L3 is reported and not the one of L4.",
+      "ported": {
+        "find": "return (\n      canTakePlace(entry, available) && kept.some((other) => isSameSport(other.session, session))\n    );",
+        "replace": "const gaveWay = after.some(\n      (other) =>\n        other.isNew && other.session.tier === \"key\" && other.slot?.id === session.slotId,\n    );\n    return (\n      canTakePlace(entry, available) &&\n      !gaveWay &&\n      kept.some((other) => isSameSport(other.session, session))\n    );"
+      }
     },
     {
       "id": "r30-08",
@@ -71,7 +78,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "    const holds = state === \"ahead\" || log?.date === ownSlot.date;",
       "replace": "    const doneThere =\n      log?.date === ownSlot.date && !(session.fixed && session.cantAttend);\n    const holds = state === \"ahead\" || doneThere;",
-      "change": "A fixed session that is marked \"can't attend\" and was done today all the same does not hold its slot, so another session may go there."
+      "change": "A fixed session that is marked \"can't attend\" and was done today all the same does not hold its slot, so another session may go there.",
+      "ported": {
+        "find": "const holds = (state === \"ahead\" && !isAway) || log?.date === ownSlot.date;",
+        "replace": "const doneThere = log?.date === ownSlot.date && !(session.fixed && session.cantAttend);\n    const holds = (state === \"ahead\" && !isAway) || doneThere;"
+      }
     },
     {
       "id": "r30-11",

@@ -1,7 +1,9 @@
 {
   "round": 16,
   "testsAt": "9e5fdc6",
-  "survivedFirst": ["r16-02"],
+  "survivedFirst": [
+    "r16-02"
+  ],
   "bugs": [
     {
       "id": "r16-01",
@@ -85,7 +87,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "return !session || !isMarkedAway(session) || !isFreeFor(session, edit, week);",
       "replace": "const isSameDay = slotNamed(week.slots, edit.slotId)?.date === session?.date;\n    return !session || !isMarkedAway(session) || isSameDay || !isFreeFor(session, edit, week);",
-      "change": "L2 refuses an alternative at another hour of the same day, as if the user were away for the whole day of the fixed session."
+      "change": "L2 refuses an alternative at another hour of the same day, as if the user were away for the whole day of the fixed session.",
+      "ported": {
+        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
+        "replace": "const isSameDay = slotNamed(week.slots, edit.slotId)?.date === entry?.session.date;\n    return !entry?.isAway || isSameDay || !isFreeFor(entry, edit, week);"
+      }
     },
     {
       "id": "r16-13",

@@ -1,7 +1,9 @@
 {
   "round": 26,
   "testsAt": "ffc1032",
-  "survivedFirst": ["r26-19"],
+  "survivedFirst": [
+    "r26-19"
+  ],
   "bugs": [
     {
       "id": "r26-01",
@@ -50,7 +52,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "state === \"ahead\" || log?.date === ownSlot.date;",
       "replace": "state === \"ahead\" || (log?.date ?? request.requestedOn) === ownSlot.date;",
-      "change": "A session with nothing logged counts as logged today, so a session of today that the note gives up still holds its slot."
+      "change": "A session with nothing logged counts as logged today, so a session of today that the note gives up still holds its slot.",
+      "ported": {
+        "find": "const holds = (state === \"ahead\" && !isAway) || log?.date === ownSlot.date;",
+        "replace": "const holds =\n      (state === \"ahead\" && !isAway) || (log?.date ?? request.requestedOn) === ownSlot.date;"
+      }
     },
     {
       "id": "r26-08",
@@ -85,14 +91,22 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "const session = week.entries.find((entry) => entry.session.id === edit.sessionId)?.session;\n    if (edit.kind === \"move\") return session?.fixed;\n    return !session || !isMarkedAway(session) ||",
       "replace": "const entry = week.entries.find((each) => each.session.id === edit.sessionId);\n    const session = entry?.session;\n    if (edit.kind === \"move\") return session?.fixed;\n    const isAway = session?.fixed && (session.cantAttend || entry?.state === \"missed\");\n    return !session || !isAway ||",
-      "change": "L2 accepts an alternative for a fixed session whose day has passed as if the user had marked it \"can't attend\"."
+      "change": "L2 accepts an alternative for a fixed session whose day has passed as if the user had marked it \"can't attend\".",
+      "ported": {
+        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
+        "replace": "const isAway = entry?.isAway || (entry?.session.fixed && entry.state === \"missed\");\n    return !entry || !isAway || !isFreeFor(entry, edit, week);"
+      }
     },
     {
       "id": "r26-13",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "available.some((slot) => fits(session, slot));",
       "replace": "available.some((slot) => slot.id !== session.slotId && fits(session, slot));",
-      "change": "L4 looks for a slot other than the one that the dropped key session leaves, so the session counts as lost when its own slot is the only one that fits it."
+      "change": "L4 looks for a slot other than the one that the dropped key session leaves, so the session counts as lost when its own slot is the only one that fits it.",
+      "ported": {
+        "find": "canTakePlace(entry, available) && kept",
+        "replace": "canTakePlace(\n      entry,\n      available.filter(({ id }) => session.fixed || id !== session.slotId),\n    ) && kept"
+      }
     },
     {
       "id": "r26-14",
@@ -113,7 +127,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "!isMarkedAway(session) || !isFreeFor(session, edit, week);",
       "replace": "!isMarkedAway(session) || !isFreeFor(session, edit, week) ||\n      // One alternative is enough, and the note may have named it.\n      week.named.some((each) => isSameSport(each, session) && foldLabel(each.sessionType) === foldLabel(session.sessionType));",
-      "change": "A session that the note names counts as the one alternative for a fixed session of the same sport and type, so L2 refuses the substitute for that one."
+      "change": "A session that the note names counts as the one alternative for a fixed session of the same sport and type, so L2 refuses the substitute for that one.",
+      "ported": {
+        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
+        "replace": "const { session } = entry ?? {};\n    if (!entry?.isAway || !session || !isFreeFor(entry, edit, week)) return true;\n    // One alternative is enough, and the note may have named it.\n    return week.named.some(\n      (each) =>\n        isSameSport(each, session) &&\n        foldLabel(each.sessionType) === foldLabel(session.sessionType),\n    );"
+      }
     },
     {
       "id": "r26-17",

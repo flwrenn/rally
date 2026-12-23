@@ -1,7 +1,12 @@
 {
   "round": 6,
   "testsAt": "51e2ebd",
-  "survivedFirst": ["r6-01", "r6-03", "r6-04", "r6-05"],
+  "survivedFirst": [
+    "r6-01",
+    "r6-03",
+    "r6-04",
+    "r6-05"
+  ],
   "bugs": [
     {
       "id": "r6-01",
@@ -71,14 +76,22 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "const holds = state === \"ahead\" || log?.date === ownSlot.date;",
       "replace": "const holds = state === \"ahead\" || edits.length > 0 || log?.date === ownSlot.date;",
-      "change": "When the proposal also drops a session that the note gave up, its slot counts as the slot of a dropped session, so a session that is not key may not go there."
+      "change": "When the proposal also drops a session that the note gave up, its slot counts as the slot of a dropped session, so a session that is not key may not go there.",
+      "ported": {
+        "find": "const holds = (state === \"ahead\" && !isAway) || log?.date === ownSlot.date;",
+        "replace": "const holds =\n      (state === \"ahead\" && !isAway) || edits.length > 0 || log?.date === ownSlot.date;"
+      }
     },
     {
       "id": "r6-11",
       "file": "packages/engine/src/replan/week.ts",
       "find": "const holds = state === \"ahead\" || log?.date === ownSlot.date;",
       "replace": "const isOpen = available.some(({ id }) => id === ownSlot.id);\n    const holds = (state === \"ahead\" && isOpen) || log?.date === ownSlot.date;",
-      "change": "A session no longer holds its time when the note takes its slot away, so a session that is not key may go into an added slot that overlaps the slot of that dropped session."
+      "change": "A session no longer holds its time when the note takes its slot away, so a session that is not key may go into an added slot that overlaps the slot of that dropped session.",
+      "ported": {
+        "find": "const holds = (state === \"ahead\" && !isAway) || log?.date === ownSlot.date;",
+        "replace": "const isOpen = available.some(({ id }) => id === ownSlot.id);\n    const holds = (state === \"ahead\" && !isAway && isOpen) || log?.date === ownSlot.date;"
+      }
     },
     {
       "id": "r6-12",
@@ -113,7 +126,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "return !session || !isMarkedAway(session) || !isFreeFor(session, edit, week);",
       "replace": "if (!session || session.date < week.request.requestedOn) return true;\n    return !isMarkedAway(session) || !isFreeFor(session, edit, week);",
-      "change": "L2 refuses the alternative for a fixed session marked \"can't attend\" once its day has passed."
+      "change": "L2 refuses the alternative for a fixed session marked \"can't attend\" once its day has passed.",
+      "ported": {
+        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
+        "replace": "if (!entry || entry.session.date < week.request.requestedOn) return true;\n    return !entry.isAway || !isFreeFor(entry, edit, week);"
+      }
     },
     {
       "id": "r6-17",
@@ -127,7 +144,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "available.some((slot) => fits(session, slot));",
       "replace": "available.some(\n        (slot) =>\n          fits(session, slot) &&\n          !entries.some(({ log, ownSlot }) => log !== undefined && ownSlot.id === slot.id),\n      );",
-      "change": "L4 treats a dropped key session as lost when the only slot that fits it is that of a session already done, although a held slot still counts."
+      "change": "L4 treats a dropped key session as lost when the only slot that fits it is that of a session already done, although a held slot still counts.",
+      "ported": {
+        "find": "canTakePlace(entry, available) && kept",
+        "replace": "canTakePlace(\n      entry,\n      available.filter(\n        ({ id }) => !entries.some(({ log, ownSlot }) => log !== undefined && ownSlot.id === id),\n      ),\n    ) && kept"
+      }
     },
     {
       "id": "r6-19",

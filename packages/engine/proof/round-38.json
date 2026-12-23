@@ -43,14 +43,22 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "return session?.fixed;",
       "replace": "return session?.fixed ?? true;",
-      "change": "A move that names no planned session is reported under L2 as well as L1, as if an unknown session were a fixed one, although only a substitute without a planned session breaks L2."
+      "change": "A move that names no planned session is reported under L2 as well as L1, as if an unknown session were a fixed one, although only a substitute without a planned session breaks L2.",
+      "ported": {
+        "find": "return entry?.session.fixed;",
+        "replace": "return entry?.session.fixed ?? true;"
+      }
     },
     {
       "id": "r38-07",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "!isMarkedAway(session) || !isFreeFor(session, edit, week)",
       "replace": "!isMarkedAway(session) || session.sport === \"other\" || !isFreeFor(session, edit, week)",
-      "change": "L2 refuses the alternative for a fixed session of a sport outside rally's list, as if a sport such as padel could not be done alone."
+      "change": "L2 refuses the alternative for a fixed session of a sport outside rally's list, as if a sport such as padel could not be done alone.",
+      "ported": {
+        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
+        "replace": "return (\n      !entry?.isAway || entry.session.sport === \"other\" || !isFreeFor(entry, edit, week)\n    );"
+      }
     },
     {
       "id": "r38-08",
@@ -99,14 +107,22 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "!(session.fixed && session.cantAttend);",
       "replace": "!(session.fixed && session.cantAttend && session.date > request.requestedOn);",
-      "change": "A session of today that is marked \"can't attend\" and that the proposal leaves alone still counts as taking place, so L4 takes an optional one for kept."
+      "change": "A session of today that is marked \"can't attend\" and that the proposal leaves alone still counts as taking place, so L4 takes an optional one for kept.",
+      "ported": {
+        "find": "const takesPlace = state === \"ahead\" && !isAway;",
+        "replace": "const takesPlace = state === \"ahead\" && !(isAway && session.date > request.requestedOn);"
+      }
     },
     {
       "id": "r38-15",
       "file": "packages/engine/src/replan/week.ts",
       "find": "(each.kind === \"add-slot\" ? [each.slot] : [])),",
       "replace": "{\n      if (each.kind !== \"add-slot\") return [];\n      const known = request.slots.flatMap((slot) => slot.sports);\n      const sports = each.slot.sports.filter((sport) => known.some((one) => isSameSport(one, sport)));\n      return [{ ...each.slot, sports }];\n    }),",
-      "change": "A slot that the note adds loses every sport that no slot of the template lists, so a session of a sport that is new to the week does not fit there."
+      "change": "A slot that the note adds loses every sport that no slot of the template lists, so a session of a sport that is new to the week does not fit there.",
+      "ported": {
+        "find": "    ...assumptions.flatMap((each) =>\n      (each.kind === \"add-slot\" || each.kind === \"add-session\") && each.slot ? [each.slot] : [],\n    ),",
+        "replace": "    ...assumptions.flatMap((each) => {\n      if ((each.kind !== \"add-slot\" && each.kind !== \"add-session\") || !each.slot) return [];\n      const known = request.slots.flatMap((slot) => slot.sports);\n      const sports = each.slot.sports.filter((sport) =>\n        known.some((one) => isSameSport(one, sport)),\n      );\n      return [{ ...each.slot, sports }];\n    }),"
+      }
     },
     {
       "id": "r38-16",

@@ -9,6 +9,7 @@ import {
   type WeekSession,
 } from "../index.ts";
 import { named, session, slot } from "../scenarios/build.ts";
+import { addedSlots, withAddedSlot } from "./assumptions.ts";
 import { type GeneratedWeek, generateWeek } from "./generate-week.ts";
 import { verdictText } from "./verdict-text.ts";
 
@@ -40,10 +41,8 @@ function hasNote({ request }: GeneratedWeek): boolean {
 }
 
 function countOf(week: GeneratedWeek, id: string): number {
-  const added = week.proposal.assumptions.filter(
-    (each) => each.kind === "add-slot" && each.slot.id === id,
-  );
-  return week.request.slots.filter((each) => each.id === id).length + added.length;
+  const all = [...week.request.slots, ...addedSlots(week.proposal.assumptions)];
+  return all.filter((each) => each.id === id).length;
 }
 
 /** A slot of the template that no planned session has can come from the note instead. */
@@ -170,8 +169,10 @@ const otherSport: Retelling = ({ request, proposal }) => {
     proposal: {
       ...proposal,
       assumptions: proposal.assumptions.map((each): Assumption => {
-        if (each.kind === "add-slot") return { ...each, slot: swapSlot(each.slot) };
-        if (each.kind === "add-session") return { ...each, session: swap(each.session) };
+        if (each.kind === "add-slot") return withAddedSlot(each, swapSlot);
+        if (each.kind === "add-session") {
+          return withAddedSlot({ ...each, session: swap(each.session) }, swapSlot);
+        }
         if (each.kind !== "remove-slot" || each.sports === undefined) return each;
         return { ...each, sports: each.sports.map(swap) };
       }),
@@ -181,10 +182,8 @@ const otherSport: Retelling = ({ request, proposal }) => {
 
 /** Every time of the week a little later on its own day. */
 const laterInTheDay: Retelling = ({ request, proposal }) => {
-  const added = proposal.assumptions.flatMap((each) =>
-    each.kind === "add-slot" ? [each.slot] : [],
-  );
-  const ends = [...request.slots, ...added].map((each) => minutes(each.end));
+  const all = [...request.slots, ...addedSlots(proposal.assumptions)];
+  const ends = all.map((each) => minutes(each.end));
   const by = Math.min(1439 - Math.max(0, ...ends), 77);
   if (by <= 0) return undefined;
   const shift = (each: Slot): Slot => ({
@@ -196,9 +195,7 @@ const laterInTheDay: Retelling = ({ request, proposal }) => {
     request: { ...request, slots: request.slots.map(shift) },
     proposal: {
       ...proposal,
-      assumptions: proposal.assumptions.map((each) =>
-        each.kind === "add-slot" ? { ...each, slot: shift(each.slot) } : each,
-      ),
+      assumptions: proposal.assumptions.map((each) => withAddedSlot(each, shift)),
     },
   };
 };
@@ -214,10 +211,7 @@ function clock(total: number): TimeOfDay {
 
 /** A session of a sport that nothing else has, in a slot of its own at a time that nothing else has. */
 const stranger: Retelling = ({ request, proposal }) => {
-  const taken = [
-    ...request.slots,
-    ...proposal.assumptions.flatMap((each) => (each.kind === "add-slot" ? [each.slot] : [])),
-  ];
+  const taken = [...request.slots, ...addedSlots(proposal.assumptions)];
   const free = taken.every((each) => each.date !== request.requestedOn || each.end <= "22:59");
   if (!free) return undefined;
   const sport = named("quidditch");
@@ -249,7 +243,63 @@ const quietLog: Retelling = ({ request, proposal }) => {
   return { request: { ...request, logged: [quiet, ...request.logged] }, proposal };
 };
 
+/** The slot that only an added session brings is, for this week, a slot that the note adds. */
+const broughtApart: Retelling = ({ request, proposal }) => {
+  const assumptions = proposal.assumptions.flatMap((each): Assumption[] => {
+    if (each.kind !== "add-session" || each.slot === undefined) return [each];
+    const { slot, ...session } = each;
+    return [{ kind: "add-slot", slot }, session];
+  });
+  if (assumptions.length === proposal.assumptions.length) return undefined;
+  return { request, proposal: { ...proposal, assumptions } };
+};
+
+/** A session that the user can't attend has left the week, so it might as well not be planned. */
+const awayIsGone: Retelling = (week) => {
+  const { sessions } = namesOf(week);
+  const assumed = week.proposal.assumptions.flatMap((each) =>
+    each.kind === "skip" ? [each.sessionId] : [],
+  );
+  const done = new Set(week.request.logged.map((log) => log.plannedSessionId));
+  const plan = week.request.plan.filter(
+    ({ id, fixed, ...rest }) =>
+      !(fixed && "cantAttend" in rest && rest.cantAttend) ||
+      done.has(id) ||
+      sessions.has(id) ||
+      assumed.includes(id),
+  );
+  if (plan.length === week.request.plan.length) return undefined;
+  return { ...week, request: { ...week.request, plan } };
+};
+
+/** A session that the user skipped today is lost with its slot, so neither need have been there. */
+const plannedAndSkipped: Retelling = (week) => {
+  if (!hasNote(week)) return undefined;
+  const { request, proposal } = week;
+  const [like] = request.plan;
+  const [place] = request.slots;
+  if (like === undefined || place === undefined) return undefined;
+  const date = request.requestedOn;
+  const passed: Slot = { ...place, id: "passed" as Slot["id"], date };
+  const id = "skipped-too" as WeekSession["id"];
+  const extra: WeekSession = { ...like, id, date, slotId: passed.id };
+  return {
+    request: {
+      ...request,
+      slots: [passed, ...request.slots],
+      plan: [extra, ...request.plan],
+    },
+    proposal: {
+      ...proposal,
+      assumptions: [{ kind: "skip", sessionId: id }, ...proposal.assumptions],
+    },
+  };
+};
+
 const RETELLINGS = {
+  broughtApart,
+  awayIsGone,
+  plannedAndSkipped,
   slotFromNote,
   slotInTemplate,
   plannedAndGivenUp,

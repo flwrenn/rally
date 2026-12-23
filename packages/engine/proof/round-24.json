@@ -1,7 +1,10 @@
 {
   "round": 24,
   "testsAt": "6d360b5",
-  "survivedFirst": ["r24-07", "r24-16"],
+  "survivedFirst": [
+    "r24-07",
+    "r24-16"
+  ],
   "bugs": [
     {
       "id": "r24-01",
@@ -22,7 +25,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "const holds = state === \"ahead\" || log?.date === ownSlot.date;",
       "replace": "const isMarkedAway = session.fixed && session.cantAttend && !log;\n    const holds = state === \"ahead\" || isMarkedAway || log?.date === ownSlot.date;",
-      "change": "A session marked \"can't attend\" still holds its slot after the note has given it up, so another session that goes there breaks L3."
+      "change": "A session marked \"can't attend\" still holds its slot after the note has given it up, so another session that goes there breaks L3.",
+      "ported": {
+        "find": "const holds = (state === \"ahead\" && !isAway) || log?.date === ownSlot.date;",
+        "replace": "const isLost = state === \"given up\" && session.fixed && session.cantAttend;\n    const holds = (state === \"ahead\" && !isAway) || isLost || log?.date === ownSlot.date;"
+      }
     },
     {
       "id": "r24-04",
@@ -57,21 +64,33 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "  const wronglyNamed = week.named.filter((session) => !mayJoin(session, week));",
       "replace": "  if (wronglyEdited.length > 0) return breaksOf(\"L1\", wronglyEdited);\n  const wronglyNamed = week.named.filter((session) => !mayJoin(session, week));",
-      "change": "L1 looks at the sessions that the note names only when every edit is allowed, so a wrong edit hides a named session that also breaks L1."
+      "change": "L1 looks at the sessions that the note names only when every edit is allowed, so a wrong edit hides a named session that also breaks L1.",
+      "ported": {
+        "find": "  const wronglyNamed = week.named.filter(\n    (session) => !mayJoin(session, week) || dayHasSportOf(session, week),\n  )",
+        "replace": "  if (wronglyEdited.length > 0) return breaksOf(\"L1\", wronglyEdited);\n  const wronglyNamed = week.named.filter(\n    (session) => !mayJoin(session, week) || dayHasSportOf(session, week),\n  )"
+      }
     },
     {
       "id": "r24-09",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "week.named.filter((session) => !mayJoin(session, week))",
       "replace": "week.named.filter(\n    (session) => week.proposal.week === \"ordinary\" && !mayJoin(session, week),\n  )",
-      "change": "In a lighter week, a session that the note names is reported under L5 only, even when it also breaks L1 with an ID that is taken or a length that nobody logged."
+      "change": "In a lighter week, a session that the note names is reported under L5 only, even when it also breaks L1 with an ID that is taken or a length that nobody logged.",
+      "ported": {
+        "find": "week.named.filter(\n    (session) => !mayJoin(session, week) || dayHasSportOf(session, week),\n  )",
+        "replace": "week.named.filter(\n    (session) =>\n      week.proposal.week === \"ordinary\" &&\n      (!mayJoin(session, week) || dayHasSportOf(session, week)),\n  )"
+      }
     },
     {
       "id": "r24-10",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "    return !session || !isMarkedAway(session) || !isFreeFor(session, edit, week);",
       "replace": "    const alternatives = week.proposal.edits.filter(\n      (each) => each.kind === \"substitute\" && each.sessionId === edit.sessionId,\n    );\n    if (alternatives.length > 1) return true;\n    return !session || !isMarkedAway(session) || !isFreeFor(session, edit, week);",
-      "change": "When a proposal gives one fixed session two alternatives in free slots, L2 reports it as well as L1, although only L1 judges two edits of one session."
+      "change": "When a proposal gives one fixed session two alternatives in free slots, L2 reports it as well as L1, although only L1 judges two edits of one session.",
+      "ported": {
+        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
+        "replace": "const alternatives = week.proposal.edits.filter(\n      (each) => each.kind === \"substitute\" && each.sessionId === edit.sessionId,\n    );\n    if (alternatives.length > 1) return true;\n    return !entry?.isAway || !isFreeFor(entry, edit, week);"
+      }
     },
     {
       "id": "r24-11",

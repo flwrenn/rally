@@ -15,6 +15,7 @@ import {
 import {
   accepted,
   because,
+  bringing,
   done,
   drop,
   giveUp,
@@ -26,6 +27,7 @@ import {
   run,
   session,
   sessionId,
+  skip,
   slot,
   unplanned,
   week,
@@ -247,7 +249,10 @@ const LONGER: Record<string, (asked: Asked, put: Put, count: number) => Asked> =
     assuming(
       asked,
       put,
-      many(count, (index) => (index % 2 ? giveUp(`no-${index}`) : without(`no-${index}`))),
+      many(count, (index) => {
+        const name = `no-${index}`;
+        return [giveUp(name), without(name), skip(name)][index % 3] ?? giveUp(name);
+      }),
     ),
   orders: (asked, put, count) =>
     assuming(
@@ -267,9 +272,26 @@ const LONGER: Record<string, (asked: Asked, put: Put, count: number) => Asked> =
     ),
   addedSessions: (asked, put, count) =>
     assuming(
+      asked,
+      put,
+      many(count, (index) => {
+        // One sport each, because the note adds no second session of a sport to a day.
+        const sport = named(`sport ${index}`);
+        const own = { ...nightSlot(index), sports: [sport] };
+        return bringing(own, withSession(`n-${index}`, sport, `sun-n${index}`, 1));
+      }),
+    ),
+  addedToOneDay: (asked, put, count) =>
+    assuming(
       withNights(asked, put, count),
       put,
       many(count, (index) => withSession(`n-${index}`, quidditch, `sun-n${index}`, 1)),
+    ),
+  skipped: (asked, put, count) =>
+    assuming(
+      withPlan(asked, put, count),
+      put,
+      many(count, (index) => skip(`x-${index}`)),
     ),
   reasons: ({ request, proposal }, put, count) => {
     const reasons = many(count, (index) =>
@@ -307,7 +329,7 @@ const PLACES: Record<string, Put> = {
 };
 
 /** Lists that a rule reads, however little they have to do with the rest of the week. */
-const JUDGED = ["dropped", "moved", "addedSessions"];
+const JUDGED = ["dropped", "moved", "addedSessions", "addedToOneDay", "skipped"];
 
 test("any list can be long, wherever the parts that matter stand in it", () => {
   for (const [index, { title, request, proposal }] of SITUATIONS.entries()) {
@@ -386,6 +408,7 @@ test("a crowd of sessions, edits, orders, and reasons that all matter", () => {
       { assume: added },
       { assume: [...added, ...names.map((name) => giveUp(name))] },
       { assume: names.map((name) => giveUp(name)), edits: [drop("s-0")] },
+      { assume: names.map((name) => skip(name)), edits: alone },
     ];
     for (const [index, each] of parts.entries()) {
       const { proposal } = propose("", accepted(), each);

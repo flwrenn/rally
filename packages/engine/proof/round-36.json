@@ -71,7 +71,8 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "    const unlogged = session.date < requestedOn ? \"missed\" : \"ahead\";",
       "replace": "    const isLostToday = session.fixed && session.cantAttend && session.date === requestedOn;\n    const unlogged = session.date < requestedOn || isLostToday ? \"missed\" : \"ahead\";",
-      "change": "A session of today that is marked \"can't attend\" already counts as missed, so it no longer holds its slot and another session may go there without a break of L3."
+      "change": "A session of today that is marked \"can't attend\" already counts as missed, so it no longer holds its slot and another session may go there without a break of L3.",
+      "retired": "A session marked \"can't attend\" holds no slot now, and L2, L4, and P3 treat it the same whether it is missed or ahead. The mistake cannot change a verdict."
     },
     {
       "id": "r36-11",
@@ -113,7 +114,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "      state === \"ahead\" && !isMarkedAway(session) && available.some((slot) => fits(session, slot));",
       "replace": "      state === \"ahead\" &&\n      available.some(\n        (slot) => fits(session, slot) && !(isMarkedAway(session) && slot.id === session.slotId),\n      );",
-      "change": "L4 counts a key session marked \"can't attend\" as one that can still take place when another slot fits its alternative, so the proposal may not drop it and keep an optional session of the same sport."
+      "change": "L4 counts a key session marked \"can't attend\" as one that can still take place when another slot fits its alternative, so the proposal may not drop it and keep an optional session of the same sport.",
+      "ported": {
+        "find": "if (state !== \"ahead\" || isAway) return false;",
+        "replace": "if (state !== \"ahead\") return false;\n  if (isAway) return available.some((slot) => fits(session, slot) && slot.id !== session.slotId);"
+      }
     },
     {
       "id": "r36-17",

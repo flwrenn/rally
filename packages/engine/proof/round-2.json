@@ -1,7 +1,12 @@
 {
   "round": 2,
   "testsAt": "0314514",
-  "survivedFirst": ["r2-03", "r2-05", "r2-13", "r2-14"],
+  "survivedFirst": [
+    "r2-03",
+    "r2-05",
+    "r2-13",
+    "r2-14"
+  ],
   "bugs": [
     {
       "id": "r2-01",
@@ -49,8 +54,8 @@
       "replace": "if (edit.kind === \"move\") return session.fixed && edit.slotId !== session.slotId;",
       "change": "L2 accepts a move of a fixed session when the move names the slot that the session already has.",
       "ported": {
-        "find": "if (edit.kind === \"move\") return session?.fixed;",
-        "replace": "if (edit.kind === \"move\") return session?.fixed && edit.slotId !== session.slotId;"
+        "find": "if (edit.kind === \"move\") return entry?.session.fixed;",
+        "replace": "if (edit.kind === \"move\") return entry?.session.fixed && edit.slotId !== entry.session.slotId;"
       }
     },
     {
@@ -72,7 +77,7 @@
       "change": "L4 does not count an optional session as kept when the user can't attend it, even when a substitute places its alternative in the week.",
       "ported": {
         "find": "after.filter(({ session }) => session.tier === \"optional\")",
-        "replace": "after.filter(\n    ({ session }) =>\n      session.tier === \"optional\" &&\n      !entries.some((entry) => entry.session.id === session.id && isMarkedAway(entry.session)),\n  )"
+        "replace": "after.filter(\n    ({ session }) =>\n      session.tier === \"optional\" &&\n      !entries.some((entry) => entry.session.id === session.id && entry.isAway),\n  )"
       }
     },
     {

@@ -1,7 +1,16 @@
 {
   "round": 10,
   "testsAt": "e53149e",
-  "survivedFirst": ["r10-01", "r10-04", "r10-11", "r10-12", "r10-14", "r10-15", "r10-17", "r10-20"],
+  "survivedFirst": [
+    "r10-01",
+    "r10-04",
+    "r10-11",
+    "r10-12",
+    "r10-14",
+    "r10-15",
+    "r10-17",
+    "r10-20"
+  ],
   "bugs": [
     {
       "id": "r10-01",
@@ -142,7 +151,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "available.some((slot) => fits(session, slot));",
       "replace": "available.some(\n        (slot) =>\n          fits(session, slot) &&\n          !after.some((other) => other.session.tier === \"key\" && other.slot?.id === slot.id),\n      );",
-      "change": "L4 treats a dropped key session as lost when another key session has the only slot that fits it, although a slot counts whether or not a session holds it."
+      "change": "L4 treats a dropped key session as lost when another key session has the only slot that fits it, although a slot counts whether or not a session holds it.",
+      "ported": {
+        "find": "canTakePlace(entry, available) && kept",
+        "replace": "canTakePlace(\n      entry,\n      available.filter(\n        ({ id }) =>\n          !after.some((other) => other.session.tier === \"key\" && other.slot?.id === id),\n      ),\n    ) && kept"
+      }
     },
     {
       "id": "r10-20",

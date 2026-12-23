@@ -22,6 +22,7 @@ import {
   run,
   session,
   sessionId,
+  skip,
   slot,
   substitute,
   unplanned,
@@ -162,9 +163,13 @@ function smallWeek(seed: number) {
     };
     const name = () => (isWild && upTo(4) === 0 ? pick(["extra", "nobody"]) : pick(names));
     const assume = some(3, (index): Assumption => {
-      switch (upTo(8)) {
+      switch (upTo(9)) {
         case 0:
           return giveUp(name());
+        case 5: {
+          const now = plan.filter(({ date }) => date === request.requestedOn);
+          return skip(now.length > 0 && upTo(6) > 0 ? pick(now).id : name());
+        }
         case 1:
           return without(target());
         case 2:
@@ -185,9 +190,14 @@ function smallWeek(seed: number) {
           const source = own.length > 0 && upTo(8) > 0 ? pick(own) : undefined;
           const minutes = source !== undefined && from.length > 0 ? source.minutes : pick([30, 60]);
           const added = withSession(id, sport, target(sport), minutes, ...from);
-          if (source === undefined || from.length === 0 || added.kind !== "add-session")
-            return added;
-          return { ...added, session: { ...added.session, sessionType: source.sessionType } };
+          if (added.kind !== "add-session") return added;
+          const isTold = source === undefined || from.length === 0;
+          const { sessionType } = isTold ? added.session : source;
+          const session = { ...added.session, sessionType };
+          if (upTo(3) > 0) return { ...added, session };
+          const place = drawSlot(pick(["sat-new", "fri-new"]));
+          const slot = { ...place, sports: [...place.sports, sport] };
+          return { ...added, session: { ...session, slotId: slot.id }, slot };
         }
         default:
           return first(pick(["strength", "endurance"]), pick(["fri", "sat"]));

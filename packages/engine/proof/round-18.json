@@ -1,7 +1,11 @@
 {
   "round": 18,
   "testsAt": "d457337",
-  "survivedFirst": ["r18-03", "r18-12", "r18-16"],
+  "survivedFirst": [
+    "r18-03",
+    "r18-12",
+    "r18-16"
+  ],
   "bugs": [
     {
       "id": "r18-01",
@@ -50,7 +54,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "    const unlogged = session.date < requestedOn ? \"missed\" : \"ahead\";",
       "replace": "    // A fixed session that the user did not cancel took place, logged or not.\n    const wasAttended = session.fixed && !session.cantAttend;\n    const past = wasAttended ? \"done\" : \"missed\";\n    const unlogged = session.date < requestedOn ? past : \"ahead\";",
-      "change": "A fixed session whose day has passed counts as done when the user did not mark it \"can't attend\", although nothing was logged, so L1 refuses to drop it."
+      "change": "A fixed session whose day has passed counts as done when the user did not mark it \"can't attend\", although nothing was logged, so L1 refuses to drop it.",
+      "ported": {
+        "find": "const unlogged = isMissed ? \"missed\" : \"ahead\";",
+        "replace": "// A fixed session that the user did not cancel took place, logged or not.\n    const wasAttended = session.fixed && !session.cantAttend;\n    const past = wasAttended ? \"done\" : \"missed\";\n    const unlogged = isMissed ? past : \"ahead\";"
+      }
     },
     {
       "id": "r18-08",
@@ -71,7 +79,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "    const isOnlyOne = slots.filter((other) => other.id === slot.id).length === 1;\n    const removed = removals.filter((each) => each.slotId === slot.id);\n    if (!isAhead || !isOnlyOne || removed.some((each) => each.sports === undefined)) return [];",
       "replace": "    const sameId = slots.filter((other) => other.id === slot.id);\n    const removed = removals.filter((each) => each.slotId === slot.id);\n    const isRemoved = removed.some((each) => each.sports === undefined);\n    // The note changes a slot by taking the old one away and adding the new one under its ID.\n    const isChanged = isRemoved && sameId.length === 2 && sameId[1] === slot;\n    if (!isAhead || (!isChanged && (isRemoved || sameId.length > 1))) return [];",
-      "change": "When the note takes a slot away and also adds one under the same ID, the added one is available, although taking away wins and a reused ID names no available slot."
+      "change": "When the note takes a slot away and also adds one under the same ID, the added one is available, although taking away wins and a reused ID names no available slot.",
+      "ported": {
+        "find": "    if (!isAhead || hasPassed || !isOnlyOne) return [];\n    if (removed.some((each) => each.sports === undefined)) return [];",
+        "replace": "    const sameId = slots.filter((other) => other.id === slot.id);\n    const isRemoved = removed.some((each) => each.sports === undefined);\n    // The note changes a slot by taking the old one away and adding the new one under its ID.\n    const isChanged = isRemoved && sameId.length === 2 && sameId[1] === slot;\n    if (!isAhead || hasPassed || (!isChanged && (isRemoved || !isOnlyOne))) return [];"
+      }
     },
     {
       "id": "r18-11",
@@ -92,7 +104,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "    ...assumptions.flatMap((each) => (each.kind === \"add-slot\" ? [each.slot] : [])),\n  ];",
       "replace": "    ...assumptions.flatMap((each) => (each.kind === \"add-slot\" ? [each.slot] : [])),\n  ].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));",
-      "change": "The slots are sorted by day and time before an ID is looked up, so an ID that an added slot reuses stands for the earlier of the two slots and not for the one that had it first."
+      "change": "The slots are sorted by day and time before an ID is looked up, so an ID that an added slot reuses stands for the earlier of the two slots and not for the one that had it first.",
+      "ported": {
+        "find": "    ...assumptions.flatMap((each) =>\n      (each.kind === \"add-slot\" || each.kind === \"add-session\") && each.slot ? [each.slot] : [],\n    ),\n  ];",
+        "replace": "    ...assumptions.flatMap((each) =>\n      (each.kind === \"add-slot\" || each.kind === \"add-session\") && each.slot ? [each.slot] : [],\n    ),\n  ].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));"
+      }
     },
     {
       "id": "r18-14",
@@ -134,7 +150,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "    if (edit.kind === \"move\") return session?.fixed;",
       "replace": "    if (edit.kind === \"move\") return session?.fixed && !session.cantAttend;",
-      "change": "L2 lets a fixed session move when it is marked \"can't attend\", although such a session may only get an alternative."
+      "change": "L2 lets a fixed session move when it is marked \"can't attend\", although such a session may only get an alternative.",
+      "ported": {
+        "find": "if (edit.kind === \"move\") return entry?.session.fixed;",
+        "replace": "if (edit.kind === \"move\") return entry?.session.fixed && !entry.session.cantAttend;"
+      }
     },
     {
       "id": "r18-20",

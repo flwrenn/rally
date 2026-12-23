@@ -10,6 +10,7 @@ import {
 import {
   accepted,
   because,
+  bringing,
   climb,
   done,
   drop,
@@ -17,10 +18,12 @@ import {
   giveUp,
   gym,
   move,
+  named,
   propose,
   run,
   session,
   sessionId,
+  skip,
   slot,
   substitute,
   unplanned,
@@ -147,6 +150,8 @@ test("P3: a missed session in a week that is full but for one slot", () => {
     [without("sat-held")],
     [giveUp("held")],
     [giveUp("missed")],
+    [skip("held")],
+    [bringing(slot("fri-new", "09:00", "10:00", gym), withSession("extra", gym, "fri-new", 60))],
     [withSession("extra", gym, "fri-spare", 45)],
     [withSession("extra", run, "sun-run", 45)],
     [first("strength", "sat")],
@@ -216,6 +221,7 @@ test("L4: a dropped key session, with every session that could be kept in its pl
   const notes: Assumption[][] = [
     [],
     [giveUp("main")],
+    [skip("main")],
     [giveUp("other")],
     [without("fri-am")],
     [without("fri-am"), without("sat-am")],
@@ -226,23 +232,26 @@ test("L4: a dropped key session, with every session that could be kept in its pl
     [withSession("extra", run, "sat-am", 60)],
     [withSession("extra", gym, "sun-am", 60)],
   ];
-  for (const key of main) {
-    for (const other of others) {
-      for (const logged of [[], [done("main", { on: "tue" })], [done("other", { on: "tue" })]]) {
-        const plan = [key, other];
-        const request = week({ today: "wed", slots, plan, logged, note: "About this week" });
-        for (const assume of notes) {
-          for (const edits of [
-            [drop("main")],
-            [drop("main"), drop("other")],
-            [drop("main"), move("other", "fri-am")],
-            [drop("main"), substitute("other", "fri-am")],
-            [move("main", "sat-am"), drop("other")],
-            [drop("main"), drop("main")],
-          ]) {
-            for (const lighter of [false, true]) {
-              judge(request, { edits, assume, lighter }, { key, other });
-            }
+  const asked = main.flatMap((key) =>
+    others.flatMap((other) =>
+      (["wed", "fri", "sat"] as const).map((today) => ({ key, other, today })),
+    ),
+  );
+  for (const { key, other, today } of asked) {
+    for (const logged of [[], [done("main", { on: "tue" })], [done("other", { on: "tue" })]]) {
+      const plan = [key, other];
+      const request = week({ today, slots, plan, logged, note: "About this week" });
+      for (const assume of notes) {
+        for (const edits of [
+          [drop("main")],
+          [drop("main"), drop("other")],
+          [drop("main"), move("other", "fri-am")],
+          [drop("main"), substitute("other", "fri-am")],
+          [move("main", "sat-am"), drop("other")],
+          [drop("main"), drop("main")],
+        ]) {
+          for (const lighter of [false, true]) {
+            judge(request, { edits, assume, lighter }, { key, other });
           }
         }
       }
@@ -259,7 +268,7 @@ test("L1: what a note leaves out comes from any logged session of the sport", ()
     ["long", gym, 60],
     ["easy", climb, 45],
   ] as const;
-  const slots = [slot("sat-am", "09:00", "11:00", run, gym, climb)];
+  const slots = [slot("sat-am", "09:00", "11:00", run, gym, climb, named("padel"))];
   const fields: NamedSession["fromLogs"][] = [
     [],
     ["minutes"],
@@ -273,7 +282,8 @@ test("L1: what a note leaves out comes from any logged session of the sport", ()
       const request = week({
         today: "wed",
         slots,
-        plan: [session("planned", run, "sat-am", 60, "key")],
+        // Another sport, because the note adds no second session of one to a day.
+        plan: [session("planned", named("padel"), "sat-am", 60, "key")],
         logged: kept.map(([type, sport, minutes]) => unplanned(type, sport, on, minutes)),
         note: "About this week",
       });
@@ -357,6 +367,7 @@ test("a logged session has a tier only from a planned one, and a start only as t
         judge(request, {}, of);
         judge(request, { assume: [extra] }, of);
         judge(request, { assume: [extra], edits: [drop("planned")] }, of);
+        judge(request, { assume: [extra, giveUp("planned")] }, of);
         judge(request, { assume: [first("endurance", "wed")] }, of);
       }
     }

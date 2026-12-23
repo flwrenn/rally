@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import { type Assumption, checkProposal, type Edit, TIERS } from "../index.ts";
 import {
   accepted,
+  bringing,
+  climb,
   done,
   drop,
   first,
@@ -11,6 +13,7 @@ import {
   propose,
   run,
   session,
+  skip,
   slot,
   substitute,
   week,
@@ -34,6 +37,9 @@ const ASSUMPTIONS: readonly Assumption[] = [
   giveUp("one"),
   giveUp("two"),
   giveUp("unknown"),
+  skip("one"),
+  skip("two"),
+  skip("unknown"),
   without("sat-one"),
   without("sat-one", run),
   without("sat-one", gym),
@@ -51,6 +57,12 @@ const ASSUMPTIONS: readonly Assumption[] = [
   withSession("extra", run, "sat-new", 60, "minutes"),
   withSession("extra", gym, "fri-two", 60),
   withSession("two", run, "sat-late", 45, "minutes"),
+  withSession("extra", climb, "sat-late", 60),
+  bringing(
+    slot("sat-new", "18:00", "19:00", climb, run),
+    withSession("extra", climb, "sat-new", 60),
+  ),
+  bringing(slot("fri-two", "18:00", "19:00", run), withSession("extra", run, "fri-two", 60)),
   first("strength", "sat"),
   first("endurance", "sat"),
 ];
