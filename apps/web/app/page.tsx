@@ -41,7 +41,6 @@ import { Icon } from "./icons";
 import { dateName, dayName } from "./labels";
 import { Masthead } from "./masthead";
 import { SessionForm } from "./session-form";
-import { useDoubleTap } from "./use-double-tap";
 import { dateId, WeekStack } from "./week-stack";
 import "./plan.css";
 
@@ -113,7 +112,6 @@ function Plan() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string>();
   const focusNext = useRef<string>(undefined);
-  useDoubleTap(saving, record === "loading");
 
   useEffect(() => {
     if (focusNext.current === undefined) return;
