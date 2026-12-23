@@ -365,6 +365,8 @@ main { display: flex; flex: 1; flex-direction: column; }
 .said { grid-area: said; min-height: 1.35em; margin-top: 0.5rem; }
 [role="status"] { font: var(--label); }
 .work { grid-area: work; min-width: 0; padding-top: 0.75rem; container: work / inline-size; }
+/* What a tap has just put there takes no second tap. The pager and the tabs stay where they were. */
+.ground[data-settling] :is(.work, .add) { pointer-events: none; }
 .food { grid-area: food; width: 6.5rem; padding-top: 0.75rem; font: var(--small); }
 .food dl { display: grid; gap: 0.6rem; }
 .food dt { color: var(--on-dark-muted); }

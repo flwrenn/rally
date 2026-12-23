@@ -18,6 +18,7 @@ import { Attempts } from "./attempts";
 import { Icon, SportIcon } from "./icons";
 import { dateName, dayName, sportOf, tiers } from "./labels";
 import { LoggingCard, type LogSession } from "./logging-card";
+import { useSettling } from "./use-settling";
 
 /** The heading of the ground. It takes the focus when what it names has changed. */
 export const TITLE = "ground-title";
@@ -58,8 +59,13 @@ export function Ground(props: GroundProps) {
   const view = viewOf(days ?? new Map(), open);
   const shut = !adding && (open === undefined || days === undefined);
   const label = adding ? "New session" : open === undefined ? "Week" : dayName(open.day);
+  const settling = useSettling();
   return (
-    <section className={`ground showing-${adding ? "form" : view.kind}`} aria-label={label}>
+    <section
+      className={`ground showing-${adding ? "form" : view.kind}`}
+      aria-label={label}
+      ref={settling}
+    >
       {adding ? (
         <>
           <Title>New session</Title>
