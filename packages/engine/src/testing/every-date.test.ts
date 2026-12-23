@@ -122,3 +122,30 @@ test("a week on any date gets the same verdict", () => {
     }
   }
 });
+
+test("a slot or an order of the note counts on its own date only", () => {
+  const request = week({
+    today: "wed",
+    slots: [slot("sat-am", "07:00", "08:00", gym), slot("sat-pm", "11:00", "12:00", run)],
+    plan: [
+      session("lift", gym, "sat-am", 60, "optional"),
+      session("jog", run, "sat-pm", 60, "key"),
+    ],
+    note: "About this week",
+  });
+  const dates = [...Array(801).keys()].map((index) => index - 400);
+  // A century and a month of each length away, where a day or a month has the same number.
+  for (const days of [...dates, 36_524, 36_525, -36_524, 1461, -1461, 3653, 146_097]) {
+    const at = (day: number) =>
+      new Date(Date.parse(DAYS.sat) + day * DAY).toISOString().slice(0, 10) as CalendarDate;
+    const { proposal } = propose("", accepted(), {
+      assume: [
+        withSlot({ ...slot("sun-new", "11:00", "12:00", run), date: at(days) }),
+        { kind: "order", date: at(days), first: "strength" },
+      ],
+    });
+    for (const edits of [[], [move("jog", "sun-new")], [drop("jog")]]) {
+      compare(request, { ...proposal, edits }, () => `${days} days from Saturday`);
+    }
+  }
+});

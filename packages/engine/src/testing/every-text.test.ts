@@ -576,3 +576,21 @@ test("a reason or a note is blank only when it holds nothing but white space", (
     judge(" ".repeat(length));
   }
 });
+
+test("a text counts to its last character, however long it is", () => {
+  const empty = week({ today: "wed", plan: [] });
+  const { proposal } = propose("", accepted());
+  for (const length of [15, 16, 31, 32, 36, 63, 64, 100, 127, 128, 255, 256, 1000, 1024, 5000]) {
+    const same = "x".repeat(length);
+    comparePair(`${same}a`, `${same}b`);
+    comparePair(`${same}a`, `${same}A`);
+    comparePair(same, `${same}x`);
+  }
+  for (const length of [1_000, 9_990, 10_000, 65_530, 65_536, 100_000, 1_000_000]) {
+    const filler = "no gym ".repeat(length / 7);
+    for (const listed of ["sick", "chest pain", "malade", "ok"]) {
+      const note = `${filler}${listed}`;
+      compare({ ...empty, note }, proposal, () => `${length} characters and then ${listed}`);
+    }
+  }
+});

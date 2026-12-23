@@ -60,7 +60,7 @@ const MASS_TESTS = [
     "same-verdict.test.ts",
   ],
   ["every-date.test.ts", "every-size.test.ts", "every-text.test.ts"],
-  ["same-sense.test.ts", "same-week.test.ts"],
+  ["any-world.test.ts", "same-sense.test.ts", "same-week.test.ts"],
 ];
 
 const root = join(import.meta.dirname, "..");

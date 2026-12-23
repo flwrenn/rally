@@ -125,6 +125,41 @@ test("an average over any number of ratings", () => {
   }
 });
 
+test("an average a hair under 7 is not high, however many ratings it takes", () => {
+  for (const count of [19, 20, 21, 100, 199, 200, 201, 400]) {
+    for (const [odd, isHigh] of [
+      [6, false],
+      [7, true],
+    ] as const) {
+      const ratings = Array.from({ length: count }, (_, index) => ({
+        legs: index === 0 ? odd : 7,
+      }));
+      const [first] = week({
+        today: "mon",
+        plan: [],
+        past: [{ type: "hill run", sport: run, ratings: ratings.slice(0, 1) }],
+      }).logged;
+      const request = week({
+        today: "mon",
+        plan: [session("hill-run", run, "tue-pm", 60, "key")],
+        logged: [unplanned("race", run, "mon", 60, { legs: 9 })],
+      });
+      if (first === undefined) throw new Error("no logged session");
+      const history = ratings.map((each, index) => {
+        return {
+          ...first,
+          id: `past-${index}` as typeof first.id,
+          ratings: { legs: each.legs as 7 },
+        };
+      });
+      const logged = [...request.logged, ...(history as unknown as typeof request.logged)];
+      const title = `${count} ratings, one of them ${odd}`;
+      const expected = isHigh ? rejected("P2 hill-run") : accepted();
+      check({ ...request, logged }, propose(title, expected));
+    }
+  }
+});
+
 type Asked = { request: ReplanRequest; proposal: Proposal };
 type Put = <T>(own: readonly T[], added: readonly T[]) => T[];
 
