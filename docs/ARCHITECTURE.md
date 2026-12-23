@@ -38,7 +38,7 @@ Each boundary keeps one later choice cheap or one claim testable. Do not work ar
 
 8. **Parse at the boundary with zod.** HTTP request bodies, bridge payloads, imported files, model output, and environment configuration are parsed where they enter. Code inside the boundary trusts its types. (D28)
 
-9. **AI-extracted data is unusable until confirmed.** The data model carries the confirmation state. Imported data is trusted on arrival. Built for planned sessions at milestone 2: An `UnconfirmedPlannedSession` is not assignable to a `PlannedSession`, and `confirmPlannedSession` turns one into the other. What the model reads in the note can shape a proposal, or bring up the pointer to medical help, before the user confirms it. It changes nothing in the record until the user accepts a proposal. (D9, D39, D63, D64)
+9. **AI-extracted data is unusable until confirmed.** The data model carries the confirmation state. Imported data is trusted on arrival. Built for planned sessions at milestone 2: An `UnconfirmedPlannedSession` is not assignable to a `PlannedSession`, and `confirmPlannedSession` turns one into the other. What the model reads in the note can shape a proposal, or bring up the pointer to medical help or a professional, before the user confirms it. It changes nothing in the record until the user accepts a proposal. (D9, D39, D63, D64)
 
 10. **Every rule carries its ID, kind, evidence grade, and citation in code.** `docs/RULES.md` holds the same table. (D23)
 
