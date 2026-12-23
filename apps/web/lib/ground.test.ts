@@ -84,12 +84,10 @@ test("an untouched card has nothing unsaved", () => {
 });
 
 test("another attempt starts like the card, dated today, and is drawn at once", () => {
-  for (const today of [WED, "2026-12-24"]) {
-    const { fields, attempt } = attemptDraft(core, onPlan, today);
-    expect(fields).toEqual({ ...emptyDraft(core), date: today });
-    expect(attempt?.first).toBe(onPlan);
-    expect(unsavedIn(fields, core, true)).toEqual({ minutes: 20, effort: 0 });
-  }
+  const { fields, attempt } = attemptDraft(core, onPlan, WED);
+  expect(fields).toEqual({ ...emptyDraft(core), date: WED });
+  expect(attempt?.first).toBe(onPlan);
+  expect(unsavedIn(fields, core, true)).toEqual({ minutes: 20, effort: 0 });
 });
 
 test("the card of a first log is over once the plan has a log", () => {

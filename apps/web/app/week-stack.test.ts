@@ -126,7 +126,7 @@ test("another attempt is drawn beside the log that is saved, and both keep their
   // The layer itself is as tall as the longest of the three.
   expect(html).toContain('class="layer" style="--planned-minutes:40;--logged-minutes:90"');
   expect(names(html)).toEqual([
-    "Easy run, 35 of 40 min, effort 3, Trail running, entered, not saved",
+    "Easy run, 35 of 40 min, effort 3, Trail running, another attempt entered, not saved",
   ]);
 });
 

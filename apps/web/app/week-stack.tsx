@@ -212,7 +212,9 @@ function Layer({ entry, past, open, unsaved, onOpen }: LayerProps) {
           entry.log === undefined && !past ? `${full} planned` : full,
           ...(entry.log === undefined ? [] : [`effort ${effort}`]),
           sportOf(entry.kind === "plan" ? entry.plan : entry.log),
-          ...(unsaved ? ["entered, not saved"] : []),
+          ...(unsaved
+            ? [`${entry.log === undefined ? "" : "another attempt "}entered, not saved`]
+            : []),
         ].join(", ")}
       >
         {entry.kind === "plan" && (

@@ -246,7 +246,7 @@ An open session shows its date, its place in the day, type, sport, planned minut
 
 **Another attempt.** A session can be stopped and done again, and a plan takes one log ([D43](../DECISIONS.md)). **Log another attempt** opens the card with today's date and says what happens to the log that is there. The week draws the attempt at once, dashed and striped, and that log never hides it. Saving puts the new log on the plan, and the earlier one stays as unplanned. When another client changed the log on the plan meanwhile, the card says so, keeps what was entered and names the log that is there now. When a save or a move cannot be confirmed and the week cannot be read either, the week goes until **Retry** reads it, because it could be wrong. What was entered comes back with it, unless it was saved. **Cancel** closes the card.
 
-When a plan has more than one log to choose from, the ground shows them under **Log on the plan**, by date. They are the log on the plan and the unplanned logs of the week with the same sport and session type. The one on the plan is filled with Bone and says so. A click on another moves the plan to it, and nothing else moves on the ground.
+When a plan has more than one log to choose from, the ground shows them under **Log on the plan**, by date. They are the log on the plan and the unplanned logs of the week with the same sport and session type. The one on the plan is filled with Bone and says so. A click on another moves the plan to it, and the logs stay where they are. On a phone, what was said comes below them for that reason.
 
 **Nutrition.** The totals of the open day sit at the right of the ground. On a phone, and where the ground is too narrow for a column, they sit below the card.
 

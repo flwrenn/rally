@@ -191,7 +191,7 @@ test.each([
   { plannedSessionId: null },
   { id: newLoggedSessionId(), replaces: newLoggedSessionId() },
   { ...attemptIds(), replaces: undefined },
-  { ...attemptIds(), replaces: "" },
+  { ...attemptIds(), replaces: "log-1" },
   { ...attemptIds(), id: undefined },
   { ...attemptIds(), id: "log-1" },
   { ...attemptIds(), id: newLoggedSessionId().toUpperCase() },
