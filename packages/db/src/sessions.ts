@@ -9,7 +9,7 @@ import type {
   UserId,
 } from "@rally/engine";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
-import { type Database, DatabaseError, run } from "./database.ts";
+import { type Database, DatabaseError, run, type Transaction } from "./database.ts";
 import {
   loggedSessionColumns,
   loggedSessionFromRow,
@@ -29,6 +29,13 @@ export type SaveLoggedSessionResult =
   | { readonly kind: "planned-session-not-usable" }
   /** Another logged session already carried out the planned session it names (D43). */
   | { readonly kind: "planned-session-already-logged" };
+
+export type SaveAttemptResult =
+  | { readonly kind: "saved" }
+  /** The planned session it names is not one of this user's usable planned sessions. */
+  | { readonly kind: "planned-session-not-usable" }
+  /** The logged session it takes the place of is not the one that carries out the planned session. */
+  | { readonly kind: "first-not-on-plan" };
 
 export type MovePlanLinkResult =
   /** The logged session carries out the planned session now, and may have done so before. */
@@ -128,6 +135,60 @@ async function isUsable(db: Database, userId: UserId, id: PlannedSessionId): Pro
 }
 
 /**
+ * Holds a usable planned session until the transaction ends, so that changes
+ * of its link run one after the other. Answers false when there is none.
+ */
+async function lockPlan(tx: Transaction, userId: UserId, id: PlannedSessionId): Promise<boolean> {
+  const rows = await tx
+    .select({ id: plannedSessions.id })
+    .from(plannedSessions)
+    .where(and(eq(plannedSessions.id, id), usablePlannedSessionsOf(userId)))
+    .for("update");
+  return rows.length > 0;
+}
+
+/**
+ * Saves another attempt at the planned session that `session` names, and puts
+ * it in the place of `first` (D43). Both logs stay, and `first` becomes
+ * unplanned. A request that arrives twice saves one log: the second one finds
+ * that `first` is no longer on the plan.
+ */
+export async function saveAttempt(
+  db: Database,
+  session: LoggedSession,
+  first: LoggedSessionId,
+): Promise<SaveAttemptResult> {
+  mustBeMinted(session.id);
+  const row = loggedSessionToRow(session);
+  const { plannedSessionId, userId } = session;
+  if (plannedSessionId === undefined || !isMintedId(plannedSessionId)) {
+    return { kind: "planned-session-not-usable" };
+  }
+  if (!isMintedId(first)) return { kind: "first-not-on-plan" };
+  return run(db, (driver) =>
+    driver.transaction(async (tx) => {
+      if (!(await lockPlan(tx, userId, plannedSessionId))) {
+        return { kind: "planned-session-not-usable" };
+      }
+      const cleared = await tx
+        .update(loggedSessions)
+        .set({ plannedSessionId: null })
+        .where(
+          and(
+            eq(loggedSessions.id, first),
+            eq(loggedSessions.userId, userId),
+            eq(loggedSessions.plannedSessionId, plannedSessionId),
+          ),
+        )
+        .returning({ id: loggedSessions.id });
+      if (cleared.length === 0) return { kind: "first-not-on-plan" };
+      await tx.insert(loggedSessions).values(row);
+      return { kind: "saved" };
+    }),
+  );
+}
+
+/**
  * Moves a planned session's link from the log that holds it to another log, as
  * from an aborted attempt to its redo (D43). Both logs stay.
  */
@@ -141,15 +202,11 @@ export async function movePlanLink(
   if (!isMintedId(loggedSessionId)) return { kind: "logged-session-not-found" };
   return run(db, (driver) =>
     driver.transaction(async (tx) => {
-      // Locking the plan makes a second move of it wait and then read the
-      // first one's result. Without the lock it finds the old link gone, not
-      // the new one.
-      const plans = await tx
-        .select({ id: plannedSessions.id })
-        .from(plannedSessions)
-        .where(and(eq(plannedSessions.id, plannedSessionId), usablePlannedSessionsOf(userId)))
-        .for("update");
-      if (plans.length === 0) return { kind: "planned-session-not-usable" };
+      // A second move of the plan waits here and then reads the first one's
+      // result. Without the lock it finds the old link gone, not the new one.
+      if (!(await lockPlan(tx, userId, plannedSessionId))) {
+        return { kind: "planned-session-not-usable" };
+      }
 
       // Locked too, so that a move of another plan cannot link this log in between.
       const target = and(eq(loggedSessions.id, loggedSessionId), eq(loggedSessions.userId, userId));

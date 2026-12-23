@@ -21,6 +21,7 @@ import {
   movePlanLink,
   newLoggedSessionId,
   newPlannedSessionId,
+  saveAttempt,
   saveLoggedSession,
   savePlannedSession,
   updatePlannedSessionTier,
@@ -410,24 +411,119 @@ describe("logged sessions", () => {
   });
 });
 
+function linkedTo(plan: PlannedSession, session: LoggedSession): LoggedSession {
+  return { ...session, plannedSessionId: plan.id };
+}
+
+/** Tuesday's planned run, logged after it was stopped, and Wednesday's redo, not saved yet. */
+async function abortedRun(userId = newUser()) {
+  const plan = planned({ userId, date: "2026-01-06" });
+  const aborted = logged({ userId, date: "2026-01-06", minutes: 10, effort: 2 });
+  const redo = logged({ userId, date: "2026-01-07", ratings: { legs: 0 } });
+  await savePlannedSession(database.db, plan);
+  await saveLoggedSession(database.db, linkedTo(plan, aborted));
+  return { userId, plan, aborted, redo };
+}
+
+function logsOf(userId: UserId) {
+  return listLoggedSessions(database.db, userId, week);
+}
+
+// PGlite runs one transaction at a time, so what runs at once here only races on a server.
+// There the pool opens its second connection in the first round, and the later rounds overlap:
+// without either lock of a move, they failed.
+const rounds = [1, 2, 3];
+
+describe("saving another attempt at a planned session", () => {
+  test("puts it on the plan and keeps the first log as unplanned", async () => {
+    const { userId, plan, aborted, redo } = await abortedRun();
+
+    const result = await saveAttempt(database.db, linkedTo(plan, redo), aborted.id);
+
+    expect(result).toStrictEqual({ kind: "saved" });
+    expect(await logsOf(userId)).toStrictEqual([aborted, linkedTo(plan, redo)]);
+  });
+
+  test("refuses a plan that is unknown, unconfirmed, another user's or not named", async () => {
+    const { userId, plan, aborted, redo } = await abortedRun();
+    const theirs = await abortedRun();
+    const unconfirmed = planned({ userId });
+    await database.plantUnconfirmed(unconfirmed);
+
+    const others = [
+      planned({ userId }),
+      planned({ userId, id: "plan-1" }),
+      unconfirmed,
+      theirs.plan,
+    ];
+    for (const session of [redo, ...others.map((other) => linkedTo(other, redo))]) {
+      const result = await saveAttempt(database.db, session, aborted.id);
+      expect(result).toStrictEqual({ kind: "planned-session-not-usable" });
+    }
+
+    expect(await logsOf(userId)).toStrictEqual([linkedTo(plan, aborted)]);
+    expect(await logsOf(theirs.userId)).toStrictEqual([linkedTo(theirs.plan, theirs.aborted)]);
+  });
+
+  test("refuses to take the place of a log that is not the one on the plan", async () => {
+    const { userId, plan, aborted, redo } = await abortedRun();
+    const theirs = await abortedRun();
+    const unplanned = logged({ userId, date: "2026-01-08" });
+    await saveLoggedSession(database.db, unplanned);
+    const other = planned({ userId });
+    await savePlannedSession(database.db, other);
+    const before = await logsOf(userId);
+
+    const unminted = logged({ userId, id: "log-1" });
+    for (const { id } of [unplanned, theirs.aborted, logged({ userId }), unminted]) {
+      const result = await saveAttempt(database.db, linkedTo(plan, redo), id);
+      expect(result).toStrictEqual({ kind: "first-not-on-plan" });
+    }
+    // The first log is on its own plan, and this one has no log.
+    expect(await saveAttempt(database.db, linkedTo(other, redo), aborted.id)).toStrictEqual({
+      kind: "first-not-on-plan",
+    });
+
+    expect(await logsOf(userId)).toStrictEqual(before);
+    expect(await logsOf(theirs.userId)).toStrictEqual([linkedTo(theirs.plan, theirs.aborted)]);
+  });
+
+  test("leaves the first log on the plan when the attempt cannot be saved", async () => {
+    const { userId, plan, aborted, redo } = await abortedRun();
+    // Its id is taken, so the insert fails after the first link was cleared.
+    const taken = linkedTo(plan, { ...redo, id: aborted.id });
+
+    const failure: unknown = await saveAttempt(database.db, taken, aborted.id).catch(
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBeInstanceOf(DatabaseError);
+    expect(failure).toMatchObject({ constraint: "logged_sessions_pkey" });
+    expect(await logsOf(userId)).toStrictEqual([linkedTo(plan, aborted)]);
+  });
+
+  test.each(rounds)("saves one of two copies that arrive at once, round %i", async () => {
+    const { userId, plan, aborted, redo } = await abortedRun();
+    const copies = [redo, { ...redo, id: newLoggedSessionId() }];
+
+    const results = await Promise.all(
+      copies.map((copy) => saveAttempt(database.db, linkedTo(plan, copy), aborted.id)),
+    );
+
+    expect(results).toHaveLength(2);
+    expect(results).toContainEqual({ kind: "saved" });
+    expect(results).toContainEqual({ kind: "first-not-on-plan" });
+    expect(await logsOf(userId)).toHaveLength(2);
+    expect(await logsOf(userId)).toContainEqual(aborted);
+  });
+});
+
 describe("moving a planned session's link to another log", () => {
-  function linkedTo(plan: PlannedSession, session: LoggedSession): LoggedSession {
-    return { ...session, plannedSessionId: plan.id };
-  }
-
-  /** Tuesday's planned run, stopped after ten minutes, and Wednesday's redo, logged as unplanned. */
+  /** The aborted run, and its redo logged as unplanned. */
   async function abortedAndRedone(userId = newUser()) {
-    const plan = planned({ userId, date: "2026-01-06" });
-    const aborted = logged({ userId, date: "2026-01-06", minutes: 10, effort: 2 });
-    const redo = logged({ userId, date: "2026-01-07", ratings: { legs: 0 } });
-    await savePlannedSession(database.db, plan);
-    await saveLoggedSession(database.db, linkedTo(plan, aborted));
-    await saveLoggedSession(database.db, redo);
-    return { userId, plan, aborted, redo };
-  }
-
-  function logsOf(userId: UserId) {
-    return listLoggedSessions(database.db, userId, week);
+    const run = await abortedRun(userId);
+    await saveLoggedSession(database.db, run.redo);
+    return run;
   }
 
   test("links the redo and keeps the aborted attempt as an unplanned log", async () => {
@@ -524,11 +620,6 @@ describe("moving a planned session's link to another log", () => {
     expect(failure).toMatchObject({ constraint: "planted_failure" });
     expect(await logsOf(userId)).toStrictEqual([linkedTo(plan, aborted), redo]);
   });
-
-  // PGlite runs one transaction at a time, so these two only race on a server.
-  // There the pool opens its second connection in the first round, and the
-  // later rounds overlap: without either lock, they failed.
-  const rounds = [1, 2, 3];
 
   test.each(rounds)("two moves of one plan at once leave one link, round %i", async () => {
     const { userId, plan, aborted, redo } = await abortedAndRedone();

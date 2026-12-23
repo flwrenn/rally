@@ -184,6 +184,9 @@ test.each([
   { sportName: "Padel" },
   { plannedSessionId: "" },
   { plannedSessionId: null },
+  { replaces: newLoggedSessionId() },
+  { plannedSessionId: newPlannedSessionId(), replaces: "" },
+  { plannedSessionId: newPlannedSessionId(), replaces: null },
   { userId: "other-user" },
   { id: newLoggedSessionId() },
   { tier: "key" },
@@ -221,6 +224,44 @@ test("a moved link leaves both logs, with the redo on the plan, and a retry chan
       logged: [unplanned, { ...redo, plannedSessionId }],
     });
   }
+});
+
+test("another attempt takes the place of the log on the plan, and a repeat saves nothing", async () => {
+  const userId = newUser();
+  const planned = plan(userId);
+  await savePlannedSession(database.db, planned);
+  const plannedSessionId = planned.id;
+  const aborted = await (await post(userId, { ...entry, minutes: 10, plannedSessionId })).json();
+  const attempt = { ...entry, date: "2026-12-17", plannedSessionId, replaces: aborted.id };
+
+  const response = await post(userId, attempt);
+  expect(response.status).toBe(201);
+  const saved = await response.json();
+  const { replaces: _, ...stored } = attempt;
+  expect(saved).toStrictEqual({ ...stored, ratings: {}, id: expect.any(String), userId });
+  const { plannedSessionId: __, ...unplanned } = aborted;
+  const after = { planned: [planned], logged: [unplanned, saved] };
+  expect(await week(userId)).toStrictEqual(after);
+
+  const repeat = await post(userId, attempt);
+  expect(repeat.status).toBe(409);
+  expect(await repeat.json()).toStrictEqual({ error: "another log on the planned session" });
+  expect(await week(userId)).toStrictEqual(after);
+});
+
+test("an attempt at another user's plan is not found", async () => {
+  const userId = newUser();
+  const mine = await abortedAndRedone(userId);
+  const theirs = await abortedAndRedone();
+  const before = await week(theirs.userId);
+  const response = await post(userId, {
+    ...entry,
+    plannedSessionId: theirs.planned.id,
+    replaces: mine.aborted.id,
+  });
+  expect(response.status).toBe(404);
+  expect(await response.json()).toStrictEqual({ error: "planned session not found" });
+  expect(await week(theirs.userId)).toStrictEqual(before);
 });
 
 test("a refused move says why and leaves the week unchanged", async () => {
