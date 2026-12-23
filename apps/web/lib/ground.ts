@@ -66,7 +66,7 @@ export function attemptDraft(plan: ListedPlan, first: ListedLog, today: string):
 type Settled = {
   /** The drafts that still hold something to save, by plan. */
   open: Record<string, Draft>;
-  /** The attempts that were saved, and whether their cards were changed after that. */
+  /** The logs that were saved unseen, and whether their cards were changed after that. */
   saved: { log: ListedLog; changed: boolean }[];
 };
 
@@ -82,9 +82,11 @@ export function settleDrafts(
   const settled: Settled = { open: {}, saved: [] };
   for (const [planId, draft] of Object.entries(drafts)) {
     const { fields, attempt } = draft;
+    const entered = new Map(Object.entries(fields));
     const onPlan = logOn(planId, logged);
     if (attempt === undefined) {
       if (onPlan === undefined) settled.open[planId] = draft;
+      else if (!holds(onPlan, entered)) settled.saved.push({ log: onPlan, changed: true });
       continue;
     }
     const log = logged.find(({ id }) => id === attempt.id);
@@ -92,7 +94,7 @@ export function settleDrafts(
       const first = onPlan ?? attempt.first;
       settled.open[planId] = { fields, attempt: { ...attempt, first } };
     } else {
-      settled.saved.push({ log, changed: !holds(log, new Map(Object.entries(fields))) });
+      settled.saved.push({ log, changed: !holds(log, entered) });
     }
   }
   return settled;

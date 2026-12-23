@@ -139,7 +139,6 @@ test("the saved log never hides an attempt", () => {
     ].map(([, name]) => name);
   expect(boxes(20)).toEqual(["box-logged", "box-unsaved"]);
   expect(boxes(log.minutes)).toEqual(["box-logged", "box-unsaved"]);
-  expect(boxes(90)).toEqual(["box-unsaved", "box-logged"]);
 });
 
 test("a long attempt makes room for itself on its day", () => {

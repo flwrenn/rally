@@ -18,6 +18,7 @@ import { Attempts } from "./attempts";
 import { Icon, SportIcon } from "./icons";
 import { dateName, dayName, sportOf, tiers } from "./labels";
 import { LoggingCard, type LogSession } from "./logging-card";
+import { useDoubleTap } from "./use-double-tap";
 
 /** The heading of the ground. It takes the focus when what it names has changed. */
 export const TITLE = "ground-title";
@@ -120,6 +121,7 @@ function Session({ view, day, today, saving, onOpen, onTierChange, ...props }: S
   const next = entries[index + 1];
   const several = entries.length > 1;
   const tabs = useRef<HTMLUListElement>(null);
+  const onTap = useDoubleTap();
 
   // Scrolls the row of tabs alone. `scrollIntoView` could move the page too.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the row scrolls only when another session opens
@@ -204,7 +206,7 @@ function Session({ view, day, today, saving, onOpen, onTierChange, ...props }: S
           </select>
         )}
       </div>
-      <div className="work">
+      <div className="work" onClickCapture={onTap}>
         <Work entry={entry} day={day} today={today} saving={saving} {...props} />
       </div>
     </>
