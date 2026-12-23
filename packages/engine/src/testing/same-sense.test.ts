@@ -3,6 +3,8 @@ import {
   type Assumption,
   checkProposal,
   type Edit,
+  type LoggedSession,
+  type PlannedSession,
   type PlannedSessionId,
   type SessionSport,
   type SessionType,
@@ -310,6 +312,49 @@ const lostIsDropped: Retelling = ({ request, proposal }) => {
   return { week: { request, proposal: { ...proposal, edits: [...proposal.edits, ...drops] } } };
 };
 
+const SIZES = [1, 7, 15, 40, 130];
+
+/** However long the record is, sessions that have nothing to do with the week change nothing. */
+const longRecord: Retelling = ({ request, proposal }, seed) => {
+  const [example] = request.logged;
+  if (example === undefined) return undefined;
+  const { userId, minutes, effort, ratings } = example;
+  const size = SIZES[seed % SIZES.length] ?? 1;
+  const old = Array.from({ length: size }, (_unused, index): LoggedSession => {
+    const date = new Date(Date.parse(request.weekStart) - (40 + index) * 86_400_000);
+    return {
+      ...named("quidditch"),
+      ...{ userId, minutes, effort, ratings },
+      id: `old-${index}` as typeof example.id,
+      date: date.toISOString().slice(0, 10) as typeof example.date,
+      sessionType: `match ${index % 4}` as SessionType,
+    };
+  });
+  const plans = old.map(
+    ({ date, sessionType, minutes, userId }, index): PlannedSession => ({
+      ...{ date, sessionType, minutes, userId, ...named("quidditch") },
+      id: `old-plan-${index}` as PlannedSessionId,
+      tier: "key" as const,
+      confirmation: { kind: "entered" } as const,
+    }),
+  );
+  const around = <T>(own: readonly T[], extra: readonly T[]): T[] => {
+    if (seed % 3 === 0) return [...extra, ...own];
+    if (seed % 3 === 1) return [...own, ...extra];
+    return [...extra.slice(size >> 1), ...own, ...extra.slice(0, size >> 1)];
+  };
+  return {
+    week: {
+      request: {
+        ...request,
+        logged: around(request.logged, old),
+        earlierPlan: around(request.earlierPlan, plans),
+      },
+      proposal,
+    },
+  };
+};
+
 const RETELLINGS = {
   confusableIds,
   confusableTypes,
@@ -318,6 +363,7 @@ const RETELLINGS = {
   otherSignal,
   saidAgain,
   lostIsDropped,
+  longRecord,
 };
 
 test("a week with confusable IDs, labels, and notes gets the same verdict", () => {

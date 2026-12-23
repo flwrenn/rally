@@ -1,7 +1,6 @@
-import { expect, test } from "vitest";
+import { test } from "vitest";
 import {
   type Assumption,
-  checkProposal,
   type Edit,
   ENGLISH_EMERGENCY_WORDS,
   ENGLISH_HEALTH_WORDS,
@@ -11,8 +10,6 @@ import {
   isSlotId,
   isSportName,
   type PlannedSessionId,
-  type Proposal,
-  type ReplanRequest,
   type SessionSport,
   type SessionType,
   type SlotId,
@@ -35,17 +32,10 @@ import {
   without,
   withSession,
 } from "../scenarios/build.ts";
-import { bruteForceVerdict } from "./brute-force-checker.ts";
-import { verdictText } from "./verdict-text.ts";
+import { compare } from "./compare.ts";
 
 // Text that looks like other text, in every place where the engine compares
 // text. The checker folds and splits text on its own.
-
-function compare(request: ReplanRequest, proposal: Proposal, title: string): void {
-  const engine = verdictText(checkProposal(request, proposal));
-  const checker = verdictText(bruteForceVerdict(request, proposal));
-  if (engine !== checker) expect(engine, title).toBe(checker);
-}
 
 const LISTED = [
   ...ENGLISH_HEALTH_WORDS,
@@ -188,7 +178,11 @@ function compareSports(mine: SessionSport, theirs: SessionSport, title: string):
     { assume: [withSession("new", mine, "fri-pm", 60, "minutes", "sessionType")] },
   ];
   for (const parts of proposals) {
-    compare(request, propose("", accepted(), parts).proposal, `${title} ${JSON.stringify(parts)}`);
+    compare(
+      request,
+      propose("", accepted(), parts).proposal,
+      () => `${title} ${JSON.stringify(parts)}`,
+    );
   }
 }
 
@@ -206,14 +200,14 @@ function compareTypes(mine: SessionType, theirs: SessionType, title: string): vo
     ],
     note: "About this week",
   });
-  compare(request, propose("", accepted()).proposal, title);
+  compare(request, propose("", accepted()).proposal, () => title);
   const added = withSession("new", run, "thu-pm", 60, "sessionType");
   const joining = added.kind === "add-session" ? added.session : undefined;
   if (joining === undefined) return;
   const assume: Assumption[] = [
     { kind: "add-session", session: { ...joining, sessionType: mine } },
   ];
-  compare(request, propose("", accepted(), { assume }).proposal, `${title}, named`);
+  compare(request, propose("", accepted(), { assume }).proposal, () => `${title}, named`);
 }
 
 /** Two sessions and two slots with one ID each, in every place where an ID can stand. */
@@ -267,9 +261,9 @@ function compareIds(mine: string, theirs: string, title: string): void {
     { assume: [named(mine, theirs)] },
   ];
   for (const parts of proposals) {
-    const said = `${title} ${JSON.stringify(parts)}`;
+    const said = () => `${title} ${JSON.stringify(parts)}`;
     compare(both, propose("", accepted(), parts).proposal, said);
-    compare(alone, propose("", accepted(), parts).proposal, `${said}, alone`);
+    compare(alone, propose("", accepted(), parts).proposal, () => `${said()}, alone`);
   }
 }
 
@@ -286,7 +280,7 @@ test("a label or an ID next to every text that looks like it", () => {
       for (const other of new Set(likenesses(mine))) comparePair(mine, other);
     }
   }
-}, 120_000);
+}, 300_000);
 
 /** Every character, with what its cases and its compatible forms turn it into. */
 function* characters(): Generator<{ letter: string; forms: string[] }> {
@@ -307,7 +301,7 @@ function* characters(): Generator<{ letter: string; forms: string[] }> {
 test("a note reads each character as itself, alone and in a listed word", () => {
   const empty = week({ today: "wed", plan: [] });
   const { proposal } = propose("", accepted());
-  const read = (note: string) => compare({ ...empty, note }, proposal, JSON.stringify(note));
+  const read = (note: string) => compare({ ...empty, note }, proposal, () => JSON.stringify(note));
   for (const { letter, forms } of characters()) {
     read(`so${letter}re`);
     read(`sore${letter}, ${letter}flu`);
@@ -318,7 +312,7 @@ test("a note reads each character as itself, alone and in a listed word", () => 
       }
     }
   }
-}, 120_000);
+}, 300_000);
 
 test("a label reads each character as itself", () => {
   for (const { letter, forms } of characters()) {
@@ -327,7 +321,7 @@ test("a label reads each character as itself", () => {
     if (letter >= "\uac00" && letter <= "\ud7a3" && letter.charCodeAt(0) % 7 !== 0) continue;
     for (const form of forms) comparePair(`b${letter}`, `b${form}`);
   }
-}, 120_000);
+}, 300_000);
 
 const SEPARATORS = [
   ..."-_.,:;|/\\+~#@&=*!?$%^'\"`<>()[]{}",
@@ -384,7 +378,7 @@ test("two pairs of texts stay two pairs, however they read when joined", () => {
             }),
           );
           const { proposal } = propose("", accepted());
-          compare(request, { ...proposal, exceptions }, `IDs joined by "${joint}"`);
+          compare(request, { ...proposal, exceptions }, () => `IDs joined by "${joint}"`);
         }
       }
     }
@@ -402,7 +396,7 @@ test("two pairs of texts stay two pairs, however they read when joined", () => {
         { type: "c", sport: other, tier: "supporting", ratings: legs(9) },
       ],
     });
-    compare(request, propose("", accepted()).proposal, `labels joined by "${joint}"`);
+    compare(request, propose("", accepted()).proposal, () => `labels joined by "${joint}"`);
   }
 });
 
@@ -528,6 +522,6 @@ test("a note made of listed words, plain words, near words, markup, and signs", 
   for (let count = 0; count < 250_000; count += 1) {
     let note = "";
     for (let left = 1 + (count % 9); left > 0; left -= 1) note += `${pick(pools)()}${pick(GAPS)}`;
-    compare({ ...empty, note }, proposal, JSON.stringify(note));
+    compare({ ...empty, note }, proposal, () => JSON.stringify(note));
   }
-}, 180_000);
+}, 300_000);

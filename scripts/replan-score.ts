@@ -50,10 +50,12 @@ type Fate = { bug: Bug; caughtBy: string[]; problem?: string };
 const MASS_TESTS = [
   "agreement.test.ts",
   "agreement-more.test.ts",
+  "every-date.test.ts",
   "every-note.test.ts",
   "every-pair.test.ts",
   "every-text.test.ts",
   "every-word.test.ts",
+  "every-world.test.ts",
   "same-sense.test.ts",
   "same-verdict.test.ts",
   "same-week.test.ts",
