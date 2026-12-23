@@ -2,12 +2,15 @@
 // brute-force checker, every round of planted bugs, and `pnpm check`.
 // packages/engine/proof/README.md says what each part proves.
 //
-// usage: pnpm score [--weeks N] [--round N] [--skip-check]
+// usage: pnpm score [--weeks N] [--round N] [--skip-check] [--remember]
 //        --round runs one round of planted bugs alone, and nothing else.
+//        --remember writes which test caught each bug, so that the next score
+//        tries that one first. A bug counts as caught only when a test fails now.
 // exit:  0 every part passed, 1 one did not, 2 bad invocation.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -70,11 +73,12 @@ const { values: options } = parseArgs({
     weeks: { type: "string", default: "200000" },
     round: { type: "string" },
     "skip-check": { type: "boolean", default: false },
+    remember: { type: "boolean", default: false },
   },
 });
 const weeks = Number(options.weeks);
 if (!Number.isInteger(weeks) || weeks < 1) {
-  console.error("usage: pnpm score [--weeks N] [--round N] [--skip-check]");
+  console.error("usage: pnpm score [--weeks N] [--round N] [--skip-check] [--remember]");
   process.exit(2);
 }
 
@@ -82,6 +86,12 @@ const rounds = readdirSync(proof)
   .filter((name) => /^round-\d+\.json$/.test(name))
   .map((name): Round => JSON.parse(readFileSync(join(proof, name), "utf8")))
   .sort((a, b) => a.round - b.round);
+
+const memory = join(proof, "caught-by.json");
+/** The test that caught each bug when a score last remembered it. */
+const caughtLast: Record<string, string> = existsSync(memory)
+  ? JSON.parse(readFileSync(memory, "utf8"))
+  : {};
 
 function git(...args: string[]): string {
   const run = spawnSync("git", args, { cwd: root, encoding: "utf8" });
@@ -196,10 +206,17 @@ function run(
  * Runs the engine's checks and names those that fail. The quick ones go first,
  * and the mass tests run only when no quick one fails, up to the first failure.
  */
-async function failures(copy: string): Promise<{ caughtBy: string[]; problem?: string }> {
+async function failures(
+  copy: string,
+  likely?: string,
+): Promise<{ caughtBy: string[]; problem?: string }> {
   const engine = join(copy, "packages/engine");
   const types = await run(engine, join(root, "node_modules/.bin/tsc"), "--noEmit");
   if (types.code !== 0) return { caughtBy: [], problem: `does not compile: ${types.out.trim()}` };
+  if (likely !== undefined && existsSync(join(engine, "src", likely))) {
+    const caughtBy = await failingTests(copy, ["--bail=1", likely]);
+    if (caughtBy.length > 0) return { caughtBy };
+  }
   const quick = await failingTests(
     copy,
     MASS_TESTS.flat().map((name) => `--exclude=**/${name}`),
@@ -244,7 +261,7 @@ async function failingTests(copy: string, options: readonly string[]): Promise<s
     }
   }
   const failed = testResults.flatMap(({ name, status }) =>
-    status === "failed" ? [basename(name)] : [],
+    status === "failed" ? [name.slice(name.lastIndexOf("/src/") + 5)] : [],
   );
   // A run that fails without a failed test proves nothing about the bug.
   if (!success && failed.length === 0) throw new Error(`Vitest failed without a failed test`);
@@ -263,7 +280,7 @@ async function plant(copy: string, bug: Bug): Promise<Fate> {
     original.replace(find, () => replace),
   );
   try {
-    return { bug, ...(await failures(copy)) };
+    return { bug, ...(await failures(copy, caughtLast[bug.id])) };
   } finally {
     writeFileSync(path, original);
   }
@@ -301,15 +318,26 @@ async function scoreBugs(chosen: readonly Round[]): Promise<boolean> {
   const texts = rounds.flatMap(({ bugs }) =>
     bugs.map(({ file, find, replace }) => `${file}\n${find}\n${replace}`),
   );
+  if (options.remember) {
+    // The rule table gate is no test file, and it runs with the quick tests.
+    const tests = fates.flatMap(({ bug, caughtBy }) => {
+      const test = caughtBy.find((name) => name.endsWith(".test.ts"));
+      return test === undefined ? [] : [[bug.id, test] as const];
+    });
+    const known = { ...caughtLast, ...Object.fromEntries(tests) };
+    const ids = rounds.flatMap(({ bugs }) => bugs.map(({ id }) => id));
+    const kept = ids.flatMap((id) => (known[id] === undefined ? [] : [[id, known[id]] as const]));
+    writeFileSync(memory, `${JSON.stringify(Object.fromEntries(kept), null, 2)}\n`);
+  }
   const areNew = new Set(texts).size === texts.length;
   console.log("\n3. Planted bugs");
-  console.log("   round  bugs  caught when first run  retired  caught now  now only by mass tests");
+  console.log("   round  bugs  caught when first run  retired  caught now  caught by a mass test");
   let allCaught = areNew;
   for (const { round, bugs, survivedFirst } of chosen) {
     const own = bugs.flatMap((bug) => fateOf.get(bug) ?? []);
     const caught = own.filter((fate) => fate.caughtBy.length > 0);
     const onlyWeeks = caught.filter((fate) =>
-      fate.caughtBy.every((name) => MASS_TESTS.flat().includes(name)),
+      fate.caughtBy.every((name) => MASS_TESTS.flat().includes(basename(name))),
     );
     const cells = [
       round,
@@ -319,7 +347,7 @@ async function scoreBugs(chosen: readonly Round[]): Promise<boolean> {
       caught.length,
       onlyWeeks.length,
     ];
-    const widths = [5, 6, 23, 9, 12, 29];
+    const widths = [5, 6, 23, 9, 12, 23];
     console.log(
       `   ${cells.map((cell, index) => String(cell).padStart(widths[index] ?? 0)).join("")}`,
     );
