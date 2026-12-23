@@ -4,15 +4,17 @@
 #   scripts/commit-lint.sh <revision-range>         every commit in the range, as CI runs it
 set -eu
 
-pattern='^(feat|fix|test|docs|refactor|perf|style|build|ci|chore)(\((web|engine|ai|ingest|db|scripts|deps)\))?!?: [a-z]'
+pattern='^(feat|fix|test|docs|refactor|perf|style|build|ci|chore)(\((web|engine|ai|ingest|db|scripts|deps)\))?!?: (\[security\] )?[a-z]'
 failed=0
 
 check() { # <label> <subject> <second line>
+	case $2 in 'Revert "'*) return ;; esac # Git and GitHub write this title, and a revert can be urgent
 	problem=
+	length=$(($(printf %s "$2" | wc -m))) # ${#2} counts bytes in the shell that CI uses
 	if ! printf '%s\n' "$2" | grep -Eq "$pattern"; then
 		problem="needs 'type(scope): subject' with a lowercase subject; types: feat fix test docs refactor perf style build ci chore; scopes: web engine ai ingest db scripts deps"
-	elif [ "${#2}" -gt 72 ]; then
-		problem="subject is ${#2} characters, the limit is 72"
+	elif [ "$length" -gt 72 ]; then
+		problem="subject is $length characters, the limit is 72"
 	elif [ -n "$3" ]; then
 		problem="leave a blank line between the subject and the body"
 	fi
