@@ -1,4 +1,4 @@
-import { type AREAS, entryIn, sameEntry } from "./log-entry";
+import { type AREAS, type Attempt, newLogId } from "./log-entry";
 import { type ListedLog, type ListedPlan, logOn, sameKind, type WeekEntry } from "./week-record";
 
 /** The open day, and the session in it that was asked for, if one was. */
@@ -55,31 +55,28 @@ export function emptyDraft(plan: ListedPlan): LogDraft {
   };
 }
 
-/** What the card of a plan holds. `first` is the log on the plan when the card is for another attempt. */
-export type Draft = { fields: LogDraft; first?: ListedLog };
+/** What the card of a plan holds, for its first log or for another attempt. */
+export type Draft = { fields: LogDraft; attempt?: Attempt };
 
 /** Another attempt is mostly logged on the day it is done, so its date starts today. */
 export function attemptDraft(plan: ListedPlan, first: ListedLog, today: string): Draft {
-  return { fields: { ...emptyDraft(plan), date: today }, first };
+  return { fields: { ...emptyDraft(plan), date: today }, attempt: { id: newLogId(), first } };
 }
 
 /**
- * The drafts that still hold something to save, by plan. A plan that has a log needs none, unless
- * another attempt was asked for. An attempt that is on the plan was saved, even when its answer
- * was lost on the way.
+ * The drafts that still hold something to save, by plan. An attempt is saved once the week lists
+ * its id, even when the answer was lost on the way. A first log is, once the plan has a log.
  */
 export function openDrafts(
   drafts: Readonly<Record<string, Draft>>,
   logged: readonly ListedLog[],
 ): Record<string, Draft> {
   return Object.fromEntries(
-    Object.entries(drafts).filter(([planId, { fields, first }]) => {
-      const held = logOn(planId, logged);
-      if (held === undefined || held.id === first?.id) return true;
-      if (first === undefined) return false;
-      const entry = entryIn(new Map(Object.entries(fields)));
-      return typeof entry === "string" || !sameEntry(held, entry);
-    }),
+    Object.entries(drafts).filter(([planId, { attempt }]) =>
+      attempt === undefined
+        ? logOn(planId, logged) === undefined
+        : logged.every(({ id }) => id !== attempt.id),
+    ),
   );
 }
 

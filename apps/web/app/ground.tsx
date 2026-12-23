@@ -10,6 +10,8 @@ import {
   unlogged,
   viewOf,
 } from "../lib/ground";
+import type { Attempt } from "../lib/log-entry";
+import { localDay } from "../lib/week";
 import type { ListedLog, ListedPlan, WeekEntry } from "../lib/week-record";
 import { duration, layerWords, totalsOf } from "../lib/week-stack";
 import { Attempts } from "./attempts";
@@ -39,8 +41,8 @@ export type GroundProps = {
   /** Keeps what the card of a plan holds, or drops it. */
   onDraft: (plan: ListedPlan, draft: Draft | undefined) => void;
   onLog: LogSession;
-  /** Logs another attempt at a plan, in the place of the log `first`. Answers like `onLog`. */
-  onAttempt: (plan: ListedPlan, first: ListedLog, form: FormData) => ReturnType<LogSession>;
+  /** Logs another attempt at a plan. Answers like `onLog`. */
+  onAttempt: (plan: ListedPlan, attempt: Attempt, form: FormData) => ReturnType<LogSession>;
   /** Moves the link of a plan from the log `from` to the log `to`. */
   onMove: (plan: ListedPlan, from: ListedLog, to: ListedLog) => void;
   /** The nutrition of what is open. */
@@ -254,8 +256,9 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
       onLog={onLog}
     />
   );
-  if (draft?.first !== undefined) {
-    const { first } = draft;
+  if (draft?.attempt !== undefined) {
+    const { attempt } = draft;
+    const { first } = attempt;
     return (
       <>
         <p className="again">
@@ -270,7 +273,7 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
             Cancel
           </button>
         </p>
-        {card(draft, (_, form) => on.onAttempt(plan, first, form))}
+        {card(draft, (_, form) => on.onAttempt(plan, attempt, form))}
       </>
     );
   }
@@ -302,7 +305,8 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
         type="button"
         className="offer"
         aria-disabled={saving}
-        onClick={() => !saving && setCard(attemptDraft(plan, log, today))}
+        // Not the day the week was read, which can be yesterday in a tab that stayed open.
+        onClick={() => !saving && setCard(attemptDraft(plan, log, localDay(new Date())))}
       >
         Log another attempt
       </button>
