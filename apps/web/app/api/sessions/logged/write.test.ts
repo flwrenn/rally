@@ -21,6 +21,11 @@ const endpoint = "http://rally.test/api/sessions";
 const strength = { date: "2026-12-16", sport: "gym", sessionType: "Strength" };
 const entry = { ...strength, minutes: 40, effort: 6 };
 
+function attemptIds() {
+  const [id, replaces] = [newLoggedSessionId(), newLoggedSessionId()];
+  return { id, replaces, plannedSessionId: newPlannedSessionId() };
+}
+
 let users = 0;
 function newUser(): UserId {
   const id = `user-${++users}`;
@@ -184,9 +189,12 @@ test.each([
   { sportName: "Padel" },
   { plannedSessionId: "" },
   { plannedSessionId: null },
-  { replaces: newLoggedSessionId() },
-  { plannedSessionId: newPlannedSessionId(), replaces: "" },
-  { plannedSessionId: newPlannedSessionId(), replaces: null },
+  { id: newLoggedSessionId(), replaces: newLoggedSessionId() },
+  { ...attemptIds(), replaces: undefined },
+  { ...attemptIds(), replaces: "" },
+  { ...attemptIds(), id: undefined },
+  { ...attemptIds(), id: "log-1" },
+  { ...attemptIds(), id: newLoggedSessionId().toUpperCase() },
   { userId: "other-user" },
   { id: newLoggedSessionId() },
   { tier: "key" },
@@ -226,26 +234,35 @@ test("a moved link leaves both logs, with the redo on the plan, and a retry chan
   }
 });
 
-test("another attempt takes the place of the log on the plan, and a repeat saves nothing", async () => {
+test("another attempt takes the place of the log on the plan, and its id is saved once", async () => {
   const userId = newUser();
   const planned = plan(userId);
   await savePlannedSession(database.db, planned);
   const plannedSessionId = planned.id;
   const aborted = await (await post(userId, { ...entry, minutes: 10, plannedSessionId })).json();
-  const attempt = { ...entry, date: "2026-12-17", plannedSessionId, replaces: aborted.id };
+  const id = newLoggedSessionId();
+  const attempt = { ...entry, id, date: "2026-12-17", plannedSessionId, replaces: aborted.id };
 
   const response = await post(userId, attempt);
   expect(response.status).toBe(201);
   const saved = await response.json();
   const { replaces: _, ...stored } = attempt;
-  expect(saved).toStrictEqual({ ...stored, ratings: {}, id: expect.any(String), userId });
+  expect(saved).toStrictEqual({ ...stored, ratings: {}, userId });
   const { plannedSessionId: __, ...unplanned } = aborted;
   const after = { planned: [planned], logged: [unplanned, saved] };
   expect(await week(userId)).toStrictEqual(after);
 
-  const repeat = await post(userId, attempt);
-  expect(repeat.status).toBe(409);
-  expect(await repeat.json()).toStrictEqual({ error: "another log on the planned session" });
+  const repeat = await post(userId, { ...attempt, minutes: 55 });
+  expect(repeat.status).toBe(200);
+  expect(await repeat.json()).toStrictEqual(saved);
+  expect(await week(userId)).toStrictEqual(after);
+
+  const late = await post(userId, { ...attempt, id: newLoggedSessionId() });
+  expect(late.status).toBe(409);
+  expect(await late.json()).toStrictEqual({
+    error: "another log on the planned session",
+    log: saved,
+  });
   expect(await week(userId)).toStrictEqual(after);
 });
 
@@ -256,6 +273,7 @@ test("an attempt at another user's plan is not found", async () => {
   const before = await week(theirs.userId);
   const response = await post(userId, {
     ...entry,
+    id: newLoggedSessionId(),
     plannedSessionId: theirs.planned.id,
     replaces: mine.aborted.id,
   });

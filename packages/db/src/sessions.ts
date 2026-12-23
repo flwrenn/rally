@@ -8,7 +8,7 @@ import type {
   UsableConfirmation,
   UserId,
 } from "@rally/engine";
-import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, type SQL } from "drizzle-orm";
 import { type Database, DatabaseError, run, type Transaction } from "./database.ts";
 import {
   loggedSessionColumns,
@@ -32,10 +32,12 @@ export type SaveLoggedSessionResult =
 
 export type SaveAttemptResult =
   | { readonly kind: "saved" }
+  /** An earlier request saved the log with this id. It is returned as it is stored. */
+  | { readonly kind: "already-saved"; readonly session: LoggedSession }
   /** The planned session it names is not one of this user's usable planned sessions. */
   | { readonly kind: "planned-session-not-usable" }
-  /** The logged session it takes the place of is not the one that carries out the planned session. */
-  | { readonly kind: "first-not-on-plan" };
+  /** Another logged session than the one it takes the place of is on the planned session, or none. */
+  | { readonly kind: "first-not-on-plan"; readonly onPlan?: LoggedSession };
 
 export type MovePlanLinkResult =
   /** The logged session carries out the planned session now, and may have done so before. */
@@ -150,8 +152,8 @@ async function lockPlan(tx: Transaction, userId: UserId, id: PlannedSessionId): 
 /**
  * Saves another attempt at the planned session that `session` names, and puts
  * it in the place of `first` (D43). Both logs stay, and `first` becomes
- * unplanned. A request that arrives twice saves one log: the second one finds
- * that `first` is no longer on the plan.
+ * unplanned. A session is saved once under its id, however often and however
+ * late its request arrives, and wherever the plan has moved since.
  */
 export async function saveAttempt(
   db: Database,
@@ -167,9 +169,18 @@ export async function saveAttempt(
   if (!isMintedId(first)) return { kind: "first-not-on-plan" };
   return run(db, (driver) =>
     driver.transaction(async (tx) => {
+      const logWhere = async (condition: SQL): Promise<LoggedSession | undefined> => {
+        const rows = await tx
+          .select(loggedSessionColumns)
+          .from(loggedSessions)
+          .where(and(condition, eq(loggedSessions.userId, userId)));
+        return rows.map(loggedSessionFromRow)[0];
+      };
       if (!(await lockPlan(tx, userId, plannedSessionId))) {
         return { kind: "planned-session-not-usable" };
       }
+      const stored = await logWhere(eq(loggedSessions.id, session.id));
+      if (stored !== undefined) return { kind: "already-saved", session: stored };
       const cleared = await tx
         .update(loggedSessions)
         .set({ plannedSessionId: null })
@@ -181,7 +192,10 @@ export async function saveAttempt(
           ),
         )
         .returning({ id: loggedSessions.id });
-      if (cleared.length === 0) return { kind: "first-not-on-plan" };
+      if (cleared.length === 0) {
+        const onPlan = await logWhere(eq(loggedSessions.plannedSessionId, plannedSessionId));
+        return { kind: "first-not-on-plan", ...(onPlan && { onPlan }) };
+      }
       await tx.insert(loggedSessions).values(row);
       return { kind: "saved" };
     }),

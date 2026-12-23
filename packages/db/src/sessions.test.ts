@@ -474,11 +474,15 @@ describe("saving another attempt at a planned session", () => {
     await savePlannedSession(database.db, other);
     const before = await logsOf(userId);
 
-    const unminted = logged({ userId, id: "log-1" });
-    for (const { id } of [unplanned, theirs.aborted, logged({ userId }), unminted]) {
+    const onPlan = linkedTo(plan, aborted);
+    for (const { id } of [unplanned, theirs.aborted, logged({ userId })]) {
       const result = await saveAttempt(database.db, linkedTo(plan, redo), id);
-      expect(result).toStrictEqual({ kind: "first-not-on-plan" });
+      expect(result).toStrictEqual({ kind: "first-not-on-plan", onPlan });
     }
+    const unminted = logged({ userId, id: "log-1" });
+    expect(await saveAttempt(database.db, linkedTo(plan, redo), unminted.id)).toStrictEqual({
+      kind: "first-not-on-plan",
+    });
     // The first log is on its own plan, and this one has no log.
     expect(await saveAttempt(database.db, linkedTo(other, redo), aborted.id)).toStrictEqual({
       kind: "first-not-on-plan",
@@ -490,8 +494,9 @@ describe("saving another attempt at a planned session", () => {
 
   test("leaves the first log on the plan when the attempt cannot be saved", async () => {
     const { userId, plan, aborted, redo } = await abortedRun();
-    // Its id is taken, so the insert fails after the first link was cleared.
-    const taken = linkedTo(plan, { ...redo, id: aborted.id });
+    // Another user's log has the id, so the insert fails after the first link was cleared.
+    const theirs = await abortedRun();
+    const taken = linkedTo(plan, { ...redo, id: theirs.aborted.id });
 
     const failure: unknown = await saveAttempt(database.db, taken, aborted.id).catch(
       (error: unknown) => error,
@@ -500,21 +505,53 @@ describe("saving another attempt at a planned session", () => {
     expect(failure).toBeInstanceOf(DatabaseError);
     expect(failure).toMatchObject({ constraint: "logged_sessions_pkey" });
     expect(await logsOf(userId)).toStrictEqual([linkedTo(plan, aborted)]);
+    expect(await logsOf(theirs.userId)).toStrictEqual([linkedTo(theirs.plan, theirs.aborted)]);
+  });
+
+  test("saves an id once, also after the plan was moved back to the first log", async () => {
+    const { userId, plan, aborted, redo } = await abortedRun();
+    const attempt = linkedTo(plan, redo);
+    await saveAttempt(database.db, attempt, aborted.id);
+
+    const changed = logged({ userId, id: redo.id, date: "2026-01-07", effort: 9 });
+    expect(await saveAttempt(database.db, linkedTo(plan, changed), aborted.id)).toStrictEqual({
+      kind: "already-saved",
+      session: attempt,
+    });
+    await movePlanLink(database.db, userId, plan.id, aborted.id);
+    expect(await saveAttempt(database.db, attempt, aborted.id)).toStrictEqual({
+      kind: "already-saved",
+      session: redo,
+    });
+
+    expect(await logsOf(userId)).toStrictEqual([linkedTo(plan, aborted), redo]);
   });
 
   test.each(rounds)("saves one of two copies that arrive at once, round %i", async () => {
     const { userId, plan, aborted, redo } = await abortedRun();
-    const copies = [redo, { ...redo, id: newLoggedSessionId() }];
+    const attempt = linkedTo(plan, redo);
 
     const results = await Promise.all(
-      copies.map((copy) => saveAttempt(database.db, linkedTo(plan, copy), aborted.id)),
+      [1, 2].map(() => saveAttempt(database.db, attempt, aborted.id)),
     );
 
-    expect(results).toHaveLength(2);
     expect(results).toContainEqual({ kind: "saved" });
-    expect(results).toContainEqual({ kind: "first-not-on-plan" });
-    expect(await logsOf(userId)).toHaveLength(2);
-    expect(await logsOf(userId)).toContainEqual(aborted);
+    expect(results).toContainEqual({ kind: "already-saved", session: attempt });
+    expect(await logsOf(userId)).toStrictEqual([aborted, attempt]);
+  });
+
+  test.each(rounds)("saves one of two attempts that arrive at once, round %i", async () => {
+    const { userId, plan, aborted, redo } = await abortedRun();
+    const other = logged({ userId, date: "2026-01-07", minutes: 30 });
+    const attempts = [redo, other].map((one) => linkedTo(plan, one));
+
+    const results = await Promise.all(
+      attempts.map((attempt) => saveAttempt(database.db, attempt, aborted.id)),
+    );
+
+    const winner = attempts[results.findIndex(({ kind }) => kind === "saved")];
+    expect(results).toContainEqual({ kind: "first-not-on-plan", onPlan: winner });
+    expect(await logsOf(userId)).toStrictEqual([aborted, winner]);
   });
 });
 
