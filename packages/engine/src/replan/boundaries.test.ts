@@ -330,7 +330,7 @@ test("P3 counts a slot as free only when nothing takes it and the session fits i
     ["a slot today", true, { slots: [slot("wed-pm", "18:00", "19:30", gym)] }],
     ["a slot yesterday", false, { slots: [slot("tue-late", "20:00", "21:30", gym)] }],
     ["a slot that a session holds", false, { slots: [thursday], plan: [other] }],
-    ["a slot of a session the user can't attend", false, { slots: [thursday], plan: [away] }],
+    ["a slot of a session the user can't attend", true, { slots: [thursday], plan: [away] }],
     [
       "a slot of a given-up session",
       true,
