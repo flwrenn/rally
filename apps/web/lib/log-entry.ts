@@ -22,9 +22,15 @@ export function afterLog(
   return log === undefined ? { kind: "read", date: week.date } : { kind: "add", log };
 }
 
+/** A save holds the screen still, so it cannot wait for its answer for ever. */
+export const ANSWER_MS = 15_000;
+
+/** The text of each field of a card, by its name: a form, or a map of a draft. */
+type Fields = { get: (name: string) => unknown };
+
 /** A blank answer is no answer. `Number("")` is 0, and zero is a rating (D45). */
-function answer(form: FormData, name: string): number | undefined {
-  const text = form.get(name);
+function answer(fields: Fields, name: string): number | undefined {
+  const text = fields.get(name);
   return typeof text !== "string" || text.trim() === "" ? undefined : Number(text);
 }
 
@@ -68,15 +74,15 @@ type Entry = {
 };
 
 /** What a card holds, or what to show when a field is blank. */
-function entryIn(form: FormData): Entry | string {
-  const minutes = answer(form, "minutes");
-  const effort = answer(form, "effort");
-  const date = form.get("date");
+function entryIn(fields: Fields): Entry | string {
+  const minutes = answer(fields, "minutes");
+  const effort = answer(fields, "effort");
+  const date = fields.get("date");
   if (minutes === undefined) return "The duration was blank.";
   if (effort === undefined) return "Effort was blank.";
   if (typeof date !== "string" || date === "") return "The date was blank.";
   const answered = AREAS.flatMap((area) => {
-    const rating = answer(form, area);
+    const rating = answer(fields, area);
     return rating === undefined ? [] : [[area, rating] as const];
   });
   return {
@@ -107,6 +113,7 @@ async function sendLog(
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ...entry, sport, sportName, sessionType, ...link }),
+      signal: AbortSignal.timeout(ANSWER_MS),
     });
     const body: unknown = await response.json().catch(() => null);
     if (response.ok)
@@ -175,8 +182,8 @@ export async function saveAttempt(
 }
 
 /** What to say once `log` is saved. An earlier try can have saved it before the card was changed. */
-export function savedWords(log: ListedLog, form: FormData): string {
-  const entry = entryIn(form);
+export function savedWords(log: ListedLog, fields: Fields): string {
+  const entry = entryIn(fields);
   const same =
     typeof entry !== "string" &&
     log.date === entry.date &&
@@ -199,6 +206,7 @@ export async function moveLink(
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id: log.id, plannedSessionId: plan.id }),
+      signal: AbortSignal.timeout(ANSWER_MS),
     });
     if (response.ok) return undefined;
     return response.status >= 500

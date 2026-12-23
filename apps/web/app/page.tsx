@@ -13,6 +13,7 @@ import {
 } from "../lib/ground";
 import {
   ANOTHER_LOG,
+  ANSWER_MS,
   type Attempt,
   afterLog,
   moveLink,
@@ -80,9 +81,6 @@ async function readList(
   return response.json();
 }
 
-/** A save holds the week still until it is read back, so that read cannot wait for ever. */
-const READ_BACK_MS = 15_000;
-
 /** The button that reads a week again. */
 const RETRY = "retry-week";
 
@@ -121,14 +119,28 @@ function Plan() {
     target.focus();
   });
 
+  /** Puts a week that was read on the screen. A draft that it shows as saved is over for good. */
+  function takeWeek(result: WeekRecord) {
+    setRecord(result);
+    setDrafts((current) => openDrafts(current, result.logged));
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a week is read once, and no draft changes while it loads
   useEffect(() => {
     const controller = new AbortController();
     async function readWeek() {
       try {
         const result = weekResponse.parse(await readList("sessions", week, controller.signal));
-        if (!controller.signal.aborted) setRecord(result);
+        if (controller.signal.aborted) return;
+        takeWeek(result);
+        for (const { fields, attempt } of Object.values(drafts)) {
+          const log = attempt && result.logged.find(({ id }) => id === attempt.id);
+          if (log) setNotice(savedWords(log, new Map(Object.entries(fields))));
+        }
       } catch {
-        if (!controller.signal.aborted) setRecord("failed");
+        if (controller.signal.aborted) return;
+        setRecord("failed");
+        if (focusNext.current !== undefined) focusNext.current = RETRY;
       }
     }
     void readWeek();
@@ -292,9 +304,9 @@ function Plan() {
   /** Reads the week again and leaves it on the screen meanwhile. Undefined when that failed. */
   async function readBack(): Promise<WeekRecord | undefined> {
     try {
-      const signal = AbortSignal.timeout(READ_BACK_MS);
+      const signal = AbortSignal.timeout(ANSWER_MS);
       const result = weekResponse.parse(await readList("sessions", week, signal));
-      setRecord(result);
+      takeWeek(result);
       return result;
     } catch {
       return undefined;
@@ -312,15 +324,14 @@ function Plan() {
    * read back has the last word. A day of another week shows its month.
    */
   function movedWords(plan: ListedPlan, to: ListedLog, from: ListedLog, after?: WeekRecord) {
-    const held = after && logOn(plan.id, after.logged);
-    if (held !== undefined && held.id !== to.id) return ANOTHER_LOG;
+    const latest = (log: ListedLog) => after?.logged.find(({ id }) => id === log.id) ?? log;
+    if (latest(to).plannedSessionId !== plan.id) return ANOTHER_LOG;
     const here = [to, from].every(({ date }) => week.from <= date && date <= week.to);
     const name = here ? dayName : dateName;
     const moved = `${to.minutes} min on ${name(to.date)} is on the plan.`;
-    const left = after?.logged.find(({ id }) => id === from.id);
     // Another client can have put it on another plan meanwhile.
-    if (left?.plannedSessionId !== undefined) return moved;
-    return `${moved} ${from.minutes} min on ${name(from.date)} is unplanned.`;
+    const elsewhere = ![undefined, plan.id].includes(latest(from).plannedSessionId);
+    return elsewhere ? moved : `${moved} ${from.minutes} min on ${name(from.date)} is unplanned.`;
   }
 
   async function logAttempt(plan: ListedPlan, attempt: Attempt, form: FormData) {
@@ -334,14 +345,13 @@ function Plan() {
       // An answer can be lost after the server saved the log. Then the week lists it.
       const found = after?.logged.find(({ id }) => id === attempt.id);
       if (found === undefined) {
-        // Another client changed the log on the plan. The next try takes the place of that one.
-        if (onPlan !== undefined) {
-          setDrafts(({ [plan.id]: draft, ...others }) =>
-            draft === undefined
-              ? others
-              : { ...others, [plan.id]: { ...draft, attempt: { ...attempt, first: onPlan } } },
-          );
-        }
+        // Another client can have changed the log on the plan. The next try takes its place.
+        const first = (after && logOn(plan.id, after.logged)) ?? onPlan ?? attempt.first;
+        setDrafts(({ [plan.id]: draft, ...others }) =>
+          draft === undefined
+            ? others
+            : { ...others, [plan.id]: { ...draft, attempt: { ...attempt, first } } },
+        );
         if (after === undefined) {
           loseWeek();
           setNotice(text);
@@ -370,10 +380,10 @@ function Plan() {
     if (after === undefined) loseWeek();
     const held = after && logOn(plan.id, after.logged);
     const moved = refused === undefined || held?.id === to.id;
-    setNotice(moved ? movedWords(plan, to, from, after) : refused);
+    const linked = { ...to, plannedSessionId: plan.id };
+    setNotice(moved ? movedWords(plan, linked, from, after) : refused);
   }
 
-  const cards = typeof record === "object" ? openDrafts(drafts, record.logged) : drafts;
   const days = typeof record === "object" ? compareWeek(record) : undefined;
   const isThisWeek = week.from <= week.today && week.today <= week.to;
 
@@ -421,7 +431,10 @@ function Plan() {
               type="button"
               id={RETRY}
               disabled={saving}
-              onClick={() => openWeek(week.date, open)}
+              onClick={() => {
+                openWeek(week.date, open);
+                focusNext.current = TITLE;
+              }}
             >
               Retry
             </button>
@@ -434,7 +447,7 @@ function Plan() {
             open={open}
             adding={adding}
             unsavedOf={(plan) => {
-              const card = cards[plan.id];
+              const card = drafts[plan.id];
               return unsavedIn(card?.fields, plan, card?.attempt !== undefined);
             }}
             onDay={openDay}
@@ -448,7 +461,7 @@ function Plan() {
           today={week.today}
           saving={saving}
           notice={notice}
-          drafts={cards}
+          drafts={drafts}
           onOpen={openFromGround}
           onClose={close}
           onAdd={() => {
