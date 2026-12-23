@@ -7,7 +7,8 @@ import {
 } from "@rally/engine";
 
 // The engine takes any text without whitespace as an id (T5). This package
-// stores an id as a uuid, and mints every one it stores.
+// stores an id as a uuid, and mints every one it stores but one: a client mints
+// the id of another attempt, so that a request it sends twice saves one log.
 
 export function newPlannedSessionId(): PlannedSessionId {
   const id = randomUUID();
@@ -26,7 +27,7 @@ export function newLoggedSessionId(): LoggedSessionId {
 // upper case, and would hand back a different text than the id it was given.
 const mintedId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** Whether an id can be one this package minted. Any other id names no stored session. */
+/** Whether an id has the form this package mints. Any other id names no stored session. */
 export function isMintedId(id: string): boolean {
   return mintedId.test(id);
 }

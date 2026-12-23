@@ -1,6 +1,7 @@
 import {
   type Database,
   DatabaseError,
+  isMintedId,
   movePlanLink,
   newLoggedSessionId,
   saveAttempt,
@@ -25,11 +26,12 @@ const logFields = z.strictObject({
     })
     .optional(),
   plannedSessionId: z.string().optional(),
-  /** The log on the plan that this one takes the place of. */
+  /** The log on the plan that this one takes the place of, and the id to save this one under. */
   replaces: z.unknown().refine(isLoggedSessionId).optional(),
+  id: z.string().refine(isMintedId).optional(),
 });
-const logEntry = logFields.refine(
-  ({ plannedSessionId, replaces }) => replaces === undefined || plannedSessionId !== undefined,
+const logEntry = logFields.refine(({ plannedSessionId, replaces, id }) =>
+  replaces === undefined ? id === undefined : id !== undefined && plannedSessionId !== undefined,
 );
 
 const linkMove = z.strictObject({
@@ -64,8 +66,8 @@ export async function writeLoggedSession(
 async function saveEntry(body: unknown, db: Database, userId: UserId): Promise<Response> {
   const entry = logEntry.safeParse(body);
   if (!entry.success) return Response.json({ error: "invalid logged session" }, { status: 400 });
-  const { replaces, ...fields } = entry.data;
-  const parsed = toLoggedSession({ ...fields, id: newLoggedSessionId(), userId });
+  const { replaces, id = newLoggedSessionId(), ...fields } = entry.data;
+  const parsed = toLoggedSession({ ...fields, id, userId });
   if (!parsed.ok) {
     return Response.json(
       { error: "invalid logged session", issues: parsed.issues },
@@ -84,8 +86,13 @@ async function saveEntry(body: unknown, db: Database, userId: UserId): Promise<R
       return Response.json({ error: "planned session not found" }, { status: 404 });
     case "planned-session-already-logged":
       return Response.json({ error: "planned session already logged" }, { status: 409 });
+    case "already-saved":
+      return Response.json(result.session);
     case "first-not-on-plan":
-      return Response.json({ error: "another log on the planned session" }, { status: 409 });
+      return Response.json(
+        { error: "another log on the planned session", log: result.onPlan },
+        { status: 409 },
+      );
   }
 }
 
