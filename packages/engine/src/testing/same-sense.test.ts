@@ -480,6 +480,36 @@ const talkative: Retelling = (week, seed) => {
   };
 };
 
+/** The same words in two places are no link between them. */
+const sameWords: Retelling = (week, seed) => {
+  const { request, proposal } = week;
+  const note = (request.note ?? "").trim() === "" ? undefined : request.note;
+  const [edit] = proposal.edits;
+  const words = [
+    note,
+    note?.trim(),
+    note?.toUpperCase(),
+    edit?.reason,
+    request.plan[0]?.sessionType,
+    proposal.exceptions[0]?.why,
+  ].filter((each) => each !== undefined && each.trim() !== "");
+  const said = words[seed % Math.max(1, words.length)];
+  if (said === undefined) return undefined;
+  return {
+    week: {
+      request,
+      proposal: {
+        ...proposal,
+        edits: proposal.edits.map((each) => ({ ...each, reason: said })),
+        exceptions: proposal.exceptions.map((each) => ({
+          ...each,
+          why: each.why.trim() === "" ? each.why : said,
+        })),
+      },
+    },
+  };
+};
+
 /** A note may name anything of the week. The assumptions say what it means, and the engine does not. */
 const wordyNote: Retelling = (week, seed) => {
   const { request, proposal } = week;
@@ -496,6 +526,10 @@ const wordyNote: Retelling = (week, seed) => {
     { ...proposal, noteMentions: "nothing" },
   ).noteMentions;
   const said = { nothing: "ok", health: "sore", emergency: "fainted" }[mentioned];
+  // Now and then the note is one of those words and nothing else.
+  if (mentioned === "nothing" && seed % 3 === 0 && (picked[0] ?? "").trim() !== "") {
+    return { week: { request: { ...request, note: picked[0] ?? "it" }, proposal } };
+  }
   return { week: { request: { ...request, note: `${picked.join(" ")}, ${said}` }, proposal } };
 };
 
@@ -510,6 +544,7 @@ const RETELLINGS = {
   longRecord,
   strayFields,
   talkative,
+  sameWords,
   wordyNote,
 };
 

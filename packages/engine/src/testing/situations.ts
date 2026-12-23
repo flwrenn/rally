@@ -151,6 +151,34 @@ const lostKey = ([undefined, "fixed", "can't attend"] as const).flatMap((mark) =
   );
 });
 
+/** A session that the note names, in a slot longer than it is, hours away from a planned one. */
+const joining = ([gym, run] as const).flatMap((sport) => {
+  const other = sport === gym ? run : gym;
+  const request = week({
+    today: "fri",
+    slots: [
+      slot("sat-am", "08:00", "11:00", sport),
+      slot("sat-pm", "13:00", "15:00", other),
+      slot("sun-am", "08:00", "11:00", sport),
+    ],
+    plan: [session("own", other, "sat-pm", 60, "supporting")],
+    logged: [unplanned("extra", sport, "tue", 60), unplanned("extra", sport, "wed", 90)],
+    note: NOTE,
+  });
+  const both = ["minutes", "sessionType"] as const;
+  return situationsOf(
+    `a named ${sport.sport} session`,
+    request,
+    { assume: [withSession("extra", sport, "sat-am", 60)] },
+    { assume: [withSession("extra", sport, "sat-am", 60, ...both)] },
+    { assume: [withSession("extra", sport, "sat-am", 90, "minutes"), first("strength", "sat")] },
+    {
+      assume: [withSession("extra", sport, "sun-am", 60, ...both)],
+      because: [because("P1", "own")],
+    },
+  );
+});
+
 /** Three sessions that trade slots in a ring, and a slot that loses one of its sports. */
 const trades = ([undefined, "fixed"] as const).flatMap((mark) => {
   const request = week({
@@ -189,4 +217,5 @@ export const SITUATIONS: readonly Situation[] = [
   ...hardDays,
   ...lostKey,
   ...trades,
+  ...joining,
 ];

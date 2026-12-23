@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   type CalendarDate,
   checkProposal,
+  type LoggedSession,
   type Minutes,
   type PlannedSessionId,
   type Proposal,
@@ -322,6 +323,52 @@ const ofOtherLists = [
     }),
 );
 
+type Joining = Extract<Proposal["assumptions"][number], { kind: "add-session" }>;
+
+/** The sessions that the note names, with other lengths, and with the logs to supply them or not. */
+const ofOtherNamed = [
+  ...[1, 20, 45, 120].map((minutes) => ({ minutes, isLogged: false })),
+  ...[undefined, 20, 45].map((minutes) => ({ minutes, isLogged: true })),
+].flatMap(({ minutes, isLogged }) =>
+  ([[], ["minutes"], ["sessionType"], ["sessionType", "minutes"]] as const).map(
+    (fromLogs): Variant =>
+      ({ request, proposal }) => {
+        const change = ({ session }: Joining): Joining["session"] => ({
+          ...session,
+          fromLogs,
+          ...long(minutes ?? session.minutes),
+        });
+        const named = proposal.assumptions.flatMap((each) =>
+          each.kind === "add-session" ? [change(each)] : [],
+        );
+        const [plan] = [...request.plan, ...request.earlierPlan];
+        if (named.length === 0 || plan === undefined) return undefined;
+        const logs = named.map((session, index): LoggedSession => {
+          const { slotId: _slot, fromLogs: _from, ...own } = session;
+          const date = laterDay(request.weekStart, -40);
+          const id = `supplied-${index}` as LoggedSession["id"];
+          return {
+            ...own,
+            id,
+            date,
+            userId: plan.userId,
+            effort: 5 as LoggedSession["effort"],
+            ratings: {},
+          };
+        });
+        return {
+          request: { ...request, logged: isLogged ? [...request.logged, ...logs] : request.logged },
+          proposal: {
+            ...proposal,
+            assumptions: proposal.assumptions.map((each) =>
+              each.kind === "add-session" ? { ...each, session: change(each) } : each,
+            ),
+          },
+        };
+      },
+  ),
+);
+
 const smaller: Variant[] = [
   // Only the slots that a planned session or an edit names.
   ({ request, proposal }) => {
@@ -368,6 +415,7 @@ const VARIANTS: readonly Variant[] = [
   ...ofOtherRatings,
   ...marked,
   ...ofOtherIds,
+  ...ofOtherNamed,
   ...ofOtherLists,
   ...smaller,
 ];

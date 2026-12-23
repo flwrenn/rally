@@ -362,3 +362,59 @@ test("a logged session has a tier only from a planned one, and a start only as t
     }
   }
 });
+
+test("a session that the note names, however much the logs supply, next to one other session", () => {
+  const fields: NamedSession["fromLogs"][] = [
+    [],
+    ["minutes"],
+    ["sessionType"],
+    ["minutes", "sessionType"],
+  ];
+  const past = [
+    { type: "lift", sport: gym, tier: "optional", ratings: ratings("legs", 9, 9, 9) },
+    { type: "jog", sport: run, tier: "optional", ratings: ratings("legs", 9, 9, 9) },
+  ] as const;
+  for (const [mine, other] of [
+    [gym, run],
+    [run, gym],
+    [run, run],
+  ] as const) {
+    const [name, otherName] = [mine === gym ? "lift" : "jog", other === gym ? "lift-2" : "jog-2"];
+    for (const start of ["12:00", "13:00", "14:00", "16:00", "17:00"] as const) {
+      for (const isEarly of [true, false]) {
+        for (const tier of TIERS) {
+          for (const state of ["ahead", "done", "dropped"] as const) {
+            const [early, late] = isEarly ? [mine, other] : [other, mine];
+            const request = week({
+              today: "sat",
+              slots: [
+                slot("sat-early", "09:00", "11:30", early),
+                slot("sat-late", start, "19:00", late),
+                slot("sun-am", "09:00", "11:30", run, gym),
+              ],
+              plan: [session(otherName, other, isEarly ? "sat-late" : "sat-early", 60, tier)],
+              logged: state === "done" ? [done(otherName, { minutes: 90 })] : [],
+              past,
+              note: "About this weekend",
+            });
+            for (const from of fields) {
+              for (const at of [isEarly ? "sat-early" : "sat-late", "sun-am"]) {
+                for (const order of [[], [first("strength", "sat")], [first("endurance", "sat")]]) {
+                  // Every logged session of the past lasted 60 minutes, and one of today 90.
+                  for (const minutes of [60, 90]) {
+                    const assume = [withSession(name, mine, at, minutes, ...from), ...order];
+                    const edits = state === "dropped" ? [drop(otherName)] : [];
+                    const of = { name, start, isEarly, tier, state };
+                    judge(request, { assume, edits }, of);
+                    judge(request, { assume, edits, because: [because("P1", name)] }, of);
+                    judge(request, { assume, edits, because: [because("P2", otherName)] }, of);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+});

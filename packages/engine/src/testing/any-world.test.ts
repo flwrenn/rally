@@ -172,12 +172,22 @@ function smallWeek(seed: number) {
         case 3:
           return withSlot(drawSlot(pick(["sat-new", "fri-new", "tue-new"])));
         case 4: {
-          const from = isWild
-            ? pick([["minutes"], ["sessionType"], ["minutes", "sessionType"]])
-            : [];
           const sport = pick(SPORTS);
           const id = isWild ? pick(["extra", name()]) : `extra-${index}`;
-          return withSession(id, sport, target(sport), pick([30, 60]), ...(from as "minutes"[]));
+          const from = pick([
+            [],
+            ["minutes"],
+            ["sessionType"],
+            ["minutes", "sessionType"],
+          ] as const);
+          // What the logs supply has to be in them, so most of these copy one that is.
+          const own = logged.filter((log) => log.sport === sport.sport);
+          const source = own.length > 0 && upTo(8) > 0 ? pick(own) : undefined;
+          const minutes = source !== undefined && from.length > 0 ? source.minutes : pick([30, 60]);
+          const added = withSession(id, sport, target(sport), minutes, ...from);
+          if (source === undefined || from.length === 0 || added.kind !== "add-session")
+            return added;
+          return { ...added, session: { ...added.session, sessionType: source.sessionType } };
         }
         default:
           return first(pick(["strength", "endurance"]), pick(["fri", "sat"]));
