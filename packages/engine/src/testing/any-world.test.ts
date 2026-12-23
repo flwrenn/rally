@@ -50,6 +50,8 @@ const HOURS = [
   ["13:00", "14:00"],
   ["13:01", "15:00"],
   ["17:00", "18:00"],
+  ["00:00", "23:59"],
+  ["00:00", "12:00"],
 ] as const;
 const NAMES = ["one", "two", "three", "four"] as const;
 const AREAS = ["legs", "breathing", "upperBody"] as const;

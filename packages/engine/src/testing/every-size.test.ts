@@ -328,3 +328,62 @@ test("any list can be long, wherever the parts that matter stand in it", () => {
     }
   }
 });
+
+test("a crowd of sessions, edits, orders, and reasons that all matter", () => {
+  const crowd = (count: number) => {
+    const names = many(count, (index) => `s-${index}`);
+    const slots = [
+      slot("fri-one", "09:00", "10:00", run, gym),
+      slot("fri-late", "20:00", "21:00", run, gym),
+      slot("sat-one", "09:00", "10:00", run, gym),
+      slot("sat-late", "14:00", "15:00", run, gym),
+      ...many(count, (index) => {
+        return slot(`sun-${index}`, clock(index * 30), clock(index * 30 + 30), run, gym);
+      }),
+    ];
+    const places = ["fri-one", "fri-late", "sat-one", "sat-late"] as const;
+    const plan = names.map((name, index) => {
+      const at = places[index % 4] ?? "fri-one";
+      return session(name, index % 3 === 0 ? gym : run, at, 30, TIERS[index % 3] ?? "key");
+    });
+    const high = { legs: 9 };
+    const past = names.map((name) => {
+      const type = session(name, run, "fri-one", 1, "key").sessionType;
+      return { type, sport: run, tier: "key", ratings: [high, high, high] } as const;
+    });
+    return { names, request: week({ today: "thu", slots, plan, past, note: NOTE }) };
+  };
+  for (let count = 1; count <= 40; count += 1) {
+    const { names, request } = crowd(count);
+    const alone = names.map((name, index) => move(name, `sun-${index}`));
+    const reasons = (["P1", "P2", "P3"] as const).flatMap((rule) =>
+      names.map((name) => because(rule, name)),
+    );
+    const orders = many(count, (index): Assumption => {
+      const date = (index % 2 ? "2026-03-06" : "2026-03-07") as CalendarDate;
+      return { kind: "order", date, first: index % 5 === 4 ? "endurance" : "strength" };
+    });
+    const added = names.map((_, index) => withSession(`n-${index}`, run, `sun-${index}`, 30));
+    const parts: NonNullable<Parameters<typeof propose>[2]>[] = [
+      {},
+      { because: reasons },
+      { because: reasons.slice(0, -1) },
+      { edits: alone },
+      { edits: alone, because: reasons },
+      { edits: alone, lighter: true },
+      { edits: alone.slice(1), because: reasons },
+      { edits: names.map((name) => drop(name)) },
+      { edits: names.slice(0, -1).map((name) => drop(name)) },
+      { edits: names.map((name) => move(name, "sat-one")) },
+      { edits: [...names.slice(1).map((name) => drop(name)), move("s-0", "sat-one")] },
+      { assume: orders },
+      { assume: added },
+      { assume: [...added, ...names.map((name) => giveUp(name))] },
+      { assume: names.map((name) => giveUp(name)), edits: [drop("s-0")] },
+    ];
+    for (const [index, each] of parts.entries()) {
+      const { proposal } = propose("", accepted(), each);
+      compare(request, proposal, () => `${count} sessions, proposal ${index}`);
+    }
+  }
+});

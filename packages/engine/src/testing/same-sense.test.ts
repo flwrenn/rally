@@ -209,10 +209,37 @@ function onlySport({ sport, sportName }: SessionSport): SessionSport {
 
 const foldOf = (label: string) => label.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+/** What the week itself calls something else: its dates, times, labels, rules, and tiers. */
+function wordsOf({ request, proposal }: GeneratedWeek): string[] {
+  const dates = Array.from({ length: 7 }, (_, day) =>
+    new Date(Date.parse(request.weekStart) + day * 86_400_000).toISOString().slice(0, 10),
+  );
+  const labels = [...request.plan, ...request.logged].flatMap(({ sessionType, sportName }) => [
+    sessionType,
+    sportName ?? "gym",
+  ]);
+  return [
+    ...["L1", "L3", "L4", "L5", "P1", "P2", "P3", "key", "supporting", "optional", "fixed"],
+    ...["drop", "move", "substitute", "give-up", "remove-slot", "order", "strength", "endurance"],
+    ...["gym", "trail-running", "bouldering", "other", "legs", "breathing", "health", "lighter"],
+    ...["monday", "sat", "sunday", "today", "nothing", "null", "undefined", "true", "false"],
+    ...dates,
+    ...request.slots.flatMap(({ date, start, end }) => [
+      start,
+      `${date}T${start}`,
+      `${start}-${end}`,
+    ]),
+    ...labels,
+    ...proposal.edits.map(({ reason }) => reason),
+  ];
+}
+
 /** Session IDs and slot IDs come from one pool, so the two kinds also share IDs. */
 const confusableIds: Retelling = (week, seed) => {
-  const sessions = assign(IDS, seed);
-  const slots = assign(IDS, seed * 7);
+  const own = [...new Set(wordsOf(week).map((word) => word.replace(/\s+/gu, "-")))];
+  const pool = seed % 2 === 0 ? IDS : own.filter((word) => word !== "");
+  const sessions = assign(pool, seed);
+  const slots = assign(pool, seed * 7);
   const { request, proposal } = mapWeek(week, { sessionId: sessions.to, slotId: slots.to });
   // A logged session has an ID of its own kind, which may read like any of the others.
   const others = [...request.plan, ...request.slots, ...request.earlierPlan].map(({ id }) => id);
@@ -362,6 +389,116 @@ const longRecord: Retelling = ({ request, proposal }, seed) => {
   };
 };
 
+/** Every field that an object of another kind has, with a value that would mean something there. */
+const strayFields: Retelling = ({ request, proposal }, seed) => {
+  const [slot] = request.slots;
+  const [session] = request.plan;
+  if (slot === undefined || session === undefined) return undefined;
+  const empty = seed % 2 === 0;
+  const anySlot = empty ? null : slot.id;
+  const anySession = empty ? null : session.id;
+  const place = { slotId: anySlot, slot: empty ? null : slot };
+  const person = { sessionId: anySession, session: empty ? null : session };
+  const marks = { fixed: !empty, cantAttend: true, state: "done", wasMissed: true, isNew: true };
+  const meaning = { sports: empty ? null : slot.sports, date: slot.date, first: "strength" };
+  // The own fields come last, so they keep their values.
+  const stray = <T extends object>(each: T, ...extra: object[]): T =>
+    Object.assign({}, ...extra, each) as T;
+  return {
+    week: {
+      request: stray(
+        {
+          ...request,
+          slots: request.slots.map((each) => stray(each, person, { tier: "key", minutes: 1 })),
+          plan: request.plan.map((each) =>
+            each.fixed ? each : stray(each, { cantAttend: seed % 3 > 0, ratings: { legs: 10 } }),
+          ),
+          earlierPlan: request.earlierPlan.map((each) => stray(each, place, marks)),
+          logged: request.logged.map((each) =>
+            stray(each, place, marks, { tier: empty ? "key" : "optional", start: "09:00" }),
+          ),
+        },
+        { proposal, edits: proposal.edits, today: slot.date, week: "lighter" },
+      ),
+      proposal: {
+        ...stray(proposal, { note: "chest pain", breaks: [], kind: "accepted", requestedOn: null }),
+        edits: proposal.edits.map((each) =>
+          stray(each, place, { rule: "P1", why: "x", date: slot.date, tier: "key", minutes: 1 }),
+        ),
+        exceptions: proposal.exceptions.map((each) =>
+          stray(each, { sessionIds: [anySession], slotId: anySlot, kind: "drop", reason: "" }),
+        ),
+        assumptions: proposal.assumptions.map((each): Assumption => {
+          // An empty list of sports means something in this one, and so does its absence.
+          if (each.kind === "remove-slot") return stray(each, person, { first: "strength" });
+          if (each.kind !== "add-session") return stray(each, place, person, meaning);
+          const joining = stray(each.session, marks, meaning, {
+            tier: "key",
+            ratings: { legs: 10 },
+          });
+          return { ...stray(each, place, person, meaning), session: joining };
+        }),
+      },
+    },
+  };
+};
+
+/** Reasons are for a person to read. Only a blank one counts for something. */
+const talkative: Retelling = (week, seed) => {
+  const { request, proposal } = week;
+  const words = [...wordsOf(week), ...request.plan.map(({ id }) => id)];
+  const sessions = proposal.edits.map(({ sessionId }) => sessionId);
+  const say = (turn: number) => {
+    const word = (step: number) => words[(seed + turn * step) % words.length] ?? "it";
+    const id = sessions[turn % Math.max(1, sessions.length)] ?? "it";
+    const rule = `P${1 + ((seed + turn) % 3)}`;
+    return [
+      `Breaks ${rule}, but ${word(3)} is full`,
+      `${rule}: ${id} and ${word(7)}`,
+      `Not ${rule}`,
+      `${word(5)}`,
+      `${id}`,
+      `Does not break P1, P2, or P3.`,
+      `${rule}\n${word(11)}?`,
+    ][(seed + turn) % 7];
+  };
+  return {
+    week: {
+      request,
+      proposal: {
+        ...proposal,
+        edits: proposal.edits.map((edit, turn) => ({
+          ...edit,
+          reason: turn % 5 === 4 ? " " : (say(turn) ?? ""),
+        })),
+        exceptions: proposal.exceptions.map((each, turn) => ({
+          ...each,
+          why: each.why.trim() === "" ? each.why : (say(turn + 1) ?? "x"),
+        })),
+      },
+    },
+  };
+};
+
+/** A note may name anything of the week. The assumptions say what it means, and the engine does not. */
+const wordyNote: Retelling = (week, seed) => {
+  const { request, proposal } = week;
+  if ((request.note ?? "").trim() === "") return undefined;
+  const words = wordsOf(week);
+  const picked = [1, 3, 5, 7].map((step) => words[(seed * step) % words.length] ?? "it");
+  const { noteMentions } = checkProposal(
+    { ...request, note: picked.join(" "), continuesPastEmergency: true },
+    { ...proposal, noteMentions: "nothing" },
+  );
+  if (noteMentions !== "nothing") return undefined;
+  const mentioned = checkProposal(
+    { ...request, continuesPastEmergency: true },
+    { ...proposal, noteMentions: "nothing" },
+  ).noteMentions;
+  const said = { nothing: "ok", health: "sore", emergency: "fainted" }[mentioned];
+  return { week: { request: { ...request, note: `${picked.join(" ")}, ${said}` }, proposal } };
+};
+
 const RETELLINGS = {
   confusableIds,
   confusableTypes,
@@ -371,6 +508,9 @@ const RETELLINGS = {
   saidAgain,
   lostIsDropped,
   longRecord,
+  strayFields,
+  talkative,
+  wordyNote,
 };
 
 test("a week with confusable IDs, labels, and notes gets the same verdict", () => {

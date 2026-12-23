@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { checkProposal } from "../index.ts";
 import { accepted, propose, week } from "../scenarios/build.ts";
 import { bruteForceVerdict } from "./brute-force-checker.ts";
-import { COMMON, LISTED, NEIGHBORS } from "./words.ts";
+import { AFFIXES, COMMON, LISTED, NEIGHBORS } from "./words.ts";
 
 // Every listed word and phrase with one small change, and next to common
 // words. The checker holds its own copy of the lists and its own search.
@@ -194,5 +194,327 @@ test("a listed word with any ending, beginning, or cut between any two signs", (
         }
       }
     }
+  }
+});
+
+/** Signs of more than one character, and signs that only look like a letter or a space. */
+const JOINERS = [
+  ...[
+    "⚠️",
+    "❤️",
+    "👍🏽",
+    "👩‍⚕️",
+    "🇫🇷",
+    "🏴‍☠️",
+    "™️",
+    "ℹ️",
+    "🅰️",
+    "#️⃣",
+    "1️⃣",
+    "\u20e3",
+    "\ufe0f",
+    "\u200d",
+    "\u0301",
+  ],
+  ...[
+    "…",
+    "·",
+    "•",
+    "→",
+    "—",
+    "–",
+    "°",
+    "€",
+    "£",
+    "½",
+    "²",
+    "¼",
+    "№",
+    "ª",
+    "º",
+    "µ",
+    "Ω",
+    "∞",
+    "≠",
+  ],
+  ...[
+    "\u200b",
+    "\u2060",
+    "\ufeff",
+    "\u00ad",
+    "\u202f",
+    "\u3000",
+    "\u180e",
+    "\u200e",
+    "\u0000",
+    "\ufffd",
+  ],
+  ...SIGNS,
+];
+
+test("a phrase with any one or two signs between its words, spaced or not", () => {
+  const phrases = LISTED.filter((each) => each.includes(" ")).map((each) => each.split(" "));
+  for (const [first = "", ...rest] of phrases) {
+    for (const joiner of JOINERS) {
+      for (const other of ["", " ", joiner]) {
+        compare(`${first} ${joiner}${other}${rest.join(" ")}`);
+        compare(`${first}${other}${joiner} ${rest.join(" ")}`);
+        compare(`${first} ${joiner}${other} ${rest.join(" ")}`);
+        compare(`${[first, ...rest].join(`${other}${joiner}`)}${joiner}`);
+      }
+      compare(`ok ${joiner}${first}${joiner} ${joiner}${rest.join(joiner)}`);
+    }
+  }
+});
+
+const OPENERS = [
+  ...[
+    "",
+    "",
+    "",
+    "No gym: ",
+    "FYI, ",
+    "Sorry, ",
+    "Q: ",
+    "Re: ",
+    "> ",
+    "- [ ] ",
+    "- [x] ",
+    "PS ",
+    "If ",
+    "When ",
+  ],
+  ...[
+    "Hopefully ",
+    "Tomorrow ",
+    "Coach says ",
+    'He said "',
+    "(",
+    "Not sure, ",
+    "Last year ",
+    "In case ",
+    "Unless ",
+  ],
+  ...[
+    "Si ",
+    "Quand ",
+    "Hier ",
+    "Demain ",
+    "Pas sûr, ",
+    "Peut-être ",
+    "TODO ",
+    "Mon: ",
+    "1) ",
+    "* ",
+    "Title: ",
+  ],
+];
+const SUBJECTS = [
+  ...[
+    "I",
+    "I",
+    "my daughter",
+    "my wife",
+    "my son's",
+    "the coach",
+    "Dad",
+    "nobody",
+    "the dog",
+    "our team",
+  ],
+  ...[
+    "my partner",
+    "a friend",
+    "his brother",
+    "the kids",
+    "everyone",
+    "someone at work",
+    "she",
+    "they",
+    "we",
+  ],
+  ...[
+    "mon fils",
+    "ma femme",
+    "ma fille",
+    "le chien",
+    "mon mari",
+    "un ami",
+    "il",
+    "elle",
+    "on",
+    "je",
+    "le petit",
+  ],
+  ...[
+    "my knee",
+    "the car",
+    "the weather",
+    "this week",
+    "my left leg",
+    "mon genou",
+    "la météo",
+    "it",
+    "that",
+    "",
+  ],
+];
+const VERBS = [
+  ...[
+    "is",
+    "was",
+    "has",
+    "had",
+    "feels",
+    "isn't",
+    "is not",
+    "might be",
+    "will be",
+    "could get",
+    "gets",
+    "got over",
+  ],
+  ...[
+    "recovered from",
+    "never had",
+    "no longer has",
+    "thinks about",
+    "is afraid of",
+    "reads about",
+    "hates",
+    "am",
+  ],
+  ...[
+    "est",
+    "était",
+    "a",
+    "avait",
+    "n'est pas",
+    "n'a plus",
+    "aura",
+    "craint",
+    "a eu",
+    "va",
+    "ai",
+    "se sent",
+    "",
+  ],
+];
+const QUALIFIERS = [
+  ...[
+    "",
+    "",
+    "no",
+    "not",
+    "a bit of",
+    "some",
+    "slight",
+    "very",
+    "any",
+    "more",
+    "less",
+    "a",
+    "the",
+    "so",
+    "too",
+  ],
+  ...[
+    "un peu",
+    "plus de",
+    "pas",
+    "très",
+    "sans",
+    "aucune",
+    "moins",
+    "0",
+    "zero",
+    "2",
+    "fake",
+    "almost",
+    "un",
+    "de la",
+  ],
+];
+const TAILS = [
+  ...[
+    "",
+    "",
+    "since Monday",
+    "for a week",
+    "last year",
+    "until Friday",
+    "again",
+    "now",
+    "anymore",
+    "if it rains",
+  ],
+  ...[
+    "but fine",
+    "after work",
+    "as a joke",
+    "at the film",
+    "on level 3",
+    "(old)",
+    "free",
+    "of running",
+    "day off",
+  ],
+  ...[
+    "depuis lundi",
+    "l'an dernier",
+    "jusqu'à vendredi",
+    "encore",
+    "ce matin",
+    "mais ça va",
+    "au travail",
+    "5/10",
+  ],
+];
+const CLOSERS = [
+  "",
+  ".",
+  "!",
+  "?",
+  '"',
+  "...",
+  " :(",
+  " 😀",
+  " (joking)",
+  " lol",
+  ")",
+  "\n\nThanks",
+  " /s",
+  ";",
+];
+
+test("a sentence about anyone, however it is said, mentions what it names", () => {
+  let turn = 1;
+  const pick = (list: readonly string[]) => {
+    turn = (Math.imul(turn, 1_664_525) + 1_013_904_223) >>> 0;
+    return list[Math.floor((turn / 2 ** 32) * list.length)] ?? "";
+  };
+  const parts = [SUBJECTS, VERBS, QUALIFIERS, LISTED, TAILS];
+  for (let count = 0; count < 400_000; count += 1) {
+    const words = parts.map(pick).filter((part) => part !== "");
+    // One in four is about nothing that a list has.
+    if (count % 4 === 0) words.splice(words.length >> 1, 1, pick(NEIGHBORS));
+    compare(`${pick(OPENERS)}${words.join(" ")}${pick(CLOSERS)}`);
+  }
+});
+
+test("a listed word with any beginning or ending, and any two words that no list has", () => {
+  for (const listed of LISTED) {
+    for (const affix of AFFIXES) {
+      for (const joint of ["", "-", " ", "'"]) {
+        compare(`${listed}${joint}${affix}`);
+        compare(`${affix}${joint}${listed}`);
+        compare(`My ${affix}${joint}${listed}${affix}, today`);
+      }
+    }
+  }
+  const words = [...new Set([...COMMON, ...NEIGHBORS])];
+  for (const one of words) {
+    compare(one);
+    for (const other of words) compare(`${one} ${other}`);
   }
 });

@@ -130,6 +130,28 @@ const atOtherTimes = (["first", "last", 1, -7] as const).map(
     },
 );
 
+/** One slot or every slot open for the whole day, for half of it, or for a minute. */
+const ofOtherHours = [0, 1, 2, -1, "all"].flatMap((at) =>
+  [
+    ["00:00", "23:59"],
+    ["00:00", "12:00"],
+    ["12:00", "23:59"],
+    ["12:00", "12:01"],
+  ].map(
+    ([start, end]): Variant =>
+      ({ request, proposal }) => {
+        const chosen = typeof at === "number" ? request.slots.at(at) : undefined;
+        if (at !== "all" && chosen === undefined) return undefined;
+        const slots = request.slots.map((each) =>
+          at === "all" || each === chosen
+            ? { ...each, start: start as TimeOfDay, end: end as TimeOfDay }
+            : each,
+        );
+        return { request: { ...request, slots }, proposal };
+      },
+  ),
+);
+
 const long = (minutes: number) => ({ minutes: minutes as Minutes });
 
 const ofOtherLengths = [1, 20, 45, 61, 120, 400].flatMap((minutes): Variant[] => [
@@ -279,6 +301,7 @@ const VARIANTS: readonly Variant[] = [
   ...onOtherDays,
   ...askedOn,
   ...atOtherTimes,
+  ...ofOtherHours,
   ...ofOtherLengths,
   ...tiered,
   ...ofOtherSports,
