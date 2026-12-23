@@ -323,6 +323,35 @@ const ofOtherLists = [
     }),
 );
 
+/** The date of an earlier plan, which no rule reads, and lists in another order. */
+const ofOtherOrder: Variant[] = [
+  ...[-9_000, -8, -1, 0, 3, 6, 400].map(
+    (days): Variant =>
+      ({ request, proposal }) => ({
+        request: {
+          ...request,
+          earlierPlan: request.earlierPlan.map((each) => ({
+            ...each,
+            date: laterDay(request.weekStart, days),
+          })),
+        },
+        proposal,
+      }),
+  ),
+  ({ request, proposal }) => ({
+    request,
+    proposal: { ...proposal, assumptions: [...proposal.assumptions].reverse() },
+  }),
+  ({ request, proposal }) => ({
+    request: { ...request, slots: [...request.slots].reverse(), plan: [...request.plan].reverse() },
+    proposal,
+  }),
+  ({ request, proposal }) => ({
+    request: { ...request, logged: [...request.logged].reverse() },
+    proposal: { ...proposal, edits: [...proposal.edits].reverse() },
+  }),
+];
+
 type Joining = Extract<Proposal["assumptions"][number], { kind: "add-session" }>;
 
 /** The sessions that the note names, with other lengths, and with the logs to supply them or not. */
@@ -416,6 +445,7 @@ const VARIANTS: readonly Variant[] = [
   ...marked,
   ...ofOtherIds,
   ...ofOtherNamed,
+  ...ofOtherOrder,
   ...ofOtherLists,
   ...smaller,
 ];
