@@ -117,6 +117,8 @@ Set up on 2026-12-05. Nothing in this section is in the repo except the commands
 
 **On the laptop**
 
+On 2026-12-23 [the real app](LAPTOP.md) replaced the server in this table, on the same port. The table shows the trial.
+
 | Piece | Where | Note |
 |---|---|---|
 | Token and folder | `~/.config/rally/bridge.env`, mode 600 | Holds `RALLY_BRIDGE_TOKEN` and `RALLY_BRIDGE_DIR`. |
