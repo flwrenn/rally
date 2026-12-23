@@ -97,6 +97,10 @@ test("P1 allows 3 to 6 hours from any minute of the day, after a session of any 
         check(pair(early, start, minutes, next), propose(title, expected));
       }
     };
+    // A session that ran past midnight leaves no gap at all.
+    for (const minutes of [1_440, 1_441, 1_620, 2_880, 10_000, 1_000_000, 2_147_483_647]) {
+      check(pair(early, 0, minutes, 720), propose(`${minutes} minutes`, brokenLate));
+    }
     for (let start = 0; start < LAST_MINUTE - 1; start += 1) judge(start, 1);
     for (let minutes = 2; minutes < LAST_MINUTE; minutes += 1) judge(0, minutes);
   }

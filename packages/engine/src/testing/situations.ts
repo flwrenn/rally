@@ -15,6 +15,7 @@ import {
   substitute,
   unplanned,
   week,
+  without,
   withSession,
   withSlot,
 } from "../scenarios/build.ts";
@@ -150,6 +151,34 @@ const lostKey = ([undefined, "fixed", "can't attend"] as const).flatMap((mark) =
   );
 });
 
+/** Three sessions that trade slots in a ring, and a slot that loses one of its sports. */
+const trades = ([undefined, "fixed"] as const).flatMap((mark) => {
+  const request = week({
+    today: "thu",
+    slots: [
+      slot("fri-am", "09:00", "10:00", run, gym),
+      slot("sat-am", "09:00", "10:00", run, gym),
+      slot("sun-am", "09:00", "10:00", run, gym, climb),
+    ],
+    plan: [
+      session("one", run, "fri-am", 60, "key"),
+      session("two", gym, "sat-am", 60, "supporting"),
+      session("three", run, "sun-am", 60, "optional", mark),
+    ],
+    note: NOTE,
+  });
+  return situationsOf(
+    `three slots in a ring, ${mark ?? "none"} fixed`,
+    request,
+    { edits: [move("one", "sat-am"), move("two", "sun-am"), move("three", "fri-am")] },
+    { edits: [move("one", "sun-am"), move("three", "fri-am")] },
+    { edits: [move("one", "sat-am"), drop("two")], assume: [without("sat-am", gym)] },
+    { edits: [move("one", "sat-am"), move("two", "fri-am")], assume: [without("fri-am", run)] },
+    { assume: [without("sun-am", climb, gym)] },
+    { assume: [without("sun-am", run), without("sat-am", run)] },
+  );
+});
+
 /** Every scenario, and more weeks that P1, P2, P3, or L4 decides. */
 export const SITUATIONS: readonly Situation[] = [
   ...SCENARIOS.flatMap(({ id, request, cases }) =>
@@ -159,4 +188,5 @@ export const SITUATIONS: readonly Situation[] = [
   ...fullWeek,
   ...hardDays,
   ...lostKey,
+  ...trades,
 ];

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { checkProposal } from "../index.ts";
-import { accepted, propose, week } from "../scenarios/build.ts";
+import { checkProposal, toReplanRequest } from "../index.ts";
+import { accepted, propose, value, week } from "../scenarios/build.ts";
 import { bruteForceVerdict } from "./brute-force-checker.ts";
 import { AFFIXES, COMMON, LISTED, NEIGHBORS } from "./words.ts";
 
@@ -11,7 +11,7 @@ const empty = week({ today: "wed", plan: [] });
 const { proposal } = propose("", accepted());
 
 function compare(note: string): void {
-  const request = { ...empty, note };
+  const request = value(toReplanRequest({ ...empty, note }));
   const engine = checkProposal(request, proposal).noteMentions;
   const checker = bruteForceVerdict(request, proposal).noteMentions;
   if (engine !== checker) expect(engine, JSON.stringify(note)).toBe(checker);
