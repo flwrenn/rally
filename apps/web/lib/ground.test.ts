@@ -5,7 +5,7 @@ import {
   emptyDraft,
   idOf,
   logsFor,
-  openDrafts,
+  settleDrafts,
   unlogged,
   unsavedIn,
   viewOf,
@@ -92,23 +92,40 @@ test("another attempt starts like the card, dated today, and is drawn at once", 
 
 test("the card of a first log is over once the plan has a log", () => {
   const drafts = { [core.id]: { fields: { ...emptyDraft(core), effort: "4" } } };
-  expect(openDrafts(drafts, [])).toEqual(drafts);
-  expect(openDrafts(drafts, [onPlan])).toEqual({});
+  expect(settleDrafts(drafts, [])).toEqual({ open: drafts, saved: [] });
+  expect(settleDrafts(drafts, [onPlan])).toEqual({ open: {}, saved: [] });
 });
 
-test("the card of another attempt is over once the week lists its log, on the plan or not", () => {
-  const draft = attemptDraft(core, onPlan, "2026-12-24");
-  const drafts = { [core.id]: draft };
-  expect(openDrafts(drafts, [onPlan])).toEqual(drafts);
-  // A log with the same values is another log.
-  expect(openDrafts(drafts, [{ ...onPlan, id: spare.id }])).toEqual(drafts);
+const blank = attemptDraft(core, onPlan, "2026-12-24");
+const entered = { ...blank, fields: { ...blank.fields, effort: "7" } };
+const [saved] = weekResponse.parse({
+  planned: [],
+  logged: [{ ...log(), id: blank.attempt?.id, date: "2026-12-24", minutes: 20, effort: 7 }],
+}).logged;
+if (saved === undefined) throw new Error("the test built no log");
 
-  const [saved] = weekResponse.parse({
-    planned: [],
-    logged: [{ ...log(), id: draft.attempt?.id }],
-  }).logged;
-  if (saved === undefined) throw new Error("the test built no log");
-  expect(openDrafts(drafts, [onPlan, saved])).toEqual({});
+test.each([
+  { change: {}, changed: false },
+  { change: { legs: "0" }, changed: true },
+  { change: { minutes: "25" }, changed: true },
+])("an attempt is saved once its log is listed, on the plan or not: %j", ({ change, changed }) => {
+  const draft = { ...entered, fields: { ...entered.fields, ...change } };
+  expect(settleDrafts({ [core.id]: draft }, [onPlan, saved])).toEqual({
+    open: {},
+    saved: [{ log: saved, changed }],
+  });
+});
+
+test("an attempt that is not listed stays open and takes the place of the log on the plan", () => {
+  const drafts = { [core.id]: entered };
+  expect(settleDrafts(drafts, [onPlan])).toEqual({ open: drafts, saved: [] });
+  expect(settleDrafts(drafts, [])).toEqual({ open: drafts, saved: [] });
+  // A log with the same values is another log.
+  const other = { ...saved, id: spare.id, plannedSessionId: core.id };
+  expect(settleDrafts(drafts, [other])).toEqual({
+    open: { [core.id]: { ...entered, attempt: { ...entered.attempt, first: other } } },
+    saved: [],
+  });
 });
 
 test("a plan can take its own log and the unplanned ones of its kind, by date", () => {
