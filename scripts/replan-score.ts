@@ -52,7 +52,13 @@ type Fate = { bug: Bug; caughtBy: string[]; problem?: string };
  */
 const MASS_TESTS = [
   ["agreement.test.ts", "every-note.test.ts", "every-surrounding.test.ts", "every-word.test.ts"],
-  ["agreement-more.test.ts", "every-pair.test.ts", "every-world.test.ts", "same-verdict.test.ts"],
+  [
+    "agreement-more.test.ts",
+    "every-pair.test.ts",
+    "every-variant.test.ts",
+    "every-world.test.ts",
+    "same-verdict.test.ts",
+  ],
   ["every-date.test.ts", "every-size.test.ts", "every-text.test.ts"],
   ["same-sense.test.ts", "same-week.test.ts"],
 ];
