@@ -113,7 +113,7 @@ function Plan() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string>();
   const focusNext = useRef<string>(undefined);
-  useDoubleTap(saving || record === "loading");
+  useDoubleTap(saving, record === "loading");
 
   useEffect(() => {
     if (focusNext.current === undefined) return;
