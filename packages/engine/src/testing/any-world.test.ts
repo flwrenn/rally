@@ -14,6 +14,7 @@ import {
   propose,
   run,
   session,
+  sessionId,
   slot,
   substitute,
   unplanned,
@@ -119,7 +120,17 @@ function smallWeek(seed: number) {
     },
   );
   const note = upTo(8) === 0 ? {} : { note: "About this week" };
-  const request = week({ today, slots, plan, logged: carried, past, ...note });
+  const drawn = week({ today, slots, plan, logged: carried, past, ...note });
+  // Nothing refuses two logged sessions with one ID, or one that points to a plan that is gone.
+  const [isOneId, points] = [upTo(5) === 0, upTo(5) === 0];
+  const request = {
+    ...drawn,
+    logged: drawn.logged.map((log, index) => {
+      const id = isOneId ? ("log" as typeof log.id) : log.id;
+      if (!points || index % 4 !== 1 || log.plannedSessionId !== undefined) return { ...log, id };
+      return { ...log, id, plannedSessionId: sessionId(pick(["extra-0", "extra-1", "gone"])) };
+    }),
+  };
 
   // Most weeks are asked about with care, so that the later rules get their turn.
   const { logged } = request;

@@ -147,7 +147,10 @@ test("a slot or an order of the note counts on its own date only", () => {
       ],
     });
     for (const edits of [[], [move("jog", "sun-new")], [drop("jog")]]) {
-      compare(request, { ...proposal, edits }, () => `${days} days from Saturday`);
+      for (const kind of ["ordinary", "lighter"] as const) {
+        const asked = { ...proposal, edits, week: kind };
+        compare(request, asked, () => `${days} days from Saturday, ${kind}`);
+      }
     }
   }
 });

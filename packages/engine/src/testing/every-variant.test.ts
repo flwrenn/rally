@@ -3,6 +3,7 @@ import {
   type CalendarDate,
   checkProposal,
   type Minutes,
+  type PlannedSessionId,
   type Proposal,
   type ReplanRequest,
   type SessionSport,
@@ -262,6 +263,65 @@ const marked = ([undefined, false, true] as const).map(
     }),
 );
 
+/** IDs that mean nothing to a rule: of logged sessions, and of plans that are gone. */
+const ofOtherIds = (["one", "planned", "slot", "gone", "named", "earlier"] as const).map(
+  (kind): Variant =>
+    ({ request, proposal }) => {
+      const added = proposal.assumptions.flatMap((each) =>
+        each.kind === "add-session" ? [each.session.id] : [],
+      );
+      const known = {
+        one: "log",
+        planned: request.plan[0]?.id,
+        slot: request.slots[0]?.id,
+        gone: "gone",
+        named: added[0],
+        earlier: request.earlierPlan[0]?.id,
+      }[kind];
+      if (known === undefined) return undefined;
+      const isTaken = request.logged.some((log) => log.plannedSessionId === known);
+      const first = request.logged.findIndex((log) => log.plannedSessionId === undefined);
+      const logged = request.logged.map((log, index) => ({
+        ...log,
+        id: known as string as typeof log.id,
+        ...(index === first && !isTaken && kind !== "one"
+          ? { plannedSessionId: known as PlannedSessionId }
+          : {}),
+      }));
+      return { request: { ...request, logged }, proposal };
+    },
+);
+
+/** The lists inside a part, turned round or with each entry twice, which changes nothing. */
+const ofOtherLists = [
+  <T>(list: readonly T[]): T[] => [...list].reverse(),
+  <T>(list: readonly T[]): T[] => [...list, ...list],
+].map(
+  (change): Variant =>
+    ({ request, proposal }) => ({
+      request: {
+        ...request,
+        slots: request.slots.map((each) => ({ ...each, sports: change(each.sports) })),
+      },
+      proposal: {
+        ...proposal,
+        assumptions: proposal.assumptions.map((each) => {
+          if (each.kind === "add-slot") {
+            return { ...each, slot: { ...each.slot, sports: change(each.slot.sports) } };
+          }
+          if (each.kind === "add-session") {
+            return {
+              ...each,
+              session: { ...each.session, fromLogs: change(each.session.fromLogs) },
+            };
+          }
+          if (each.kind !== "remove-slot" || each.sports === undefined) return each;
+          return { ...each, sports: change(each.sports) };
+        }),
+      },
+    }),
+);
+
 const smaller: Variant[] = [
   // Only the slots that a planned session or an edit names.
   ({ request, proposal }) => {
@@ -307,6 +367,8 @@ const VARIANTS: readonly Variant[] = [
   ...ofOtherSports,
   ...ofOtherRatings,
   ...marked,
+  ...ofOtherIds,
+  ...ofOtherLists,
   ...smaller,
 ];
 

@@ -62,7 +62,7 @@ const MASS_TESTS = [
     "every-world.test.ts",
     "same-verdict.test.ts",
   ],
-  ["every-date.test.ts", "every-size.test.ts", "every-text.test.ts"],
+  ["every-constant.test.ts", "every-date.test.ts", "every-size.test.ts", "every-text.test.ts"],
   ["any-world.test.ts", "same-sense.test.ts", "same-week.test.ts"],
 ];
 

@@ -20,6 +20,7 @@ import {
   propose,
   run,
   session,
+  sessionId,
   slot,
   substitute,
   unplanned,
@@ -318,5 +319,46 @@ test("a reason counts only for a rule that is named exactly", () => {
     const { proposal } = propose("", accepted(), { because: [{ ...because("P1", "jog"), rule }] });
     const { kind } = checkProposal(request, proposal);
     if (kind !== (name === "P1" ? "accepted" : "rejected")) throw new Error(`"${name}": ${kind}`);
+  }
+});
+
+test("a logged session has a tier only from a planned one, and a start only as that one", () => {
+  const optional = { type: "other", sport: run, tier: "optional", ratings: ratings("legs", 9, 9) };
+  const slots = [
+    slot("wed-am", "07:00", "08:00", run),
+    slot("wed-pm", "12:00", "13:00", gym),
+    slot("thu-am", "07:00", "08:00", run),
+  ];
+  const ids = ["planned", "extra", "gone", "race", "lift"] as const;
+  for (const points of [undefined, ...ids]) {
+    for (const own of ["log-x", "log-0", "log-1", ...ids]) {
+      const base = week({
+        today: "wed",
+        slots,
+        plan: [
+          session("race", run, "wed-am", 60, "key"),
+          session("lift", gym, "wed-pm", 60, "key"),
+          session("planned", run, "thu-am", 60, "optional"),
+        ],
+        logged: [done("race", { legs: 9 }), unplanned("jog", run, "wed", 60, { legs: 9 })],
+        past: [optional as never],
+        note: "About this week",
+      });
+      const logged = base.logged.map((log, index) => {
+        if (index !== 1) return log;
+        const named = points === undefined ? {} : { plannedSessionId: sessionId(points) };
+        return { ...log, ...named, id: own as string as typeof log.id };
+      });
+      if (points === "race") logged.shift();
+      for (const list of [logged, [...logged].reverse()]) {
+        const request = { ...base, logged: list };
+        const extra = withSession("extra", run, "thu-am", 60);
+        const of = { points, own };
+        judge(request, {}, of);
+        judge(request, { assume: [extra] }, of);
+        judge(request, { assume: [extra], edits: [drop("planned")] }, of);
+        judge(request, { assume: [first("endurance", "wed")] }, of);
+      }
+    }
   }
 });
