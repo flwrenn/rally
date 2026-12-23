@@ -246,7 +246,7 @@ An open session shows its date, its place in the day, type, sport, planned minut
 
 **Nutrition.** The totals of the open day sit at the right of the ground. On a phone, and where the ground is too narrow for a column, they sit below the card.
 
-**New session.** An **Add session** button stays in one place on the ground. The form takes the place of the open session, and the new session is drawn on its day with a dashed outline while its minutes are entered. A click on a day sets the date. Closing the form brings back what was open.
+**New session.** The ground always has an **Add session** button. The form takes the place of the open session, and the new session is drawn on its day with a dashed outline while its minutes are entered. A click on a day sets the date. Closing the form brings back what was open.
 
 Entries that are not saved stay with their session when another day opens.
 
