@@ -194,6 +194,7 @@ test.each([
   { id: newLoggedSessionId(), replaces: newLoggedSessionId() },
   { ...attemptIds(), replaces: undefined },
   { ...attemptIds(), replaces: "log-1" },
+  { ...attemptIds(), replaces: { toString: null } },
   { ...attemptIds(), id: undefined },
   { ...attemptIds(), id: "log-1" },
   { ...attemptIds(), id: LOG_ID.toUpperCase() },
