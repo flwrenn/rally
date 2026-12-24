@@ -8,7 +8,7 @@ How the app that holds the owner's record runs until the container exists (D80, 
 | App job | `~/Library/LaunchAgents/dev.rally.app.plist` | Runs `next start` on `127.0.0.1:4310` at login and restarts it if it exits. |
 | The database | `~/.local/share/rally/postgres` | PostgreSQL 18 on `127.0.0.1:5433`, by password only. |
 | Database job | `~/Library/LaunchAgents/dev.rally.postgres.plist` | Runs that server at login. |
-| Settings | `~/.config/rally`, mode 700 | `bridge.env` holds the token and the receipt folder. `database/app.env` holds `DATABASE_URL`. The other files in `database/` hold a password for each role. |
+| Settings | `~/.config/rally`, mode 700 | `bridge.env` holds the token and the receipt folder. `database/app.env` holds `DATABASE_URL`. The other files in `database/` hold a password for each role. `backup/` holds the backup job's connection, its public encryption key and its SSH key. |
 | Receipts | `~/.local/share/rally/bridge` | One file per bridge request. The nightly backup leaves them out. |
 | Backup job | `~/Library/LaunchAgents/dev.rally.backup.plist` | Runs `scripts/backup.sh` at 02:15, writes `backup.log`, and shows a notification if it fails. See [the backup guide](BACKUPS.md). |
 | Private access | `tailscale serve`, port 8445 | Unchanged from [the bridge trial](APPLE-HEALTH-BRIDGE.md#the-trial-setup). Every device on the tailnet can open the app, which has no sign-in until milestone 6. |
@@ -29,4 +29,4 @@ The files of the running app change during step 3, so avoid a moment when the ph
 
 ## Import receipts again
 
-Since 2026-12-23 the phone runs the current shortcut, so each read reaches the record by itself. Import again only after a post got a 503, before the next read of that type. Follow steps 2 and 3 of [the receipt import](APPLE-HEALTH-BRIDGE.md#importing-receipts), and load `database/app.env` for `DATABASE_URL`.
+Since 2026-12-23 the phone runs the current shortcut, so each read reaches the record by itself. Import again only after a post got a 503 and left a receipt, before the next read of that type. Without a receipt, run the shortcut again. To import, follow steps 2 and 3 of [the receipt import](APPLE-HEALTH-BRIDGE.md#importing-receipts), and load `database/app.env` for `DATABASE_URL`.
