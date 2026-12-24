@@ -129,7 +129,7 @@ On 2026-12-23 [the real app](LAPTOP.md) replaced the server in this table, on th
 
 `shortcuts sign` timed out on an XML property list in `/tmp` and worked on a binary one under the home folder. Which of the two differences mattered was not isolated.
 
-After a change to the bridge code, run `pnpm build`, then `launchctl kickstart -k gui/$(id -u)/dev.rally.bridge`.
+After a change to the bridge code, [update the real app](LAPTOP.md#update-the-app). The job `dev.rally.bridge` no longer exists.
 
 **On the iPhone**
 

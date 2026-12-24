@@ -17,16 +17,28 @@ The database has three roles. `rally_app` owns the record, `rally_backup` can on
 
 ## Update the app
 
-Do this after a merge into `main` that the record needs. Run each step in `~/.local/share/rally/app` with Node 24, and stop at the first failure.
+Do this after a merge into `main` that the record needs. Work in `~/.local/share/rally/app` with Node 24, at a moment when the phone sends no data. If a step fails, stop and follow [the way back](#if-an-update-fails).
 
 1. Back up first with `launchctl kickstart gui/$(id -u)/dev.rally.backup`. Wait for a new `Saved` line in `~/.local/share/rally/backup.log`.
-2. Run `git fetch origin` and `git checkout --detach origin/main`.
-3. Run `pnpm install --frozen-lockfile` and `pnpm build`.
-4. If the update holds a new migration, load `database/app.env` and run `node scripts/db-migrate.ts`.
-5. Run `launchctl kickstart -k gui/$(id -u)/dev.rally.app`. Check that `/api/health` and `/api/sessions` for this week answer 200.
+2. Note the current commit from `git rev-parse HEAD`. Then run `git fetch origin` and `git checkout --detach origin/main`.
+3. Run `pnpm install --frozen-lockfile` and `NEXT_TELEMETRY_DISABLED=1 pnpm build`.
+4. Load the settings with `set -a; . ~/.config/rally/database/app.env; set +a`. The `set -a` matters, because the file does not export its value. Run `node scripts/db-migrate.ts`, also when no migration is new.
+5. Run `launchctl kickstart -k gui/$(id -u)/dev.rally.app`. Check that `/api/health`, `/api/sessions` and `/api/daily-totals` answer 200 for this week. Only the last one shows that the daily totals exist, and `/api/health` never asks the database.
+6. Run `node scripts/daily-totals-rebuild.ts` with the settings from step 4. A new migration or a changed source rule needs it, and otherwise it changes nothing.
 
-The files of the running app change during step 3, so avoid a moment when the phone sends data.
+### If an update fails
 
-## Import receipts again
+A failed build deletes the previous one. The running app can still answer, but it cannot start again.
 
-Since 2026-12-23 the phone runs the current shortcut, so each read reaches the record by itself. Import again only after a post got a 503 and left a receipt, before the next read of that type. Without a receipt, run the shortcut again. To import, follow steps 2 and 3 of [the receipt import](APPLE-HEALTH-BRIDGE.md#importing-receipts), and load `database/app.env` for `DATABASE_URL`.
+- **Step 3 or 4 failed.** The tables are as before, because the migrations apply all together or not at all. Check out the commit that you noted, repeat step 3, and restart the app as in step 5.
+- **Step 4 applied a migration and a later step failed.** Older code may not work with the new tables. Fix the cause and go forward, or ask the owner about the backup from step 1.
+
+## Import receipts
+
+A read from the current shortcut reaches the record by itself. Import the receipts in these cases, before the next read of the same type.
+
+- A post got a 503 and left a receipt. Fix the cause first. Without a receipt, fix the bridge settings or the folder's permissions, and run the shortcut again.
+- The phone still ran one of the two trial shortcuts. The app answers 200 but only keeps their posts as files. This happened on 2026-12-23 and 2026-12-24, when an automation still ran the old shortcut although the current one worked by hand.
+- The record comes from an older backup. The receipts hold the reads since then.
+
+Follow steps 2 and 3 of [the receipt import](APPLE-HEALTH-BRIDGE.md#importing-receipts), with the settings from step 4 above. To see whether reads reach the record, compare the newest `received_at` in `health_reads` with the time in the newest receipt's name. Never open a receipt.
