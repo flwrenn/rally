@@ -142,23 +142,28 @@ function Plan() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a week is read once, and no draft changes while it loads
   useEffect(() => {
     const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ANSWER_MS);
+    let left = false;
     async function readWeek() {
       try {
-        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(ANSWER_MS)]);
-        const result = weekResponse.parse(await readList("sessions", week, signal));
-        if (controller.signal.aborted) return;
+        const result = weekResponse.parse(await readList("sessions", week, controller.signal));
+        if (left) return;
         const found = [...takeWeek(result).values()];
         if (found.length > 0) {
           setNotice((said) => [said, ...found].filter(Boolean).join(" "));
         }
       } catch {
-        if (controller.signal.aborted) return;
+        if (left) return;
         setRecord("failed");
         if (focusNext.current !== undefined) focusNext.current = RETRY;
       }
     }
     void readWeek();
-    return () => controller.abort();
+    return () => {
+      left = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [week]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: totalsReads changes only so a nutrition Retry reads again
