@@ -24,7 +24,8 @@ tailnet. This job covers the database. It excludes bridge receipt files.
    home and `.ssh`, so that the account cannot change its own key. A root
    cron job can copy each new archive to a folder the account cannot reach.
 5. To restore there, install the PostgreSQL major version that the laptop
-   runs. An older `pg_restore` cannot read the archive.
+   runs. Another version can refuse the archive, as `pg_restore` 14 does
+   with one from version 18.
 
 ## Set up the laptop
 

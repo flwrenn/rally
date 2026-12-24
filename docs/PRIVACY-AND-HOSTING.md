@@ -70,7 +70,7 @@ Sources: [API and data retention](https://platform.claude.com/docs/en/manage-cla
 
 ## Hosting
 
-**Decision (D32, T9).** The laptop while the user is the only user. The cloud host is chosen at milestone 6 with fresh prices. From day one the app ships as a container and uses nothing specific to one host.
+**Decision (D32, T9).** The laptop while the user is the only user. The cloud host is chosen at milestone 6 with fresh prices. The app uses nothing specific to one host. It ships as a container, which D80 postpones past milestone 2.
 
 Conditions for the laptop phase:
 
