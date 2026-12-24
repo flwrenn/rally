@@ -27,7 +27,7 @@ const logFields = z.strictObject({
     .optional(),
   plannedSessionId: z.string().optional(),
   /** The log on the plan that this one takes the place of, and the id to save this one under. */
-  replaces: z.unknown().refine(isLoggedSessionId).refine(isMintedId).optional(),
+  replaces: z.string().refine(isMintedId).refine(isLoggedSessionId).optional(),
   id: z.string().refine(isMintedId).optional(),
 });
 const logEntry = logFields.refine(({ plannedSessionId, replaces, id }) =>
