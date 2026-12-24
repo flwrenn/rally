@@ -144,7 +144,8 @@ function Plan() {
     const controller = new AbortController();
     async function readWeek() {
       try {
-        const result = weekResponse.parse(await readList("sessions", week, controller.signal));
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(ANSWER_MS)]);
+        const result = weekResponse.parse(await readList("sessions", week, signal));
         if (controller.signal.aborted) return;
         const found = [...takeWeek(result).values()];
         if (found.length > 0) {
