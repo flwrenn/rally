@@ -40,6 +40,8 @@ function KindSwitch({ kind, saving, onChoose }: SwitchProps) {
 
 type FormProps = {
   draft: NewSession;
+  /** Whether the outcome of the last try is known by now, so that its words are old. */
+  settled?: boolean;
   /** The session types that the week already has for the chosen sport. */
   types: readonly string[];
   saving: boolean;
@@ -49,7 +51,15 @@ type FormProps = {
   onAdd: (form: FormData) => Promise<string | undefined>;
 };
 
-export function SessionForm({ draft, types, saving, onChoose, onEnter, onAdd }: FormProps) {
+export function SessionForm({
+  draft,
+  settled,
+  types,
+  saving,
+  onChoose,
+  onEnter,
+  onAdd,
+}: FormProps) {
   const { notice, submit } = useSubmit(onAdd);
   const enter = (field: SessionField) => (value: string) => onEnter(field, value);
   const logged = draft.kind === "log";
@@ -125,7 +135,7 @@ export function SessionForm({ draft, types, saving, onChoose, onEnter, onAdd }: 
               </>
             )}
           </fieldset>
-          <p role="status">{notice}</p>
+          <p role="status">{settled ? undefined : notice}</p>
         </form>
       </div>
     </>

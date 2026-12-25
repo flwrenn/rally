@@ -134,6 +134,16 @@ function Plan() {
   const kept = useRef<Unconfirmed>(undefined);
   // What a read of the week said during a save, whose own words would replace it.
   const meanwhile = useRef<string[]>([]);
+  // The logs that a week listed, by id. They answer a look that failed.
+  const listed = useRef(new Map<string, ListedLog>());
+  // The form as it is now, for a read of the week that began before.
+  const formNow = useRef(adding);
+  // Whether a week showed the log of the open form after its last try, whose words are old then.
+  const [formSettled, setFormSettled] = useState(false);
+
+  useEffect(() => {
+    formNow.current = adding;
+  }, [adding]);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string>();
   const focusNext = useRef<string>(undefined);
@@ -163,12 +173,25 @@ function Plan() {
     setDrafts(left);
     setOpen((current) => placeOf(current, result));
     const words = new Map(saved.map(({ log, changed }) => [log.id, savedWords(log, changed)]));
-    const form = kept.current;
-    const log = result.logged.find(({ id }) => id === form?.draft.id);
-    if (form !== undefined && log !== undefined) {
-      kept.current = undefined;
+    for (const log of result.logged) listed.current.set(log.id, log);
+    const form = formNow.current?.kind === "log" ? formNow.current : undefined;
+    const sent = tried.current;
+    const unsure = kept.current ?? (sent && { days: sent.days, draft: form ?? sent.draft });
+    const log = unsure && result.logged.find(({ id }) => id === unsure.draft.id);
+    if (unsure !== undefined && log !== undefined) {
+      const same = holdsSession(log, new Map(Object.entries(unsure.draft)));
+      if (unsure === kept.current) kept.current = undefined;
+      else {
+        tried.current = undefined;
+        // Entries that are not in the log stay. The next try says what became of them.
+        if (form !== undefined && same) {
+          setAdding(undefined);
+          focusNext.current = TITLE;
+        }
+        setFormSettled(true);
+      }
       setNotice((said) => said?.replace(UNCONFIRMED, "").trim());
-      words.set(log.id, settledWords(log, form));
+      words.set(log.id, savedWords(log, !same));
     }
     return words;
   }
@@ -273,6 +296,7 @@ function Plan() {
   function whileSaving<Args extends unknown[], Result>(save: (...args: Args) => Promise<Result>) {
     return async (...args: Args) => {
       setSaving(true);
+      setFormSettled(false);
       meanwhile.current = [];
       try {
         return await save(...args);
@@ -350,7 +374,7 @@ function Plan() {
       if (isCalendarDate(day)) days.add(day);
       tried.current = { draft, days };
       // An answer can be lost after the server saved the log.
-      const found = await findLog(draft.id, days);
+      const found = await look(tried.current);
       if (found === undefined || found === "unknown") return result.text;
       log = found;
     }
@@ -369,12 +393,18 @@ function Plan() {
     focusNext.current = TITLE;
   }
 
+  /** Looks for a log that no try confirmed. A week that is read meanwhile can list it too. */
+  async function look({ draft, days }: Unconfirmed) {
+    const found = await findLog(draft.id, days);
+    return typeof found === "object" ? found : (listed.current.get(draft.id) ?? found);
+  }
+
   /**
    * Finds out what became of a log that no try confirmed. The screen is held meanwhile, like for a
    * save, so that nothing else can be entered or said. What cannot be found out is kept with its id.
    */
   async function settle(left: Unconfirmed) {
-    const found = await findLog(left.draft.id, left.days);
+    const found = await look(left);
     kept.current = found === "unknown" ? left : undefined;
     return found;
   }
@@ -645,6 +675,7 @@ function Plan() {
             adding && (
               <SessionForm
                 draft={adding}
+                settled={formSettled}
                 types={typeof record === "object" ? typesIn(record, adding) : []}
                 saving={saving}
                 onChoose={(kind) => setAdding(choose(adding, kind))}
