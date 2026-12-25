@@ -1,4 +1,11 @@
-import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+  type Route,
+} from "@playwright/test";
 
 /** A day of the test's own week, with the names that the app gives it. */
 export type Day = { date: string; name: string; inFull: string };
@@ -27,6 +34,14 @@ function weekFrom(monday: number): Week {
 
 /** The app ignores a tap on a control that appeared less than 400 ms ago. A person is slower. */
 const REACH_MS = 450;
+
+/** Between the two taps of a double tap. */
+const DOUBLE_TAP_MS = 120;
+
+/** Longer than a double tap, so that its second tap comes while the save is on its way. */
+const SLOW_MS = 600;
+
+type Method = "GET" | "POST" | "PATCH";
 
 type Plan = { id: string; date: string; sport: string; sessionType: string };
 
@@ -58,6 +73,12 @@ export class Rally {
   async logged({ id, date, sport, sessionType }: Plan, minutes: number, effort: number) {
     const session = { date, sport, sessionType, minutes, effort };
     await this.#post("/api/sessions/logged", { ...session, plannedSessionId: id });
+  }
+
+  /** Puts a log of a trail run in the record, on no plan. */
+  async unplanned(day: Day, sessionType: string, minutes: number, effort: number) {
+    const session = { date: day.date, sport: "trail-running", sessionType, minutes, effort };
+    await this.#post("/api/sessions/logged", session);
   }
 
   /** Opens the app. It is noon on Wednesday. */
@@ -100,6 +121,17 @@ export class Rally {
     return group.getByRole("radio", { name, exact: true });
   }
 
+  /** The choice of a log for the open plan, once it has more than one. */
+  attempt(minutes: number) {
+    const logs = this.#page.getByRole("group", { name: "Log on the plan" });
+    return logs.getByRole("button", { name: `${minutes} min, ` });
+  }
+
+  /** The tier of the open session. */
+  get tier() {
+    return this.#page.getByRole("combobox", { name: /^Tier for / });
+  }
+
   text(words: string) {
     return this.#page.getByText(words);
   }
@@ -111,10 +143,68 @@ export class Rally {
     await (this.#touch ? target.tap() : target.click());
   }
 
+  /** Presses one place twice. By the second press, something else can have moved there. */
+  async pressTwice(target: Locator) {
+    await target.scrollIntoViewIfNeeded();
+    const box = await target.boundingBox();
+    if (box === null) throw new Error("There is nothing to press.");
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    const pointer = this.#touch ? this.#page.touchscreen : this.#page.mouse;
+    const press = () => ("tap" in pointer ? pointer.tap(x, y) : pointer.click(x, y));
+    await this.#page.waitForTimeout(REACH_MS);
+    await press();
+    await this.#page.waitForTimeout(DOUBLE_TAP_MS);
+    await press();
+  }
+
   /** Fills in the card of the open session. */
   async enterLog(minutes: number, effort: number) {
     await this.field("Minutes").fill(`${minutes}`);
     await this.press(this.choice("Effort, 0 to 10", `${effort}`));
+  }
+
+  /** Takes the next request of this kind out of the app's hands. A read is a GET of the week. */
+  async #intercept(method: Method, handle: (route: Route) => Promise<void>) {
+    let done = false;
+    await this.#page.route(/\/api\/sessions/, (route) => {
+      if (done || route.request().method() !== method) return route.fallback();
+      done = true;
+      return handle(route);
+    });
+  }
+
+  /** The next request of this kind never reaches the server. */
+  loseRequest(method: Method) {
+    return this.#intercept(method, (route) => route.abort());
+  }
+
+  /** The server does what the next request asks, but its answer never reaches the app. */
+  loseAnswer(method: Method) {
+    return this.#intercept(method, async (route) => {
+      await route.fetch();
+      await route.abort();
+    });
+  }
+
+  /** The app gives up on the next request, which reaches the server only once this is called. */
+  async holdRequest(method: Method): Promise<() => Promise<void>> {
+    let held: Request | undefined;
+    await this.#intercept(method, (route) => {
+      held = route.request();
+      return route.abort();
+    });
+    return async () => {
+      if (held === undefined) throw new Error("No request was held.");
+      await this.#page.request.fetch(held);
+    };
+  }
+
+  /** The next request of this kind takes a while. */
+  slowDown(method: Method) {
+    return this.#intercept(method, async (route) => {
+      await this.#page.waitForTimeout(SLOW_MS);
+      await route.continue();
+    });
   }
 
   /**
