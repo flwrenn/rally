@@ -58,4 +58,4 @@ Read the document that matches the moment. Do not guess from this file.
 
 ## Before pushing
 
-Run `pnpm check`. CI runs it as the `check` job. If you changed `apps/web` or `packages/db`, also run `pnpm test:browser`, which CI runs as the `browser` job. After you push, read the result of both.
+Run `pnpm check`. If you changed `apps/web` or `packages/db`, also run `pnpm test:browser`. CI runs both, and its `check` job passes only when both pass. After you push, read the result of `check`.
