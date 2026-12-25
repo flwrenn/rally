@@ -33,8 +33,8 @@ function form(fields: Record<string, string> = {}) {
   return data;
 }
 
-/** Whether the request never arrives, only its answer is lost, or it arrives late, by `arrive`. */
-type Loss = "request" | "answer" | "until later";
+/** Whether the request never arrives, its answer is lost or cut, or it arrives late, by `arrive`. */
+type Loss = "request" | "answer" | "body" | "until later";
 
 let users = 0;
 /** A user with an empty week, and the app's own route handlers. */
@@ -54,6 +54,7 @@ function athlete() {
     if (lost === "request" || lost === "until later") throw new TypeError("fetch failed");
     const response = await handle();
     if (lost === "answer") throw new TypeError("fetch failed");
+    if (lost === "body") return new Response("{", { status: response.status });
     return response;
   };
   return {
@@ -133,6 +134,16 @@ test("a second try answers with the log that the first one saved, and its day", 
   const outcome = await saveUnplanned(id, changed, send);
   expect(outcome).toMatchObject({ kind: "saved", date: TUE, log: { date: TUE, minutes: 55 } });
   expect(await logged()).toMatchObject([{ date: TUE, minutes: 55 }]);
+});
+
+test("an answer that cannot be read settles nothing", async () => {
+  const { id, send, logged, lose } = athlete();
+  lose("body");
+  expect(await saveUnplanned(id, form(), send)).toEqual({
+    kind: "not-saved",
+    text: "The log could not be confirmed.",
+  });
+  expect(await logged()).toHaveLength(1);
 });
 
 test("a saved log holds the form only when every field is the same", async () => {
