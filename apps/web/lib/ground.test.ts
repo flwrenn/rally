@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   attemptDraft,
   choose,
+  draftOn,
   drawnMinutes,
   emptyDraft,
   emptySession,
@@ -139,6 +140,23 @@ test("a first log is saved once its id is listed, wherever the plan has moved si
     open: {},
     saved: [{ log: spare, changed: false }],
   });
+});
+
+test("a card follows its plan where nothing else was entered", () => {
+  const plan = { ...core, minutes: 45, date: "2026-12-25" };
+  const card = { id: ids[2], plan: core, fields: { ...emptyDraft(core), effort: "4" } };
+  expect(draftOn(plan, card)).toEqual({
+    ...card,
+    plan,
+    fields: { ...emptyDraft(plan), effort: "4" },
+  });
+
+  const entered = { ...card, fields: { ...card.fields, minutes: "15", date: "2026-12-24" } };
+  expect(draftOn(plan, entered).fields).toEqual(entered.fields);
+  // Another attempt is dated on the day it is done, whatever day the plan is on.
+  const again = attemptDraft(core, onPlan, core.date);
+  expect(draftOn(plan, again).fields).toMatchObject({ minutes: "45", date: core.date });
+  expect(settleDrafts({ [core.id]: card }, [], [plan]).open[core.id]?.fields.minutes).toBe("45");
 });
 
 const blank = attemptDraft(core, onPlan, "2026-12-24");

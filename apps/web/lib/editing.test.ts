@@ -70,6 +70,27 @@ test("a half is changed while it holds another value than the one that is stored
   expect(isChanged(enter(enter(pair, { effort: "3" }), { effort: "8" }).half)).toBe(false);
 });
 
+test("spaces and the name of a sport that was left are no change", () => {
+  const { half } = open([], [log]);
+  const editing = { half, other: undefined, asking: false, stale: false };
+  expect(isChanged(enter(editing, { sessionType: " Easy  run " }).half)).toBe(false);
+  const left = enter(editing, { sport: "other", sportName: "Padel" });
+  expect(isChanged(left.half)).toBe(true);
+  expect(isChanged(enter(left, { sport: "trail-running" }).half)).toBe(false);
+});
+
+test("an entry that was set back to the old value is kept when the record has another one", () => {
+  const { half } = enter(enter(open([], [log]), { effort: "3" }), { effort: "8" });
+  const [stored] = weekResponse.parse({
+    planned: [],
+    logged: [{ ...log, effort: 3, revision: 2 }],
+  }).logged;
+  if (stored === undefined) throw new Error("the test built no log");
+  const now = rebased(half, stored);
+  expect(now.draft.effort).toBe("8");
+  expect(isChanged(now)).toBe(true);
+});
+
 test("entries stay with their half when the switch is used", () => {
   const changed = switchTo(enter(open([plan], [linked]), { effort: "3" }), "plan");
   expect(isChanged(changed.half)).toBe(false);

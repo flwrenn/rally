@@ -1,3 +1,4 @@
+import { normalizeLabel } from "@rally/engine";
 import {
   drawnMinutes,
   type NewSession,
@@ -8,9 +9,11 @@ import {
 import type { ListedLog, ListedPlan, WeekEntry } from "./week-record";
 
 /** One half of a session on the Edit form: what is stored, and what the form holds instead. */
-export type Half =
-  | { kind: "plan"; was: ListedPlan; draft: NewSession }
-  | { kind: "log"; was: ListedLog; draft: NewSession };
+export type Half = {
+  draft: NewSession;
+  /** The fields that were entered, also when they hold the stored value again. */
+  entered: ReadonlySet<SessionField>;
+} & ({ kind: "plan"; was: ListedPlan } | { kind: "log"; was: ListedLog });
 
 /** The Edit form. A planned session with a log has two halves, and the switch picks one. */
 export type Editing = {
@@ -61,40 +64,46 @@ export function filledLog({ id, date, minutes, effort, ratings, ...name }: Liste
   };
 }
 
-const filled = (half: Half) => (half.kind === "plan" ? filledPlan(half.was) : filledLog(half.was));
+/** A half as it is stored, with nothing entered. */
+export function storedHalf(session: ListedPlan | ListedLog): Half {
+  const entered = new Set<SessionField>();
+  return "tier" in session
+    ? { kind: "plan", was: session, draft: filledPlan(session), entered }
+    : { kind: "log", was: session, draft: filledLog(session), entered };
+}
 
 /** Opens a session on the form. A mistake is mostly in what was logged, so the log comes first. */
 export function editingOf(entry: WeekEntry): Editing {
-  const log: Half | undefined = entry.log && {
-    kind: "log",
-    was: entry.log,
-    draft: filledLog(entry.log),
-  };
-  const plan: Half | undefined =
-    entry.kind === "plan"
-      ? { kind: "plan", was: entry.plan, draft: filledPlan(entry.plan) }
-      : undefined;
+  const log = entry.log && storedHalf(entry.log);
+  const plan = entry.kind === "plan" ? storedHalf(entry.plan) : undefined;
   const half = log ?? plan;
   if (half === undefined) throw new Error("a session has a planned or a logged half");
   return { half, other: log && plan, asking: false, stale: false };
 }
 
-const fieldsOf = (draft: NewSession) => Object.keys(draft) as (keyof NewSession)[];
+/** The entries as the record would keep them. A name that is left from another sport is dropped. */
+function meantBy({ sport, sportName, sessionType, ...rest }: NewSession) {
+  return {
+    ...rest,
+    sport,
+    sportName: sport === "other" ? normalizeLabel(sportName) : "",
+    sessionType: normalizeLabel(sessionType),
+  };
+}
 
-/** A sport and the name of another sport are one answer. */
-const partner: Partial<Record<keyof NewSession, keyof NewSession>> = {
-  sport: "sportName",
-  sportName: "sport",
-};
-
-export function isChanged(half: Half): boolean {
-  const start = filled(half);
-  return fieldsOf(start).some((field) => half.draft[field] !== start[field]);
+export function isChanged({ was, draft }: Half): boolean {
+  const start = Object.entries(meantBy(storedHalf(was).draft));
+  const now = new Map<string, unknown>(Object.entries(meantBy(draft)));
+  return start.some(([field, value]) => now.get(field) !== value);
 }
 
 export function enterField(editing: Editing, field: SessionField, value: string): Editing {
   const { half } = editing;
-  return { ...editing, half: { ...half, draft: { ...half.draft, [field]: value } } };
+  const entered = new Set(half.entered).add(field);
+  // A sport and the name of another sport are one answer.
+  if (field === "sport" || field === "sportName") entered.add("sport").add("sportName");
+  const draft = { ...half.draft, [field]: value };
+  return { ...editing, half: { ...half, draft, entered } };
 }
 
 /** Shows the other half. Both keep what was entered. */
@@ -104,19 +113,10 @@ export function switchTo(editing: Editing, kind: SessionKind): Editing {
 }
 
 /** Puts a half on what is stored now. What was entered stays, and the other fields follow. */
-export function rebased(half: Half, stored: ListedPlan | ListedLog): Half {
-  const before = filled(half);
-  const next: Half =
-    "tier" in stored
-      ? { kind: "plan", was: stored, draft: filledPlan(stored) }
-      : { kind: "log", was: stored, draft: filledLog(stored) };
-  const isEntered = (field: keyof NewSession) => half.draft[field] !== before[field];
-  const entered = fieldsOf(before).filter((field) => {
-    const other = partner[field];
-    return isEntered(field) || (other !== undefined && isEntered(other));
-  });
-  const kept = Object.fromEntries(entered.map((field) => [field, half.draft[field]]));
-  return { ...next, draft: { ...next.draft, ...kept } };
+export function rebased({ draft, entered }: Half, stored: ListedPlan | ListedLog): Half {
+  const next = storedHalf(stored);
+  const kept = Object.fromEntries([...entered].map((field) => [field, draft[field]]));
+  return { ...next, draft: { ...next.draft, ...kept }, entered };
 }
 
 /** Puts a half on its session in `stored`, if it is there. Another session leaves it as it is. */

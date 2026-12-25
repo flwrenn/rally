@@ -100,7 +100,7 @@ export async function saveLoggedSession(
   const row = loggedSessionToRow(session);
   const { plannedSessionId, userId } = session;
   if (plannedSessionId !== undefined && !(await isUsable(db, userId, plannedSessionId))) {
-    return { kind: "planned-session-not-usable" };
+    return (await earlierSave(db, session)) ?? { kind: "planned-session-not-usable" };
   }
   try {
     return await run(db, (driver) =>
@@ -116,17 +116,24 @@ export async function saveLoggedSession(
     const planTaken = error.constraint === ONE_LOG_PER_PLANNED_SESSION;
     if (planTaken || error.constraint === ONE_LOG_PER_ID) {
       // A repeat breaks both constraints, and PostgreSQL names only one.
-      const stored = await loggedSessionOf(db, userId, session.id);
-      if (stored !== undefined) return { kind: "already-saved", session: stored };
-      // It was there for the insert, and a delete was done before the lookup.
-      if (await run(db, (driver) => wasDeleted(driver, userId, session.id))) {
-        return { kind: "deleted" };
-      }
+      const earlier = await earlierSave(db, session);
+      if (earlier !== undefined) return earlier;
     }
     if (planTaken) return { kind: "planned-session-already-logged" };
     // The id of another user's log ends here, and the error says nothing about that log.
     throw error;
   }
+}
+
+/** What became of the log that an earlier request saved under the id of `session`, if one did. */
+async function earlierSave(
+  db: Database,
+  { userId, id }: LoggedSession,
+): Promise<SaveLoggedSessionResult | undefined> {
+  const stored = await loggedSessionOf(db, userId, id);
+  if (stored !== undefined) return { kind: "already-saved", session: stored };
+  const isDeleted = await run(db, (driver) => wasDeleted(driver, userId, id));
+  return isDeleted ? { kind: "deleted" } : undefined;
 }
 
 /**
@@ -224,11 +231,10 @@ export async function saveAttempt(
           .where(and(condition, eq(loggedSessions.userId, userId)));
         return rows.map(loggedSessionFromRow)[0];
       };
-      if (!(await lockPlan(tx, userId, plannedSessionId))) {
-        return { kind: "planned-session-not-usable" };
-      }
+      const isUsable = await lockPlan(tx, userId, plannedSessionId);
       const stored = await logWhere(eq(loggedSessions.id, session.id));
       if (stored !== undefined) return { kind: "already-saved", session: stored };
+      if (!isUsable) return { kind: "planned-session-not-usable" };
       // Unplanned at first, because the first log still holds the plan.
       if (!(await insertLog(tx, { ...row, plannedSessionId: null }, session))) {
         return { kind: "deleted" };

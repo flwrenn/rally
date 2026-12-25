@@ -367,6 +367,27 @@ describe("deleting a log", () => {
 });
 
 describe("deleting a planned session", () => {
+  test("a repeat of a save on it is answered with the log that is stored", async () => {
+    const { userId, plan, log } = await runWithLog();
+    const attempt = loggedRun(userId, { plannedSessionId: plan.id, date: "2026-01-06" });
+    await saveAttempt(database.db, attempt, log.id);
+    await deletePlannedSession(database.db, userId, plan.id, 1);
+
+    const [first, second] = (await record(userId)).logged;
+    expect(await saveLoggedSession(database.db, log)).toStrictEqual({
+      kind: "already-saved",
+      session: first,
+    });
+    expect(await saveAttempt(database.db, attempt, log.id)).toStrictEqual({
+      kind: "already-saved",
+      session: second,
+    });
+    const other = loggedRun(userId, { plannedSessionId: plan.id });
+    expect(await saveLoggedSession(database.db, other)).toStrictEqual({
+      kind: "planned-session-not-usable",
+    });
+  });
+
   test("keeps its log as unplanned, and answers with it", async () => {
     const { userId, plan, log } = await runWithLog();
     const other = await runWithLog(userId);
