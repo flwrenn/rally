@@ -258,7 +258,7 @@ For a logged session, the form also offers the session types that the week alrea
 
 The new session is drawn on its day once its minutes are entered. A planned one is a dashed box. A logged one is a dashed layer, with a striped ledge once an effort above 0 is chosen, and its words say unplanned.
 
-A log that cannot be confirmed keeps the form open, with what was entered. Another try never makes a second log. When an earlier try had saved it, the ground says so, and says when values entered since were not saved. Closing the form after a failed try looks for the log on the days it was sent for, in any week, and the ground names it when it was saved. While that cannot be found out, **Add session** brings the same form back. The form ignores a run of taps that began less than 400 ms after it appeared, like the logging card.
+A log that cannot be confirmed keeps the form open, with what was entered. Another try never makes a second log. When an earlier try had saved it, the ground says so, and says when values entered since were not saved. Closing the form after a failed try first looks for the log on the days it was sent for, in any week, and holds the screen meanwhile, like a save. The ground names the log when it was saved. When that cannot be found out, **Add session** looks again, and brings the same form back if it still cannot. The form ignores a run of taps that began less than 400 ms after it appeared, like the logging card.
 
 Entries that are not saved stay with their session when another day opens.
 
