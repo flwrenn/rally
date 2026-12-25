@@ -75,6 +75,7 @@ export {
   type TimeSpan,
   toBlockedTime,
 } from "./replan/blocked-time.ts";
+export { checkProposal, checkProposals } from "./replan/check-proposal.ts";
 export {
   type BodyArea,
   type ExpectedRating,
@@ -102,11 +103,13 @@ export {
   toReplanRequest,
   type WeekSession,
 } from "./replan/request.ts";
+export { RULES, type Rule } from "./replan/rules.ts";
 export type {
   Break,
   LimitId,
   NoteMention,
   PreferenceId,
+  Review,
   RuleId,
   Verdict,
 } from "./replan/verdict.ts";

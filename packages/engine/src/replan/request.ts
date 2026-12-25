@@ -45,6 +45,12 @@ export function daysBetween(from: CalendarDate, to: CalendarDate): number {
   return (Date.parse(to) - Date.parse(from)) / 86_400_000;
 }
 
+/** The day so many days later. */
+export function toDay(from: CalendarDate, days: number): CalendarDate {
+  const day = new Date(Date.parse(from) + days * 86_400_000);
+  return day.toISOString().slice(0, 10) as CalendarDate;
+}
+
 export function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {
   const day = daysBetween(weekStart, date);
   return day >= 0 && day < 7;
