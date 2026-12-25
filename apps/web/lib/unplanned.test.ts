@@ -80,6 +80,7 @@ function athlete() {
 const UNCONFIRMED = {
   kind: "not-saved",
   text: "The connection failed. The log could not be confirmed.",
+  refused: false,
 };
 
 test("a session with no plan is read back on its day as unplanned", async () => {
@@ -149,6 +150,7 @@ test("an answer that cannot be read settles nothing", async () => {
   expect(await saveUnplanned(id, form(), send)).toEqual({
     kind: "not-saved",
     text: "The log could not be confirmed.",
+    refused: false,
   });
   expect(await logged()).toHaveLength(1);
 });
@@ -197,7 +199,11 @@ test.each([
   [{ date: "" }, "The date was blank."],
 ])("%j sends nothing", async (fields, text) => {
   const { id, send, sent } = athlete();
-  expect(await saveUnplanned(id, form(fields), send)).toEqual({ kind: "not-saved", text });
+  expect(await saveUnplanned(id, form(fields), send)).toEqual({
+    kind: "not-saved",
+    text,
+    refused: true,
+  });
   expect(sent()).toBe(0);
 });
 
@@ -206,5 +212,6 @@ test("a refused sport name is named", async () => {
   expect(await saveUnplanned(id, form({ sport: "other", sportName: "Gym" }), send)).toEqual({
     kind: "not-saved",
     text: "The sport name was blank, invalid, or already listed.",
+    refused: true,
   });
 });

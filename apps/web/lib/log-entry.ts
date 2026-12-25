@@ -217,21 +217,27 @@ function kindIn(fields: Fields): Kind | string {
 /**
  * Logs a session that was never planned, from the fields of the New session form. The form keeps
  * one `id` for all its tries, and the server saves an id once, like `saveAttempt`. An answer that
- * cannot be read settles nothing, because an earlier try can have saved other values.
+ * cannot be read settles nothing, because an earlier try can have saved other values. A try that
+ * was refused, or not sent, saved nothing for certain.
  */
 export async function saveUnplanned(
   id: string,
   form: FormData,
   send: typeof fetch = fetch,
-): Promise<{ kind: "saved"; log: ListedLog } | NotSaved> {
+): Promise<{ kind: "saved"; log: ListedLog } | (NotSaved & { refused: boolean })> {
   const kind = kindIn(form);
-  if (typeof kind === "string") return { kind: "not-saved", text: kind };
+  if (typeof kind === "string") return { kind: "not-saved", text: kind, refused: true };
   const entry = entryIn(form);
-  if (typeof entry === "string") return { kind: "not-saved", text: entry };
-  const outcome = await sendLog(kind, entry, { id }, send);
-  if (outcome.kind === "not-saved") return { kind: "not-saved", text: outcome.text };
+  if (typeof entry === "string") return { kind: "not-saved", text: entry, refused: true };
+  let refused = false;
+  const outcome = await sendLog(kind, entry, { id }, async (...request) => {
+    const response = await send(...request);
+    refused = response.status >= 400 && response.status < 500;
+    return response;
+  });
+  if (outcome.kind === "not-saved") return { kind: "not-saved", text: outcome.text, refused };
   return outcome.log === undefined
-    ? { kind: "not-saved", text: UNCONFIRMED }
+    ? { kind: "not-saved", text: UNCONFIRMED, refused }
     : { kind: "saved", log: outcome.log };
 }
 

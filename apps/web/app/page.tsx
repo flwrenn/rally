@@ -103,6 +103,13 @@ type Unconfirmed = { draft: NewSession; days: ReadonlySet<string> };
 
 const LOOKING = "Looking for the log…";
 
+/** What to say about a log that was looked for, by what its form held. */
+function settledWords(found: Awaited<ReturnType<typeof findLog>>, { draft }: Unconfirmed) {
+  if (found === undefined) return "The session was not logged.";
+  if (found === "unknown") return UNCONFIRMED;
+  return savedWords(found, !holdsSession(found, new Map(Object.entries(draft))));
+}
+
 /** What to say when the week shows another log on the plan than the one that was put there. */
 const ANOTHER_LOG = "Another log is on the plan now.";
 
@@ -125,6 +132,8 @@ function Plan() {
   // What the open form sent, and what a closed one had sent, when it can have been saved unseen.
   const tried = useRef<Unconfirmed>(undefined);
   const kept = useRef<Unconfirmed>(undefined);
+  // What a read of the week said during a save, whose own words would replace it.
+  const meanwhile = useRef<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string>();
   const focusNext = useRef<string>(undefined);
@@ -153,7 +162,15 @@ function Plan() {
     setRecord(result);
     setDrafts(left);
     setOpen((current) => placeOf(current, result));
-    return new Map(saved.map(({ log, changed }) => [log.id, savedWords(log, changed)]));
+    const words = new Map(saved.map(({ log, changed }) => [log.id, savedWords(log, changed)]));
+    const form = kept.current;
+    const log = result.logged.find(({ id }) => id === form?.draft.id);
+    if (form !== undefined && log !== undefined) {
+      kept.current = undefined;
+      setNotice((said) => said?.replace(UNCONFIRMED, "").trim());
+      words.set(log.id, settledWords(log, form));
+    }
+    return words;
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a week is read once, and no draft changes while it loads
@@ -166,6 +183,7 @@ function Plan() {
         const result = weekResponse.parse(await readList("sessions", week, controller.signal));
         if (left) return;
         const found = [...takeWeek(result).values()];
+        meanwhile.current.push(...found);
         if (found.length > 0) {
           setNotice((said) => [said, ...found].filter(Boolean).join(" "));
         }
@@ -255,10 +273,15 @@ function Plan() {
   function whileSaving<Args extends unknown[], Result>(save: (...args: Args) => Promise<Result>) {
     return async (...args: Args) => {
       setSaving(true);
+      meanwhile.current = [];
       try {
         return await save(...args);
       } finally {
         setSaving(false);
+        const words = meanwhile.current;
+        setNotice((said) =>
+          [said, ...words.filter((one) => !said?.includes(one))].filter(Boolean).join(" "),
+        );
       }
     };
   }
@@ -282,7 +305,7 @@ function Plan() {
     }
   }
 
-  async function planSession(form: FormData) {
+  async function planSession(draft: NewSession, form: FormData) {
     const date = form.get("date");
     if (!isCalendarDate(date)) return "The session details were invalid.";
     const result = await send(form);
@@ -290,8 +313,12 @@ function Plan() {
     const saved = listedPlan.safeParse(await result.json().catch(() => null)).data;
     const next = { day: date, ...(saved && { session: saved.id }) };
     // The form was for a log before, and that log can have been saved too.
-    const left = tried.current;
-    const log = left && (await settle(left));
+    const { effort, breathing, legs, upperBody } = draft;
+    const left = tried.current && {
+      ...tried.current,
+      draft: { ...tried.current.draft, effort, breathing, legs, upperBody },
+    };
+    const found = left && (await settle(left));
     tried.current = undefined;
     setAdding(undefined);
     if (
@@ -306,7 +333,7 @@ function Plan() {
     } else {
       openWeek(date, next);
     }
-    const words = left && settledWords(log, left);
+    const words = left && found && settledWords(found, left);
     setNotice(["Session saved.", words].filter(Boolean).join(" "));
     focusNext.current = TITLE;
   }
@@ -317,6 +344,7 @@ function Plan() {
     if (result.kind === "saved") {
       log = result.log;
     } else {
+      if (result.refused) return result.text;
       const day = form.get("date");
       const days = new Set(tried.current?.days);
       if (isCalendarDate(day)) days.add(day);
@@ -342,52 +370,44 @@ function Plan() {
   }
 
   /**
-   * Finds out what became of a log that no try confirmed, and answers with it when it was saved.
-   * The screen is held meanwhile, like for a save, so that nothing else can be entered or said.
-   * What cannot be found out is kept with its id, for the next Add session.
+   * Finds out what became of a log that no try confirmed. The screen is held meanwhile, like for a
+   * save, so that nothing else can be entered or said. What cannot be found out is kept with its id.
    */
-  async function settle(left: Unconfirmed): Promise<ListedLog | undefined> {
-    const log = await findLog(left.draft.id, left.days);
-    kept.current = log === "unknown" ? left : undefined;
-    return log === "unknown" ? undefined : log;
-  }
-
-  /** What to say about a log that was looked for, by what its form held. */
-  function settledWords(log: ListedLog | undefined, { draft }: Unconfirmed) {
-    if (kept.current) return UNCONFIRMED;
-    return log && savedWords(log, !holdsSession(log, new Map(Object.entries(draft))));
+  async function settle(left: Unconfirmed) {
+    const found = await findLog(left.draft.id, left.days);
+    kept.current = found === "unknown" ? left : undefined;
+    return found;
   }
 
   async function closeUnconfirmed(left: Unconfirmed) {
     setNotice(LOOKING);
-    const log = await settle(left);
+    const found = await settle(left);
     tried.current = undefined;
     setAdding(undefined);
     // Read after the look, so that the week has what the look found.
     openWeek(week.date, open);
-    setNotice(settledWords(log, left));
+    setNotice(settledWords(found, left));
     focusNext.current = ADD;
   }
 
-  function openForm() {
-    setAdding(emptySession(open?.day ?? week.date, localDay(new Date())));
+  function openForm(draft = emptySession(open?.day ?? week.date, localDay(new Date()))) {
+    setAdding(draft);
     focusNext.current = TITLE;
   }
 
-  /** Opens the form again that `closeUnconfirmed` kept, or an empty one once its log is settled. */
+  /** Opens the form that `closeUnconfirmed` kept, or an empty one when its log was saved. */
   async function openUnconfirmed(left: Unconfirmed) {
     setNotice(LOOKING);
-    const log = await settle(left);
-    if (kept.current) {
-      tried.current = kept.current;
-      setAdding(left.draft);
-      focusNext.current = TITLE;
+    const found = await settle(left);
+    kept.current = undefined;
+    if (found === undefined || found === "unknown") {
+      tried.current = left;
+      openForm(left.draft);
     } else {
-      if (log) openWeek(week.date, open);
+      openWeek(week.date, open);
       openForm();
     }
-    setNotice(settledWords(log, left));
-    kept.current = undefined;
+    setNotice(settledWords(found, left));
   }
 
   async function changeTier(plan: ListedPlan, tier: string) {
@@ -632,7 +652,7 @@ function Plan() {
                   setAdding(enter(adding, field, value, localDay(new Date())))
                 }
                 onAdd={whileSaving((form: FormData) =>
-                  adding.kind === "log" ? logUnplanned(adding, form) : planSession(form),
+                  adding.kind === "log" ? logUnplanned(adding, form) : planSession(adding, form),
                 )}
               />
             )
