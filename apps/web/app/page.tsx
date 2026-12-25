@@ -256,7 +256,6 @@ function Plan() {
   }
 
   function show(next: Open | undefined) {
-    foundWords.current = undefined;
     setOpen(next);
     setNotice(undefined);
   }
@@ -383,11 +382,12 @@ function Plan() {
       if (found === undefined || found === "unknown") return result.text;
       log = found;
     }
-    const first = tried.current === undefined;
+    // A week can also have listed it since an earlier try.
+    const fresh = tried.current === undefined && !listed.current.has(log.id);
     tried.current = undefined;
     setAdding(undefined);
     const { date } = log;
-    if (first && typeof record === "object" && week.from <= date && date <= week.to) {
+    if (fresh && typeof record === "object" && week.from <= date && date <= week.to) {
       setRecord({ ...record, logged: [...record.logged, log] });
       show({ day: date, session: log.id });
     } else {
