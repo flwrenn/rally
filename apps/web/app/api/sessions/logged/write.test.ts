@@ -199,7 +199,9 @@ test.each([
   { ...attemptIds(), id: "log-1" },
   { ...attemptIds(), id: LOG_ID.toUpperCase() },
   { userId: "other-user" },
-  { id: newLoggedSessionId() },
+  { id: "log-1" },
+  { id: LOG_ID.toUpperCase() },
+  { id: null },
   { tier: "key" },
   { confirmation: { kind: "entered" } },
 ])("invalid or server-owned fields leave the week unchanged: %j", async (fields) => {
@@ -267,6 +269,32 @@ test("another attempt takes the place of the log on the plan, and its id is save
     log: saved,
   });
   expect(await week(userId)).toStrictEqual(after);
+});
+
+test("a log with no plan is saved once under the id it comes with", async () => {
+  const userId = newUser();
+  const climb = { ...entry, sport: "bouldering", id: newLoggedSessionId(), ratings: { legs: 0 } };
+
+  const response = await post(userId, climb);
+  expect(response.status).toBe(201);
+  const saved = await response.json();
+  expect(saved).toStrictEqual({ ...climb, userId });
+
+  const repeat = await post(userId, { ...climb, minutes: 55, date: "2026-12-17" });
+  expect(repeat.status).toBe(200);
+  expect(await repeat.json()).toStrictEqual(saved);
+  expect(await week(userId)).toStrictEqual({ planned: [], logged: [saved] });
+});
+
+test("the id of another user's log is refused without a word about it", async () => {
+  const [mine, theirs] = [newUser(), newUser()];
+  const climb = { ...entry, id: newLoggedSessionId() };
+  await post(theirs, { ...climb, sessionType: "Private session" });
+
+  const response = await post(mine, climb);
+  expect(response.status).toBe(500);
+  expect(await response.json()).toStrictEqual({ error: "database call failed" });
+  expect(await week(mine)).toStrictEqual({ planned: [], logged: [] });
 });
 
 test("an attempt at another user's plan is not found", async () => {

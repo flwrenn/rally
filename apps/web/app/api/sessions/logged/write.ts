@@ -26,12 +26,15 @@ const logFields = z.strictObject({
     })
     .optional(),
   plannedSessionId: z.string().optional(),
-  /** The log on the plan that this one takes the place of, and the id to save this one under. */
+  /** The log on the plan that this one takes the place of. */
   replaces: z.string().refine(isMintedId).refine(isLoggedSessionId).optional(),
+  /** The id to save this one under, once. For a log with no plan, or one that replaces another. */
   id: z.string().refine(isMintedId).optional(),
 });
 const logEntry = logFields.refine(({ plannedSessionId, replaces, id }) =>
-  replaces === undefined ? id === undefined : id !== undefined && plannedSessionId !== undefined,
+  replaces === undefined
+    ? id === undefined || plannedSessionId === undefined
+    : id !== undefined && plannedSessionId !== undefined,
 );
 
 const linkMove = z.strictObject({
