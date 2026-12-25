@@ -52,14 +52,15 @@ The value of a planned session. The user chooses key, supporting, or optional fo
 _Avoid_: priority, A/B/C
 
 **Fixed session**:
-A planned session that cannot move, such as group training. Its content may be unknown until the day, but it carries a session type and a tier. The user can mark it "can't attend", which allows one alternative: the same session done alone, in a free slot (D58).
+A planned session that cannot move, such as group training. Its content may be unknown until the day, but it carries a session type and a tier. The user, or the note, can mark it "can't attend", which allows one alternative: the same session done alone, at another time (D58, D88).
 _Avoid_: locked session, group session as a synonym
 
 **Missed session**:
 A planned session dated before the day of the replan request that no logged session carries out (D62). A session planned for the day of the request with no log is still ahead, unless the note says that the user skipped it.
 
-**Slot**:
-A time the user can train: a day, a start time, and an end time, with the sports the user can do then (D60). Slots come from the weekly availability template. A session fits a slot that lists its sport and is long enough for it.
+**Blocked time**:
+A time when the user can't or doesn't want to train: a day, a start time, and an end time. It counts for every sport, or only for the sports it names. Every other hour is open (D83).
+_Avoid_: slot, availability
 
 **Week**:
 The unit the replanner works on. The replanner places only the sessions of the week as planned, the alternative to a fixed session marked "can't attend", and a session that the note asks to add (L1).
@@ -74,11 +75,11 @@ _Avoid_: reschedule, regenerate, auto-adjust
 The optional one line the user gives with a replan request, such as "no gym this week". The model reads it, and the proposal states what the model took from it as assumptions (D63).
 
 **Proposal**:
-One version of the week that the replanner offers: a set of edits, a reason for each, and the assumptions it made. Every replan offers more than one, and the user accepts one whole or rejects them all (D79). What the app shows when fewer than two are valid is open (O25).
+One version of the week that the replanner offers: a set of edits, a reason for each, and the assumptions it made. Every replan offers more than one, and the user accepts one whole or rejects them all (D79). A replan offers up to three, each built on one idea (D85).
 _Avoid_: suggestion, recommendation, advice
 
 **Lighter week**:
-The proposal that starts from the planned week as the note's assumptions describe it, without a session that the note asks to add or the availability that only this session brings. It only drops sessions or moves them to a later day, and it holds no alternative (D58). The replanner offers it beside an ordinary replan when the note mentions pain, injury, illness, or an emergency sign (D64).
+The proposal that starts from the planned week as the note's assumptions describe it, without a session that the note asks to add. It only drops sessions or moves them to a later day, and it holds no alternative (D58). The replanner offers it beside an ordinary replan when the note mentions pain, injury, illness, or an emergency sign (D64).
 _Avoid_: rest week, deload, recovery week
 
 **Edit**:
