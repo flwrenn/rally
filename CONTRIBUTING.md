@@ -28,7 +28,11 @@ pnpm test:browser
 
 `--no-remove` keeps the browsers that other projects on your machine use. The command builds the app, starts it on a free port with a database of its own, runs the tests and removes the database, also when a test fails or you press Ctrl-C. Add words from a test's name to run only that test, as in `pnpm test:browser -g "double tap"`.
 
-A failed test prints the path of a screenshot and a trace, and the command that opens the trace. In CI, the `browser` job keeps both for 7 days as `browser-test-results`.
+A failed test prints the path of a screenshot and a trace, which replays the test step by step. Open the trace with the command below. In CI, the `browser` job keeps both for 7 days as `browser-test-results`.
+
+```sh
+apps/web/node_modules/.bin/playwright show-trace PATH_TO_TRACE_ZIP
+```
 
 ## Use invented data
 

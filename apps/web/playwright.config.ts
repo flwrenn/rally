@@ -7,6 +7,10 @@ if (!THROWAWAY.test(process.env.DATABASE_URL ?? "")) {
   throw new Error("Run the browser tests with `pnpm test:browser`, which makes their database.");
 }
 
+// Neither Next.js nor Playwright runs through `pnpm exec`. It would hand Ctrl-C to Playwright a
+// second time, and Playwright then quits before it stops the app.
+const NEXT = "node_modules/.bin/next";
+
 export default defineConfig({
   testDir: "browser",
   // Not *.test.ts or *.spec.ts, which Vitest would run inside `pnpm check`.
@@ -23,7 +27,7 @@ export default defineConfig({
   ],
   webServer: {
     // Port 0 lets the system pick a free port. week.ts reads the one that Next.js reports.
-    command: "next build && next start --hostname 127.0.0.1 --port 0",
+    command: `${NEXT} build && ${NEXT} start --hostname 127.0.0.1 --port 0`,
     wait: { stdout: /http:\/\/127\.0\.0\.1:(?<rally_port>\d+)/ },
     env: { NEXT_TELEMETRY_DISABLED: "1" },
     timeout: 180_000,
