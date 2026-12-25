@@ -50,4 +50,4 @@ A read from the current shortcut reaches the record by itself. Import the receip
 
 Follow steps 2 and 3 of [the receipt import](APPLE-HEALTH-BRIDGE.md#importing-receipts), with the settings from step 4 above. Never open a receipt.
 
-The import also shows whether the reads reach the record. `Bridge data bodies applied: 0` means that none was missing. A higher number counts the reads that were missing until then, so look for an old shortcut or for failed posts. A missing read that a newer one of its type has already replaced counts as skipped.
+The import can also show that reads do not reach the record. A number above 0 in `Bridge data bodies applied` counts the reads that were missing until then, so look for an old shortcut or for failed posts. With 0, the import found nothing more to store, which does not prove that nothing is missing. It leaves out a post that the app refused with a 422, a trial post that the record cannot hold, and a read that a newer one of its type has already replaced.
