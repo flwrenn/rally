@@ -49,6 +49,6 @@ A read from the current shortcut reaches the record at once. The import job brin
 - The phone still ran one of the two trial shortcuts. The app answers 200 but only keeps their posts as files. This happened on 2026-12-23 and 2026-12-24, when an automation still ran the old shortcut although the current one worked by hand.
 - The record comes from an older backup. The receipts hold the reads since then. The job only looks for new files, so import by hand here.
 
-To import by hand, follow steps 2 and 3 of [the receipt import](APPLE-HEALTH-BRIDGE.md#importing-receipts), with the settings from step 4 above. Never open a receipt.
+To import by hand, follow steps 1 to 3 of [the receipt import](APPLE-HEALTH-BRIDGE.md#importing-receipts), with the settings from step 4 above. An older backup can lack the newest tables, and the import fails until step 1 adds them. Never open a receipt.
 
 The import can also show that reads do not reach the record. A number above 0 in `Bridge data bodies applied` counts the reads that were missing until then, so look for an old shortcut or for failed posts. With 0, the import found nothing more to store, which does not prove that nothing is missing. It leaves out a post that the app refused with a 422, a trial post that the record cannot hold, and a read that a newer one of its type has already replaced.
