@@ -25,6 +25,8 @@ export type DateRange = { readonly from: CalendarDate; readonly to: CalendarDate
 
 export type SaveLoggedSessionResult =
   | { readonly kind: "saved" }
+  /** An earlier request saved the log with this id. It is returned as it is stored. */
+  | { readonly kind: "already-saved"; readonly session: LoggedSession }
   /** The planned session it names is not one of this user's usable planned sessions. */
   | { readonly kind: "planned-session-not-usable" }
   /** Another logged session already carried out the planned session it names (D43). */
@@ -53,6 +55,7 @@ export type MovePlanLinkResult =
 
 // The name of the unique constraint in schema.ts.
 const ONE_LOG_PER_PLANNED_SESSION = "logged_sessions_planned_session_id_unique";
+const ONE_LOG_PER_ID = "logged_sessions_pkey";
 
 // An unconfirmed row is never read (boundary 9). The usable states are listed,
 // not the unusable one, so a state added later is unusable until it is added here.
@@ -118,9 +121,28 @@ export async function saveLoggedSession(
     if (error instanceof DatabaseError && error.constraint === ONE_LOG_PER_PLANNED_SESSION) {
       return { kind: "planned-session-already-logged" };
     }
+    if (error instanceof DatabaseError && error.constraint === ONE_LOG_PER_ID) {
+      const stored = await loggedSessionOf(db, userId, session.id);
+      if (stored !== undefined) return { kind: "already-saved", session: stored };
+    }
+    // The id of another user's log ends here, and the error says nothing about that log.
     throw error;
   }
   return { kind: "saved" };
+}
+
+async function loggedSessionOf(
+  db: Database,
+  userId: UserId,
+  id: LoggedSessionId,
+): Promise<LoggedSession | undefined> {
+  const rows = await run(db, (driver) =>
+    driver
+      .select(loggedSessionColumns)
+      .from(loggedSessions)
+      .where(and(eq(loggedSessions.id, id), eq(loggedSessions.userId, userId))),
+  );
+  return rows.map(loggedSessionFromRow)[0];
 }
 
 // Nothing deletes a planned session or takes its confirmation back, so one

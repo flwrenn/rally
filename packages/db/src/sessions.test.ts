@@ -434,6 +434,49 @@ function logsOf(userId: UserId) {
 // without either lock of a move, they failed.
 const rounds = [1, 2, 3];
 
+describe("saving a log whose id is taken", () => {
+  test("answers with the log that is stored, and changes nothing", async () => {
+    const userId = newUser();
+    const stored = logged({ userId, effort: 4, ratings: { legs: 0 } });
+    await saveLoggedSession(database.db, stored);
+
+    const changed = logged({ userId, id: stored.id, date: "2026-01-08", effort: 9 });
+    expect(await saveLoggedSession(database.db, changed)).toStrictEqual({
+      kind: "already-saved",
+      session: stored,
+    });
+    expect(await logsOf(userId)).toStrictEqual([stored]);
+  });
+
+  test("tells another user nothing about it", async () => {
+    const [mine, theirs] = [newUser(), newUser()];
+    const stored = logged({ userId: theirs });
+    await saveLoggedSession(database.db, stored);
+
+    const failure: unknown = await saveLoggedSession(
+      database.db,
+      logged({ userId: mine, id: stored.id }),
+    ).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(DatabaseError);
+    expect(failure).toMatchObject({ constraint: "logged_sessions_pkey" });
+    expect(String(failure)).not.toContain(theirs);
+    expect(await logsOf(mine)).toStrictEqual([]);
+    expect(await logsOf(theirs)).toStrictEqual([stored]);
+  });
+
+  test.each(rounds)("saves one of two copies that arrive at once, round %i", async () => {
+    const userId = newUser();
+    const session = logged({ userId });
+
+    const results = await Promise.all([1, 2].map(() => saveLoggedSession(database.db, session)));
+
+    expect(results).toContainEqual({ kind: "saved" });
+    expect(results).toContainEqual({ kind: "already-saved", session });
+    expect(await logsOf(userId)).toStrictEqual([session]);
+  });
+});
+
 describe("saving another attempt at a planned session", () => {
   test("puts it on the plan and keeps the first log as unplanned", async () => {
     const { userId, plan, aborted, redo } = await abortedRun();
@@ -833,16 +876,17 @@ describe("what the database itself refuses", () => {
 
 describe("a refused write", () => {
   test("names the rule that refused it and holds no value of the row", async () => {
-    const userId = newUser();
+    const theirs = newUser();
     const session = logged({
-      userId,
+      userId: newUser(),
       date: "2031-03-17",
       sport: "other",
       sportName: "underwater hockey",
       sessionType: "tournament final",
       minutes: 86_399,
     });
-    await saveLoggedSession(database.db, session);
+    // The id of another user's log is refused. The same user would get the stored log back.
+    await saveLoggedSession(database.db, logged({ ...session, userId: theirs }));
 
     const refusal: unknown = await saveLoggedSession(database.db, session).catch(
       (error: unknown) => error,
@@ -855,6 +899,7 @@ describe("a refused write", () => {
     for (const value of [
       session.id,
       session.userId,
+      theirs,
       session.date,
       session.sportName,
       session.sessionType,
