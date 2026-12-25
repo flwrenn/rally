@@ -234,7 +234,10 @@ export async function saveAttempt(
       const isUsable = await lockPlan(tx, userId, plannedSessionId);
       const stored = await logWhere(eq(loggedSessions.id, session.id));
       if (stored !== undefined) return { kind: "already-saved", session: stored };
-      if (!isUsable) return { kind: "planned-session-not-usable" };
+      if (!isUsable) {
+        const isDeleted = await wasDeleted(tx, userId, session.id);
+        return { kind: isDeleted ? "deleted" : "planned-session-not-usable" };
+      }
       // Unplanned at first, because the first log still holds the plan.
       if (!(await insertLog(tx, { ...row, plannedSessionId: null }, session))) {
         return { kind: "deleted" };

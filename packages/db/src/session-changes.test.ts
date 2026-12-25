@@ -13,7 +13,7 @@ import {
 } from "@rally/engine";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { run } from "./database.ts";
+import { run, type Transaction } from "./database.ts";
 import {
   changeLoggedSession,
   changePlannedSession,
@@ -386,6 +386,11 @@ describe("deleting a planned session", () => {
     expect(await saveLoggedSession(database.db, other)).toStrictEqual({
       kind: "planned-session-not-usable",
     });
+
+    // And once such a log was deleted, it stays deleted for both.
+    await deleteLoggedSession(database.db, userId, attempt.id, 2);
+    expect(await saveAttempt(database.db, attempt, log.id)).toStrictEqual({ kind: "deleted" });
+    expect(await saveLoggedSession(database.db, attempt)).toStrictEqual({ kind: "deleted" });
   });
 
   test("keeps its log as unplanned, and answers with it", async () => {
@@ -422,8 +427,36 @@ describe("deleting a planned session", () => {
   });
 });
 
+/** Waits until a request is held up by the transaction `tx`. */
+async function untilHeldUp(tx: Transaction) {
+  const heldUp = sql`select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))`;
+  await expect.poll(() => tx.execute(heldUp), { interval: 10 }).toMatchObject({ rowCount: 1 });
+}
+
 // PGlite has one connection, so nothing can wait for a lock there.
-test.skipIf(!process.env.RALLY_TEST_DATABASE_URL)(
+const onServer = test.skipIf(!process.env.RALLY_TEST_DATABASE_URL);
+
+onServer("a save that waits for the delete of its log does not bring it back", async () => {
+  const { db } = database;
+  const { userId, plan, log } = await runWithLog();
+  const late = await run(db, (driver) =>
+    driver.transaction(async (tx) => {
+      // What `deleteLoggedSession` does, held open.
+      await tx.execute(
+        sql`insert into deleted_logged_sessions (user_id, id) values (${userId}, ${log.id})`,
+      );
+      await tx.execute(sql`delete from logged_sessions where id = ${log.id}`);
+      const save = saveLoggedSession(db, log);
+      await untilHeldUp(tx);
+      return [save] as const;
+    }),
+  );
+
+  expect(await late[0]).toStrictEqual({ kind: "deleted" });
+  expect(await record(userId)).toStrictEqual({ planned: [at(1, plan)], logged: [] });
+});
+
+onServer(
   "an attempt that waits while its log is saved and deleted does not bring it back",
   async () => {
     const { db } = database;
@@ -433,10 +466,11 @@ test.skipIf(!process.env.RALLY_TEST_DATABASE_URL)(
       driver.transaction(async (tx) => {
         await tx.execute(sql`select id from logged_sessions where id = ${log.id} for update`);
         const late = saveAttempt(db, { ...attempt, plannedSessionId: plan.id }, log.id);
-        await pause(100);
+        await untilHeldUp(tx);
         const others = saveLoggedSession(db, attempt).then(() =>
           deleteLoggedSession(db, userId, attempt.id, 1),
         );
+        // Long enough for both to be done, if nothing holds them up.
         await pause(100);
         return [late, others] as const;
       }),

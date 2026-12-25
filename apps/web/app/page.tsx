@@ -12,6 +12,7 @@ import {
   isChanged,
   landingOf,
   rebased,
+  refreshed,
   storedHalf,
   switchTo,
 } from "../lib/editing";
@@ -420,8 +421,12 @@ function Plan() {
 
   /** Looks for a log that no try confirmed. A week that is read meanwhile can list it too. */
   async function look({ draft, days }: Unconfirmed) {
+    const before = listed.current.get(draft.id);
     const found = await findLog(draft.id, days);
-    return typeof found === "object" ? found : (listed.current.get(draft.id) ?? found);
+    if (typeof found === "object") return found;
+    const seen = listed.current.get(draft.id);
+    // A log that was listed earlier and is not there now can have been deleted.
+    return seen !== undefined && (found === "unknown" || seen !== before) ? seen : found;
   }
 
   /**
@@ -727,14 +732,14 @@ function Plan() {
   }
 
   /** What came of a change or a delete that was not made. The form stays, with what was entered. */
-  function notDone(
+  async function notDone(
     form: Editing,
     result:
       | { kind: "refused" | "unconfirmed"; text: string }
       | { kind: "gone" }
       | { kind: "overtaken"; session: ListedPlan | ListedLog },
     left: string,
-  ): string {
+  ): Promise<string> {
     const what = form.half.kind === "plan" ? "planned session" : "log";
     switch (result.kind) {
       case "refused":
@@ -745,9 +750,13 @@ function Plan() {
       case "gone":
         setEditing({ ...form, stale: true });
         return `The ${what} is not in the record any more, and ${left}.`;
-      case "overtaken":
-        setEditing({ ...form, half: rebased(form.half, result.session), stale: true });
+      case "overtaken": {
+        const now = { ...form, half: rebased(form.half, result.session), stale: true };
+        const { after } = await readBack();
+        if (after === undefined) loseWeek();
+        setEditing(after ? refreshed(now, after) : now);
         return `The ${what} was changed meanwhile, and ${left}.`;
+      }
     }
   }
 

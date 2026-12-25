@@ -117,9 +117,11 @@ function consequence(half: Half, other: Half | undefined): ReactNode {
   const { minutes, date } = half.was;
   if (half.kind === "plan") {
     // The week does not list a log that is dated in another one.
-    const log = other ? `Its log of ${other.was.minutes} min` : "A log in another week";
+    const isIts = other?.kind === "log" && other.was.plannedSessionId === half.was.id;
+    const log = isIts ? `Its log of ${other.was.minutes} min` : "A log in another week";
     return `${minutes} min on ${dateName(date)}. ${log} stays, as unplanned.`;
   }
-  const stays = other && " The planned session stays, with no log.";
-  return `${minutes} min, effort ${half.was.effort}, on ${dateName(date)}.${stays ?? ""}`;
+  // Also when its planned session is in another week.
+  const stays = half.was.plannedSessionId ? " The planned session stays, with no log." : "";
+  return `${minutes} min, effort ${half.was.effort}, on ${dateName(date)}.${stays}`;
 }
