@@ -83,7 +83,8 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {",
       "replace": "function isExplained({ rule, sessionIds }: Break, proposal: Proposal): boolean {\n  const { exceptions, edits, week } = proposal;\n  const isAsPlanned = !edits.some((edit) => sessionIds.includes(edit.sessionId));\n  if (week === \"lighter\" && isAsPlanned && RULES[rule].kind === \"preference\") return true;",
-      "change": "In a lighter week a break of a preference between sessions that the proposal leaves where the plan had them needs no reason, so the proposal is accepted without one."
+      "change": "In a lighter week a break of a preference between sessions that the proposal leaves where the plan had them needs no reason, so the proposal is accepted without one.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r39-12",

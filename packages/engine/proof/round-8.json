@@ -147,7 +147,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "after.filter(({ session }) => session.tier === \"optional\");",
       "replace": "after.filter(\n    ({ session, slot }) =>\n      session.tier === \"optional\" && available.some(({ id }) => id === slot?.id),\n  );",
-      "change": "L4 does not count an optional session as kept when its slot is no longer available, so only L3 is reported and not the dropped key session."
+      "change": "L4 does not count an optional session as kept when its slot is no longer available, so only L3 is reported and not the dropped key session.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r8-20",

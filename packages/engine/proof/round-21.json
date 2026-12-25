@@ -8,7 +8,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "        .filter((endurance) => endurance.date === strength.date)",
       "replace": "        .filter((endurance) => {\n          // A late session can end less than three hours before an early one of the next day.\n          const days = daysBetween(strength.date, endurance.date);\n          const ends = (strength.start ?? 0) + strength.minutes;\n          const rest = days * 24 * 60 + (endurance.start ?? 0) - ends;\n          return days === 0 || (days === 1 && rest < HOURS_APART.least);\n        })",
-      "change": "P1 also pairs a gym session late in the evening with a run that starts less than 3 hours later, after midnight, although it judges only sessions on the same day."
+      "change": "P1 also pairs a gym session late in the evening with a run that starts less than 3 hours later, after midnight, although it judges only sessions on the same day.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r21-02",
@@ -30,7 +31,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))",
       "replace": "        .filter((endurance) => {\n          // A missed session goes where there is room for it, so its tier asks for no order.\n          const isCaughtUp = week.after.some(\n            ({ session, wasMissed }) =>\n              wasMissed && (session.id === strength.aheadId || session.id === endurance.aheadId),\n          );\n          const { tier } = strength;\n          const lifted = { ...strength, tier: isCaughtUp ? undefined : tier };\n          return !sitsWell(lifted, endurance, week.orders);\n        })",
-      "change": "When one of the two sessions was missed and is moved, P1 asks only for the hours, so a missed key run may come after a supporting gym session without a reason."
+      "change": "When one of the two sessions was missed and is moved, P1 asks only for the hours, so a missed key run may come after a supporting gym session without a reason.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r21-05",
@@ -117,7 +119,8 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "  const signals = [mentionIn(request.note ?? \"\"), proposal.noteMentions];",
       "replace": "  const signals = [\n    mentionIn(request.note ?? \"\"),\n    proposal.noteMentions,\n    proposal.week === \"lighter\" ? \"health\" : \"nothing\",\n  ];",
-      "change": "A lighter week counts as a third signal, so the verdict says that the note mentions health although neither the word lists nor the model found anything."
+      "change": "A lighter week counts as a third signal, so the verdict says that the note mentions health although neither the word lists nor the model found anything.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r21-17",

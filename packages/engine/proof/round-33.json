@@ -87,7 +87,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))",
       "replace": "        .filter((endurance) => {\n          if (!sitsWell(strength, endurance, week.orders)) return true;\n          if (strength.tier !== endurance.tier) return false;\n          if (week.orders.some(({ date }) => date === strength.date)) return false;\n          // Equal tiers give no order, so the one that the user planned stands.\n          const [a, b] = [strength, endurance].map(\n            ({ aheadId }) => week.entries.find(({ session }) => session.id === aheadId)?.ownSlot,\n          );\n          if (a === undefined || b === undefined || a.date !== b.date) return false;\n          return a.start < b.start !== Number(strength.start) < Number(endurance.start);\n        })",
-      "change": "With equal tiers P1 asks for the order that the plan gave the two sessions, so a proposal that swaps them on their day needs a reason."
+      "change": "With equal tiers P1 asks for the order that the plan gave the two sessions, so a proposal that swaps them on their day needs a reason.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r33-13",

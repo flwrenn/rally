@@ -81,7 +81,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": ".filter((endurance) => endurance.date === strength.date)",
       "replace": ".filter((endurance) => endurance.date === strength.date)\n        .filter((endurance, _, day) => endurance.start !== undefined || day.length === 1)",
-      "change": "When a day has two runs, P1 passes over the one whose start nobody knows, although its pair with the gym session is broken."
+      "change": "When a day has two runs, P1 passes over the one whose start nobody knows, although its pair with the gym session is broken.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r25-12",

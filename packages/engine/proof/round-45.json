@@ -70,7 +70,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))",
       "replace": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))\n        .filter((endurance) => {\n          const [a, b] = [strength, endurance].map(\n            ({ aheadId }) => week.entries.find(({ session }) => session.id === aheadId)?.ownSlot,\n          );\n          if (a?.date !== b?.date || a === undefined || b === undefined) return true;\n          // The plan had the two even closer together, so the proposal makes the day better.\n          const planned = Math.abs(minuteOfDay(a.start) - minuteOfDay(b.start));\n          const now = Math.abs((strength.start ?? 0) - (endurance.start ?? 0));\n          return now <= planned || now > HOURS_APART.most;\n        })",
-      "change": "P1 says nothing about a gym session and a run that are still too close together once the proposal puts them further apart than the plan had them."
+      "change": "P1 says nothing about a gym session and a run that are still too close together once the proposal puts them further apart than the plan had them.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r45-10",

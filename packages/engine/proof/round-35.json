@@ -30,14 +30,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "bouts.filter(({ sport }) => sport === \"trail-running\")",
       "replace": "bouts.filter(\n    // A few minutes of jogging are the warm-up of the gym session, and no session of their own.\n    ({ sport, minutes }) => sport === \"trail-running\" && minutes > 15,\n  )",
-      "change": "P1 takes a run of at most 15 minutes for a warm-up, so it may sit right next to a gym session without a reason."
+      "change": "P1 takes a run of at most 15 minutes for a warm-up, so it may sit right next to a gym session without a reason.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r35-05",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))",
       "replace": "        .filter((endurance) => {\n          // Time that goes into another session in between is no rest.\n          const isBetween = (other: Bout) =>\n            other !== strength &&\n            other !== endurance &&\n            other.date === strength.date &&\n            (other.start ?? -1) > (strength.start ?? -1) !==\n              (other.start ?? -1) > (endurance.start ?? -1);\n          const busy = bouts.filter(isBetween).reduce((sum, { minutes }) => sum + minutes, 0);\n          return !sitsWell(\n            { ...strength, minutes: strength.minutes + busy },\n            { ...endurance, minutes: endurance.minutes + busy },\n            week.orders,\n          );\n        })",
-      "change": "P1 takes the minutes of a third session that lies between the two off the hours between them, although it asks only for the time from the end of the earlier one to the start of the later one."
+      "change": "P1 takes the minutes of a third session that lies between the two off the hours between them, although it asks only for the time from the end of the earlier one to the start of the later one.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r35-06",

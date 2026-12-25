@@ -24,7 +24,8 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "tier: \"optional\" }",
       "replace": "tier: request.earlierPlan.find(\n          (each) => isSameSport(each, session) && each.sessionType === session.sessionType,\n        )?.tier ?? \"optional\" }",
-      "change": "A session that the note names takes the tier that a session of the same sport and type had in an earlier week, and is optional only when there was none."
+      "change": "A session that the note names takes the tier that a session of the same sport and type had in an earlier week, and is optional only when there was none.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r20-04",
@@ -71,7 +72,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "kept.some((other) => isSameSport(other.session, session))",
       "replace": "kept.some(\n      (other) => isSameSport(other.session, session) && other.slot?.date !== session.date,\n    )",
-      "change": "L4 does not count an optional session on the same day as the dropped key session as kept, so the proposal may drop the key one and keep the optional one."
+      "change": "L4 does not count an optional session on the same day as the dropped key session as kept, so the proposal may drop the key one and keep the optional one.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r20-10",

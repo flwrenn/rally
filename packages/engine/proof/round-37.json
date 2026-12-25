@@ -88,7 +88,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const runs = bouts.filter(({ sport }) => sport === \"trail-running\");",
       "replace": "  const runs = bouts\n    .filter(({ sport }) => sport === \"trail-running\")\n    .filter(\n      ({ date, sessionType, start = 0, minutes }, _, all) =>\n        !all.some(\n          (next) =>\n            next.date === date &&\n            next.sessionType === sessionType &&\n            next.start === start + minutes,\n        ),\n    );",
-      "change": "P1 takes two runs of one type that follow each other without a break for one long run and looks only at the last part, so the first of them may lie more than 6 hours before the gym session."
+      "change": "P1 takes two runs of one type that follow each other without a break for one long run and looks only at the last part, so the first of them may lie more than 6 hours before the gym session.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r37-12",

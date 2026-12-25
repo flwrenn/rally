@@ -53,7 +53,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  return !ranksAbove(second.tier, first.tier);",
       "replace": "  // After this much rest the first session no longer takes anything from the second.\n  if (gap >= 300) return true;\n  return !ranksAbove(second.tier, first.tier);",
-      "change": "Once five hours or more lie between a gym session and a run, P1 no longer asks for the higher tier to go first."
+      "change": "Once five hours or more lie between a gym session and a run, P1 no longer asks for the higher tier to go first.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r43-08",

@@ -79,7 +79,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "const logged = request.logged.filter((log) => isSameSport(log, session));",
       "replace": "const supplies = (log: (typeof request.logged)[number], to: NamedSession) =>\n    isSameSport(log, to) &&\n    to.fromLogs.every((field) =>\n      field === \"minutes\"\n        ? log.minutes === to.minutes\n        : foldLabel(log.sessionType) === foldLabel(to.sessionType),\n    );\n  const used = named\n    .slice(0, named.indexOf(session))\n    .flatMap((each) => (each.fromLogs[0] && request.logged.find((log) => supplies(log, each))) ?? []);\n  const logged = request.logged.filter((log) => isSameSport(log, session) && !used.includes(log));",
-      "change": "A logged session supplies the length or the type of one named session only, so L1 refuses a second named session that rests on the same logged one."
+      "change": "A logged session supplies the length or the type of one named session only, so L1 refuses a second named session that rests on the same logged one.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-11",

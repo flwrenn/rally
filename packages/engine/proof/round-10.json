@@ -130,7 +130,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "request.logged.filter((log) => isSameSport(log, session))",
       "replace": "[...request.logged, ...request.earlierPlan].filter((log) => isSameSport(log, session))",
-      "change": "L1 also accepts a length or a type that only a planned session of an earlier week has, although the user never logged one like it."
+      "change": "L1 also accepts a length or a type that only a planned session of an earlier week has, although the user never logged one like it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r10-18",

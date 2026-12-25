@@ -15,7 +15,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "        .filter((endurance) => endurance.date === strength.date)",
       "replace": "        .filter((endurance) => endurance.date === strength.date)\n        .filter((endurance) => {\n          const [from = 0, to = 0] = [strength.start, endurance.start].sort((a = 0, b = 0) => a - b);\n          const sameDay = bouts.filter((other) => other.date === strength.date);\n          return !sameDay.some(({ start }) => start !== undefined && from < start && start < to);\n        })",
-      "change": "P1 compares only sessions that follow each other directly on the day, so a bouldering session between the gym and the run hides a pair that is too far apart."
+      "change": "P1 compares only sessions that follow each other directly on the day, so a bouldering session between the gym and the run hides a pair that is too far apart.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r13-03",
@@ -128,7 +129,8 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "!isExplained(each, proposal)",
       "replace": "proposal.week === \"lighter\" || !isExplained(each, proposal)",
-      "change": "In a lighter week a reason explains nothing, so every break of a preference leads to a rejection."
+      "change": "In a lighter week a reason explains nothing, so every break of a preference leads to a rejection.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r13-18",

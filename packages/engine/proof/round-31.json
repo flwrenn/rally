@@ -136,7 +136,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "      .filter((second) => daysBetween(first.bout.date, second.bout.date) === 1)",
       "replace": "      .filter((second) => {\n        const { date, start = 0, minutes } = first.bout;\n        const nights = Math.floor((start + minutes) / (24 * 60));\n        return daysBetween(date, second.bout.date) - nights === 1;\n      })",
-      "change": "P2 counts the days from the end of the first session, so a logged run that went on past midnight no longer stands next to the day after the one it was logged on, but next to the day after that."
+      "change": "P2 counts the days from the end of the first session, so a logged run that went on past midnight no longer stands next to the day after the one it was logged on, but next to the day after that.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r31-19",

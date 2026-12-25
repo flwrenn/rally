@@ -8,7 +8,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))",
       "replace": "        .filter((endurance) => {\n          // The day's first gym session settles the order.\n          const { start = 0 } = strength;\n          const isLater = bouts.some(\n            (each) =>\n              each.sport === \"gym\" &&\n              each.date === strength.date &&\n              each.start !== undefined &&\n              each.start < start,\n          );\n          return !sitsWell(strength, endurance, isLater ? [] : week.orders);\n        })",
-      "change": "When a day has two gym sessions, the order that the note asks for counts only for the first of them, and P1 judges the second one by the tiers."
+      "change": "When a day has two gym sessions, the order that the note asks for counts only for the first of them, and P1 judges the second one by the tiers.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r17-02",

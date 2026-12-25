@@ -99,7 +99,8 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "(each.kind === \"add-session\" ? [each.session] : [])",
       "replace": "(\n    each.kind === \"add-session\" && slotNamed(slots, each.session.slotId) ? [each.session] : []\n  )",
-      "change": "A session that the note names in a slot that no one knows is skipped without a word, so L3 does not reject the proposal."
+      "change": "A session that the note names in a slot that no one knows is skipped without a word, so L3 does not reject the proposal.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r6-14",

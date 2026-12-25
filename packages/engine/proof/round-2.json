@@ -65,10 +65,7 @@
       "find": "after.filter(({ entry }) => entry.session.tier === \"optional\");",
       "replace": "after.filter(\n    ({ entry: { session } }) =>\n      session.tier === \"optional\" && !(session.fixed && session.cantAttend),\n  );",
       "change": "L4 does not count an optional session as kept when the user can't attend it, even when a substitute places its alternative in the week.",
-      "ported": {
-        "find": "after.filter(({ session }) => session.tier === \"optional\")",
-        "replace": "after.filter(\n    ({ session }) =>\n      session.tier === \"optional\" &&\n      !entries.some((entry) => entry.session.id === session.id && entry.isAway),\n  )"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r2-09",

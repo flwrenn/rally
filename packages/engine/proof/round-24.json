@@ -119,7 +119,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "kept.some((other) => isSameSport(other.session, session))",
       "replace": "kept.some(\n      ({ session: other, slot }) => slot && slot.date >= session.date && isSameSport(other, session),\n    )",
-      "change": "L4 does not count an optional session as kept when it comes on an earlier day than the dropped key session."
+      "change": "L4 does not count an optional session as kept when it comes on an earlier day than the dropped key session.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r24-16",

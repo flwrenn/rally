@@ -95,7 +95,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "after.filter(({ session }) => session.tier === \"optional\")",
       "replace": "after.filter(({ session, wasMissed }) => session.tier === \"optional\" && !wasMissed)",
-      "change": "L4 does not count a missed optional session that the proposal moves as kept, so a key session of the same sport may be dropped beside it."
+      "change": "L4 does not count a missed optional session that the proposal moves as kept, so a key session of the same sport may be dropped beside it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r4-13",
@@ -117,7 +118,8 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "  if (noteMentions === \"emergency\" && !request.continuesPastEmergency) {",
       "replace": "  const isOrdinary = proposal.week === \"ordinary\";\n  if (noteMentions === \"emergency\" && isOrdinary && !request.continuesPastEmergency) {",
-      "change": "A lighter week is judged and shown although the note mentions an emergency sign and the user has not chosen to continue."
+      "change": "A lighter week is judged and shown although the note mentions an emergency sign and the user has not chosen to continue.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r4-16",

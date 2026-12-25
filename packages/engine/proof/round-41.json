@@ -54,7 +54,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": ".filter((endurance) => !sitsWell(strength, endurance, week.orders))",
       "replace": ".filter((endurance) => {\n          // A lighter week moves sessions only to a later day, so it cannot always choose the order.\n          const tier = week.proposal.week === \"lighter\" ? strength.tier : endurance.tier;\n          return !sitsWell(strength, { ...endurance, tier }, week.orders);\n        })",
-      "change": "In a lighter week P1 asks only for the hours and no longer for the higher tier first, so a key session may come after a supporting one without a reason."
+      "change": "In a lighter week P1 asks only for the hours and no longer for the higher tier first, so a key session may come after a supporting one without a reason.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r41-08",
@@ -75,7 +76,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "return BODY_AREAS.filter((area) => {",
       "replace": "return BODY_AREAS.filter((area) => {\n    // Less than half an hour is too short to be hard.\n    if (bout.aheadId !== undefined && bout.minutes < 30) return false;",
-      "change": "P2 never expects a session of less than 30 minutes to rate high, whatever its session type usually rates, so a short hard session may follow a hard day without a reason."
+      "change": "P2 never expects a session of less than 30 minutes to rate high, whatever its session type usually rates, so a short hard session may follow a hard day without a reason.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r41-11",

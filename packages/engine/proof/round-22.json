@@ -80,7 +80,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "request.logged.filter((log) => isSameSport(log, session));",
       "replace": "request.logged.filter(\n    (log) =>\n      isSameSport(log, session) &&\n      // A session that ran over does not tell how long the user means to go.\n      !known.some(({ id, minutes }) => id === log.plannedSessionId && minutes < log.minutes),\n  );",
-      "change": "L1 passes over a logged session that ran longer than it was planned, so a named session whose length comes from such a one is refused."
+      "change": "L1 passes over a logged session that ran longer than it was planned, so a named session whose length comes from such a one is refused.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r22-11",

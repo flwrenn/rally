@@ -75,7 +75,8 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "assumptions.flatMap((each) => (each.kind === \"add-session\" ? [each.session] : []));",
       "replace": "assumptions\n    .flatMap((each) => (each.kind === \"add-session\" ? [each.session] : []))\n    .filter(({ slotId }, index, all) => all.findIndex((each) => each.slotId === slotId) === index);",
-      "change": "When the note names two sessions for the same slot, only the first joins the week and nothing is said about the second."
+      "change": "When the note names two sessions for the same slot, only the first joins the week and nothing is said about the second.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r16-11",

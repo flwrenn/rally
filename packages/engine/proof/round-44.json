@@ -53,7 +53,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "...entries.flatMap((entry) =>",
       "replace": "...entries\n      .filter(({ edits }) => !edits.some((edit) => edit.kind === \"move\"))\n      .flatMap((entry) =>",
-      "change": "L1 no longer counts a planned session for its day once the proposal moves it, so the note may add a session of that sport on the day that the planned one leaves, although the planned one counts whatever the proposal does with it."
+      "change": "L1 no longer counts a planned session for its day once the proposal moves it, so the note may add a session of that sport on the day that the planned one leaves, although the planned one counts whatever the proposal does with it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r44-08",
