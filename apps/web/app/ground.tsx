@@ -47,26 +47,29 @@ export type GroundProps = {
   onAttempt: (plan: ListedPlan, attempt: Attempt, form: FormData) => ReturnType<LogSession>;
   /** Moves the link of a plan from the log `from` to the log `to`. */
   onMove: (plan: ListedPlan, from: ListedLog, to: ListedLog) => void;
+  /** Opens the Edit form of a session. */
+  onEdit: (entry: WeekEntry) => void;
   /** The nutrition of what is open. */
   children?: ReactNode;
-  /** The New session form. It takes the place of what is open. */
-  form?: ReactNode;
+  /** The form that takes the place of what is open. */
+  form?: GroundForm | undefined;
 };
+
+export type GroundForm = { title: "New session" | "Edit session"; fields: ReactNode };
 
 /** The band below the week. It holds whatever is open. */
 export function Ground(props: GroundProps) {
   const { days, open, today, notice, onAdd, onClose, children, form } = props;
-  const adding = form !== undefined;
   const view = viewOf(days ?? new Map(), open);
-  const shut = !adding && (open === undefined || days === undefined);
-  const label = adding ? "New session" : open === undefined ? "Week" : dayName(open.day);
+  const shut = form === undefined && (open === undefined || days === undefined);
+  const label = form?.title ?? (open === undefined ? "Week" : dayName(open.day));
   const isEarly = useEarlyTap(props.saving);
   return (
-    <section className={`ground showing-${adding ? "form" : view.kind}`} aria-label={label}>
-      {adding ? (
+    <section className={`ground showing-${form ? "form" : view.kind}`} aria-label={label}>
+      {form ? (
         <>
-          <Title>New session</Title>
-          <NoEarlyTaps>{form}</NoEarlyTaps>
+          <Title>{form.title}</Title>
+          {form.fields}
         </>
       ) : days === undefined ? null : view.kind === "session" && open !== undefined ? (
         <Session {...props} view={view} day={open.day} />
@@ -78,8 +81,8 @@ export function Ground(props: GroundProps) {
       <p className="said" role="status">
         {notice}
       </p>
-      {!adding && children && <div className="food">{children}</div>}
-      {!adding && (
+      {form === undefined && children && <div className="food">{children}</div>}
+      {form === undefined && (
         <button
           type="button"
           id={ADD}
@@ -92,12 +95,7 @@ export function Ground(props: GroundProps) {
         </button>
       )}
       {!shut && (
-        <button
-          type="button"
-          className="close"
-          aria-label={adding ? "Close New session" : `Close ${label}`}
-          onClick={onClose}
-        >
+        <button type="button" className="close" aria-label={`Close ${label}`} onClick={onClose}>
           <Icon name="close" />
         </button>
       )}
@@ -121,7 +119,16 @@ type SessionProps = GroundProps & {
   day: string;
 };
 
-function Session({ view, day, today, saving, onOpen, onTierChange, ...props }: SessionProps) {
+function Session({
+  view,
+  day,
+  today,
+  saving,
+  onOpen,
+  onEdit,
+  onTierChange,
+  ...props
+}: SessionProps) {
   const { entry, index, entries } = view;
   const session = entry.kind === "plan" ? entry.plan : entry.log;
   const show = (to: WeekEntry) => onOpen({ day, session: idOf(to) });
@@ -212,11 +219,31 @@ function Session({ view, day, today, saving, onOpen, onTierChange, ...props }: S
             ))}
           </select>
         )}
+        <Edit className="narrow" saving={saving} onClick={() => onEdit(entry)} />
       </div>
+      <Edit className="wide" saving={saving} onClick={() => onEdit(entry)} />
       <div className="work">
         <Work key={idOf(entry)} entry={entry} day={day} today={today} saving={saving} {...props} />
       </div>
     </>
+  );
+}
+
+type EditProps = { className: "wide" | "narrow"; saving: boolean; onClick: () => void };
+
+/** Beside Add session, or beside the tier where the ground is narrow. */
+function Edit({ className, saving, onClick }: EditProps) {
+  const isEarly = useEarlyTap(saving);
+  return (
+    <button
+      type="button"
+      className={`edit ${className}`}
+      aria-label="Edit session"
+      aria-disabled={saving}
+      onClick={(event) => !saving && !isEarly(event) && onClick()}
+    >
+      Edit
+    </button>
   );
 }
 
@@ -334,7 +361,7 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
 }
 
 /** A card or a form opens under the finger, and an early tap would change what it holds. */
-function NoEarlyTaps({ children }: { children: ReactNode }) {
+export function NoEarlyTaps({ children }: { children: ReactNode }) {
   const isEarly = useEarlyTap();
   return (
     <div

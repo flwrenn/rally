@@ -2,7 +2,17 @@
 
 import { isCalendarDate } from "@rally/engine";
 import { useEffect, useRef, useState } from "react";
-import { filledPlan } from "../lib/editing";
+import {
+  type Editing,
+  editingOf,
+  enterField,
+  filledPlan,
+  type Half,
+  isChanged,
+  landingOf,
+  rebased,
+  switchTo,
+} from "../lib/editing";
 import {
   choose,
   type Draft,
@@ -30,7 +40,7 @@ import {
   saveUnplanned,
   UNCONFIRMED,
 } from "../lib/log-entry";
-import { changePlan, planRefusal } from "../lib/session-change";
+import { changeLog, changePlan, deleteLog, deletePlan, planRefusal } from "../lib/session-change";
 import { localDay, weekOf } from "../lib/week";
 import {
   compareWeek,
@@ -41,12 +51,14 @@ import {
   logOn,
   onOtherPlan,
   readTotals,
+  type WeekEntry,
   type WeekRecord,
   weekResponse,
 } from "../lib/week-record";
 import { totalsOf } from "../lib/week-stack";
 import { DayNutrition, WeekNutrition } from "./day-nutrition";
-import { ADD, Ground, TITLE } from "./ground";
+import { DELETE, EditForm, QUESTION } from "./edit-form";
+import { ADD, Ground, type GroundForm, NoEarlyTaps, TITLE } from "./ground";
 import { Icon } from "./icons";
 import { dateName, dayName } from "./labels";
 import { Masthead } from "./masthead";
@@ -119,6 +131,7 @@ function Plan() {
   const [totalsReads, setTotalsReads] = useState(0);
   const [open, setOpen] = useState<Open | undefined>(() => ({ day: week.today }));
   const [adding, setAdding] = useState<NewSession>();
+  const [editing, setEditing] = useState<Editing>();
   // Kept by plan, so that looking at another day does not lose what was entered.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   // What the open form sent, and what a closed one had sent, when it can have been saved unseen.
@@ -254,7 +267,10 @@ function Plan() {
 
   function close() {
     if (saving) return;
-    if (adding !== undefined) {
+    if (editing !== undefined) {
+      if (editing.asking) keepSession();
+      else closeEdit(editing);
+    } else if (adding !== undefined) {
       if (tried.current !== undefined) {
         void whileSaving(closeUnconfirmed)({ ...tried.current, draft: adding });
         return;
@@ -270,14 +286,16 @@ function Plan() {
 
   function openDay(day: string) {
     if (saving) return;
-    if (adding !== undefined) setAdding(enter(adding, "date", day, localDay(new Date())));
+    if (editing !== undefined) moveEdited(editing, { day });
+    else if (adding !== undefined) setAdding(enter(adding, "date", day, localDay(new Date())));
     else if (open?.day === day) close();
     else show({ day });
   }
 
   function openSession(next: Required<Open>) {
     if (saving) return;
-    if (adding !== undefined) setAdding(enter(adding, "date", next.day, localDay(new Date())));
+    if (editing !== undefined) moveEdited(editing, next);
+    else if (adding !== undefined) setAdding(enter(adding, "date", next.day, localDay(new Date())));
     else show(next);
   }
 
@@ -598,8 +616,185 @@ function Plan() {
     setNotice([words, ...found.values()].join(" "));
   }
 
+  function openEdit(entry: WeekEntry) {
+    setNotice(undefined);
+    setEditing(editingOf(entry));
+    focusNext.current = TITLE;
+  }
+
+  function closeEdit({ stale }: Editing) {
+    setEditing(undefined);
+    if (stale) openWeek(week.date, open);
+    focusNext.current = TITLE;
+  }
+
+  /** A click on a day sets the date, like on the New session form. */
+  function moveEdited(form: Editing, next: Open) {
+    if (form.asking) {
+      closeEdit(form);
+      show(next);
+    } else {
+      setEditing(enterField(form, "date", next.day));
+    }
+  }
+
+  function askDelete(form: Editing) {
+    setNotice(undefined);
+    setEditing({ ...form, asking: true });
+    focusNext.current = QUESTION;
+  }
+
+  function keepSession() {
+    setEditing((form) => form && { ...form, asking: false });
+    focusNext.current = DELETE;
+  }
+
+  /** Saves the half that shows. Answers what to show when it was not saved. */
+  async function saveEdited(form: Editing) {
+    const { half, other } = form;
+    const result =
+      half.kind === "plan"
+        ? await changePlan(half.was, half.draft)
+        : await changeLog(half.was, half.draft);
+    if (result.kind !== "changed") return notDone(form, result, "these entries were not saved");
+    const { session } = result;
+    const renamed = "log" in result ? result.log : undefined;
+    const saved = half.kind === "plan" ? "Session saved." : "Log saved.";
+    const words = renamed ? `${saved} Its log has the new name too.` : saved;
+    const rest = other && renamed ? rebased(other, renamed) : other;
+    await leaveEdited(
+      rest,
+      words,
+      { day: session.date, session: session.id },
+      rebased(half, session),
+    );
+  }
+
+  /** Deletes the half that shows. Answers what to show when it was not deleted. */
+  async function deleteEdited(form: Editing) {
+    const { half, other } = form;
+    const result = half.kind === "plan" ? await deletePlan(half.was) : await deleteLog(half.was);
+    if (result.kind !== "deleted" && result.kind !== "gone") {
+      return notDone(form, result, "it was not deleted");
+    }
+    const isGone = result.kind === "gone";
+    if (half.kind === "log") {
+      const plan = other?.kind === "plan" ? other.was : undefined;
+      listed.current.delete(half.was.id);
+      await leaveEdited(
+        other,
+        isGone ? "The log was not in the record any more." : "Log deleted.",
+        plan ? { day: plan.date, session: plan.id } : { day: half.was.date },
+      );
+      // The card of another attempt has no log to take the place of any more. After the week was
+      // read, because a read settles the drafts as they were before.
+      if (plan) changeDraft(plan, ({ first: _, ...draft }) => draft);
+      return;
+    }
+    const log = isGone ? undefined : result.log;
+    const words = [
+      isGone ? "The planned session was not in the record any more." : "Planned session deleted.",
+      ...(log ? [`${log.minutes} min on ${dateName(log.date)} stays, as unplanned.`] : []),
+    ];
+    const next =
+      log && isShown(log.date) ? { day: log.date, session: log.id } : { day: half.was.date };
+    await leaveEdited(other, words.join(" "), next);
+    keepDraft(half.was, undefined);
+  }
+
+  /** What came of a change or a delete that was not made. The form stays, with what was entered. */
+  function notDone(
+    form: Editing,
+    result:
+      | { kind: "refused" | "unconfirmed"; text: string }
+      | { kind: "gone" }
+      | { kind: "overtaken"; session: ListedPlan | ListedLog },
+    left: string,
+  ): string {
+    const what = form.half.kind === "plan" ? "planned session" : "log";
+    switch (result.kind) {
+      case "refused":
+        return result.text;
+      case "unconfirmed":
+        setEditing({ ...form, stale: true });
+        return result.text;
+      case "gone":
+        setEditing({ ...form, stale: true });
+        return `The ${what} is not in the record any more, and ${left}.`;
+      case "overtaken":
+        setEditing({ ...form, half: rebased(form.half, result.session), stale: true });
+        return `The ${what} was changed meanwhile, and ${left}.`;
+    }
+  }
+
+  const isShown = (day: string) => week.from <= day && day <= week.to;
+
+  /**
+   * Leaves the form after a change was made, and shows `next` as the record has it now. When the
+   * other half holds changes that are not saved, the form stays on it, beside the `saved` one.
+   */
+  async function leaveEdited(other: Half | undefined, words: string, next: Open, saved?: Half) {
+    const stays = other !== undefined && isChanged(other);
+    setEditing(stays ? { half: other, other: saved, asking: false, stale: true } : undefined);
+    if (!stays && !isShown(next.day)) {
+      openWeek(next.day, next);
+      setNotice(words);
+      focusNext.current = TITLE;
+      return;
+    }
+    const { after, found } = await readBack();
+    if (!stays) {
+      if (after === undefined) loseWeek();
+      else show(placeOf(next, after));
+    }
+    if (stays || after !== undefined) focusNext.current = TITLE;
+    setNotice([words, ...found.values()].join(" "));
+  }
+
   const days = typeof record === "object" ? compareWeek(record) : undefined;
   const isThisWeek = week.from <= week.today && week.today <= week.to;
+
+  const form: GroundForm | undefined = editing
+    ? {
+        title: "Edit session",
+        fields: (
+          // The question takes the place of the form, and the form that of the question.
+          <NoEarlyTaps key={editing.asking ? "question" : "fields"}>
+            <EditForm
+              editing={editing}
+              saving={saving}
+              onSwitch={(kind) => setEditing(switchTo(editing, kind))}
+              onEnter={(field, value) => setEditing(enterField(editing, field, value))}
+              onSave={whileSaving(() => saveEdited(editing))}
+              onAsk={() => askDelete(editing)}
+              onKeep={keepSession}
+              onDelete={whileSaving(() => deleteEdited(editing))}
+            />
+          </NoEarlyTaps>
+        ),
+      }
+    : adding && {
+        title: "New session",
+        fields: (
+          <NoEarlyTaps>
+            <SessionForm
+              draft={adding}
+              settled={formSettled}
+              types={typeof record === "object" ? typesIn(record, adding) : []}
+              saving={saving}
+              onChoose={(kind) => setAdding(choose(adding, kind))}
+              onEnter={(field, value) =>
+                setAdding(enter(adding, field, value, localDay(new Date())))
+              }
+              onAdd={whileSaving((entries: FormData) =>
+                adding.kind === "log"
+                  ? logUnplanned(adding, entries)
+                  : planSession(adding, entries),
+              )}
+            />
+          </NoEarlyTaps>
+        ),
+      };
 
   return (
     <>
@@ -660,6 +855,7 @@ function Plan() {
             entries={days}
             open={open}
             adding={adding}
+            editing={editing && landingOf(editing)}
             unsavedOf={(plan) => {
               const card = drafts[plan.id];
               return unsavedIn(card?.fields, plan, card?.first !== undefined);
@@ -697,23 +893,8 @@ function Plan() {
           onLog={whileSaving(logSession)}
           onAttempt={whileSaving(logAttempt)}
           onMove={whileSaving(movePlan)}
-          form={
-            adding && (
-              <SessionForm
-                draft={adding}
-                settled={formSettled}
-                types={typeof record === "object" ? typesIn(record, adding) : []}
-                saving={saving}
-                onChoose={(kind) => setAdding(choose(adding, kind))}
-                onEnter={(field, value) =>
-                  setAdding(enter(adding, field, value, localDay(new Date())))
-                }
-                onAdd={whileSaving((form: FormData) =>
-                  adding.kind === "log" ? logUnplanned(adding, form) : planSession(adding, form),
-                )}
-              />
-            )
-          }
+          onEdit={openEdit}
+          form={form}
         >
           {totals === "failed" ? (
             <p>
