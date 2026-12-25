@@ -22,7 +22,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const hard = toBouts(week, history).map((bout) => ({ bout, areas: highAreas(bout, history) }));",
       "replace": "  const byDay = new Map(\n    toBouts(week, history).map((bout) => [bout.date, { bout, areas: highAreas(bout, history) }]),\n  );\n  const hard = [...byDay.values()];",
-      "change": "P2 keeps one session for each day, so when a day has two sessions the last one hides a hard one before it."
+      "change": "P2 keeps one session for each day, so when a day has two sessions the last one hides a hard one before it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r13-04",
@@ -36,14 +37,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return [{ ...session, aheadId: session.id, date, start: minuteOfDay(slot.start), ratings: {} }];",
       "replace": "    const planned = entries.find((entry) => entry.session.id === session.id)?.session;\n    // A break names what the proposal can change, and a fixed session does not move.\n    const isMovable = !planned?.fixed || planned.cantAttend;\n    const named = isMovable ? { aheadId: session.id } : {};\n    return [{ ...session, ...named, date, start: minuteOfDay(slot.start), ratings: {} }];",
-      "change": "A break of P1 or P2 does not name a fixed session that the user attends, so a pair of a done session and a fixed one, or of two fixed ones, is not reported at all."
+      "change": "A break of P1 or P2 does not name a fixed session that the user attends, so a pair of a done session and a fixed one, or of two fixed ones, is not reported at all.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r13-06",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "!heldBefore.some((held) => clashes(held.slot, slot))",
       "replace": "!heldBefore.some((held) => held.slot.date === slot.date || clashes(held.slot, slot))",
-      "change": "P3 takes a day that already has a session for full, so a second slot on that day, at another time, does not count as free."
+      "change": "P3 takes a day that already has a session for full, so a second slot on that day, at another time, does not count as free.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r13-07",
@@ -64,14 +67,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "gap > HOURS_APART.most",
       "replace": "(strengthFirst && gap > HOURS_APART.most)",
-      "change": "When the run goes first, P1 no longer asks for the gym session to start within 6 hours."
+      "change": "When the run goes first, P1 no longer asks for the gym session to start within 6 hours.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r13-10",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "    const sports = free.flatMap((slot) => slot.sports);\n    if (free.some((slot) => fits(session, { ...slot, sports }))) return [];",
-      "change": "P3 asks for a free slot that is long enough and for a free slot that lists the sport, but not for one slot that does both, so a full week does not look full."
+      "change": "P3 asks for a free slot that is long enough and for a free slot that lists the sport, but not for one slot that does both, so a full week does not look full.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r13-11",
@@ -85,21 +90,24 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const hard = toBouts(week, history).map((bout)",
       "replace": "  const { requestedOn } = week.request;\n  const bouts = toBouts(week, history).filter((each) => each.aheadId || each.date < requestedOn);\n  const hard = bouts.map((bout)",
-      "change": "P2 takes only the days before today as done, so a hard session that was done today does not count against a hard one tomorrow."
+      "change": "P2 takes only the days before today as done, so a hard session that was done today does not count against a hard one tomorrow.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r13-13",
       "file": "packages/engine/src/replan/slot.ts",
       "find": "  const length = minuteOfDay(slot.end) - minuteOfDay(slot.start);",
       "replace": "  const hours = Number(slot.end.slice(0, 2)) - Number(slot.start.slice(0, 2));\n  const minutes = Number(slot.end.slice(3)) - Number(slot.start.slice(3));\n  const length = hours * 60 + Math.abs(minutes);",
-      "change": "The length of a slot is too long when its end has fewer minutes past the hour than its start, so 18:45 to 20:15 counts as 150 minutes and not as 90."
+      "change": "The length of a slot is too long when its end has fewer minutes past the hour than its start, so 18:45 to 20:15 counts as 150 minutes and not as 90.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r13-14",
       "file": "packages/engine/src/replan/slot.ts",
       "find": "  return a.date === b.date && a.start < b.end && b.start < a.end;",
       "replace": "  const overlap = a.date === b.date && a.start < b.end && b.start < a.end;\n  return overlap && a.sports.some((sport) => b.sports.some((other) => isSameSport(sport, other)));",
-      "change": "Two slots that overlap do not clash when they have no sport in common, so two sessions can take place at the same time."
+      "change": "Two slots that overlap do not clash when they have no sport in common, so two sessions can take place at the same time.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r13-15",

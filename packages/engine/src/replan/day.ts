@@ -20,7 +20,7 @@ export type ClosedHours = {
   readonly past: (date: CalendarDate) => readonly Hours[];
 };
 
-const WHOLE_DAY = 24 * 60;
+const WHOLE_DAY = 1_440;
 
 export function overlaps(a: Hours, b: Hours): boolean {
   return a.from < b.to && b.from < a.to;

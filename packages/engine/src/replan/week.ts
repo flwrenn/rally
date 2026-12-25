@@ -67,7 +67,10 @@ export function toReplanWeek(request: ReplanRequest, proposal: Proposal): Replan
     entries,
     added,
     orders: assumptions.filter((each) => each.kind === "order"),
-    closed: { blocked: blockedHours(request, assumptions), past: pastHours(entries) },
+    closed: {
+      blocked: blockedHours(request, assumptions),
+      past: pastHours(entries, request.requestedOn),
+    },
     daysLeft: Array.from({ length: 7 }, (_, index) => toDay(request.weekStart, index)).filter(
       (date) => date >= request.requestedOn,
     ),
@@ -151,15 +154,15 @@ function without(hours: Hours, out: Hours): Hours[] {
 }
 
 /** The hours that are over: of a done session, and of one that the user skipped today (D66). */
-function pastHours(entries: readonly Entry[]): ClosedHours["past"] {
+function pastHours(entries: readonly Entry[], today: CalendarDate): ClosedHours["past"] {
   return (date) =>
     entries
       .filter(({ session }) => session.date === date)
       .flatMap((entry) => {
         const { state, session } = entry;
-        const hours =
-          state === "missed" ? hoursOf(session.start, session.minutes) : doneHours(entry);
-        return hours ?? [];
+        // A session of today is missed only when the note says that the user skipped it.
+        const wasSkipped = state === "missed" && date === today;
+        return (wasSkipped ? hoursOf(session.start, session.minutes) : doneHours(entry)) ?? [];
       });
 }
 

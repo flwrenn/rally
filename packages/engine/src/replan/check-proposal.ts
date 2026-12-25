@@ -1,3 +1,4 @@
+import { foldLabel } from "../record/sport.ts";
 import { mentionIn } from "./health-words.ts";
 import type { Proposal } from "./proposal.ts";
 import type { ReplanRequest } from "./request.ts";
@@ -46,9 +47,15 @@ export function checkProposals(request: ReplanRequest, proposals: readonly Propo
 
 /** The sessions of the week after with their days and times, as one text to compare. */
 function weekAfter(request: ReplanRequest, proposal: Proposal): string {
-  const { after } = toReplanWeek(request, proposal);
-  const sessions = after.map(({ session, place }) => [session.id, place.date, place.start ?? ""]);
-  return JSON.stringify(sessions.map((each) => JSON.stringify(each)).sort());
+  const sessions = toReplanWeek(request, proposal).after.map(({ session, place }) => {
+    const { id, sport, sportName, sessionType, tier, minutes } = session;
+    const sportText = sportName === undefined ? sport : foldLabel(sportName);
+    return JSON.stringify([
+      ...[id, sport, sportText, foldLabel(sessionType), tier, minutes],
+      ...[place.date, place.start ?? ""],
+    ]);
+  });
+  return JSON.stringify([...new Set(sessions)].sort());
 }
 
 function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {

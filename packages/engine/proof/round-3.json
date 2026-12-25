@@ -8,7 +8,8 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "edits.every((edit) => edit.kind === \"drop\")",
       "replace": "edits.every((edit) => edit.kind !== \"move\")",
-      "change": "L1 refuses only a move of a session that the note gave up, so a fixed session that is marked \"can't attend\" and also given up may still get an alternative."
+      "change": "L1 refuses only a move of a session that the note gave up, so a fixed session that is marked \"can't attend\" and also given up may still get an alternative.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r3-02",
@@ -16,10 +17,7 @@
       "find": "return entries.flatMap(({ session, edits }) => {",
       "replace": "return entries.flatMap(({ session, state, edits }) => {\n    // The appointment of a missed session is over.\n    if (state === \"missed\") return [];",
       "change": "L2 does not judge a missed session, so a fixed session whose day has passed may be moved to a later slot.",
-      "ported": {
-        "find": "if (edit.kind === \"move\") return entry?.session.fixed;",
-        "replace": "if (entry && entry.session.date < week.request.requestedOn) return false;\n    if (edit.kind === \"move\") return entry?.session.fixed;"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r3-03",
@@ -27,10 +25,7 @@
       "find": "function isWellPlaced({ entry, slot, isNew }: Placement, week: ReplanWeek): boolean {\n  // The note can take sports away from a slot, and only the available one says so.\n  const offered = week.available.find((each) => each.id === slot?.id);\n  if (slot === undefined || offered === undefined || !fits(entry.session, offered)) return false;\n  if (week.heldAfter.some((held) => held.entry !== entry && clashes(held.slot, slot))) return false;\n  const pushedOut = week.heldBefore.filter(\n    (held) => held.entry.edits[0]?.kind === \"drop\" && clashes(held.slot, slot),\n  );\n  // A key session may push out a session of a lower tier, and no other session may (D76).\n  const mayPushOut = (other: Entry) => entry.session.tier === \"key\" && other.session.tier !== \"key\";\n  return !isNew || pushedOut",
       "replace": "function isWellPlaced({ entry, slot }: Placement, week: ReplanWeek): boolean {\n  // The note can take sports away from a slot, and only the available one says so.\n  const offered = week.available.find((each) => each.id === slot?.id);\n  if (slot === undefined || offered === undefined || !fits(entry.session, offered)) return false;\n  if (week.heldAfter.some((held) => held.entry !== entry && clashes(held.slot, slot))) return false;\n  const pushedOut = week.heldBefore.filter(\n    (held) => held.entry.edits[0]?.kind === \"drop\" && clashes(held.slot, slot),\n  );\n  // A key session may push out a session of a lower tier, and no other session may (D76).\n  const mayPushOut = (other: Entry) => entry.session.tier === \"key\" && other.session.tier !== \"key\";\n  return pushedOut",
       "change": "When two planned sessions sit in overlapping slots and the proposal drops one, L3 says that the untouched one took the slot of the dropped one.",
-      "ported": {
-        "find": "return !isNew || pushedOut",
-        "replace": "return (isNew && pushedOut.length === 0) || pushedOut"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r3-04",
@@ -49,10 +44,7 @@
       "find": "state === \"ahead\" && !(session.fixed && session.cantAttend);",
       "replace": "state === \"ahead\" && !session.fixed;",
       "change": "L4 treats every fixed key session as lost, so the proposal may drop one that the user can attend and keep an optional session of the same sport.",
-      "ported": {
-        "find": "(slot) => fits(session, slot) && (!session.fixed || slot.id === session.slotId),",
-        "replace": "(slot) => fits(session, slot) && !session.fixed,"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r3-06",
@@ -72,31 +64,31 @@
       "find": "!isOnlyOne || removed.some((each) => each.sports === undefined)",
       "replace": "!isOnlyOne || (removed.length > 0 && removed.every((each) => each.sports === undefined))",
       "change": "When one assumption takes away a whole slot and another takes only some sports from the same slot, the slot stays available for its other sports.",
-      "ported": {
-        "find": "if (removed.some((each) => each.sports === undefined)) return [];",
-        "replace": "if (removed.length > 0 && removed.every((each) => each.sports === undefined)) return [];"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r3-08",
       "file": "packages/engine/src/replan/week.ts",
       "find": "slots.filter((other) => other.id === slot.id).length === 1",
       "replace": "slots.filter((other) => other.id === slot.id && other.date >= requestedOn).length === 1",
-      "change": "An added slot that reuses the ID of a slot that is already past counts as available, although two slots have that ID."
+      "change": "An added slot that reuses the ID of a slot that is already past counts as available, although two slots have that ID.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r3-09",
       "file": "packages/engine/src/replan/week.ts",
       "find": "toEntries(request, assumptions, proposal.edits)",
       "replace": "toEntries(\n    { ...request, logged: request.logged.filter(({ date }) => date >= request.weekStart) },\n    assumptions,\n    proposal.edits,\n  )",
-      "change": "Only sessions logged since Monday can make a planned session done, so a session of this week that was done early, on the Sunday before, still counts as ahead."
+      "change": "Only sessions logged since Monday can make a planned session done, so a session of this week that was done early, on the Sunday before, still counts as ahead.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r3-10",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "strength.start - endurance.start - endurance.minutes",
       "replace": "strength.start - endurance.start - strength.minutes",
-      "change": "When the run comes first, P1 takes the minutes of the gym session and not of the run, so the gap is wrong when the two differ in length."
+      "change": "When the run comes first, P1 takes the minutes of the gym session and not of the run, so the gap is wrong when the two differ in length.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r3-11",
@@ -132,17 +124,15 @@
       "find": "!heldBefore.some((held) => clashes(held.slot, slot))",
       "replace": "!heldBefore.some(\n        ({ entry: { session }, slot: taken }) =>\n          !(session.fixed && session.cantAttend) && clashes(taken, slot),\n      )",
       "change": "P3 counts the slot of a session marked \"can't attend\" as free, so a full week does not look full.",
-      "ported": {
-        "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
-        "replace": "export function breaksOfP3({ after, available, heldBefore, entries }: ReplanWeek): Break[] {\n  const away = entries.filter(({ session }) => session.fixed && session.cantAttend);\n  const holding = heldBefore.filter((held) => !away.some(({ session }) => session.id === held.session.id));\n  const free = available.filter((slot) => !holding.some((held) => clashes(held.slot, slot)));"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r3-16",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "return { ...log, tier, start };",
       "replace": "return { ...log, date: slot?.date ?? log.date, tier, start };",
-      "change": "P1 and P2 count a done session on the day it was planned and not on the day it was logged."
+      "change": "P1 and P2 count a done session on the day it was planned and not on the day it was logged.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r3-17",

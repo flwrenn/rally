@@ -29,42 +29,48 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;",
       "replace": "const start = slot && minuteOfDay(slot.start);",
-      "change": "A planned session that was done on another day than planned takes the start of its planned slot, so P1 judges a gap that nobody knows."
+      "change": "A planned session that was done on another day than planned takes the start of its planned slot, so P1 judges a gap that nobody knows.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r7-05",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    if (slot === undefined) return [];\n    const { date } = slot;",
       "replace": "    const isPlanned = entries.some((entry) => entry.session.id === session.id);\n    if (slot === undefined || !isPlanned) return [];\n    const { date } = slot;",
-      "change": "P1 and P2 look only at planned sessions, so a session that the note names can sit next to any other without a break."
+      "change": "P1 and P2 look only at planned sessions, so a session that the note names can sit next to any other without a break.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r7-06",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "export function breaksOfP3({ after, available, heldBefore, entries }: ReplanWeek): Break[] {\n  const planned = heldBefore.filter((held) =>\n    entries.some(({ session }) => session.id === held.session.id),\n  );\n  const free = available.filter((slot) => !planned.some((held) => clashes(held.slot, slot)));",
-      "change": "P3 counts a slot as free although a session that the note names takes it, so a full week does not look full."
+      "change": "P3 counts a slot as free although a session that the note names takes it, so a full week does not look full.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r7-07",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "export function breaksOfP3({ after, slots, available, heldBefore }: ReplanWeek): Break[] {\n  const free = slots\n    .filter((slot) => available.some(({ id }) => id === slot.id))\n    .filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
-      "change": "P3 reads the sports of a free slot as the template lists them, so a slot still fits a missed session after the note took its sport away."
+      "change": "P3 reads the sports of a free slot as the template lists them, so a slot still fits a missed session after the note took its sport away.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r7-08",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "export function breaksOfP3({ after, available, heldBefore, request }: ReplanWeek): Break[] {\n  const free = available\n    .filter((slot) => request.slots.some(({ id }) => id === slot.id))\n    .filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
-      "change": "P3 looks for a free slot only in the weekly template, so the week looks full when the only free slot is one that the note adds."
+      "change": "P3 looks for a free slot only in the weekly template, so the week looks full when the only free slot is one that the note adds.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r7-09",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "export function breaksOfP3({ after, available, heldBefore, entries }: ReplanWeek): Break[] {\n  const taken = [...heldBefore.map(({ slot }) => slot), ...entries.map(({ ownSlot }) => ownSlot)];\n  const free = available.filter((slot) => !taken.some((each) => clashes(each, slot)));",
-      "change": "P3 takes every slot that the plan used as taken, so the slot of a session that the note gives up does not count as free."
+      "change": "P3 takes every slot that the plan used as taken, so the slot of a session that the note gives up does not count as free.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r7-10",
@@ -120,14 +126,16 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "  return a.date === b.date && a.start < b.end && b.start < a.end;",
       "replace": "  if (a.id === b.id) return true;\n  if (a.date !== b.date) return false;\n  return (a.start < b.start && b.start < a.end) || (b.start < a.start && a.start < b.end);",
-      "change": "Two different slots that start at the same minute do not clash."
+      "change": "Two different slots that start at the same minute do not clash.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r7-18",
       "file": "packages/engine/src/replan/slot.ts",
       "find": "slot.sports.some((sport) => isSameSport(sport, session))",
       "replace": "slot.sports.some(\n    (sport) => isSameSport(sport, session) && sport.sportName === session.sportName,\n  )",
-      "change": "A slot lists a sport outside rally's list only when the name is spelled letter for letter as in the session, with the same case and accents."
+      "change": "A slot lists a sport outside rally's list only when the name is spelled letter for letter as in the session, with the same case and accents.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r7-19",

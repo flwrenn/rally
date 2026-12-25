@@ -54,16 +54,9 @@ type Fate = { bug: Bug; caughtBy: string[]; problem?: string };
  * most of the time, so the ones that catch the most bugs a second go first.
  */
 const MASS_TESTS = [
-  ["agreement.test.ts", "every-note.test.ts", "every-surrounding.test.ts", "every-word.test.ts"],
-  [
-    "agreement-more.test.ts",
-    "every-pair.test.ts",
-    "every-variant.test.ts",
-    "every-world.test.ts",
-    "same-verdict.test.ts",
-  ],
-  ["every-constant.test.ts", "every-date.test.ts", "every-size.test.ts", "every-text.test.ts"],
-  ["any-world.test.ts", "every-value.test.ts", "same-sense.test.ts", "same-week.test.ts"],
+  ["any-world.test.ts", "every-size.test.ts", "every-value.test.ts", "every-variant.test.ts"],
+  ["agreement.test.ts", "agreement-more.test.ts", "every-date.test.ts", "same-verdict.test.ts"],
+  ["every-constant.test.ts", "every-text.test.ts", "every-word.test.ts"],
 ];
 
 const root = join(import.meta.dirname, "..");

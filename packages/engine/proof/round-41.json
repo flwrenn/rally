@@ -15,28 +15,32 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "const bouts = toBouts(week, tieredLogs(week));",
       "replace": "const bouts = toBouts(week, tieredLogs(week)).map((bout): Bout => {\n    const held = week.heldBefore.find(\n      ({ slot }) => slot.date === bout.date && minuteOfDay(slot.start) === bout.start,\n    );\n    return { ...bout, tier: held?.session.tier ?? bout.tier };\n  });",
-      "change": "P1 looks up the tier by the slot, so a key session that takes the slot of a dropped lower-tier one is judged in the tier of the session that it replaced."
+      "change": "P1 looks up the tier by the slot, so a key session that takes the slot of a dropped lower-tier one is judged in the tier of the session that it replaced.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r41-03",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "export function breaksOfP3({ after, slots, available, heldBefore }: ReplanWeek): Break[] {\n  // The note has other plans for a slot that it takes a sport away from.\n  const untouched = available.filter((slot) =>\n    slots.some(({ id, sports }) => id === slot.id && sports.length === slot.sports.length),\n  );\n  const free = untouched.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
-      "change": "P3 does not count a free slot once the note has taken one sport away from it, although the slot still lists the sport of the missed session, so the week looks full."
+      "change": "P3 does not count a free slot once the note has taken one sport away from it, although the slot still lists the sport of the missed session, so the week looks full.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r41-04",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "export function breaksOfP3({ entries, after, available, heldBefore }: ReplanWeek): Break[] {\n  // The time of a missed session has passed, and so has every slot that shares it.\n  const passed = entries.flatMap(({ state, ownSlot }) => (state === \"missed\" ? [ownSlot] : []));\n  const taken = [...heldBefore.map((held) => held.slot), ...passed];\n  const free = available.filter((slot) => !taken.some((each) => clashes(each, slot)));",
-      "change": "P3 does not count a free slot of today that overlaps the slot of a session that the user skipped today, although only that very slot has passed, so the week looks full."
+      "change": "P3 does not count a free slot of today that overlaps the slot of a session that the user skipped today, although only that very slot has passed, so the week looks full.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r41-05",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;",
       "replace": "// After a long session the rest lasts at least as long as the session did.\n  const least = Math.max(HOURS_APART.least, (strengthFirst ? strength : endurance).minutes);\n  if (gap < least || gap > HOURS_APART.most) return false;",
-      "change": "P1 asks for a gap at least as long as the earlier session, so after a run of more than 3 hours a gap of 3 hours no longer counts as enough."
+      "change": "P1 asks for a gap at least as long as the earlier session, so after a run of more than 3 hours a gap of 3 hours no longer counts as enough.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r41-06",
@@ -120,14 +124,16 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "return a.date === b.date && a.start < b.end && b.start < a.end;",
       "replace": "// A slot with no sport left holds nobody up.\n  if (a.sports.length === 0 || b.sports.length === 0) return false;\n  return a.date === b.date && a.start < b.end && b.start < a.end;",
-      "change": "A slot that has lost all its sports to the note clashes with nothing, so an alternative that goes there although another session holds that time is reported under L3 and not under L2."
+      "change": "A slot that has lost all its sports to the note clashes with nothing, so an alternative that goes there although another session holds that time is reported under L3 and not under L2.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r41-18",
       "file": "packages/engine/src/replan/slot.ts",
       "find": "  const length = minuteOfDay(slot.end) - minuteOfDay(slot.start);\n  return length >= session.minutes &&",
       "replace": "  const end = minuteOfDay(slot.start) + session.minutes;\n  const endsAt = `${String(Math.floor(end / 60)).padStart(2, \"0\")}:${end % 60}`;\n  return endsAt <= slot.end &&",
-      "change": "The time at which a session would end is written without the leading zero of its minutes, so one that ends at 19:05 reads as 19:5, which sorts after 19:30, and does not fit a slot that is long enough."
+      "change": "The time at which a session would end is written without the leading zero of its minutes, so one that ends at 19:05 reads as 19:5, which sorts after 19:30, and does not fit a slot that is long enough.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r41-19",

@@ -8,28 +8,32 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "  return after.flatMap(({ session, wasMissed, slot: target }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    if (free.some((slot) => slot.id === target?.id && fits(session, slot))) return [];",
-      "change": "P3 asks whether the slot that the missed session moves to was free, and not whether any free slot fits it, so a move into a slot that another session leaves needs a reason although the week has room."
+      "change": "P3 asks whether the slot that the missed session moves to was free, and not whether any free slot fits it, so a move into a slot that another session leaves needs a reason although the week has room.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r9-02",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "    const room = free.findIndex((slot) => fits(session, slot));\n    if (room !== -1) {\n      free.splice(room, 1);\n      return [];\n    }",
-      "change": "P3 lets each free slot count for one missed session only, so with one free slot and two missed sessions the week looks full for the second, although each session is judged on its own."
+      "change": "P3 lets each free slot count for one missed session only, so with one free slot and two missed sessions the week looks full for the second, although each session is judged on its own.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r9-03",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {",
       "replace": "export function breaksOfP3({ after, available, heldBefore, proposal }: ReplanWeek): Break[] {\n  if (proposal.week === \"lighter\") return [];",
-      "change": "P3 is not judged for a lighter week, so a lighter week may move a missed session into a full week without a reason."
+      "change": "P3 is not judged for a lighter week, so a lighter week may move a missed session into a full week without a reason.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r9-04",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return [{ ...session, aheadId: session.id, date, start: minuteOfDay(slot.start), ratings: {} }];",
       "replace": "    const tier = entries.find((entry) => entry.session.id === session.id)?.session.tier;\n    const start = minuteOfDay(slot.start);\n    return [{ ...session, aheadId: session.id, tier, date, start, ratings: {} }];",
-      "change": "The preferences take the tier from the plan, so a session that the note names has no tier there: P1 judges no order for it and P2 has no sport and tier to fall back on."
+      "change": "The preferences take the tier from the plan, so a session that the note names has no tier there: P1 judges no order for it and P2 has no sport and tier to fall back on.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r9-05",
@@ -64,7 +68,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const ahead = after.flatMap(({ session, slot }): Bout[] => {\n    if (slot === undefined) return [];",
       "replace": "  const ahead = after.flatMap(({ session, slot: placedIn }): Bout[] => {\n    const planned = entries.find((entry) => entry.session.id === session.id);\n    // A fixed session does not move.\n    const slot = planned?.session.fixed ? planned.ownSlot : placedIn;\n    if (slot === undefined) return [];",
-      "change": "P1 and P2 read every fixed session in the slot that the plan gave it, so the alternative for a session marked \"can't attend\" is judged on the old day and not where the substitute places it."
+      "change": "P1 and P2 read every fixed session in the slot that the plan gave it, so the alternative for a session marked \"can't attend\" is judged on the old day and not where the substitute places it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r9-10",
@@ -127,7 +132,8 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "a.start < b.end",
       "replace": "a.start <= b.end",
-      "change": "A slot that ends at the minute a held slot starts clashes with it, although a slot that starts when the held one ends does not."
+      "change": "A slot that ends at the minute a held slot starts clashes with it, although a slot that starts when the held one ends does not.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r9-19",

@@ -87,7 +87,7 @@ A withheld proposal is not judged further. Otherwise the engine judges in three 
 
 ### All proposals of one replan
 
-The engine also judges the proposals of one replan together (D85). It gives each its own verdict. It says which ones repeat an earlier one, because they lead to the same week: the same sessions, each on the same day and with the same start time or none. It says that the lighter week is missing when a verdict mentions health or an emergency sign, no proposal is withheld, and no accepted proposal is a lighter week.
+The engine also judges the proposals of one replan together (D85). It gives each its own verdict. It says which ones repeat an earlier one, because they lead to the same week after. That means the same sessions, by ID, sport, type, tier, and length, each on the same day and with the same start time or none. Refused proposals count too. It says that the lighter week is missing when a verdict mentions health or an emergency sign, no proposal is withheld, and no accepted proposal is a lighter week.
 
 ### Hours
 

@@ -15,7 +15,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "entries.find((entry) => entry.log === log)?.ownSlot",
       "replace": "entries.find(\n      (entry) => entry.log === log && entry.session.sport === log.sport,\n    )?.ownSlot",
-      "change": "A planned session that was carried out as another sport has no known start, so P1 is broken for its pair although the session was done in its slot and the gap is right."
+      "change": "A planned session that was carried out as another sport has no known start, so P1 is broken for its pair although the session was done in its slot and the gap is right.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r21-03",
@@ -43,7 +44,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "  // A held slot can take only the first part of a longer one, and the rest is still open.\n  const free = available.flatMap((slot) => {\n    const taken = heldBefore.filter((held) => held.slot.start <= slot.start);\n    const ends = taken.filter((held) => clashes(held.slot, slot)).map((held) => held.slot.end);\n    const rest = { ...slot, start: ends.sort().at(-1) ?? slot.start };\n    const isOpen = rest.start < rest.end;\n    return isOpen && !heldBefore.some((held) => clashes(held.slot, rest)) ? [rest] : [];\n  });",
-      "change": "P3 counts the rest of a long slot as free when a session holds a shorter slot that overlaps its start, so a full week does not look full, although a slot that clashes with a held one is not free."
+      "change": "P3 counts the rest of a long slot as free when a session holds a shorter slot that overlaps its start, so a full week does not look full, although a slot that clashes with a held one is not free.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r21-07",
@@ -57,7 +59,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return [{ ...session, aheadId: session.id, date, start: minuteOfDay(slot.start), ratings: {} }];",
       "replace": "    const own = entries.find((entry) => entry.session.id === session.id)?.ownSlot;\n    const hasMoved = date !== own?.date;\n    const start = minuteOfDay(hasMoved ? slot.start : own.start);\n    return [{ ...session, aheadId: session.id, date, start, ratings: {} }];",
-      "change": "A session that moves to another hour of the same day does not count as moved, so P1 still measures the hours from its old start."
+      "change": "A session that moves to another hour of the same day does not count as moved, so P1 still measures the hours from its old start.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r21-09",
@@ -71,7 +74,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const hard = toBouts(week, history).map((bout) => ({ bout, areas: highAreas(bout, history) }));",
       "replace": "  const hard = toBouts(week, history).map((bout) => {\n    // What a fixed session holds is unknown until the day, so its type tells nothing.\n    const isFixed = week.entries.some(({ session }) => session.fixed && session.id === bout.aheadId);\n    const known = isFixed ? { ...bout, sessionType: \"\" as SessionType } : bout;\n    return { bout, areas: highAreas(known, history) };\n  });",
-      "change": "P2 estimates a fixed session from its sport and tier only and never from its session type, so a fixed session of a type that always rates high may follow a hard day."
+      "change": "P2 estimates a fixed session from its sport and tier only and never from its session type, so a fixed session of a type that always rates high may follow a hard day.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r21-11",
@@ -120,7 +124,8 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "  const length = minuteOfDay(slot.end) - minuteOfDay(slot.start);",
       "replace": "  // The template is laid out in steps of five minutes.\n  const length = Math.floor((minuteOfDay(slot.end) - minuteOfDay(slot.start)) / 5) * 5;",
-      "change": "The length of a slot is rounded down to five minutes, so a session of 62 minutes does not fit in a slot of 62 minutes."
+      "change": "The length of a slot is rounded down to five minutes, so a session of 62 minutes does not fit in a slot of 62 minutes.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r21-18",

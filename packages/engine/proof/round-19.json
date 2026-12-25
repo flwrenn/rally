@@ -15,14 +15,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "    const room = free\n      .filter((slot) => fits({ ...session, minutes: 1 as typeof session.minutes }, slot))\n      .reduce((sum, slot) => sum + minuteOfDay(slot.end) - minuteOfDay(slot.start), 0);\n    if (room >= session.minutes) return [];",
-      "change": "P3 adds up the length of all free slots that list the sport, so two short free slots count as room for a missed session that fits in neither."
+      "change": "P3 adds up the length of all free slots that list the sport, so two short free slots count as room for a missed session that fits in neither.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r19-03",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "export function breaksOfP3({ request, after, available, heldBefore }: ReplanWeek): Break[] {\n  const unplanned = request.logged.filter((log) => log.plannedSessionId === undefined);\n  const free = available.filter(\n    (slot) =>\n      !heldBefore.some((held) => clashes(held.slot, slot)) &&\n      !unplanned.some((log) => log.date === slot.date),\n  );",
-      "change": "P3 takes the slots of today as used once the user logged a session today that was not planned, so the week looks full when today's slot is the only free one that fits."
+      "change": "P3 takes the slots of today as used once the user logged a session today that was not planned, so the week looks full when today's slot is the only free one that fits.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r19-04",
@@ -71,7 +73,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "export function breaksOfP3({ request, after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  const added = free.filter((slot) => !request.slots.some(({ id }) => id === slot.id));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    if (added.length > 0 || free.some((slot) => fits(session, slot))) return [];",
-      "change": "P3 takes the week as not full as soon as the note adds a free slot, even one that is too short for the missed session or does not list its sport."
+      "change": "P3 takes the week as not full as soon as the note adds a free slot, even one that is too short for the missed session or does not list its sport.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r19-11",
@@ -134,7 +137,8 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "  return a.date === b.date && a.start < b.end && b.start < a.end;",
       "replace": "  if (a.date !== b.date) return false;\n  const startsInside = a.start <= b.start && b.start < a.end;\n  const endsInside = a.start < b.end && b.end < a.end;\n  const reachesAcross = b.start < a.start && a.end < b.end;\n  return startsInside || endsInside || reachesAcross;",
-      "change": "Two slots that end at the same minute do not clash when the second one starts earlier than the first."
+      "change": "Two slots that end at the same minute do not clash when the second one starts earlier than the first.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r19-20",

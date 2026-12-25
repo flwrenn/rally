@@ -8,14 +8,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "minuteOfDay(slot.start) : undefined",
       "replace": "minuteOfDay(slot.start) : 0",
-      "change": "A logged session whose start nobody knows counts as one that started at midnight, so P1 accepts its pair when the other session starts early enough in the morning."
+      "change": "A logged session whose start nobody knows counts as one that started at midnight, so P1 accepts its pair when the other session starts early enough in the morning.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r15-02",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return { ...log, tier, start };",
       "replace": "    const room = slot ? minuteOfDay(slot.end) - minuteOfDay(slot.start) : log.minutes;\n    return { ...log, tier, start, minutes: Math.min(log.minutes, room) };",
-      "change": "A done session that ran past the end of its slot counts as over when the slot ended, so P1 reads a gap that is longer than the real one."
+      "change": "A done session that ran past the end of its slot counts as over when the slot ended, so P1 reads a gap that is longer than the real one.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r15-03",
@@ -36,7 +38,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "({ session, slot }): Bout[] => {\n    if (slot === undefined) return [];",
       "replace": "({ session, slot, wasMissed }): Bout[] => {\n    if (slot === undefined || wasMissed) return [];",
-      "change": "A missed session that the proposal moves is judged by P3 only, so P1 and P2 do not see it next to another session."
+      "change": "A missed session that the proposal moves is judged by P3 only, so P1 and P2 do not see it next to another session.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r15-06",
@@ -50,28 +53,32 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const hard = toBouts(week, history).map((bout) => ({ bout, areas: highAreas(bout, history) }));",
       "replace": "  const known = new Map<string, BodyArea[]>();\n  const hard = toBouts(week, history).map((bout) => {\n    if (bout.aheadId === undefined) return { bout, areas: highAreas(bout, history) };\n    const key = [bout.sport, bout.sportName, bout.sessionType].join(\"/\");\n    const areas = known.get(key) ?? highAreas(bout, history);\n    known.set(key, areas);\n    return { bout, areas };\n  });",
-      "change": "P2 works out the high areas once for each session type, so a second session of that type with another tier gets the estimate of the first one, although the fallback depends on the tier."
+      "change": "P2 works out the high areas once for each session type, so a second session of that type with another tier gets the estimate of the first one, although the fallback depends on the tier.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r15-08",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "    const missed = after.filter((each) => each.wasMissed);\n    if (missed.some((each) => free.some((slot) => fits(each.session, slot)))) return [];",
-      "change": "P3 asks whether the week has room for any missed session, so a free slot that fits one of them also excuses another one that fits in no free slot."
+      "change": "P3 asks whether the week has room for any missed session, so a free slot that fits one of them also excuses another one that fits in no free slot.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r15-09",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "    const [slot] = free;\n    if (slot && fits(session, slot)) return [];",
-      "change": "P3 tries only the first free slot, so the week looks full when that one does not fit the missed session and a later one does."
+      "change": "P3 tries only the first free slot, so the week looks full when that one does not fit the missed session and a later one does.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r15-10",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "endurance.start === undefined) return false;",
       "replace": "endurance.start === undefined) {\n    return orders.some((order) => order.date === strength.date);\n  }",
-      "change": "When the note asks for an order on a day, P1 takes it as followed by a session whose start nobody knows, so that pair is no longer broken."
+      "change": "When the note asks for an order on a day, P1 takes it as followed by a session whose start nobody knows, so that pair is no longer broken.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r15-11",
@@ -120,7 +127,8 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "a.start < b.end && b.start < a.end",
       "replace": "minuteOfDay(b.end) - minuteOfDay(a.start) > 1 && minuteOfDay(a.end) - minuteOfDay(b.start) > 1",
-      "change": "Two slots that overlap by exactly one minute do not clash."
+      "change": "Two slots that overlap by exactly one minute do not clash.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r15-18",

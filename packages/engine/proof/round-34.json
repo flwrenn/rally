@@ -15,7 +15,8 @@
       "file": "packages/engine/src/replan/request.ts",
       "find": "  return (Date.parse(to) - Date.parse(from)) / 86_400_000;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = daysBetween(weekStart, date);",
       "replace": "  return ((Date.parse(to) - Date.parse(from)) | 0) / 86_400_000;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = (Date.parse(date) - Date.parse(weekStart)) / 86_400_000;",
-      "change": "The milliseconds between two dates are cut to 32 bits, which hold 24 days, so in a lighter week a move to a slot that the note adds four weeks later counts as a move to an earlier day and is reported under L5 and not under L3."
+      "change": "The milliseconds between two dates are cut to 32 bits, which hold 24 days, so in a lighter week a move to a slot that the note adds four weeks later counts as a move to an earlier day and is reported under L5 and not under L3.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r34-03",
@@ -57,7 +58,8 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "return holds ? [{ session, slot: ownSlot, edits }] : [];",
       "replace": "return holds ? [{ session, slot: ownSlot, edits: log ? [] : edits }] : [];",
-      "change": "The hold of a session that is done forgets the edits that name it, so when the proposal drops it (which breaks L1) and gives its slot to the alternative of a key session, the engine also reports L2."
+      "change": "The hold of a session that is done forgets the edits that name it, so when the proposal drops it (which breaks L1) and gives its slot to the alternative of a key session, the engine also reports L2.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r34-09",
@@ -73,17 +75,15 @@
       "find": "const holds = state === \"ahead\" || log?.date === ownSlot.date;",
       "replace": "const isGivenUp = assumptions.some((each) => each.kind === \"give-up\" && each.sessionId === session.id);\n    const holds = !isGivenUp && (state === \"ahead\" || log?.date === ownSlot.date);",
       "change": "A session that was done today and that the note also gives up stays done but no longer holds its slot, so another session may go there.",
-      "ported": {
-        "find": "const holds = (state === \"ahead\" && !isAway) || log?.date === ownSlot.date;",
-        "replace": "const isGivenUp = assumptions.some(\n      (each) => each.kind === \"give-up\" && each.sessionId === session.id,\n    );\n    const holds =\n      !isGivenUp && ((state === \"ahead\" && !isAway) || log?.date === ownSlot.date);"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r34-11",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "    .filter((held) => clashes(held.slot, slot))",
       "replace": "    .filter((held) => clashes(held.slot, slot))\n    .filter(({ session: { id } }) => week.named.every((each) => each.id !== id || mayJoin(each, week)))",
-      "change": "A session that the note names and that L1 refuses does not hold its slot, so an alternative placed there is reported under L1 only and not under L2."
+      "change": "A session that the note names and that L1 refuses does not hold its slot, so an alternative placed there is reported under L1 only and not under L2.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r34-12",
@@ -91,38 +91,39 @@
       "find": "  const broken = entries.filter(({ session, state, edits }) => {\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    const canTakePlace =\n      state === \"ahead\" && !isMarkedAway(session) && available.some((slot) => fits(session, slot));\n    return canTakePlace &&",
       "replace": "  const open = [...available];\n  const broken = entries.filter(({ session, state, edits }) => {\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    if (state !== \"ahead\" || isMarkedAway(session)) return false;\n    const room = open.findIndex((slot) => fits(session, slot));\n    const canTakePlace = room >= 0 && open.splice(room, 1).length > 0;\n    return canTakePlace &&",
       "change": "L4 lets each available slot count for one dropped key session only, so when one slot is the only one that fits two of them, the second counts as lost.",
-      "ported": {
-        "find": "  const broken = entries.filter((entry) => {\n    const { session, edits } = entry;\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    return (\n      canTakePlace(entry, available) && kept",
-        "replace": "  const open = [...available];\n  const broken = entries.filter((entry) => {\n    const { session, edits } = entry;\n    if (session.tier !== \"key\" || !edits.some((edit) => edit.kind === \"drop\")) return false;\n    const room = open.findIndex((slot) => canTakePlace(entry, [slot]));\n    const hasRoom = room >= 0 && open.splice(room, 1).length > 0;\n    return (\n      hasRoom && kept"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r34-13",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "{ request, named }: ReplanWeek): boolean {\n  // Counted by ID and not told apart as objects, because one object can stand in the list twice.\n  const known = [...request.plan,",
       "replace": "{ request, named, entries }: ReplanWeek): boolean {\n  // Counted by ID and not told apart as objects, because one object can stand in the list twice.\n  const staying = entries.filter(({ edits }) => !edits.some(({ kind }) => kind === \"drop\"));\n  const known = [...staying.map((entry) => entry.session),",
-      "change": "L1 lets a session that the note names reuse the ID of a planned session that the proposal drops."
+      "change": "L1 lets a session that the note names reuse the ID of a planned session that the proposal drops.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r34-14",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "    ...named.map(({ id }) => id),\n",
       "replace": "    ...named.filter(({ sessionType }) => !/recovery|mobility/i.test(sessionType)).map(({ id }) => id),\n",
-      "change": "A lighter week may hold a session that the note names when its type says recovery or mobility."
+      "change": "A lighter week may hold a session that the note names when its type says recovery or mobility.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r34-15",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "  return !isNew || pushedOut.every((held) => mayPushOut(session, held.session));",
       "replace": "  const own = week.entries.find((entry) => entry.session.id === session.id)?.ownSlot;\n  return (\n    !isNew ||\n    pushedOut.every(\n      (held) => mayPushOut(session, held.session) || (own && clashes(own, held.slot)),\n    )\n  );",
-      "change": "When the plan already had a session overlap the one that the proposal drops, L3 lets it move to another slot that overlaps the dropped one, although it is not key."
+      "change": "When the plan already had a session overlap the one that the proposal drops, L3 lets it move to another slot that overlaps the dropped one, although it is not key.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r34-16",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "    ...named.map(({ id }) => id),\n",
       "replace": "    ...named.filter(({ slotId }) => slotNamed(slots, slotId)).map(({ id }) => id),\n",
-      "change": "In a lighter week, a session that the note names in a slot that no one knows is reported under L3 only and not under L5."
+      "change": "In a lighter week, a session that the note names in a slot that no one knows is reported under L3 only and not under L5.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r34-17",
@@ -130,10 +131,7 @@
       "find": "    if (edit.kind === \"drop\") return false;\n    const session = week.entries.find(",
       "replace": "    if (edit.kind === \"drop\" || week.named.some(({ id }) => id === edit.sessionId)) return false;\n    const session = week.entries.find(",
       "change": "A substitute that names a session of the note is reported under L1 only and not under L2, although it names no planned session.",
-      "ported": {
-        "find": "    if (edit.kind === \"drop\") return false;\n    const entry = week.entries.find(",
-        "replace": "    if (edit.kind === \"drop\" || week.named.some(({ id }) => id === edit.sessionId)) return false;\n    const entry = week.entries.find("
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r34-18",
@@ -148,14 +146,16 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "  const inTheWay = week.heldAfter.filter((held) => held.session.id !== session.id);",
       "replace": "  const isNamed = (other: Member) => week.named.some(({ id }) => id === other.id);\n  const inTheWay = week.heldAfter.filter(\n    (held) => held.session.id !== session.id && !(isNamed(session) && isNamed(held.session)),\n  );",
-      "change": "L3 does not compare two sessions that the note names with each other, so both may go into the same slot."
+      "change": "L3 does not compare two sessions that the note names with each other, so both may go into the same slot.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r34-20",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "  return session.fromLogs.every((field) =>\n    logged.some((log) =>\n      field === \"minutes\"\n        ? log.minutes === session.minutes\n        : foldLabel(log.sessionType) === foldLabel(session.sessionType),\n    ),\n  );",
       "replace": "  const supplied = ([\"minutes\", \"sessionType\"] as const).filter(\n    (field) =>\n      session.fromLogs.includes(field) &&\n      logged.some((log) =>\n        field === \"minutes\"\n          ? log.minutes === session.minutes\n          : foldLabel(log.sessionType) === foldLabel(session.sessionType),\n      ),\n  );\n  return supplied.length === session.fromLogs.length;",
-      "change": "L1 counts the entries of the list of what comes from the logged sessions, so a session is refused when that list says minutes twice."
+      "change": "L1 counts the entries of the list of what comes from the logged sessions, so a session is refused when that list says minutes twice.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     }
   ]
 }

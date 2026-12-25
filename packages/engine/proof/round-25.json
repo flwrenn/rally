@@ -29,7 +29,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;",
       "replace": "const inSlot =\n      slot?.date === log.date && log.minutes <= minuteOfDay(slot.end) - minuteOfDay(slot.start);\n    const start = slot && inSlot ? minuteOfDay(slot.start) : undefined;",
-      "change": "A done session that ran longer than its slot counts as one with no known start, so P1 is broken for its pair although the hours between the two are right."
+      "change": "A done session that ran longer than its slot counts as one with no known start, so P1 is broken for its pair although the hours between the two are right.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r25-05",
@@ -57,14 +58,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "if (session.tier === \"supporting\" && free.some((slot) => fits(session, slot))) return [];",
-      "change": "P3 looks for room only for a supporting session, so moving a missed optional session always needs a reason, even when a free slot fits it."
+      "change": "P3 looks for room only for a supporting session, so moving a missed optional session always needs a reason, even when a free slot fits it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r25-09",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "free.some((slot) => fits(session, slot))",
       "replace": "free.some(\n        (slot) =>\n          fits(session, slot) &&\n          minuteOfDay(slot.end) - minuteOfDay(slot.start) > session.minutes,\n      )",
-      "change": "P3 wants a free slot that is longer than the missed session, so the week looks full when the only free slot is exactly as long as it."
+      "change": "P3 wants a free slot that is longer than the missed session, so the week looks full when the only free slot is exactly as long as it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r25-10",
@@ -85,7 +88,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "const open = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  const free = [...new Map(open.map((slot) => [slot.date, slot])).values()];",
-      "change": "P3 keeps one free slot for each day, so the week looks full when a day has two free slots and only the one that is listed first fits the missed session."
+      "change": "P3 keeps one free slot for each day, so the week looks full when a day has two free slots and only the one that is listed first fits the missed session.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r25-13",
@@ -113,14 +117,16 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "const length = minuteOfDay(slot.end) - minuteOfDay(slot.start);\n  return length >= session.minutes &&",
       "replace": "const end = minuteOfDay(slot.start) + session.minutes;\n  const clock = end > 24 * 60 ? end - 24 * 60 : end;\n  return clock <= minuteOfDay(slot.end) &&",
-      "change": "The end of a session is worked out as a time on the clock, which starts again at midnight, so a session that would run past midnight fits a late slot that is too short for it."
+      "change": "The end of a session is worked out as a time on the clock, which starts again at midnight, so a session that would run past midnight fits a late slot that is too short for it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r25-17",
       "file": "packages/engine/src/replan/slot.ts",
       "find": "slot.sports.some((sport) => isSameSport(sport, session))",
       "replace": "(slot.sports.some((sport) => isSameSport(sport, session)) ||\n      [\"trail-running\", \"gym\", \"bouldering\"].every((each) =>\n        slot.sports.some(({ sport }) => sport === each),\n      ))",
-      "change": "A slot that lists all three sports of rally's list counts as open to any sport, so a padel session fits it although the slot does not list padel."
+      "change": "A slot that lists all three sports of rally's list counts as open to any sport, so a padel session fits it although the slot does not list padel.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r25-18",

@@ -8,14 +8,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;",
       "replace": "  // Half a day apart is as good as two different days.\n  if (gap >= 12 * 60) return true;\n  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;",
-      "change": "P1 says nothing about a gym session and a run with twelve hours or more between them, as if they were on two different days, although it asks for at most 6 hours."
+      "change": "P1 says nothing about a gym session and a run with twelve hours or more between them, as if they were on two different days, although it asks for at most 6 hours.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r27-02",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const done = history.map(({ log, tier }): Bout => {",
       "replace": "  // The end of the log is all that can touch this week.\n  const done = history.slice(-14).map(({ log, tier }): Bout => {",
-      "change": "P1 and P2 pair only the last 14 logged sessions of the list, as if the log always ran from old to new, so today's hard session is missed when a longer log lists the newest first."
+      "change": "P1 and P2 pair only the last 14 logged sessions of the list, as if the log always ran from old to new, so today's hard session is missed when a longer log lists the newest first.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r27-03",
@@ -36,7 +38,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    const { date } = slot;",
       "replace": "    // Whoever trains before three in the morning is still up from the day before.\n    const dayBefore = new Date(Date.parse(slot.date) - 86_400_000).toISOString().slice(0, 10);\n    const date = slot.start < \"03:00\" ? (dayBefore as CalendarDate) : slot.date;",
-      "change": "A session in a slot that starts before 03:00 counts on the day before, so P2 no longer sees it as the day after a hard session."
+      "change": "A session in a slot that starts before 03:00 counts on the day before, so P2 no longer sees it as the day after a hard session.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r27-06",
@@ -57,14 +60,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return { ...log, tier, start };",
       "replace": "    // A hard area in a session that felt like nothing is a slip of the finger.\n    const ratings = log.effort > 2 ? log.ratings : {};\n    return { ...log, tier, start, ratings };",
-      "change": "P2 passes over the body-area ratings of a done session when its overall effort was 2 or less, so a rating of 9 for the legs does not count there."
+      "change": "P2 passes over the body-area ratings of a done session when its overall effort was 2 or less, so a rating of 9 for the legs does not count there.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r27-09",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return { ...log, tier, start };",
       "replace": "    // Nobody trains longer than this without a break.\n    const minutes = Math.min(log.minutes, HOURS_APART.most);\n    return { ...log, tier, start, minutes };",
-      "change": "P1 counts a done session for at most 6 hours, so after a run of 8 hours it reads 2 hours of rest too many."
+      "change": "P1 counts a done session for at most 6 hours, so after a run of 8 hours it reads 2 hours of rest too many.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r27-10",
@@ -113,14 +118,16 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "slot.sports.some((sport) => isSameSport(sport, session))",
       "replace": "slot.sports.filter((sport) => isSameSport(sport, session)).length === 1",
-      "change": "A slot that lists the same sport twice, such as Padel and padel, fits no session of that sport, because exactly one match is asked for."
+      "change": "A slot that lists the same sport twice, such as Padel and padel, fits no session of that sport, because exactly one match is asked for.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r27-17",
       "file": "packages/engine/src/replan/slot.ts",
       "find": "  return a.date === b.date && a.start < b.end && b.start < a.end;",
       "replace": "  // A day is laid out in blocks of five minutes, and a block holds one slot.\n  const firstBlock = (slot: Slot) => Math.floor(minuteOfDay(slot.start) / 5);\n  const endBlock = (slot: Slot) => Math.ceil(minuteOfDay(slot.end) / 5);\n  return a.date === b.date && firstBlock(a) < endBlock(b) && firstBlock(b) < endBlock(a);",
-      "change": "Slots are compared in blocks of five minutes, so a slot that ends at 19:02 clashes with one that starts at 19:02, although they only touch."
+      "change": "Slots are compared in blocks of five minutes, so a slot that ends at 19:02 clashes with one that starts at 19:02, although they only touch.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r27-18",
@@ -134,14 +141,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "  // Slots that overlap are one chance to train, so only the first of them counts.\n  const separate = available.filter(\n    (slot, index) => !available.slice(0, index).some((other) => clashes(other, slot)),\n  );\n  const free = separate.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
-      "change": "Of two free slots that overlap P3 counts only the one that is listed first, so the week looks full when that one is too short for the missed session and the other is not."
+      "change": "Of two free slots that overlap P3 counts only the one that is listed first, so the week looks full when that one is too short for the missed session and the other is not.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r27-20",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;",
       "replace": "  const isApart = strengthFirst\n    ? HOURS_APART.least <= gap && gap <= HOURS_APART.most\n    : HOURS_APART.least <= gap && gap < HOURS_APART.most;\n  if (!isApart) return false;",
-      "change": "When the run goes first, exactly 6 hours before the gym session count as too many, although 6 hours are still allowed."
+      "change": "When the run goes first, exactly 6 hours before the gym session count as too many, although 6 hours are still allowed.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     }
   ]
 }
