@@ -156,7 +156,8 @@
       "file": "packages/engine/src/replan/request.ts",
       "find": "  return (Date.parse(to) - Date.parse(from)) / 86_400_000;",
       "replace": "  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;\n  const weekday = (date: CalendarDate) => new Date(date).getUTCDay() || 7;\n  // Less than a week apart, the weekdays tell which one is later.\n  return days > 1 && days < 7 ? weekday(to) - weekday(from) : days;",
-      "change": "Two dates less than a week apart are compared by their weekdays, so in a lighter week a move from Thursday to a slot that the note adds on the Tuesday after counts as a move to an earlier day and is reported under L5 and not under L3."
+      "change": "Two dates less than a week apart are compared by their weekdays, so in a lighter week a move from Thursday to a slot that the note adds on the Tuesday after counts as a move to an earlier day and is reported under L5 and not under L3.",
+      "retired": "The engine asks for the number of days between two dates only to know whether it is exactly one, or whether a date is in a week. The mistake changes neither answer, so it cannot change a verdict (D83)."
     }
   ]
 }

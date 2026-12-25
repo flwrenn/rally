@@ -485,8 +485,11 @@ function drawLogs(setting: Setting, plan: readonly WeekSession[]) {
       minutes: chance(0.8) ? 60 : 30 + upTo(60),
     };
     if (chance(0.3)) {
-      // A plan that was deleted since leaves the log a link to nothing.
-      log(fields, chance(0.2) ? `deleted-${count}` : undefined);
+      // A plan that was deleted since leaves the log a link to nothing. Others name a session of
+      // next week, or one that only looks like it, because the note adds it.
+      const link = pick([`deleted-${count}`, `next-${upTo(3)}`, `added-${upTo(4)}`]);
+      const isTaken = logged.some(({ plannedSessionId }) => plannedSessionId === link);
+      log(fields, chance(0.3) && !isTaken ? link : undefined);
       continue;
     }
     const id = `earlier-${earlierPlan.length}`;
@@ -647,7 +650,7 @@ function drawAssumptions(setting: Setting, request: ReplanRequest): Assumption[]
         const order = (): Assumption => {
           return { kind: "order", date, first: pick(["strength", "endurance"]) };
         };
-        return chance(0.4) ? [order(), order()] : [order()];
+        return Array.from({ length: pick([1, 1, 2, 3]) }, order);
       }
     }
   };

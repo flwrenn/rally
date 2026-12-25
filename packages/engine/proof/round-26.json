@@ -156,7 +156,8 @@
       "file": "packages/engine/src/replan/request.ts",
       "find": "return (Date.parse(to) - Date.parse(from)) / 86_400_000;",
       "replace": "const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;\n  // December comes after January only in the year before.\n  return from.slice(5, 7) === \"01\" && to.slice(5, 7) === \"12\" ? days + 365 : days;",
-      "change": "A day in December always counts as one after a day in January, so in a lighter week a move from 1 January back to 30 December counts as a move to a later day."
+      "change": "A day in December always counts as one after a day in January, so in a lighter week a move from 1 January back to 30 December counts as a move to a later day.",
+      "retired": "The engine asks for the number of days between two dates only to know whether it is exactly one, or whether a date is in a week. The mistake changes neither answer, so it cannot change a verdict (D83)."
     }
   ]
 }

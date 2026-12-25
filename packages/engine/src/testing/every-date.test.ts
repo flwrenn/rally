@@ -63,6 +63,17 @@ const REQUESTS: readonly ReplanRequest[] = (["mon", "wed", "sun"] as const).map(
     note: "About this week",
   }),
 );
+/** A hard run on every day, so that each two days in a row are a break of P2. */
+const EVERY_DAY = week({
+  today: "mon",
+  blocked: [],
+  plan: (["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const).map((day) =>
+    session(`run-${day}`, run, day, 60, "key"),
+  ),
+  logged: [unplanned("race", run, "last-sun", 90, { legs: 9 })],
+  past: [{ type: "race", sport: run, tier: "key", ratings: legs(9) }],
+  next: [session("run-next", run, "next-mon", 60, "key")],
+});
 const PROPOSALS: readonly Proposal[] = [
   propose("", accepted()),
   propose("", accepted(), { edits: [move("long", "sat"), move("lift", "thu")] }),
@@ -92,7 +103,7 @@ function* mondays(): Generator<number> {
 
 test("a week on any date gets the same verdict", () => {
   const base = Date.parse(DAYS.mon) / DAY;
-  const weeks = REQUESTS.map((request) => ({
+  const weeks = [...REQUESTS, EVERY_DAY].map((request) => ({
     request,
     wanted: PROPOSALS.map((proposal, index) => {
       compare(request, proposal, () => `on ${request.requestedOn}, proposal ${index}`);

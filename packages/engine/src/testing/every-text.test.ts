@@ -9,7 +9,11 @@ import {
 } from "../index.ts";
 import {
   accepted,
+  add,
   because,
+  blocked,
+  climb,
+  drop,
   giveUp,
   gym,
   named,
@@ -459,6 +463,80 @@ function textsIn(value: unknown): string[] {
   if (typeof value !== "object" || value === null) return [];
   return Object.values(value).flatMap(textsIn);
 }
+
+test("a sport with a name of its own is neither strength nor endurance, and no listed sport", () => {
+  const names = [...SAME_MEANING.flat(), ...LABEL_WORDS, ...COMMON].filter(isSportName);
+  const extra = [
+    "trail",
+    "running",
+    "trail running club",
+    "gymnasium",
+    "boulder",
+    "other",
+    "climb",
+  ];
+  for (const name of new Set([...names, ...extra.filter(isSportName)])) {
+    const theirs = named(name);
+    for (const listed of [run, gym, climb]) {
+      const request = week({
+        today: "wed",
+        blocked: [blocked("sun", theirs)],
+        plan: [
+          session("one", listed, "sat 09:00", 60, "key"),
+          session("two", theirs, "sat 10:00", 60, "optional"),
+          session("three", listed, "sun", 60, "optional"),
+        ],
+        past: [{ type: "two", sport: listed, tier: "optional", ratings: legs(9) }],
+        note: "About this week",
+      });
+      for (const parts of [
+        {},
+        { edits: [drop("one"), drop("three")] },
+        { assume: [add("four", theirs, "fri", 60)] },
+        { assume: [add("four", listed, "sat", 60)], edits: [drop("one")] },
+      ]) {
+        const { proposal } = propose("", accepted(), parts);
+        compare(request, proposal, () => `${name} beside ${listed.sport}`);
+      }
+    }
+  }
+});
+
+test("a sport named with any letter is the same sport only up to case and accents", () => {
+  const ranges = [
+    [0x21, 0x24f],
+    [0x370, 0x52f],
+    [0x5d0, 0x5ea],
+    [0x620, 0x64a],
+    [0x1e00, 0x1fff],
+    [0x900, 0x97f],
+    [0xe01, 0xe4f],
+    [0x3041, 0x30ff],
+    [0x4e00, 0x4e80],
+    [0xac00, 0xad00],
+    [0xc591, 0xc600],
+  ] as const;
+  const isLetter = (text: string) => /[^\s\p{C}]/u.test(text);
+  for (const [from, to] of ranges) {
+    for (let code = from; code <= to; code += 1) {
+      const letter = String.fromCodePoint(code);
+      if (!isLetter(letter)) continue;
+      // A Hangul syllable is one character made of letters, 28 and 588 apart when they share some.
+      const near = [1, 2, 16, 28, 588].map((step) => String.fromCodePoint(code + step));
+      const plain = letter.normalize("NFKD").replace(/\p{M}/gu, "");
+      const forms = [letter.toUpperCase(), letter.toLowerCase(), plain, "a", "", "-"];
+      for (const other of new Set([...forms, ...near.filter(isLetter)])) {
+        const [mine, theirs] = [named(`b${letter}`), named(`b${other}`)];
+        const request = week({
+          today: "wed",
+          blocked: [blocked("fri", theirs)],
+          plan: [session("match", mine, "fri", 60, "supporting")],
+        });
+        compare(request, propose("", accepted()).proposal, () => `${letter} and ${other}`);
+      }
+    }
+  }
+});
 
 test("a reason may say anything, also what the rule, the week, or the proposal already says", () => {
   const said = [...textsIn(RULES), ...LISTED, ...COMMON, ...NO_REASONS, ...SAME_MEANING.flat()];

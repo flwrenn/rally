@@ -353,7 +353,7 @@ export const NOTE_SCENARIOS: readonly Scenario[] = [
       propose("it does not become 110", rejected("L1 bouldering"), {
         assume: [add("bouldering", climb, "fri", 110, { fromLogs: ["minutes"] })],
       }),
-      propose("no run was logged to take a length from", rejected("L1 extra-run"), {
+      propose("no logged run gives a length", rejected("L1 extra-run"), {
         assume: [add("extra-run", run, "fri", 60, { fromLogs: ["minutes"] })],
       }),
     ],

@@ -175,8 +175,16 @@ test("the usual length is the average plus 10%, rounded up to 5 minutes", () => 
 test("an average over any number of ratings", () => {
   for (let count = 0; count <= 40; count += 1) {
     for (const odd of [[], [0], [6], [8], [6, 8], [10, 4], [10, 3], [9, 4]]) {
-      const ratings = [...Array<number>(Math.max(0, count - odd.length)).fill(7), ...odd];
-      for (const tier of TIERS) {
+      const numbers = [...Array<number>(Math.max(0, count - odd.length)).fill(7), ...odd];
+      const orders = [
+        numbers,
+        [...numbers].reverse(),
+        [...numbers].sort((a, b) => b - a),
+        numbers.map((_, index) => Math.max(0, 10 - index)),
+        numbers.map((_, index) => Math.min(10, 4 + index)),
+      ];
+      for (const [turn, ratings] of orders.entries()) {
+        const tier = TIERS[(count + turn) % TIERS.length] ?? "key";
         const request = week({
           today: "mon",
           plan: [session("hill-run", run, "tue", 60, tier), session("race", run, "wed", 60, "key")],
@@ -192,6 +200,24 @@ test("an average over any number of ratings", () => {
         });
         compare(request, propose("", accepted()).proposal, () => `${ratings} for ${tier}`);
       }
+    }
+  }
+});
+
+test("an average a hair under 7 is not high, however many ratings it takes", () => {
+  for (const count of [19, 20, 21, 100, 199, 200, 201, 400]) {
+    for (const odd of [6, 7]) {
+      const ratings = Array.from({ length: count }, (_, index) => (index === 0 ? odd : 7));
+      const request = week({
+        today: "tue",
+        plan: [session("hill-run", run, "wed", 60, "key")],
+        logged: [
+          unplanned("race", run, "tue", 60, { legs: 9 }),
+          ...ratings.map((each) => unplanned("hill run", run, "2026-01-07", 60, { legs: each })),
+        ],
+      });
+      const expected = odd === 7 ? rejected("P2 hill-run") : accepted();
+      check(request, propose(`${count} ratings, one of them ${odd}`, expected));
     }
   }
 });
