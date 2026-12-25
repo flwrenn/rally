@@ -6,7 +6,13 @@ import {
   type SessionKind,
   type Unsaved,
 } from "./ground";
-import type { ListedLog, ListedPlan, WeekEntry } from "./week-record";
+import {
+  type ListedLog,
+  type ListedPlan,
+  logOn,
+  type WeekEntry,
+  type WeekRecord,
+} from "./week-record";
 
 /** One half of a session on the Edit form: what is stored, and what the form holds instead. */
 export type Half = {
@@ -123,6 +129,24 @@ export function rebased({ draft, entered }: Half, stored: ListedPlan | ListedLog
 export function followed(half: Half, stored: readonly (ListedPlan | ListedLog)[]): Half {
   const session = stored.find(({ id }) => id === half.was.id);
   return session === undefined ? half : rebased(half, session);
+}
+
+/**
+ * The form after another client changed its session. The half that shows follows the week, and so
+ * does the other one while it holds entries. Otherwise it is the one that belongs to it now.
+ */
+export function refreshed(editing: Editing, { planned, logged }: WeekRecord): Editing {
+  const week = [...planned, ...logged];
+  const half = followed(editing.half, week);
+  const other = editing.other && followed(editing.other, week);
+  // Another week can be on the screen, which says nothing about this session.
+  const isListed = week.some(({ id }) => id === half.was.id);
+  if (!isListed || (other !== undefined && isChanged(other))) return { ...editing, half, other };
+  const partner =
+    half.kind === "plan"
+      ? logOn(half.was.id, logged)
+      : planned.find(({ id }) => id === half.was.plannedSessionId);
+  return { ...editing, half, other: partner && storedHalf(partner) };
 }
 
 /** Where the week draws a change that is not saved. */

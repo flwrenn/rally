@@ -266,7 +266,7 @@ Saving one half stays on the form while the other one holds changes. When the se
 
 **Delete** is on the form, below the switch, or at its end on a phone. It asks once, in the place of the form, and says what goes and what stays. **Keep** goes back to the form. The question ignores a run of taps that began less than 400 ms after it appeared, so a double tap deletes nothing. Deleting a log leaves its planned session open for another one. Deleting a planned session leaves its log, as unplanned. The week does not know of a log that is dated in another one, so the question then says that such a log stays.
 
-Entries on a logging card that are not saved stay with their session when another day opens. Minutes and a date that still hold the plan follow it when the plan changes.
+Entries on a logging card that are not saved stay with their session when another day opens. Minutes and a date that nobody entered follow the plan when it changes.
 
 The open day closes from its date, the close button or Escape. Focus stays on the date.
 

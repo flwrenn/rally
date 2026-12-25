@@ -7,6 +7,8 @@ import {
   emptyDraft,
   emptySession,
   enter,
+  enterLog,
+  firstDraft,
   idOf,
   logsFor,
   placeOf,
@@ -121,7 +123,7 @@ test("another attempt starts like the card, dated today, and is drawn at once", 
 
 test("the card of a first log is over once the plan has a log", () => {
   const drafts = {
-    [core.id]: { id: ids[2], plan: core, fields: { ...emptyDraft(core), effort: "4" } },
+    [core.id]: enterLog(firstDraft(core, ids[2]), { ...emptyDraft(core), effort: "4" }),
   };
   expect(settleDrafts(drafts, [])).toEqual({ open: drafts, saved: [] });
   expect(settleDrafts(drafts, [{ ...onPlan, minutes: 20 }])).toEqual({ open: {}, saved: [] });
@@ -129,34 +131,35 @@ test("the card of a first log is over once the plan has a log", () => {
     open: {},
     saved: [{ log: onPlan, changed: true }],
   });
-  const untouched = { [core.id]: { id: ids[2], plan: core, fields: emptyDraft(core) } };
+  const untouched = { [core.id]: firstDraft(core, ids[2]) };
   expect(settleDrafts(untouched, [onPlan])).toEqual({ open: {}, saved: [] });
 });
 
 test("a first log is saved once its id is listed, wherever the plan has moved since", () => {
   const fields = { ...emptyDraft(core), minutes: "15", effort: "4" };
-  const draft = { id: spare.id, plan: core, fields };
+  const draft = enterLog(firstDraft(core, spare.id), fields);
   expect(settleDrafts({ [core.id]: draft }, [onPlan, spare])).toEqual({
     open: {},
     saved: [{ log: spare, changed: false }],
   });
 });
 
-test("a card follows its plan where nothing else was entered", () => {
+test("a card follows its plan where nothing was entered", () => {
   const plan = { ...core, minutes: 45, date: "2026-12-25" };
-  const card = { id: ids[2], plan: core, fields: { ...emptyDraft(core), effort: "4" } };
-  expect(draftOn(plan, card)).toEqual({
-    ...card,
-    plan,
-    fields: { ...emptyDraft(plan), effort: "4" },
-  });
-
-  const entered = { ...card, fields: { ...card.fields, minutes: "15", date: "2026-12-24" } };
-  expect(draftOn(plan, entered).fields).toEqual(entered.fields);
+  const card = enterLog(firstDraft(core, ids[2]), { ...emptyDraft(core), effort: "4" });
+  expect(draftOn(plan, card)).toMatchObject({ plan, fields: { ...emptyDraft(plan), effort: "4" } });
+  expect(settleDrafts({ [core.id]: card }, [], [plan]).open[core.id]?.fields.minutes).toBe("45");
   // Another attempt is dated on the day it is done, whatever day the plan is on.
   const again = attemptDraft(core, onPlan, core.date);
   expect(draftOn(plan, again).fields).toMatchObject({ minutes: "45", date: core.date });
-  expect(settleDrafts({ [core.id]: card }, [], [plan]).open[core.id]?.fields.minutes).toBe("45");
+});
+
+test("what was entered stays, also when the plan has the same value for a while", () => {
+  const start = firstDraft(core, ids[2]);
+  const entered = { ...start.fields, minutes: "45", date: "2026-12-25" };
+  const same = { ...core, minutes: 45, date: "2026-12-25" };
+  const card = draftOn(same, enterLog(start, entered));
+  expect(draftOn({ ...core, minutes: 60, date: "2026-12-26" }, card).fields).toEqual(entered);
 });
 
 const blank = attemptDraft(core, onPlan, "2026-12-24");

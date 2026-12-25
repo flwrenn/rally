@@ -3,7 +3,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   attemptDraft,
   type Draft,
-  emptyDraft,
+  enterLog,
+  firstDraft,
   idOf,
   logsFor,
   type Open,
@@ -290,7 +291,7 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
         plan={plan}
         draft={held.fields}
         saving={saving}
-        onDraft={(_, fields) => onDraft(plan, { ...held, fields })}
+        onDraft={(_, fields) => onDraft(plan, enterLog(held, fields))}
         onLog={onLog}
       />
     </NoEarlyTaps>
@@ -318,7 +319,7 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
     );
   }
   if (log === undefined) {
-    const start = draft ?? { id: newId, plan, fields: emptyDraft(plan) };
+    const start = draft ?? firstDraft(plan, newId);
     // A session ahead is seldom logged, so its card waits for a click.
     if (draft === undefined && day > today) {
       return (

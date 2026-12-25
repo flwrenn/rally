@@ -6,6 +6,7 @@ import {
   isChanged,
   landingOf,
   rebased,
+  refreshed,
   switchTo,
 } from "./editing";
 import type { SessionField } from "./ground";
@@ -136,6 +137,34 @@ test("a half follows its own session in a week, and no other one", () => {
     draft: { sessionType: "Recovery", minutes: "35", effort: "3" },
   });
   expect(followed(half, [...planned, ...logged.slice(0, 1)])).toBe(half);
+});
+
+test("the form keeps to what belongs together once its session was changed elsewhere", () => {
+  const other = { ...log, id: "a6fbfd17-028b-490e-818a-e15e1295df16", minutes: 55 };
+  const replaced = weekResponse.parse({
+    planned: [plan],
+    logged: [
+      { ...log, revision: 2 },
+      { ...other, plannedSessionId: PLAN },
+    ],
+  });
+  const pair = open([plan], [linked]);
+  // The log is not on the plan any more, so the plan is no half of it.
+  expect(refreshed(pair, replaced)).toMatchObject({
+    half: { was: { id: LOG, revision: 2 } },
+    other: undefined,
+  });
+  expect(refreshed(switchTo(pair, "plan"), replaced)).toMatchObject({
+    half: { was: { id: PLAN } },
+    other: { was: { id: other.id, minutes: 55 } },
+  });
+  expect(refreshed(pair, { planned: [], logged: [] })).toEqual(pair);
+  // A half with entries stays until they are saved or dropped.
+  const changed = switchTo(enter(pair, { effort: "3" }), "plan");
+  expect(refreshed(changed, replaced).other).toMatchObject({
+    was: { id: LOG, revision: 2 },
+    draft: { effort: "3" },
+  });
 });
 
 test("a change is drawn on its own layer while the session stays on its day", () => {

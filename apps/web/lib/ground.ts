@@ -76,27 +76,42 @@ export type Draft = {
   id: string;
   plan: ListedPlan;
   fields: LogDraft;
+  /** The fields that were entered. The others follow the plan when it changes. */
+  entered: ReadonlySet<keyof LogDraft>;
   /** The log on the plan that another attempt takes the place of. */
   first?: ListedLog;
 };
 
+/** The card of a first log, with nothing entered. */
+export function firstDraft(plan: ListedPlan, id: string): Draft {
+  return { id, plan, fields: emptyDraft(plan), entered: new Set() };
+}
+
+/** What a card holds once its fields are `fields`. */
+export function enterLog(draft: Draft, fields: LogDraft): Draft {
+  const names = Object.keys(fields) as (keyof LogDraft)[];
+  const changed = names.filter((name) => fields[name] !== draft.fields[name]);
+  return { ...draft, fields, entered: new Set([...draft.entered, ...changed]) };
+}
+
 /** Another attempt is mostly logged on the day it is done, so its date starts today. */
 export function attemptDraft(plan: ListedPlan, first: ListedLog, today: string): Draft {
   const fields = { ...emptyDraft(plan), date: today };
-  return { id: newLogId(), plan, fields, first };
+  return { ...firstDraft(plan, newLogId()), fields, first };
 }
 
-/** Puts a card on its plan as it is now. Minutes and a date that start at the plan follow it. */
+/** Puts a card on its plan as it is now. Minutes and a date that nobody entered follow it. */
 export function draftOn(plan: ListedPlan, draft: Draft): Draft {
-  const [before, now] = [emptyDraft(draft.plan), emptyDraft(plan)];
-  const { fields, first } = draft;
+  const now = emptyDraft(plan);
+  const { fields, entered, first } = draft;
   return {
     ...draft,
     plan,
     fields: {
       ...fields,
-      ...(fields.minutes === before.minutes && { minutes: now.minutes }),
-      ...(first === undefined && fields.date === before.date && { date: now.date }),
+      ...(!entered.has("minutes") && { minutes: now.minutes }),
+      // Another attempt starts on the day it is done, not on that of the plan.
+      ...(first === undefined && !entered.has("date") && { date: now.date }),
     },
   };
 }

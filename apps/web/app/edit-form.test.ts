@@ -89,6 +89,10 @@ test.each([
     text: "Delete this log? 35 min, effort 8, on Mon 21 Dec. Keep Delete log",
   },
   {
+    shown: render([], [linked], { asking: true }),
+    text: "Delete this log? 35 min, effort 8, on Mon 21 Dec. The planned session stays, with no log. Keep Delete log",
+  },
+  {
     shown: render([plan], [linked], { half: "plan", asking: true }),
     text: "Delete this planned session? 40 min on Mon 21 Dec. Its log of 35 min stays, as unplanned. Keep Delete planned session",
   },
