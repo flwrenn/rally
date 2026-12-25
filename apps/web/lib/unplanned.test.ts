@@ -4,7 +4,8 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { listSessions } from "../app/api/sessions/list";
 import { writeLoggedSession } from "../app/api/sessions/logged/write";
 import type { CurrentUser } from "./current-user";
-import { holdsSession, newLogId, saveUnplanned } from "./log-entry";
+import { emptySession } from "./ground";
+import { findLog, holdsSession, newLogId, saveUnplanned } from "./log-entry";
 import { compareWeek, weekResponse } from "./week-record";
 
 let database: TestDatabase;
@@ -49,7 +50,12 @@ function athlete() {
     sent += 1;
     const request = new Request(new URL(String(url), "http://rally.test"), init);
     const lost = losses.shift();
-    const handle = () => writeLoggedSession(request, database.db, currentUser);
+    const handle = () =>
+      (request.method === "GET" ? listSessions : writeLoggedSession)(
+        request,
+        database.db,
+        currentUser,
+      );
     if (lost === "until later") late.push(handle);
     if (lost === "request" || lost === "until later") throw new TypeError("fetch failed");
     const response = await handle();
@@ -79,7 +85,7 @@ const UNCONFIRMED = {
 test("a session with no plan is read back on its day as unplanned", async () => {
   const { id, send, logged } = athlete();
   const outcome = await saveUnplanned(id, form({ upperBody: "0" }), send);
-  expect(outcome).toMatchObject({ kind: "saved", date: TUE, log: { id } });
+  expect(outcome).toMatchObject({ kind: "saved", log: { id } });
 
   const days = compareWeek({ planned: [], logged: await logged() });
   expect([...days.keys()]).toEqual([TUE]);
@@ -121,8 +127,9 @@ test.each(["request", "answer", "until later"] as const)(
 
 test("two like sessions from two forms are both logged", async () => {
   const { send, logged } = athlete();
-  await saveUnplanned(newLogId(), form(), send);
-  await saveUnplanned(newLogId(), form(), send);
+  for (const { id } of [emptySession(TUE, TUE), emptySession(TUE, TUE)]) {
+    await saveUnplanned(id, form(), send);
+  }
   expect(await logged()).toHaveLength(2);
 });
 
@@ -132,7 +139,7 @@ test("a second try answers with the log that the first one saved, and its day", 
   await saveUnplanned(id, form(), send);
   const changed = form({ date: "2026-12-23", minutes: "60" });
   const outcome = await saveUnplanned(id, changed, send);
-  expect(outcome).toMatchObject({ kind: "saved", date: TUE, log: { date: TUE, minutes: 55 } });
+  expect(outcome).toMatchObject({ kind: "saved", log: { date: TUE, minutes: 55 } });
   expect(await logged()).toMatchObject([{ date: TUE, minutes: 55 }]);
 });
 
@@ -144,6 +151,22 @@ test("an answer that cannot be read settles nothing", async () => {
     text: "The log could not be confirmed.",
   });
   expect(await logged()).toHaveLength(1);
+});
+
+test("a log is found by its id on the days it was sent for", async () => {
+  const { id, send, lose } = athlete();
+  const days = ["2026-12-18", TUE];
+  expect(await findLog(id, days, send)).toBeUndefined();
+  await saveUnplanned(newLogId(), form(), send);
+  await saveUnplanned(id, form(), send);
+  expect(await findLog(id, days, send)).toMatchObject({ id, date: TUE });
+  expect(await findLog(id, ["2026-12-18"], send)).toBeUndefined();
+
+  // The day that has the log is enough. Another day that cannot be read leaves it unknown.
+  lose("request");
+  expect(await findLog(id, days, send)).toMatchObject({ id });
+  lose("answer");
+  expect(await findLog(newLogId(), days, send)).toBe("unknown");
 });
 
 test("a saved log holds the form only when every field is the same", async () => {
