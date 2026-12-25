@@ -1,5 +1,12 @@
 import { type AREAS, type Attempt, holds, newLogId } from "./log-entry";
-import { type ListedLog, type ListedPlan, logOn, sameKind, type WeekEntry } from "./week-record";
+import {
+  type ListedLog,
+  type ListedPlan,
+  logOn,
+  sameKind,
+  type WeekEntry,
+  type WeekRecord,
+} from "./week-record";
 
 /** The open day, and the session in it that was asked for, if one was. */
 export type Open = { day: string; session?: string };
@@ -142,16 +149,74 @@ export function unsavedIn(
   return { minutes: drawnMinutes(draft.minutes, plan.minutes), effort: Number(draft.effort) };
 }
 
-/** What the New session form holds. Every value is the text of its field. */
+/** A planned session has a tier. A logged one has an effort, and here it has no plan. */
+export type SessionKind = "plan" | "log";
+
+/** What the New session form holds. */
 export type NewSession = {
-  date: string;
-  minutes: string;
+  /** The id that a log is saved under. The form keeps it for every try, so it is saved once. */
+  id: string;
+  kind: SessionKind;
+  /** Whether the user has said which kind it is. Until then the kind follows the date. */
+  settled: boolean;
   sport: string;
   sportName: string;
   sessionType: string;
   tier: string;
-};
+} & LogDraft;
 
-export function emptySession(date: string): NewSession {
-  return { date, minutes: "", sport: "", sportName: "", sessionType: "", tier: "" };
+const kindOn = (date: string, today: string): SessionKind => (date > today ? "plan" : "log");
+
+export function emptySession(date: string, today: string): NewSession {
+  return {
+    id: newLogId(),
+    kind: kindOn(date, today),
+    settled: false,
+    date,
+    minutes: "",
+    sport: "",
+    sportName: "",
+    sessionType: "",
+    tier: "",
+    effort: "",
+    breathing: "",
+    legs: "",
+    upperBody: "",
+  };
+}
+
+/** The fields that hold text. */
+export type SessionField = Exclude<keyof NewSession, "id" | "kind" | "settled">;
+
+/** Fields that only one kind of session has. An answer in one says which kind it is. */
+const TELLING: ReadonlySet<SessionField> = new Set<SessionField>([
+  "tier",
+  "effort",
+  "breathing",
+  "legs",
+  "upperBody",
+]);
+
+export function choose(draft: NewSession, kind: SessionKind): NewSession {
+  return { ...draft, kind, settled: true };
+}
+
+export function enter(
+  draft: NewSession,
+  field: SessionField,
+  value: string,
+  today: string,
+): NewSession {
+  const next = { ...draft, [field]: value, settled: draft.settled || TELLING.has(field) };
+  // A date that is half typed is blank, and says nothing about the kind.
+  if (field !== "date" || value === "" || draft.settled) return next;
+  return { ...next, kind: kindOn(value, today) };
+}
+
+/** The session types that the week already has for a sport, each once. */
+export function typesIn({ planned, logged }: WeekRecord, sport: string): string[] {
+  // Two sessions of the sport "other" can be of different sports.
+  if (sport === "other") return [];
+  const same = [...planned, ...logged].filter((session) => session.sport === sport);
+  return [...new Set(same.map(({ sessionType }) => sessionType))];
 }

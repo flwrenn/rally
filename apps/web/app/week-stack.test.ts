@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import type { NewSession, Open, Unsaved } from "../lib/ground";
+import { emptySession, type NewSession, type Open, type Unsaved } from "../lib/ground";
 import { compareWeek, weekResponse } from "../lib/week-record";
 import { WeekStack } from "./week-stack";
 
@@ -149,11 +149,25 @@ test("a long attempt makes room for itself on its day", () => {
 });
 
 test("a new session is drawn on its day once it has minutes", () => {
-  const adding = { ...run, date: "2026-12-24", minutes: "", sportName: "", tier: "" };
+  const adding = { ...emptySession("2026-12-24", TODAY), ...run };
   expect(count(render([], [], { adding }), "layer preview")).toBe(0);
   const html = render([], [], { adding: { ...adding, minutes: "45" } });
   expect(count(html, "layer preview")).toBe(1);
   expect(html.match(/No sessions/g)).toHaveLength(3);
+});
+
+test("a new session is drawn as the kind it will be", () => {
+  const draft = { ...emptySession(TODAY, TODAY), ...run, minutes: "55", effort: "8" };
+  const marks = (html: string) =>
+    ["box-planned", "box-logged", "ledge unsaved"].map((name) => count(html, name));
+  const logged = render([], [], { adding: draft });
+  expect(marks(logged)).toEqual([0, 1, 1]);
+  expect(logged).toContain("--planned-minutes:0;--logged-minutes:55;--effort:8");
+  expect(logged.replace(/<[^>]+>/g, "")).toContain("Easy run55 min, unplanned");
+
+  const planned = render([], [], { adding: { ...draft, kind: "plan" } });
+  expect(marks(planned)).toEqual([1, 0, 0]);
+  expect(planned).toContain("--planned-minutes:55;--logged-minutes:0;--effort:0");
 });
 
 test("a day shows the time logged up to today, and the time planned after today", () => {

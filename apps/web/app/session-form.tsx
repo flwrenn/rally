@@ -1,66 +1,132 @@
 import { SPORTS, TIERS } from "@rally/engine";
-import type { NewSession } from "../lib/ground";
+import type { NewSession, SessionField, SessionKind } from "../lib/ground";
 import { DateField } from "./date-field";
 import { sports, tiers } from "./labels";
+import { AreaFields, EffortField, SaveLog } from "./log-fields";
 import { MinutesField } from "./minutes-field";
 import { useSubmit } from "./use-submit";
 
+type SwitchProps = { kind: SessionKind; saving: boolean; onChoose: (kind: SessionKind) => void };
+
+const kinds = [
+  ["plan", "Planned"],
+  ["log", "Logged"],
+] as const;
+
+/** Says whether the new session is planned or logged. Its marks are the ones of the key. */
+function KindSwitch({ kind, saving, onChoose }: SwitchProps) {
+  return (
+    <fieldset className="choices kind" disabled={saving}>
+      <legend className="unseen">The new session is</legend>
+      <div>
+        {kinds.map(([value, label]) => (
+          <label key={value}>
+            <input
+              type="radio"
+              name="kind"
+              value={value}
+              checked={kind === value}
+              onChange={() => onChoose(value)}
+            />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 type FormProps = {
   draft: NewSession;
+  /** The session types that the week already has for the chosen sport. */
+  types: readonly string[];
   saving: boolean;
-  onDraft: (draft: NewSession) => void;
+  onChoose: (kind: SessionKind) => void;
+  onEnter: (field: SessionField, value: string) => void;
   /** Adds the session. Answers what to show when it was not saved. */
   onAdd: (form: FormData) => Promise<string | undefined>;
 };
 
-export function SessionForm({ draft, saving, onDraft, onAdd }: FormProps) {
+export function SessionForm({ draft, types, saving, onChoose, onEnter, onAdd }: FormProps) {
   const { notice, submit } = useSubmit(onAdd);
-  const enter = (field: keyof NewSession) => (value: string) =>
-    onDraft({ ...draft, [field]: value });
+  const enter = (field: SessionField) => (value: string) => onEnter(field, value);
+  const logged = draft.kind === "log";
 
   return (
-    <form className="new-session" onSubmit={submit}>
-      <fieldset disabled={saving}>
-        <Choices
-          legend="Sport"
-          name="sport"
-          options={SPORTS.map((sport) => [sport, sports[sport]])}
-          chosen={draft.sport}
-          onChoose={enter("sport")}
-        />
-        {draft.sport === "other" && (
-          <label className="sport-name">
-            Sport name
-            <input
-              name="sportName"
-              required
-              value={draft.sportName}
-              onChange={(event) => enter("sportName")(event.target.value)}
+    <>
+      <KindSwitch kind={draft.kind} saving={saving} onChoose={onChoose} />
+      <div className="work">
+        <form className={logged ? "new-session as-log" : "new-session"} onSubmit={submit}>
+          <fieldset disabled={saving}>
+            <Choices
+              legend="Sport"
+              name="sport"
+              options={SPORTS.map((sport) => [sport, sports[sport]])}
+              chosen={draft.sport}
+              onChoose={enter("sport")}
             />
-          </label>
-        )}
-        <label className="session-type">
-          Session type
-          <input
-            name="sessionType"
-            required
-            value={draft.sessionType}
-            onChange={(event) => enter("sessionType")(event.target.value)}
-          />
-        </label>
-        <MinutesField value={draft.minutes} onChange={enter("minutes")} />
-        <DateField value={draft.date} onChange={enter("date")} />
-        <Choices
-          legend="Tier"
-          name="tier"
-          options={TIERS.map((tier) => [tier, tiers[tier]])}
-          chosen={draft.tier}
-          onChoose={enter("tier")}
-        />
-        <button type="submit">Add session</button>
-      </fieldset>
-      <p role="status">{notice}</p>
-    </form>
+            {draft.sport === "other" && (
+              <label className="sport-name">
+                Sport name
+                <input
+                  name="sportName"
+                  required
+                  value={draft.sportName}
+                  onChange={(event) => enter("sportName")(event.target.value)}
+                />
+              </label>
+            )}
+            <div className="session-type">
+              <label>
+                Session type
+                <input
+                  name="sessionType"
+                  required
+                  value={draft.sessionType}
+                  onChange={(event) => enter("sessionType")(event.target.value)}
+                />
+              </label>
+              {logged && types.length > 0 && (
+                <div className="types">
+                  <span>From this week</span>
+                  {types.map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      aria-pressed={draft.sessionType === type}
+                      onClick={() => enter("sessionType")(type)}
+                    >
+                      {type}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <MinutesField value={draft.minutes} onChange={enter("minutes")} />
+            <DateField value={draft.date} onChange={enter("date")} />
+            {logged ? (
+              <>
+                <EffortField value={draft.effort} onChange={enter("effort")} />
+                <AreaFields ratings={draft} onChange={(area, value) => enter(area)(value)} />
+                <SaveLog minutes={draft.minutes} effort={draft.effort} />
+              </>
+            ) : (
+              <>
+                <Choices
+                  legend="Tier"
+                  name="tier"
+                  options={TIERS.map((tier) => [tier, tiers[tier]])}
+                  chosen={draft.tier}
+                  onChoose={enter("tier")}
+                />
+                <button type="submit">Add session</button>
+              </>
+            )}
+          </fieldset>
+          <p role="status">{notice}</p>
+        </form>
+      </div>
+    </>
   );
 }
 

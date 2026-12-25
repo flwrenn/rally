@@ -65,7 +65,7 @@ export function Ground(props: GroundProps) {
       {adding ? (
         <>
           <Title>New session</Title>
-          <div className="work">{form}</div>
+          <NoEarlyTaps>{form}</NoEarlyTaps>
         </>
       ) : days === undefined ? null : view.kind === "session" && open !== undefined ? (
         <Session {...props} view={view} day={open.day} />
@@ -323,11 +323,12 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
   );
 }
 
-/** A card opens under the finger, and an early tap would change its minutes or its effort. */
+/** A card or a form opens under the finger, and an early tap would change what it holds. */
 function NoEarlyTaps({ children }: { children: ReactNode }) {
   const isEarly = useEarlyTap();
   return (
     <div
+      className="no-early-taps"
       onClickCapture={(event) => {
         if (!isEarly(event)) return;
         event.preventDefault();

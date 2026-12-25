@@ -3,11 +3,14 @@
 import { isCalendarDate, isTier } from "@rally/engine";
 import { useEffect, useRef, useState } from "react";
 import {
+  choose,
   type Draft,
   emptySession,
+  enter,
   type NewSession,
   type Open,
   settleDrafts,
+  typesIn,
   unsavedIn,
   viewOf,
 } from "../lib/ground";
@@ -16,12 +19,14 @@ import {
   type Attempt,
   afterLog,
   holds,
+  holdsSession,
   moveLink,
   saveAttempt,
   saveLog,
+  saveUnplanned,
 } from "../lib/log-entry";
 import { invalidEntry, type TierChange } from "../lib/planned-session";
-import { weekOf } from "../lib/week";
+import { localDay, weekOf } from "../lib/week";
 import {
   compareWeek,
   type ListedLog,
@@ -109,6 +114,8 @@ function Plan() {
   const [adding, setAdding] = useState<NewSession>();
   // Kept by plan, so that looking at another day does not lose what was entered.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  // A log from the New session form was not confirmed, so the week on screen can lack it.
+  const unconfirmed = useRef(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string>();
   const focusNext = useRef<string>(undefined);
@@ -202,6 +209,9 @@ function Plan() {
     if (saving) return;
     if (adding !== undefined) {
       setAdding(undefined);
+      // The next form gets another id, so the week has to show whether this log was saved.
+      if (unconfirmed.current) openWeek(week.date, open);
+      unconfirmed.current = false;
       focusNext.current = ADD;
     } else if (open !== undefined) {
       show(undefined);
@@ -212,14 +222,14 @@ function Plan() {
 
   function openDay(day: string) {
     if (saving) return;
-    if (adding !== undefined) setAdding({ ...adding, date: day });
+    if (adding !== undefined) setAdding(enter(adding, "date", day, localDay(new Date())));
     else if (open?.day === day) close();
     else show({ day });
   }
 
   function openSession(next: Required<Open>) {
     if (saving) return;
-    if (adding !== undefined) setAdding({ ...adding, date: next.day });
+    if (adding !== undefined) setAdding(enter(adding, "date", next.day, localDay(new Date())));
     else show(next);
   }
 
@@ -261,7 +271,7 @@ function Plan() {
     }
   }
 
-  async function addSession(form: FormData) {
+  async function planSession(form: FormData) {
     const date = form.get("date");
     if (!isCalendarDate(date)) return "The session details were invalid.";
     const result = await send(form);
@@ -269,13 +279,51 @@ function Plan() {
     const saved = listedPlan.safeParse(await result.json().catch(() => null)).data;
     const next = { day: date, ...(saved && { session: saved.id }) };
     setAdding(undefined);
-    if (saved && typeof record === "object" && week.from <= date && date <= week.to) {
+    const complete = typeof record === "object" && !unconfirmed.current;
+    unconfirmed.current = false;
+    if (saved && complete && week.from <= date && date <= week.to) {
       setRecord({ ...record, planned: [...record.planned, saved] });
       show(next);
     } else {
       openWeek(date, next);
     }
     setNotice("Session saved.");
+    focusNext.current = TITLE;
+  }
+
+  async function logUnplanned({ id }: NewSession, form: FormData) {
+    let saved = await saveUnplanned(id, form);
+    let onScreen = typeof record === "object";
+    let others: string[] = [];
+    if (saved.kind === "not-saved") {
+      // An answer can be lost after the server saved the log. Then the week lists it.
+      const { after, found } = await readBack();
+      others = [...found.values()];
+      const log = after?.logged.find((listed) => listed.id === id);
+      if (log === undefined) {
+        unconfirmed.current = true;
+        if (others.length > 0) setNotice(others.join(" "));
+        return saved.text;
+      }
+      saved = { kind: "saved", date: log.date, log };
+      onScreen = true;
+    }
+    unconfirmed.current = false;
+    setAdding(undefined);
+    const { date, log } = saved;
+    const next = { day: date, ...(log && { session: log.id }) };
+    if (onScreen && afterLog(saved, week).kind === "add") {
+      setRecord((current) =>
+        typeof current === "string" || log === undefined
+          ? current
+          : { ...current, logged: [...current.logged.filter((other) => other.id !== id), log] },
+      );
+      show(next);
+    } else {
+      openWeek(date, next);
+    }
+    const held = log === undefined || holdsSession(log, form);
+    setNotice([held ? "Session logged." : savedWords(log, true), ...others].join(" "));
     focusNext.current = TITLE;
   }
 
@@ -495,7 +543,7 @@ function Plan() {
           onAdd={() => {
             if (saving) return;
             setNotice(undefined);
-            setAdding(emptySession(open?.day ?? week.date));
+            setAdding(emptySession(open?.day ?? week.date, localDay(new Date())));
             focusNext.current = TITLE;
           }}
           onTierChange={whileSaving(changeTier)}
@@ -511,9 +559,15 @@ function Plan() {
             adding && (
               <SessionForm
                 draft={adding}
+                types={typeof record === "object" ? typesIn(record, adding.sport) : []}
                 saving={saving}
-                onDraft={setAdding}
-                onAdd={whileSaving(addSession)}
+                onChoose={(kind) => setAdding(choose(adding, kind))}
+                onEnter={(field, value) =>
+                  setAdding(enter(adding, field, value, localDay(new Date())))
+                }
+                onAdd={whileSaving((form: FormData) =>
+                  adding.kind === "log" ? logUnplanned(adding, form) : planSession(form),
+                )}
               />
             )
           }
