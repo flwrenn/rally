@@ -238,9 +238,9 @@ export const test = base.extend<{ week: Week; rally: Rally }>({
   baseURL: ({}, use) => use(`http://127.0.0.1:${process.env.RALLY_PORT}`),
   // biome-ignore lint/correctness/noEmptyPattern: as above
   week: ({}, use, { workerIndex }) => {
-    // Two weeks for each test, so that the one after its own is empty too.
+    // Two weeks for each test, so that the one after its own is empty too. No worker runs 1000 tests.
     weeks += 1;
-    return use(weekFrom(FIRST_MONDAY + (workerIndex * 100 + weeks) * 2 * WEEK_MS));
+    return use(weekFrom(FIRST_MONDAY + (workerIndex * 1000 + weeks) * 2 * WEEK_MS));
   },
   rally: async ({ page, week, hasTouch }, use) => {
     await use(new Rally(page, week, hasTouch));
