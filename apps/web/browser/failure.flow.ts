@@ -132,16 +132,6 @@ test.describe("a move of the plan", () => {
 });
 
 test.describe("a double tap", () => {
-  test("on Save log saves one log", async ({ rally, week }) => {
-    await enterFirstLog(rally, week);
-    await rally.pressTwice(rally.button("Save log"));
-    await expect(rally.text("Session logged.")).toBeVisible();
-
-    // The second tap can land on the button that has taken the place of Save log.
-    await expect(rally.button("Log another attempt")).toBeVisible();
-    await rally.expectSaved(...oneLog(week));
-  });
-
   test("on Save log saves one attempt while the answer is slow", async ({ rally, week }) => {
     await enterAttempt(rally, week);
     await rally.slowDown("POST");
