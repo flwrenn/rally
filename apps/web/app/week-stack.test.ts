@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
+import { editingOf, enterField, type Landing, landingOf } from "../lib/editing";
 import { emptySession, type NewSession, type Open, type Unsaved } from "../lib/ground";
 import { compareWeek, weekResponse } from "../lib/week-record";
 import { WeekStack } from "./week-stack";
@@ -32,9 +33,15 @@ const log = {
   revision: 1,
 };
 
-type Shown = { open?: Open; adding?: NewSession; unsaved?: Record<string, Unsaved> };
+type Shown = {
+  open?: Open;
+  adding?: NewSession;
+  editing?: Landing;
+  unsaved?: Record<string, Unsaved>;
+};
 
-function render(planned: unknown[], logged: unknown[], { open, adding, unsaved = {} }: Shown = {}) {
+function render(planned: unknown[], logged: unknown[], shown: Shown = {}) {
+  const { open, adding, editing, unsaved = {} } = shown;
   return renderToStaticMarkup(
     createElement(WeekStack, {
       days: DAYS,
@@ -42,6 +49,7 @@ function render(planned: unknown[], logged: unknown[], { open, adding, unsaved =
       entries: compareWeek(weekResponse.parse({ planned, logged })),
       open,
       adding,
+      editing,
       unsavedOf: (plan) => unsaved[plan.id],
       onDay: () => {},
       onSession: () => {},
@@ -170,6 +178,41 @@ test("a new session is drawn as the kind it will be", () => {
   const planned = render([], [], { adding: { ...draft, kind: "plan" } });
   expect(marks(planned)).toEqual([1, 0, 0]);
   expect(planned).toContain("--planned-minutes:55;--logged-minutes:0;--effort:0");
+});
+
+/** The week while the open pair is changed on the Edit form. */
+function renderChanged(change: Partial<NewSession>, half: "plan" | "log" = "log") {
+  const linked = { ...log, plannedSessionId: past.id };
+  const record = weekResponse.parse({ planned: [past], logged: half === "log" ? [linked] : [] });
+  const [entry] = [...compareWeek(record).values()].flat();
+  if (entry === undefined) throw new Error("the test built no session");
+  let editing = editingOf(entry);
+  for (const [field, value] of Object.entries(change)) {
+    editing = enterField(editing, field as "minutes", `${value}`);
+  }
+  return render(record.planned, record.logged, {
+    open: { day: past.date, session: past.id },
+    editing: landingOf(editing),
+  });
+}
+
+test("a changed effort takes the place of the saved ledge, so a lower one shows", () => {
+  const html = renderChanged({ effort: "1" });
+  expect([count(html, "ledge"), count(html, "ledge unsaved")]).toEqual([0, 1]);
+  expect([count(html, "box-logged"), count(html, "box-unsaved")]).toEqual([1, 1]);
+  expect(names(html)).toEqual([
+    "Easy run, 35 of 40 min, effort 3, Trail running, changed, not saved",
+  ]);
+  expect(count(renderChanged({}), "ledge")).toBe(1);
+});
+
+test("a planned session that moves is drawn on both days until it is saved", () => {
+  const html = renderChanged({ date: "2026-12-24" }, "plan");
+  expect(count(html, "layer preview")).toBe(1);
+  expect(names(html)).toEqual(["Easy run, 40 min, no log this week, Trail running"]);
+  expect(html).toContain('id="date-2026-12-24" aria-expanded="true"');
+  expect(html).toContain("Go to Edit session");
+  expect(html).not.toContain("Go to Easy run");
 });
 
 test("a day shows the time logged up to today, and the time planned after today", () => {

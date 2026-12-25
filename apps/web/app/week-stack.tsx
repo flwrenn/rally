@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import type { Landing } from "../lib/editing";
 import {
   drawnMinutes,
   idOf,
@@ -36,14 +37,21 @@ type StackProps = {
   open: Open | undefined;
   /** The New session form, drawn on its day while it is filled in. */
   adding: NewSession | undefined;
+  /** What the Edit form changes, drawn where it lands. */
+  editing?: Landing | undefined;
   unsavedOf: (plan: ListedPlan) => Unsaved | undefined;
   onDay: (day: string) => void;
   onSession: (open: Required<Open>) => void;
 };
 
-export function WeekStack({ days, today, entries, open, adding, unsavedOf, ...on }: StackProps) {
-  const unsaved = (entry: WeekEntry) => (entry.kind === "plan" ? unsavedOf(entry.plan) : undefined);
-  const added = adding === undefined ? 0 : drawnMinutes(adding.minutes);
+export function WeekStack(props: StackProps) {
+  const { days, today, entries, open, adding, editing, unsavedOf, ...on } = props;
+  const unsaved = (entry: WeekEntry) => {
+    if (idOf(entry) === editing?.session) return editing.unsaved;
+    return entry.kind === "plan" ? unsavedOf(entry.plan) : undefined;
+  };
+  const drawn = adding ? { draft: adding } : editing?.preview;
+  const added = drawn === undefined ? 0 : drawnMinutes(drawn.draft.minutes);
   const tallest = tallestDay(
     days.map((day) => {
       const list = entries.get(day) ?? [];
@@ -51,12 +59,13 @@ export function WeekStack({ days, today, entries, open, adding, unsavedOf, ...on
         const { planned, logged } = measuresOf(entry);
         return sum + Math.max(0, (unsaved(entry)?.minutes ?? 0) - Math.max(planned, logged));
       }, 0);
-      return { entries: list, extra: drafts + (adding?.date === day ? added : 0) };
+      return { entries: list, extra: drafts + (drawn?.draft.date === day ? added : 0) };
     }),
   );
   const view = viewOf(entries, open);
   const openId = view.kind === "session" && !adding ? idOf(view.entry) : undefined;
-  const openDay = adding ? adding.date : open?.day;
+  const openDay = adding?.date ?? editing?.day ?? open?.day;
+  const form = adding ? "New session" : editing && "Edit session";
   return (
     <section className="week" aria-label="Days" style={measure({ "--tallest": tallest })}>
       <div className="hours" aria-hidden="true">
@@ -74,9 +83,11 @@ export function WeekStack({ days, today, entries, open, adding, unsavedOf, ...on
             today={today}
             entries={entries.get(day) ?? []}
             open={day === openDay}
-            skip={adding ? "New session" : openId === undefined ? "the open day" : undefined}
+            skip={form ?? (openId === undefined ? "the open day" : undefined)}
             onDay={on.onDay}
-            preview={adding?.date === day && added > 0 && <Preview draft={adding} height={added} />}
+            preview={
+              drawn?.draft.date === day && added > 0 && <Preview {...drawn} height={added} />
+            }
           >
             {(entry) => (
               <Layer
@@ -84,6 +95,7 @@ export function WeekStack({ days, today, entries, open, adding, unsavedOf, ...on
                 entry={entry}
                 past={day < today}
                 open={idOf(entry) === openId}
+                skip={form === undefined}
                 unsaved={unsaved(entry)}
                 onOpen={() => on.onSession({ day, session: idOf(entry) })}
               />
@@ -168,11 +180,13 @@ type LayerProps = {
   entry: WeekEntry;
   past: boolean;
   open: boolean;
+  /** Whether the ground shows this session. A form has a link of its own. */
+  skip: boolean;
   unsaved: Unsaved | undefined;
   onOpen: () => void;
 };
 
-function Layer({ entry, past, open, unsaved, onOpen }: LayerProps) {
+function Layer({ entry, past, open, skip, unsaved, onOpen }: LayerProps) {
   const { planned, logged, effort } = measuresOf(entry);
   const { sessionType } = entry.kind === "plan" ? entry.plan : entry.log;
   const { short, minutes, note } = layerWords(entry, past);
@@ -181,8 +195,13 @@ function Layer({ entry, past, open, unsaved, onOpen }: LayerProps) {
   const inFront = unsaved !== undefined && unsaved.minutes <= logged;
   const draft = unsaved && (
     <>
-      <Box className="box-unsaved" minutes={unsaved.minutes} />
-      {unsaved.effort > 0 && <Box className="ledge unsaved" {...unsaved} />}
+      <Box
+        className={unsaved.of === "plan" ? "box-unsaved of-plan" : "box-unsaved"}
+        minutes={unsaved.minutes}
+      />
+      {unsaved.effort > 0 && (
+        <Box className="ledge unsaved" minutes={unsaved.minutes} effort={unsaved.effort} />
+      )}
     </>
   );
   const words = <Words name={sessionType} short={short} minutes={minutes} note={note} />;
@@ -203,9 +222,7 @@ function Layer({ entry, past, open, unsaved, onOpen }: LayerProps) {
           entry.log === undefined && !past ? `${full} planned` : full,
           ...(entry.log === undefined ? [] : [`effort ${effort}`]),
           sportOf(entry.kind === "plan" ? entry.plan : entry.log),
-          ...(unsaved
-            ? [`${entry.log === undefined ? "" : "another attempt "}entered, not saved`]
-            : []),
+          ...(unsaved ? [unsavedWords(entry, unsaved)] : []),
         ].join(", ")}
       >
         {entry.kind === "plan" && (
@@ -217,12 +234,20 @@ function Layer({ entry, past, open, unsaved, onOpen }: LayerProps) {
             {words}
           </Box>
         )}
-        {effort > 0 && <Box className="ledge" minutes={logged} effort={effort} />}
+        {/* The ledge of a log that is changed would hide a lower one. */}
+        {effort > 0 && unsaved?.of !== "log" && (
+          <Box className="ledge" minutes={logged} effort={effort} />
+        )}
         {inFront && draft}
       </button>
-      {open && <Skip to={sessionType} />}
+      {open && skip && <Skip to={sessionType} />}
     </li>
   );
+}
+
+function unsavedWords(entry: WeekEntry, { of }: Unsaved) {
+  if (of !== undefined) return "changed, not saved";
+  return entry.log === undefined ? "entered, not saved" : "another attempt entered, not saved";
 }
 
 type BoxProps = { className: string; minutes: number; effort?: number; children?: ReactNode };
@@ -253,10 +278,10 @@ function Words({ name, short, minutes, note }: WordsProps) {
   );
 }
 
-type PreviewProps = { draft: NewSession; height: number };
+type PreviewProps = { draft: NewSession; height: number; note?: string };
 
 /** A session that is not saved, drawn as the kind it will be. */
-function Preview({ draft, height }: PreviewProps) {
+function Preview({ draft, height, note = "unplanned" }: PreviewProps) {
   const minutes = `${Number(draft.minutes)}`;
   const logged = draft.kind === "log";
   const effort = logged ? Number(draft.effort) : 0;
@@ -275,7 +300,7 @@ function Preview({ draft, height }: PreviewProps) {
           name={draft.sessionType.trim() || "New session"}
           short={minutes}
           minutes={`${minutes} min`}
-          note={logged ? "unplanned" : undefined}
+          note={logged ? note : undefined}
         />
       </span>
       {effort > 0 && <span className="ledge unsaved" />}

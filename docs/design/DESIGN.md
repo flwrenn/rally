@@ -208,7 +208,7 @@ Color never says good or bad. Effort grows wider, and no color marks a session a
 | Pink with no box | A session that was not planned, or whose plan is not shown this week. The words say which. |
 | Deep rose ledge on the right | Effort. One step wider for each point, so its area is minutes × effort. |
 | Thick plum outline | The open session |
-| Dashed outline and striped ledge | Entered, not saved yet |
+| Dashed outline and striped ledge | Entered or changed, not saved yet |
 | Bar under a date | Today |
 
 The pale box follows the planned minutes and the pink follows the logged minutes, on the same scale. The ledge is as tall as the pink.
@@ -242,7 +242,7 @@ The week runs Monday to Sunday and never moves when something opens. The header 
 | The day has no sessions | **No sessions**. Today also shows the latest session with no log and the next planned one |
 | Nothing is open | The week, with the sessions so far that have no log and the nutrition totals of each day |
 
-An open session shows its date, its place in the day, type, sport, planned minutes and tier. With no log it holds the logging card ([D45](../DECISIONS.md)). Minutes start at the plan, effort starts blank and one closed panel holds the body-area ratings. A blank effort lights no number, and a zero lights the 0. With a log it shows the logged minutes, effort and ratings instead. A plan with a log also offers **Log another attempt**. A session with no plan in this week has no planned minutes, no tier and no such offer. After today, the card waits behind **Log session**.
+An open session shows its date, its place in the day, type, sport, planned minutes and tier. With no log it holds the logging card ([D45](../DECISIONS.md)). Minutes start at the plan, effort starts blank and one closed panel holds the body-area ratings. A blank effort lights no number, and a zero lights the 0. With a log it shows the logged minutes, effort and ratings instead. A plan with a log also offers **Log another attempt**. A session with no plan in this week has no planned minutes, no tier and no such offer. Every open session has an **Edit** button, beside **Add session**, or beside the tier on a phone. After today, the card waits behind **Log session**.
 
 **Another attempt.** A session can be stopped and done again, and a plan takes one log ([D43](../DECISIONS.md)). **Log another attempt** opens the card with today's date and says what happens to the log that is there. The week draws the attempt at once with a dashed outline, and with a striped ledge once an effort above 0 is chosen. That log never hides it. Saving puts the new log on the plan, and the earlier one stays as unplanned. When another client changed the log on the plan meanwhile, the card says so, keeps what was entered and names the log that is there now. When a save or a move cannot be confirmed and the week cannot be read either, the week goes until **Retry** reads it, because it could be wrong. What was entered comes back with it, unless it was saved. **Cancel** closes the card. A double tap counts once. Taps that follow each other within 400 ms are one run. The logs to choose from, the card and the buttons that open it ignore a run that began less than 400 ms after they appeared. The logs, those buttons and **Add session** also ignore one that began less than 400 ms after a save or a move ended. The keyboard is never ignored.
 
@@ -260,7 +260,13 @@ The new session is drawn on its day once its minutes are entered. A planned one 
 
 A log that cannot be confirmed keeps the form open, with what was entered. Another try never makes a second log. When an earlier try had saved it, the ground says so, and says when values entered since were not saved. Closing the form after a failed try first looks for the log on the days it was sent for, in any week, and holds the screen meanwhile, like a save. The ground names the log when it was saved, and says when it was not. The next form repeats the name of a log that was found. When that cannot be found out, **Add session** looks again, and brings the same form back unless the log was saved. A week that shows the log settles it too. A refusal leaves nothing to look for. The form ignores a run of taps that began less than 400 ms after it appeared, like the logging card.
 
-Entries that are not saved stay with their session when another day opens.
+**Edit session.** **Edit** opens the New session form with what is stored ([D90](../DECISIONS.md)). A planned session with a log has two halves, and the switch with the two marks of the header picks one. It starts on Logged, and each half keeps its own entries. A session with one half names it instead. A click on a day sets the date, also in another week. The week draws a change at once: on the layer while the session stays on its day, and as a dashed layer on the day that it moves to. The saved one stays in its place until then. A striped ledge takes the place of the saved one, so that a lower effort shows. A log on a planned session of the week stays with it, whatever its date.
+
+Saving one half stays on the form while the other one holds changes. When the session was changed elsewhere meanwhile, nothing is saved, the form keeps what was entered and takes the other values as they are stored, and another try saves. **Close** or Escape leaves the form and drops its entries.
+
+**Delete** is on the form, below the switch, or at its end on a phone. It asks once, in the place of the form, and says what goes and what stays. **Keep** goes back to the form. The question ignores a run of taps that began less than 400 ms after it appeared, so a double tap deletes nothing. Deleting a log leaves its planned session open for another one. Deleting a planned session leaves its log, as unplanned.
+
+Entries on a logging card that are not saved stay with their session when another day opens.
 
 The open day closes from its date, the close button or Escape. Focus stays on the date.
 
