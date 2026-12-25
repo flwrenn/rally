@@ -1,0 +1,147 @@
+{
+  "round": 47,
+  "testsAt": "1a8057e",
+  "survivedFirst": ["r47-11"],
+  "bugs": [
+    {
+      "id": "r47-01",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "[...request.plan, ...request.earlierPlan]",
+      "replace": "[...request.plan, ...request.earlierPlan, ...request.nextPlan]",
+      "change": "A session of next week that the user already did early gives its tier to the logged session, although only planned sessions of this week or an earlier one do, so it adds to the average for the sport and tier."
+    },
+    {
+      "id": "r47-02",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "week.request.nextPlan.map(",
+      "replace": "week.request.nextPlan.slice(0, 1).map(",
+      "change": "P2 reads only the first session in the list of next week, so it misses a hard one on Monday that is listed second."
+    },
+    {
+      "id": "r47-03",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "week.request.nextPlan.map(",
+      "replace": "week.request.nextPlan.filter(({ tier }) => tier !== \"optional\").map(",
+      "change": "P2 passes over an optional session of next week, as if it might still be dropped, so a hard Sunday before a hard optional Monday needs no reason."
+    },
+    {
+      "id": "r47-04",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "!misfits([...before, visit], closed).includes(visit)",
+      "replace": "misfits([...before, visit], closed).length === 0",
+      "change": "P3 takes the week as full as soon as any other session of the week before the edits does not fit its own day, such as one whose hours the user has blocked, although the missed session has room."
+    },
+    {
+      "id": "r47-05",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "misfits([...before, visit], closed)",
+      "replace": "misfits([...before.filter(({ place }) => place.start !== undefined), visit], closed)",
+      "change": "P3 counts only the sessions with a start time as taking room, so a day that a session without one fills up still has room for the missed session."
+    },
+    {
+      "id": "r47-06",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "place: { date }, isFromNote",
+      "replace": "place: { ...entry.place, date }, isFromNote",
+      "change": "P3 looks for room only at the start time that the plan gave the missed session, so the week looks full when that hour is taken on every day left and another hour is open."
+    },
+    {
+      "id": "r47-07",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "if (strength.hours === undefined || endurance.hours === undefined) return true;",
+      "replace": "if (strength.hours === undefined || endurance.hours === undefined) {\n    return !orders.some((order) => order.date === strength.date);\n  }",
+      "change": "When the note asks for an order on a day, P1 is broken for a pair whose hours are unknown, because nobody can tell that the order is kept, although P1 does not judge such a pair."
+    },
+    {
+      "id": "r47-08",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "function boutsAhead({ after }: ReplanWeek): Bout[] {\n  return after.map(({ session, place }) => ({\n    ...session,\n    aheadId: session.id,\n    date: place.date,\n    hours: hoursOf(place.start, session.minutes),",
+      "replace": "function boutsAhead({ after, entries }: ReplanWeek): Bout[] {\n  const planned = new Map(entries.map(({ session }) => [session.id, session.start]));\n  return after.map(({ session, place }) => ({\n    ...session,\n    aheadId: session.id,\n    date: place.date,\n    hours: hoursOf(place.start ?? planned.get(session.id), session.minutes),",
+      "change": "A session that moves without a start time keeps the start time of the plan in P1, so P1 judges hours that nobody knows."
+    },
+    {
+      "id": "r47-09",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "weeks.indexOf(week) < index ? [index] : []",
+      "replace": "week === weeks[index - 1] ? [index] : []",
+      "change": "A proposal counts as a repeat only of the one right before it, so the third one may lead to the same week as the first without a word."
+    },
+    {
+      "id": "r47-10",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "verdicts.some(({ kind }) => kind === \"withheld\")",
+      "replace": "verdicts.every(({ kind }) => kind === \"withheld\")",
+      "change": "The lighter week is reported as missing although one proposal is withheld, because the engine asks whether all of them are, which differs when the model reads an emergency sign for only one."
+    },
+    {
+      "id": "r47-11",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "const { id, sport, sportName, sessionType, tier, minutes } = session;\n    const sportText = sportName === undefined ? sport : foldLabel(sportName);\n    return JSON.stringify([\n      ...[id, sport, sportText, foldLabel(sessionType), tier, minutes],",
+      "replace": "const { id, sport, sportName, sessionType, minutes } = session;\n    const sportText = sportName === undefined ? sport : foldLabel(sportName);\n    return JSON.stringify([\n      ...[id, sport, sportText, foldLabel(sessionType), minutes],",
+      "change": "Two weeks that differ only in the tier of a session count as the same week, as when one proposal keeps a key session and another adds an optional copy of it under the same ID."
+    },
+    {
+      "id": "r47-12",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "repeats: weeks.flatMap(",
+      "replace": "repeats: isWithheld ? [] : weeks.flatMap(",
+      "change": "No proposal is reported as a repeat as soon as one of them is withheld, although every proposal counts, whatever its verdict."
+    },
+    {
+      "id": "r47-13",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "noteMentions !== \"nothing\"",
+      "replace": "noteMentions === \"health\"",
+      "change": "Once the user has chosen to go on past an emergency sign, the engine no longer says that the lighter week is missing, because it looks for health mentions only."
+    },
+    {
+      "id": "r47-14",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "idea === \"lighter-week\" && verdicts[index]?.kind === \"accepted\",",
+      "replace": "idea === \"lighter-week\" &&\n      verdicts[index]?.kind === \"accepted\" &&\n      !weeks.slice(0, index).includes(weeks[index] ?? \"\"),",
+      "change": "An accepted lighter week that leads to the same week as an earlier proposal does not count, so the engine says that the lighter week is missing."
+    },
+    {
+      "id": "r47-15",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "proposals.some(\n    ({ idea }, index) => idea === \"lighter-week\" && verdicts[index]?.kind === \"accepted\",\n  );",
+      "replace": "verdicts[proposals.findIndex(({ idea }) => idea === \"lighter-week\")]?.kind === \"accepted\";",
+      "change": "Only the first lighter week of the list is looked at, so the engine says that it is missing when that one is rejected and a second one is accepted."
+    },
+    {
+      "id": "r47-16",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": ".after.map(({ session, place }) => {",
+      "replace": ".after.filter(({ isFromNote }) => !isFromNote).map(({ session, place }) => {",
+      "change": "The sessions that the note adds or puts on a day are left out when two weeks are compared, as if every proposal read the note the same way, so two proposals that differ only there count as repeats."
+    },
+    {
+      "id": "r47-17",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "const verdicts = proposals.map((proposal) => checkProposal(request, proposal));",
+      "replace": "const exceptions = proposals.flatMap((proposal) => proposal.exceptions);\n  const verdicts = proposals.map((proposal) => checkProposal(request, { ...proposal, exceptions }));",
+      "change": "The reasons of all proposals of a replan count for each of them, so a proposal that does not say why it breaks a preference is accepted when another one says it."
+    },
+    {
+      "id": "r47-18",
+      "file": "packages/engine/src/replan/blocked-time.ts",
+      "find": "export function minuteOfDay(time: EndOfTime): number {",
+      "replace": "export function minuteOfDay(time: EndOfTime): number {\n  if (time === \"24:00\") return 1_439;",
+      "change": "A time that is blocked until 24:00 ends at 23:59, so the last minute of the day stays open and a session of one minute fits there."
+    },
+    {
+      "id": "r47-19",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "log.ratings[area] ?? []",
+      "replace": "log.ratings[area] ?? (Object.keys(log.ratings).length > 0 ? 0 : [])",
+      "change": "An area that the user left blank counts as 0 in the average when the same session has a rating for another area, as if the blank said that the area was not strained."
+    },
+    {
+      "id": "r47-20",
+      "file": "packages/engine/src/replan/rules.ts",
+      "find": "    group: \"week\",\n    breaks: breaksOfL4,",
+      "replace": "    group: \"preferences\",\n    breaks: breaksOfL4,",
+      "change": "L4 is judged with the preferences, so a break of L3 hides a break of L4, and a break of L4 appears next to an unexplained break of a preference."
+    }
+  ]
+}
