@@ -94,7 +94,7 @@ test.each([
   },
   {
     shown: render([plan], [], { asking: true }),
-    text: "Delete this planned session? 40 min on Mon 21 Dec. Keep Delete planned session",
+    text: "Delete this planned session? 40 min on Mon 21 Dec. A log in another week stays, as unplanned. Keep Delete planned session",
   },
 ])("the question says what goes and what stays: $text", ({ shown, text }) => {
   expect(words(shown)).toBe(text);

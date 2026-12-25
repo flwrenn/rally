@@ -116,8 +116,9 @@ function Question({ editing: { half, other }, saving, onKeep, onDelete }: Questi
 function consequence(half: Half, other: Half | undefined): ReactNode {
   const { minutes, date } = half.was;
   if (half.kind === "plan") {
-    const stays = other && ` Its log of ${other.was.minutes} min stays, as unplanned.`;
-    return `${minutes} min on ${dateName(date)}.${stays ?? ""}`;
+    // The week does not list a log that is dated in another one.
+    const log = other ? `Its log of ${other.was.minutes} min` : "A log in another week";
+    return `${minutes} min on ${dateName(date)}. ${log} stays, as unplanned.`;
   }
   const stays = other && " The planned session stays, with no log.";
   return `${minutes} min, effort ${half.was.effort}, on ${dateName(date)}.${stays ?? ""}`;

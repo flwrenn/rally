@@ -86,6 +86,21 @@ export function attemptDraft(plan: ListedPlan, first: ListedLog, today: string):
   return { id: newLogId(), plan, fields, first };
 }
 
+/** Puts a card on its plan as it is now. Minutes and a date that start at the plan follow it. */
+export function draftOn(plan: ListedPlan, draft: Draft): Draft {
+  const [before, now] = [emptyDraft(draft.plan), emptyDraft(plan)];
+  const { fields, first } = draft;
+  return {
+    ...draft,
+    plan,
+    fields: {
+      ...fields,
+      ...(fields.minutes === before.minutes && { minutes: now.minutes }),
+      ...(first === undefined && fields.date === before.date && { date: now.date }),
+    },
+  };
+}
+
 type Settled = {
   /** The drafts that still hold something to save, by plan. */
   open: Record<string, Draft>;
@@ -101,9 +116,12 @@ type Settled = {
 export function settleDrafts(
   drafts: Readonly<Record<string, Draft>>,
   logged: readonly ListedLog[],
+  planned: readonly ListedPlan[] = [],
 ): Settled {
   const settled: Settled = { open: {}, saved: [] };
-  for (const [planId, draft] of Object.entries(drafts)) {
+  for (const [planId, held] of Object.entries(drafts)) {
+    const now = planned.find(({ id }) => id === planId);
+    const draft = now === undefined ? held : draftOn(now, held);
     const { plan, fields, first } = draft;
     const entered = new Map(Object.entries(fields));
     const log = logged.find(({ id }) => id === draft.id);

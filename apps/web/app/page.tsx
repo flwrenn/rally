@@ -12,6 +12,7 @@ import {
   isChanged,
   landingOf,
   rebased,
+  storedHalf,
   switchTo,
 } from "../lib/editing";
 import {
@@ -117,6 +118,7 @@ function settledWords(found: Awaited<ReturnType<typeof findLog>>, { draft }: Unc
 
 /** What to say when the week shows another log on the plan than the one that was put there. */
 const ANOTHER_LOG = "Another log is on the plan now.";
+const PLAN_GONE = "The planned session is not in the record any more.";
 
 export default function HomePage() {
   const [mounted, setMounted] = useState(false);
@@ -142,7 +144,7 @@ function Plan() {
   const meanwhile = useRef<string[]>([]);
   // What was said about a lost log that was found. The next form repeats it, or it could be entered
   // again by someone who did not see it.
-  const foundWords = useRef<string>(undefined);
+  const foundWords = useRef<{ id: string; words: string }>(undefined);
   // The logs that a week listed, by id. They answer a look that failed.
   const listed = useRef(new Map<string, ListedLog>());
   // The form as it is now, for a read of the week that began before.
@@ -179,7 +181,7 @@ function Plan() {
    * about each log that it shows as saved unseen, by its id.
    */
   function takeWeek(result: WeekRecord): Map<string, string> {
-    const { open: left, saved } = settleDrafts(drafts, result.logged);
+    const { open: left, saved } = settleDrafts(drafts, result.logged, result.planned);
     setRecord(result);
     setDrafts(left);
     setOpen((current) => placeOf(current, result));
@@ -202,8 +204,8 @@ function Plan() {
         setFormSettled(true);
       }
       setNotice((said) => said?.replace(UNCONFIRMED, "").trim());
-      foundWords.current = savedWords(log, !same);
-      words.set(log.id, foundWords.current);
+      foundWords.current = { id: log.id, words: savedWords(log, !same) };
+      words.set(log.id, foundWords.current.words);
     }
     return words;
   }
@@ -440,7 +442,7 @@ function Plan() {
     // Read after the look, so that the week has what the look found.
     openWeek(week.date, open);
     const words = settledWords(found, left);
-    if (typeof found === "object") foundWords.current = words;
+    if (typeof found === "object") foundWords.current = { id: found.id, words };
     setNotice(words);
     focusNext.current = ADD;
   }
@@ -503,14 +505,16 @@ function Plan() {
     const { log } = result;
     // An earlier try can have saved it before the card was changed, and much can have changed since.
     const isOther = log !== undefined && !holds(log, form);
+    const isMoved = log !== undefined && log.plannedSessionId !== plan.id;
     const after = afterLog(result, week);
-    if (after.kind === "add" && !isOther && typeof record === "object") {
+    if (after.kind === "add" && !isOther && !isMoved && typeof record === "object") {
       setRecord({ ...record, logged: [...record.logged, after.log] });
       show({ day: plan.date, session: plan.id });
     } else if (after.kind === "read" && after.date !== week.date) {
       openWeek(after.date, { day: after.date, ...(result.log && { session: result.log.id }) });
     } else {
-      openWeek(week.date, { day: plan.date, session: plan.id });
+      const { date: day, id: session } = log ?? plan;
+      openWeek(week.date, { day, session });
     }
     setNotice(isOther ? savedWords(log, true) : "Session logged.");
     focusNext.current = TITLE;
@@ -556,6 +560,7 @@ function Plan() {
    * read back has the last word.
    */
   function movedWords(plan: ListedPlan, to: ListedLog, from: ListedLog, after?: WeekRecord) {
+    if (after && !after.planned.some(({ id }) => id === plan.id)) return PLAN_GONE;
     const held = after && logOn(plan.id, after.logged);
     if (held !== undefined && held.id !== to.id) return ANOTHER_LOG;
     const latest = (log: ListedLog) => after?.logged.find(({ id }) => id === log.id) ?? log;
@@ -667,6 +672,7 @@ function Plan() {
         : await changeLog(half.was, half.draft);
     if (result.kind !== "changed") return notDone(form, result, "these entries were not saved");
     const { session } = result;
+    forgetFound(session.id);
     const renamed = "log" in result ? result.log : undefined;
     const saved = half.kind === "plan" ? "Session saved." : "Log saved.";
     const words = renamed ? `${saved} Its log has the new name too.` : saved;
@@ -674,8 +680,13 @@ function Plan() {
       other && renamed ? followed(other, [renamed]) : other,
       words,
       { day: session.date, session: session.id },
-      rebased(half, session),
+      storedHalf(session),
     );
+  }
+
+  /** The next form repeats the words about a log that was found, but not once it was changed. */
+  function forgetFound(id: string) {
+    if (foundWords.current?.id === id) foundWords.current = undefined;
   }
 
   /** Deletes the half that shows. Answers what to show when it was not deleted. */
@@ -689,9 +700,10 @@ function Plan() {
     if (half.kind === "log") {
       const plan = other?.kind === "plan" ? other.was : undefined;
       listed.current.delete(half.was.id);
+      forgetFound(half.was.id);
       await leaveEdited(
         other,
-        isGone ? "The log was not in the record any more." : "Log deleted.",
+        isGone ? "The log is not in the record any more." : "Log deleted.",
         plan ? { day: plan.date, session: plan.id } : { day: half.was.date },
       );
       // The card of another attempt has no log to take the place of, unless the plan took another
@@ -705,7 +717,7 @@ function Plan() {
     }
     const log = isGone ? undefined : result.log;
     const words = [
-      isGone ? "The planned session was not in the record any more." : "Planned session deleted.",
+      isGone ? PLAN_GONE : "Planned session deleted.",
       ...(log ? [`${log.minutes} min on ${dateName(log.date)} stays, as unplanned.`] : []),
     ];
     const next =
@@ -898,7 +910,7 @@ function Plan() {
               void whileSaving(openUnconfirmed)(kept.current);
               return;
             }
-            setNotice(foundWords.current);
+            setNotice(foundWords.current?.words);
             foundWords.current = undefined;
             openForm();
           }}
