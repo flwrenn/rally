@@ -13,6 +13,7 @@ demo() {
 				echo "rally_invalid_option = 1" >> "$work/db/postgresql.conf"
 			}
 		fi
+		set --
 		source scripts/demo.sh
 	' scripts/demo.sh "$1"
 }
