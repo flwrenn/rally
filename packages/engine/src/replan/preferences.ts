@@ -34,19 +34,23 @@ export function breaksOfP1(week: ReplanWeek): Break[] {
     .flatMap((strength) =>
       runs
         .filter((endurance) => endurance.date === strength.date)
-        .filter((endurance) => !sitsWell(strength, endurance))
+        .filter((endurance) => !sitsWell(strength, endurance, week.orders))
         .flatMap((endurance) => breakOf("P1", strength, endurance)),
     );
 }
 
-function sitsWell(strength: Bout, endurance: Bout): boolean {
+function sitsWell(strength: Bout, endurance: Bout, orders: ReplanWeek["orders"]): boolean {
   if (strength.start === undefined || endurance.start === undefined) return false;
   const strengthFirst = strength.start < endurance.start;
   const gap = strengthFirst
     ? endurance.start - strength.start - strength.minutes
     : strength.start - endurance.start - endurance.minutes;
   if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;
-  return strengthFirst || !ranksAbove(strength.tier, endurance.tier);
+  // An order that the note asks for on that day counts, and the tiers then do not (D67).
+  const asked = orders.filter((order) => order.date === strength.date);
+  if (asked.length > 0) return asked.every(({ first }) => (first === "strength") === strengthFirst);
+  const [first, second] = strengthFirst ? [strength, endurance] : [endurance, strength];
+  return !ranksAbove(second.tier, first.tier);
 }
 
 function ranksAbove(a: Tier | undefined, b: Tier | undefined): boolean {
@@ -73,8 +77,8 @@ function highAreas(bout: Bout, history: readonly TieredLog[]): BodyArea[] {
 
 export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {
   const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));
-  return after.flatMap(({ entry: { session, state } }) => {
-    if (state !== "missed" || session.tier === "key") return [];
+  return after.flatMap(({ session, wasMissed }) => {
+    if (!wasMissed || session.tier === "key") return [];
     if (free.some((slot) => fits(session, slot))) return [];
     return [{ rule: "P3", sessionIds: [session.id] }];
   });
@@ -102,7 +106,7 @@ function toBouts({ entries, after }: ReplanWeek, history: readonly TieredLog[]):
     const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;
     return { ...log, tier, start };
   });
-  const ahead = after.flatMap(({ entry: { session }, slot }): Bout[] => {
+  const ahead = after.flatMap(({ session, slot }): Bout[] => {
     if (slot === undefined) return [];
     const { date } = slot;
     return [{ ...session, aheadId: session.id, date, start: minuteOfDay(slot.start), ratings: {} }];

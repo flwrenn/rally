@@ -1,0 +1,183 @@
+{
+  "round": 1,
+  "testsAt": "e998f0c",
+  "survivedFirst": [
+    "r1-02",
+    "r1-03",
+    "r1-06",
+    "r1-07",
+    "r1-10",
+    "r1-12",
+    "r1-13",
+    "r1-14",
+    "r1-15",
+    "r1-17",
+    "r1-18"
+  ],
+  "bugs": [
+    {
+      "id": "r1-01",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "  if (state === \"done\" || edits.length > 1) return false;\n  return state !== \"given up\" || edits.every((edit) => edit.kind === \"drop\");",
+      "replace": "  if (state === \"given up\") return edits.every((edit) => edit.kind === \"drop\");\n  return state !== \"done\" && edits.length <= 1;",
+      "change": "L1 lets a proposal drop the same given-up session twice, because the given-up case returns before the check for a second edit."
+    },
+    {
+      "id": "r1-02",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "  return entries.flatMap(({ session, edits }) => {\n    const isBroken = edits.some((edit) => {\n      if (edit.kind === \"drop\") return false;\n      if (edit.kind === \"move\") return session.fixed;\n      return !(session.fixed && session.cantAttend) || edit.slotId === session.slotId;\n    });\n    return isBroken ?",
+      "replace": "  return entries.flatMap(({ session, edits: [edit] }) => {\n    if (edit === undefined || edit.kind === \"drop\") return [];\n    const isBroken =\n      edit.kind === \"move\"\n        ? session.fixed\n        : !(session.fixed && session.cantAttend) || edit.slotId === session.slotId;\n    return isBroken ?",
+      "change": "L2 judges only the first edit of a session, so a second edit that moves a fixed session is reported under L1 but not under L2.",
+      "ported": {
+        "find": "  const broken = week.proposal.edits.filter((edit) => {\n    if (edit.kind === \"drop\") return false;",
+        "replace": "  const { edits } = week.proposal;\n  const broken = edits.filter((edit, index) => {\n    if (edits.findIndex((each) => each.sessionId === edit.sessionId) < index) return false;\n    if (edit.kind === \"drop\") return false;"
+      }
+    },
+    {
+      "id": "r1-03",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "  const pushedOut = week.heldBefore.filter(\n    (held) => held.entry.edits[0]?.kind === \"drop\" && clashes(held.slot, slot),\n  );\n  // A key session may push out a session of a lower tier, and no other session may (D76).\n  const mayPushOut = (other: Entry) => entry.session.tier === \"key\" && other.session.tier !== \"key\";\n  return !isNew || pushedOut.every((held) => mayPushOut(held.entry));",
+      "replace": "  const pushedOut = week.heldBefore.find(\n    (held) => held.entry.edits[0]?.kind === \"drop\" && clashes(held.slot, slot),\n  );\n  // A key session may push out a session of a lower tier, and no other session may (D76).\n  const mayPushOut = (other: Entry) => entry.session.tier === \"key\" && other.session.tier !== \"key\";\n  return !isNew || pushedOut === undefined || mayPushOut(pushedOut.entry);",
+      "change": "When a key session takes a slot that clashes with the slots of two dropped sessions, L3 checks only the first of them, so it can push out another key session that comes second in the plan.",
+      "ported": {
+        "find": "pushedOut.every((held)",
+        "replace": "pushedOut.slice(0, 1).every((held)"
+      }
+    },
+    {
+      "id": "r1-04",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "  return a.date === b.date && a.start < b.end && b.start < a.end;",
+      "replace": "  if (a.date !== b.date) return false;\n  return (a.start <= b.start && b.start < a.end) || (a.start < b.end && b.end <= a.end);",
+      "change": "Two slots clash only when an end of the second lies inside the first, so a second slot that starts earlier and ends later than the first does not clash with it."
+    },
+    {
+      "id": "r1-05",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "  { weekStart, requestedOn }: ReplanRequest,\n  assumptions: readonly Assumption[],\n): Slot[] {\n  const removals = assumptions.flatMap((each) => (each.kind === \"remove-slot\" ? [each] : []));\n  return slots.flatMap((slot) => {\n    const isAhead = isInWeek(weekStart, slot.date) && slot.date >= requestedOn;",
+      "replace": "  { requestedOn }: ReplanRequest,\n  assumptions: readonly Assumption[],\n): Slot[] {\n  const removals = assumptions.flatMap((each) => (each.kind === \"remove-slot\" ? [each] : []));\n  return slots.flatMap((slot) => {\n    const isAhead = isInWeek(requestedOn, slot.date);",
+      "change": "An added slot counts as available up to six days after the day of the request, even when that day is in the next week.",
+      "ported": {
+        "find": "const isAhead = isInWeek(weekStart, slot.date) && slot.date >= requestedOn;",
+        "replace": "const isAhead =\n      isInWeek(requestedOn, slot.date) && weekStart <= slot.date;"
+      }
+    },
+    {
+      "id": "r1-06",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "    ...request.slots,\n    ...assumptions.flatMap((each) => (each.kind === \"add-slot\" ? [each.slot] : [])),",
+      "replace": "    ...assumptions.flatMap((each) => (each.kind === \"add-slot\" ? [each.slot] : [])),\n    ...request.slots,",
+      "change": "When an added slot reuses an ID, the ID stands for the added slot and not for the slot that had it first, so a session placed there clashes with the wrong sessions.",
+      "ported": {
+        "find": "    ...request.slots,\n    ...assumptions.flatMap((each) =>\n      (each.kind === \"add-slot\" || each.kind === \"add-session\") && each.slot ? [each.slot] : [],\n    ),",
+        "replace": "    ...assumptions.flatMap((each) =>\n      (each.kind === \"add-slot\" || each.kind === \"add-session\") && each.slot ? [each.slot] : [],\n    ),\n    ...request.slots,"
+      }
+    },
+    {
+      "id": "r1-07",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "    const lost = removed.flatMap((each) => each.sports ?? []);",
+      "replace": "    const lost = removed[0]?.sports ?? [];",
+      "change": "When two assumptions each take some sports away from the same slot, only the first one counts."
+    },
+    {
+      "id": "r1-08",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "removed.some((each) => each.sports === undefined)",
+      "replace": "removed.some((each) => !each.sports?.length)",
+      "change": "An assumption that takes an empty list of sports away from a slot takes away the whole slot."
+    },
+    {
+      "id": "r1-09",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "export function breaksOfL4({ entries, after }: ReplanWeek): Break[] {\n  const kept = after.filter(({ entry }) => entry.session.tier === \"optional\");\n  return entries.flatMap(({ session, state, edits }) => {\n    const isDropped = edits[0]?.kind === \"drop\" && session.tier === \"key\";\n    const couldTakePlace = state === \"ahead\" && !(session.fixed && session.cantAttend);",
+      "replace": "export function breaksOfL4({ entries, after, available }: ReplanWeek): Break[] {\n  const kept = after.filter(({ entry }) => entry.session.tier === \"optional\");\n  return entries.flatMap(({ session, state, edits }) => {\n    const isDropped = edits[0]?.kind === \"drop\" && session.tier === \"key\";\n    const hasSlot = available.some((slot) => slot.id === session.slotId);\n    const couldTakePlace = state === \"ahead\" && hasSlot && !(session.fixed && session.cantAttend);",
+      "change": "L4 treats a key session as already lost when the note takes away its slot, so the proposal may drop it and keep an optional session of the same sport.",
+      "ported": {
+        "find": "(slot) => fits(session, slot) && (!session.fixed || slot.id === session.slotId),",
+        "replace": "(slot) => fits(session, slot) && slot.id === session.slotId,"
+      }
+    },
+    {
+      "id": "r1-10",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "  const words = foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];\n  const text = ` ${words.join(\" \")} `;",
+      "replace": "  const text = ` ${foldLabel(note).replace(/[^\\p{L}\\p{N}]/gu, \" \")} `;",
+      "change": "L5 misses a phrase of two words, such as food poisoning, when more than one character stands between the words."
+    },
+    {
+      "id": "r1-11",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": ".match(/[\\p{L}\\p{N}]+/gu)",
+      "replace": ".match(/[\\p{L}\\p{N}’]+/gu)",
+      "change": "L5 reads a typographic apostrophe as part of a word, so it misses a health word after an elision, such as l’entorse."
+    },
+    {
+      "id": "r1-12",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": ".replace(/\\p{M}/gu, \"\")",
+      "replace": ".replace(/[\\u0300-\\u0308]/gu, \"\")",
+      "change": "Labels are folded without the cedilla or the ring, so française and francaise name two different sports."
+    },
+    {
+      "id": "r1-13",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  return ratings.reduce((sum: number, rating) => sum + rating, 0) / ratings.length;",
+      "replace": "  const mean = ratings.reduce((sum: number, rating) => sum + rating, 0) / ratings.length;\n  return Math.round(mean * 10) / 10;",
+      "change": "The expected rating is rounded to one decimal, so an average from 6.95 to just under 7 counts as high."
+    },
+    {
+      "id": "r1-14",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  if (byType !== undefined) return",
+      "replace": "  if (byType) return",
+      "change": "An average of exactly 0 for the session type counts as no estimate, so the engine falls back to the average for the sport and tier."
+    },
+    {
+      "id": "r1-15",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  if (session.tier === undefined) return undefined;\n",
+      "replace": "",
+      "change": "A logged session that was not planned takes its expected rating from the other unplanned sessions of the sport, as if having no tier were a tier."
+    },
+    {
+      "id": "r1-16",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    const slot = entries.find((entry) => entry.log === log)?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier, start };",
+      "replace": "    const entry = entries.find((each) => each.log === log);\n    const start = entry?.ownSlot.date === log.date ? minuteOfDay(entry.ownSlot.start) : undefined;\n    return { ...log, tier, start, minutes: entry?.session.minutes ?? log.minutes };",
+      "change": "P1 takes the planned minutes of a done session and not its logged minutes, so the gap is wrong when the session ran longer or shorter than planned."
+    },
+    {
+      "id": "r1-17",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "import { daysBetween } from \"./request.ts\";\nimport { clashes, fits, minuteOfDay } from \"./slot.ts\";\nimport type { Break, PreferenceId } from \"./verdict.ts\";\nimport type { ReplanWeek } from \"./week.ts\";\n\n/** A session on a day, whether it is logged or in the week after. */\ntype Bout = SessionSport & {\n  /** Set for a session of the week after. A break names only those. */\n  readonly aheadId?: PlannedSessionId;\n  readonly date: CalendarDate;\n  /** Minutes from midnight. Undefined when nothing says when the session started. */\n  readonly start: number | undefined;\n  readonly minutes: number;\n  readonly sessionType: SessionType;\n  readonly tier: Tier | undefined;\n  readonly ratings: BodyAreaRatings;\n};\n\nconst HOURS_APART = { least: 180, most: 360 };\nconst HIGH = 7;\nconst BODY_AREAS: readonly BodyArea[] = [\"breathing\", \"legs\", \"upperBody\"];\n\nexport function breaksOfP1(week: ReplanWeek): Break[] {\n  const bouts = toBouts(week, tieredLogs(week));\n  const runs = bouts.filter(({ sport }) => sport === \"trail-running\");\n  return bouts\n    .filter(({ sport }) => sport === \"gym\")\n    .flatMap((strength) =>\n      runs\n        .filter((endurance) => endurance.date === strength.date)\n        .filter((endurance) => !sitsWell(strength, endurance))\n        .flatMap((endurance) => breakOf(\"P1\", strength, endurance)),\n    );\n}\n\nfunction sitsWell(strength: Bout, endurance: Bout): boolean {\n  if (strength.start === undefined || endurance.start === undefined) return false;\n  const strengthFirst = strength.start < endurance.start;\n  const gap = strengthFirst\n    ? endurance.start - strength.start - strength.minutes\n    : strength.start - endurance.start - endurance.minutes;\n  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;\n  return strengthFirst || !ranksAbove(strength.tier, endurance.tier);\n}\n\nfunction ranksAbove(a: Tier | undefined, b: Tier | undefined): boolean {\n  return a !== undefined && b !== undefined && TIERS.indexOf(a) < TIERS.indexOf(b);\n}\n\nexport function breaksOfP2(week: ReplanWeek): Break[] {\n  const history = tieredLogs(week);\n  const hard = toBouts(week, history).map((bout) => ({ bout, areas: highAreas(bout, history) }));\n  return hard.flatMap((first) =>\n    hard\n      .filter((second) => daysBetween(first.bout.date, second.bout.date) === 1",
+      "replace": "import { clashes, fits, minuteOfDay } from \"./slot.ts\";\nimport type { Break, PreferenceId } from \"./verdict.ts\";\nimport type { ReplanWeek } from \"./week.ts\";\n\n/** A session on a day, whether it is logged or in the week after. */\ntype Bout = SessionSport & {\n  /** Set for a session of the week after. A break names only those. */\n  readonly aheadId?: PlannedSessionId;\n  readonly date: CalendarDate;\n  /** Minutes from midnight. Undefined when nothing says when the session started. */\n  readonly start: number | undefined;\n  readonly minutes: number;\n  readonly sessionType: SessionType;\n  readonly tier: Tier | undefined;\n  readonly ratings: BodyAreaRatings;\n};\n\nconst HOURS_APART = { least: 180, most: 360 };\nconst HIGH = 7;\nconst BODY_AREAS: readonly BodyArea[] = [\"breathing\", \"legs\", \"upperBody\"];\n\nexport function breaksOfP1(week: ReplanWeek): Break[] {\n  const bouts = toBouts(week, tieredLogs(week));\n  const runs = bouts.filter(({ sport }) => sport === \"trail-running\");\n  return bouts\n    .filter(({ sport }) => sport === \"gym\")\n    .flatMap((strength) =>\n      runs\n        .filter((endurance) => endurance.date === strength.date)\n        .filter((endurance) => !sitsWell(strength, endurance))\n        .flatMap((endurance) => breakOf(\"P1\", strength, endurance)),\n    );\n}\n\nfunction sitsWell(strength: Bout, endurance: Bout): boolean {\n  if (strength.start === undefined || endurance.start === undefined) return false;\n  const strengthFirst = strength.start < endurance.start;\n  const gap = strengthFirst\n    ? endurance.start - strength.start - strength.minutes\n    : strength.start - endurance.start - endurance.minutes;\n  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;\n  return strengthFirst || !ranksAbove(strength.tier, endurance.tier);\n}\n\nfunction ranksAbove(a: Tier | undefined, b: Tier | undefined): boolean {\n  return a !== undefined && b !== undefined && TIERS.indexOf(a) < TIERS.indexOf(b);\n}\n\nfunction dayAfter(date: CalendarDate): string {\n  const day = Number(date.slice(8)) + 1;\n  return `${date.slice(0, 8)}${String(day).padStart(2, \"0\")}`;\n}\n\nexport function breaksOfP2(week: ReplanWeek): Break[] {\n  const history = tieredLogs(week);\n  const hard = toBouts(week, history).map((bout) => ({ bout, areas: highAreas(bout, history) }));\n  return hard.flatMap((first) =>\n    hard\n      .filter((second) => second.bout.date === dayAfter(first.bout.date)",
+      "change": "P2 finds the next day by adding one to the day of the month, so it misses two hard sessions on the last day of a month and the first day of the next.",
+      "ported": {
+        "find": "daysBetween(first.bout.date, second.bout.date) === 1",
+        "replace": "daysBetween(first.bout.date, second.bout.date) === 1 && first.bout.date.slice(0, 7) === second.bout.date.slice(0, 7)"
+      }
+    },
+    {
+      "id": "r1-18",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
+      "replace": "export function breaksOfP3({ after, available, entries }: ReplanWeek): Break[] {\n  const planned = entries.filter(({ state }) => state === \"ahead\");\n  const free = available.filter((slot) => !planned.some((each) => clashes(each.ownSlot, slot)));",
+      "change": "P3 counts today's slot as free although a session that is already done took it, so a full week does not look full."
+    },
+    {
+      "id": "r1-19",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )\n  );",
+      "replace": "  const exception = exceptions.find(\n    (each) => each.rule === rule && sessionIds.includes(each.sessionId),\n  );\n  return RULES[rule].kind === \"preference\" && !!exception?.why.trim();",
+      "change": "Only the first reason that names a session of the break is read, so a blank reason for one session hides a good reason for the other."
+    },
+    {
+      "id": "r1-20",
+      "file": "packages/engine/src/replan/rules.ts",
+      "find": "    group: \"preferences\",\n    breaks: breaksOfP3,",
+      "replace": "    group: \"week\",\n    breaks: breaksOfP3,",
+      "change": "P3 is judged with L3 and L4 and not with the other preferences, so an unexplained break of P3 hides the breaks of P1 and P2 and appears next to a break of L3."
+    }
+  ]
+}

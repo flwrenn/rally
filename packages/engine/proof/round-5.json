@@ -1,0 +1,151 @@
+{
+  "round": 5,
+  "testsAt": "328e280",
+  "survivedFirst": ["r5-05", "r5-06", "r5-08", "r5-15", "r5-18"],
+  "bugs": [
+    {
+      "id": "r5-01",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "ratings.reduce((sum: number, rating) => sum + rating, 0) / ratings.length",
+      "replace": "ratings.reduce((sum: number, rating) => sum + rating / ratings.length, 0)",
+      "change": "The average adds up fractions that are each rounded, so some ratings that average exactly 7, such as 8, 9 and 4, come out just under 7 and do not count as high."
+    },
+    {
+      "id": "r5-02",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )\n  );",
+      "replace": "  const bySession = new Map(exceptions.map((each) => [each.sessionId, each]));\n  const reasons = sessionIds.flatMap((id) => bySession.get(id) ?? []);\n  return (\n    RULES[rule].kind === \"preference\" &&\n    reasons.some((each) => each.rule === rule && each.why.trim() !== \"\")\n  );",
+      "change": "Only one reason is kept for each session, so when a session has a reason for P1 and another for P2, the last one replaces the first."
+    },
+    {
+      "id": "r5-03",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "if (asked.length > 0) return asked.every(({ first }) => (first === \"strength\") === strengthFirst);",
+      "replace": "if (asked.length > 1) return false;\n  if (asked[0]) return (asked[0].first === \"strength\") === strengthFirst;",
+      "change": "P1 takes any two orders on one day for a contradiction, so a note that yields the same order twice can never be met."
+    },
+    {
+      "id": "r5-04",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "function toBouts({ entries, after }: ReplanWeek, history: readonly TieredLog[]): Bout[] {\n  const done = history.map(({ log, tier }): Bout => {\n    const slot = entries.find((entry) => entry.log === log)?.ownSlot;",
+      "replace": "function toBouts({ entries, after, available }: ReplanWeek, history: readonly TieredLog[]): Bout[] {\n  const done = history.map(({ log, tier }): Bout => {\n    const own = entries.find((entry) => entry.log === log)?.ownSlot;\n    const slot = available.find(({ id }) => id === own?.id);",
+      "change": "A session done today has no known start when the note takes away the slot it was done in, so P1 breaks for its pair whatever the gap."
+    },
+    {
+      "id": "r5-05",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "return foldLabel(a.sportName) === foldLabel(b.sportName);",
+      "replace": "return a.sportName.localeCompare(b.sportName, undefined, { sensitivity: \"base\" }) === 0;",
+      "change": "The names of sports outside the list are compared by dictionary order, so two names that differ by more than case and accents, such as Fußball and Fussball, are one sport."
+    },
+    {
+      "id": "r5-06",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "each.why.trim() !== \"\"",
+      "replace": "/\\w/.test(each.why)",
+      "change": "A reason counts only when it has an unaccented Latin letter or a digit, so a reason in another script counts as blank."
+    },
+    {
+      "id": "r5-07",
+      "file": "packages/engine/src/replan/request.ts",
+      "find": "(Date.parse(to) - Date.parse(from)) / 86_400_000",
+      "replace": "(Date.parse(`${to}T00:00`) - Date.parse(`${from}T00:00`)) / 86_400_000",
+      "change": "Days are counted between local midnights, so where the clocks change on a Sunday that day is 23 or 25 hours long and P2 no longer sees it and the Monday as consecutive."
+    },
+    {
+      "id": "r5-08",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "return { ...log, tier, start };",
+      "replace": "const planned = entries.find((entry) => entry.log === log)?.session;\n    return { ...log, sessionType: planned?.sessionType ?? log.sessionType, tier, start };",
+      "change": "A session of this week that is done is expected to rate like the session type that was planned and not like the one that was logged."
+    },
+    {
+      "id": "r5-09",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "!heldBefore.some((held) => clashes(held.slot, slot))",
+      "replace": "!heldBefore.some(\n        (held) => !held.edits.some(({ kind }) => kind === \"drop\") && clashes(held.slot, slot),\n      )",
+      "change": "P3 counts the slot of a session that the proposal drops as free, so a missed session that moves elsewhere no longer needs a reason in a full week."
+    },
+    {
+      "id": "r5-10",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "replace(/\\p{M}/gu, \"\")",
+      "replace": "replace(/\\p{M}/u, \"\")",
+      "change": "Only the first accent of a label is removed, so a label with two accents, such as Séance légère, does not match the same label without them."
+    },
+    {
+      "id": "r5-11",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "areas: highAreas(bout, history) }",
+      "replace": "areas: highAreas(bout, history.filter(({ log }) => log.date < bout.date)) }",
+      "change": "The expected rating of a session leaves out what was logged on the same day, so a session today can fall short of the three ratings it needs."
+    },
+    {
+      "id": "r5-12",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "return !ranksAbove(second.tier, first.tier);",
+      "replace": "return first.aheadId === undefined || !ranksAbove(second.tier, first.tier);",
+      "change": "P1 does not judge the order when the first of the two sessions is already done, so a key session may follow a supporting one that was done earlier today."
+    },
+    {
+      "id": "r5-13",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];",
+      "replace": "export function breaksOfP3({ after, available, heldBefore, heldAfter }: ReplanWeek): Break[] {\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    const taken = [...heldBefore, ...heldAfter.filter((held) => held.session.id !== session.id)];\n    const free = available.filter((slot) => !taken.some((held) => clashes(held.slot, slot)));",
+      "change": "P3 does not count a free slot as free when another session of the proposal moves into it, so the week looks full although it had room before the edits."
+    },
+    {
+      "id": "r5-14",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "entries.find((entry) => entry.log === log)?.ownSlot",
+      "replace": "entries.find(\n      ({ session, log: own }) =>\n        own === log ||\n        (!log.plannedSessionId && session.sport === log.sport && session.date === log.date),\n    )?.ownSlot",
+      "change": "A logged session that was not planned takes the start of a planned session of the same sport on that day, so P1 judges a gap that nobody knows."
+    },
+    {
+      "id": "r5-15",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "normalize(\"NFD\")",
+      "replace": "normalize(\"NFKD\")",
+      "change": "Folding a label also replaces characters such as a subscript 2 by their plain form, so VO₂ max and VO2 max become one session type and share their ratings."
+    },
+    {
+      "id": "r5-16",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "request.logged.filter((log) => isSameSport(log, session))",
+      "replace": "request.logged.filter(\n    (log) => log.date < request.weekStart && isSameSport(log, session),\n  )",
+      "change": "L1 looks for the length and the type of a named session only in the sessions logged before this week, so a length that comes from a session of this week is refused."
+    },
+    {
+      "id": "r5-17",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "isDropped(held) && mayPushOut(session, held.session)",
+      "replace": "isDropped(held) && session.tier === \"key\" && held.session.tier === \"optional\"",
+      "change": "L2 lets the alternative of a key session take the slot of a dropped optional session but not of a dropped supporting one, although both are of a lower tier."
+    },
+    {
+      "id": "r5-18",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "const length = minuteOfDay(slot.end) - minuteOfDay(slot.start);",
+      "replace": "const end = slot.end === \"23:59\" ? 24 * 60 : minuteOfDay(slot.end);\n  const length = end - minuteOfDay(slot.start);",
+      "change": "A slot that ends at 23:59 counts as lasting until midnight, so a session that is one minute longer than the slot fits it."
+    },
+    {
+      "id": "r5-19",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "available.some((slot) => fits(session, slot))",
+      "replace": "available.some(({ sports }) => sports.some((sport) => isSameSport(sport, session)))",
+      "change": "L4 takes any available slot that lists the sport of the dropped key session, even one that is too short for it, so a key session that can no longer take place counts as sacrificed.",
+      "ported": {
+        "find": "(slot) => fits(session, slot) && (!session.fixed || slot.id === session.slotId),",
+        "replace": "(slot) =>\n      slot.sports.some((sport) => isSameSport(sport, session)) &&\n      (!session.fixed || slot.id === session.slotId),"
+      }
+    },
+    {
+      "id": "r5-20",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "/[\\p{L}\\p{N}]+/gu",
+      "replace": "/\\p{L}+/gu",
+      "change": "Numbers fall out of the note before the phrases are matched, so words on both sides of a number join up, and \"a 9, cold morning\" reads as a cold."
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "round": 27,
+  "testsAt": "5747a16",
+  "survivedFirst": ["r27-13"],
+  "bugs": [
+    {
+      "id": "r27-01",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;",
+      "replace": "  // Half a day apart is as good as two different days.\n  if (gap >= 12 * 60) return true;\n  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;",
+      "change": "P1 says nothing about a gym session and a run with twelve hours or more between them, as if they were on two different days, although it asks for at most 6 hours."
+    },
+    {
+      "id": "r27-02",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const done = history.map(({ log, tier }): Bout => {",
+      "replace": "  // The end of the log is all that can touch this week.\n  const done = history.slice(-14).map(({ log, tier }): Bout => {",
+      "change": "P1 and P2 pair only the last 14 logged sessions of the list, as if the log always ran from old to new, so today's hard session is missed when a longer log lists the newest first."
+    },
+    {
+      "id": "r27-03",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  return request.logged.map((log) => ({",
+      "replace": "  // A few minutes are a watch that was started by mistake.\n  const real = request.logged.filter(({ minutes }) => minutes >= 10);\n  return real.map((log) => ({",
+      "change": "A logged session of less than ten minutes is taken for a recording started by mistake, so P1, P2, and the averages do not see it."
+    },
+    {
+      "id": "r27-04",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  return request.logged.map((log) => ({",
+      "replace": "  const owner = request.plan[0]?.userId;\n  const own = request.logged.filter(({ userId }) => userId === owner);\n  return own.map((log) => ({",
+      "change": "The user is read from the first planned session, so in a week with no planned session no logged session counts, and P1 and P2 do not see one next to a session that the note names."
+    },
+    {
+      "id": "r27-05",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    const { date } = slot;",
+      "replace": "    // Whoever trains before three in the morning is still up from the day before.\n    const dayBefore = new Date(Date.parse(slot.date) - 86_400_000).toISOString().slice(0, 10);\n    const date = slot.start < \"03:00\" ? (dayBefore as CalendarDate) : slot.date;",
+      "change": "A session in a slot that starts before 03:00 counts on the day before, so P2 no longer sees it as the day after a hard session."
+    },
+    {
+      "id": "r27-06",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  return BODY_AREAS.filter((area) => {",
+      "replace": "  // A recovery session is an easy one by definition.\n  if (/\\brecovery\\b/i.test(bout.sessionType)) return [];\n  return BODY_AREAS.filter((area) => {",
+      "change": "P2 takes a session whose type says recovery for an easy one, even when the user rated it high."
+    },
+    {
+      "id": "r27-07",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;\n    return rating !== undefined && rating >= HIGH;",
+      "replace": "    const rated = bout.ratings[area];\n    if (rated !== undefined) return rated >= HIGH;\n    const expected = expectedRating(bout, area, history);\n    if (expected === undefined) return false;\n    return expected.from === \"session type\" ? expected.average >= HIGH : expected.average > HIGH;",
+      "change": "An estimate that falls back on the sport and tier has to be above 7 to count as high in P2, although an average of exactly 7 is high too."
+    },
+    {
+      "id": "r27-08",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    return { ...log, tier, start };",
+      "replace": "    // A hard area in a session that felt like nothing is a slip of the finger.\n    const ratings = log.effort > 2 ? log.ratings : {};\n    return { ...log, tier, start, ratings };",
+      "change": "P2 passes over the body-area ratings of a done session when its overall effort was 2 or less, so a rating of 9 for the legs does not count there."
+    },
+    {
+      "id": "r27-09",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    return { ...log, tier, start };",
+      "replace": "    // Nobody trains longer than this without a break.\n    const minutes = Math.min(log.minutes, HOURS_APART.most);\n    return { ...log, tier, start, minutes };",
+      "change": "P1 counts a done session for at most 6 hours, so after a run of 8 hours it reads 2 hours of rest too many."
+    },
+    {
+      "id": "r27-10",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "sameSport.filter(({ tier }) => tier === session.tier),",
+      "replace": "history.filter(({ log, tier }) => log.sport === session.sport && tier === session.tier),",
+      "change": "The average for the sport and tier goes by rally's own list, so all sports outside it share one average, and key tennis sessions count towards a key padel session."
+    },
+    {
+      "id": "r27-11",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  if (ratings.length < RATINGS_NEEDED) return undefined;",
+      "replace": "  if (ratings.length < RATINGS_NEEDED) return undefined;\n  // Ratings from one end of the scale to the other contradict each other.\n  if (Math.max(...ratings) - Math.min(...ratings) >= 9) return undefined;",
+      "change": "The engine makes no estimate when the lowest and the highest rating are 9 or more apart, although the average of three ratings such as 10, 10 and 1 is still high."
+    },
+    {
+      "id": "r27-12",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  const sameSport = history.filter(({ log }) => isSameSport(log, session));",
+      "replace": "  // Climbing on a rope strains the same areas as bouldering.\n  const isClimbing = ({ sport, sportName }: SessionSport) =>\n    sport === \"bouldering\" || foldLabel(sportName ?? \"\").includes(\"climbing\");\n  const sameSport = history.filter(\n    ({ log }) => isSameSport(log, session) || (isClimbing(log) && isClimbing(session)),\n  );",
+      "change": "A sport outside rally's list whose name holds the word climbing shares its history with bouldering, so its ratings count towards what a bouldering session is expected to rate."
+    },
+    {
+      "id": "r27-13",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "      .flatMap((rule) => rule.breaks(week));",
+      "replace": "      .flatMap((rule) => [\n        // A pair can come up twice.\n        ...new Map(rule.breaks(week).map((each) => [each.sessionIds.join(\"-\"), each])).values(),\n      ]);",
+      "change": "Two breaks of a rule count as one when their session IDs joined with a hyphen read the same, so of the pairs a + b-c and a-b + c only one is reported."
+    },
+    {
+      "id": "r27-14",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "  const signals = [mentionIn(request.note ?? \"\"), proposal.noteMentions];",
+      "replace": "  // The name of a planned session says nothing about how the user feels.\n  const note = request.plan.reduce(\n    (text, { sessionType }) => text.replaceAll(sessionType, \" \"),\n    request.note ?? \"\",\n  );\n  const signals = [mentionIn(note), proposal.noteMentions];",
+      "change": "The names of the planned session types are taken out of the note before the search, so a listed word or phrase that overlaps one is missed, as a cold in a cold plunge."
+    },
+    {
+      "id": "r27-15",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "each.why.trim() !== \"\"",
+      "replace": "each.why.trim() !== \"\" && mentionIn(each.why) === \"nothing\"",
+      "change": "A reason that mentions pain, injury, or illness does not explain a broken preference, so the proposal is rejected although it says why."
+    },
+    {
+      "id": "r27-16",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "slot.sports.some((sport) => isSameSport(sport, session))",
+      "replace": "slot.sports.filter((sport) => isSameSport(sport, session)).length === 1",
+      "change": "A slot that lists the same sport twice, such as Padel and padel, fits no session of that sport, because exactly one match is asked for."
+    },
+    {
+      "id": "r27-17",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "  return a.date === b.date && a.start < b.end && b.start < a.end;",
+      "replace": "  // A day is laid out in blocks of five minutes, and a block holds one slot.\n  const firstBlock = (slot: Slot) => Math.floor(minuteOfDay(slot.start) / 5);\n  const endBlock = (slot: Slot) => Math.ceil(minuteOfDay(slot.end) / 5);\n  return a.date === b.date && firstBlock(a) < endBlock(b) && firstBlock(b) < endBlock(a);",
+      "change": "Slots are compared in blocks of five minutes, so a slot that ends at 19:02 clashes with one that starts at 19:02, although they only touch."
+    },
+    {
+      "id": "r27-18",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": ".replace(/\\p{M}/gu, \"\")",
+      "replace": ".replace(/\\p{M}/gu, \"\").replaceAll(\"’\", \"'\")",
+      "change": "Folding a label also writes a curly apostrophe as a straight one, so two sport names that differ by more than case and accents become one."
+    },
+    {
+      "id": "r27-19",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
+      "replace": "  // Slots that overlap are one chance to train, so only the first of them counts.\n  const separate = available.filter(\n    (slot, index) => !available.slice(0, index).some((other) => clashes(other, slot)),\n  );\n  const free = separate.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
+      "change": "Of two free slots that overlap P3 counts only the one that is listed first, so the week looks full when that one is too short for the missed session and the other is not."
+    },
+    {
+      "id": "r27-20",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;",
+      "replace": "  const isApart = strengthFirst\n    ? HOURS_APART.least <= gap && gap <= HOURS_APART.most\n    : HOURS_APART.least <= gap && gap < HOURS_APART.most;\n  if (!isApart) return false;",
+      "change": "When the run goes first, exactly 6 hours before the gym session count as too many, although 6 hours are still allowed."
+    }
+  ]
+}

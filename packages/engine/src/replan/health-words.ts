@@ -1,7 +1,8 @@
 import { foldLabel } from "../record/sport.ts";
+import type { NoteMention } from "./verdict.ts";
 
 // The words of limit L5, written without accents. docs/RULES.md holds the same
-// list, and scripts/check-rule-table.ts compares the two.
+// lists, and scripts/check-rule-table.ts compares the two.
 
 export const ENGLISH_HEALTH_WORDS = (
   "ache, aches, aching, achy, backache, blister, blisters, bronchitis, bruise, bruised, " +
@@ -26,11 +27,26 @@ export const FRENCH_HEALTH_WORDS = (
   "vomis, vomissements"
 ).split(", ");
 
-/** Whether the note holds one of the words, as a whole word or phrase (D64). */
-export function mentionsHealth(note: string): boolean {
+export const ENGLISH_EMERGENCY_WORDS = (
+  "cannot breathe, can t breathe, cant breathe, chest hurts, chest pain, chest pains, " +
+  "chest tightness, difficulty breathing, faint, fainted, fainting, heart attack, " +
+  "lost consciousness, pain in my chest, passed out, shortness of breath, tight chest, " +
+  "trouble breathing, unconscious"
+).split(", ");
+
+export const FRENCH_EMERGENCY_WORDS = (
+  "crise cardiaque, difficulte a respirer, difficultes a respirer, " +
+  "douleur a la poitrine, douleur thoracique, douleurs a la poitrine, " +
+  "douleurs thoraciques, evanoui, evanouie, evanouissement, infarctus, " +
+  "mal a la poitrine, mal a respirer, malaise, perdu connaissance, " +
+  "perte de connaissance"
+).split(", ");
+
+/** The most serious thing that the note mentions, as a whole word or phrase of a list (D64). */
+export function mentionIn(note: string): NoteMention {
   const words = foldLabel(note).match(/[\p{L}\p{N}]+/gu) ?? [];
   const text = ` ${words.join(" ")} `;
-  return [...ENGLISH_HEALTH_WORDS, ...FRENCH_HEALTH_WORDS].some((word) =>
-    text.includes(` ${word} `),
-  );
+  const holds = (list: readonly string[]) => list.some((word) => text.includes(` ${word} `));
+  if (holds(ENGLISH_EMERGENCY_WORDS) || holds(FRENCH_EMERGENCY_WORDS)) return "emergency";
+  return holds(ENGLISH_HEALTH_WORDS) || holds(FRENCH_HEALTH_WORDS) ? "health" : "nothing";
 }

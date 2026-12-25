@@ -1,0 +1,147 @@
+{
+  "round": 43,
+  "testsAt": "f0553ea",
+  "survivedFirst": ["r43-15", "r43-20"],
+  "bugs": [
+    {
+      "id": "r43-01",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  return hard.flatMap((first) =>",
+      "replace": "  // Of the sessions that are done, only those of the last day can stand next to one ahead.\n  const lastDay = history\n    .map(({ log }) => log.date)\n    .sort()\n    .at(-1);\n  const near = hard.filter(({ bout }) => bout.aheadId !== undefined || bout.date === lastDay);\n  return near.flatMap((first) =>",
+      "change": "P2 looks back only to the last day on which the user logged a session, so once the user has trained today, yesterday's hard session no longer counts against a hard one that is still ahead today."
+    },
+    {
+      "id": "r43-02",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const hard = toBouts(week, history).map((bout) => ({ bout, areas: highAreas(bout, history) }));",
+      "replace": "  // A move to another hour of its day leaves a session next to the same days as before.\n  const stays = week.entries.flatMap(({ session, edits }) => {\n    const placed = week.after.find((each) => each.session.id === session.id);\n    const isMoved = edits.some(({ kind }) => kind === \"move\");\n    return isMoved && placed?.slot?.date === session.date ? [session.id] : [];\n  });\n  const hard = toBouts(week, history)\n    .filter(({ aheadId }) => aheadId === undefined || !stays.includes(aheadId))\n    .map((bout) => ({ bout, areas: highAreas(bout, history) }));",
+      "change": "P2 passes over a session that the proposal moves to another hour of its own day, so it may stay next to a hard day without a reason."
+    },
+    {
+      "id": "r43-03",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "      .filter((second) => first.areas.some((area) => second.areas.includes(area)))",
+      "replace": "      .filter((second) => {\n        const ratingOf = (bout: Bout, area: BodyArea) =>\n          bout.ratings[area] ?? expectedRating(bout, area, history)?.average ?? 0;\n        return first.areas.some(\n          (area) =>\n            second.areas.includes(area) &&\n            ratingOf(second.bout, area) >= ratingOf(first.bout, area),\n        );\n      })",
+      "change": "P2 lets a hard day follow a harder one, so a session that rates 7 on the legs the day after one that rates 9 needs no reason, although both are high."
+    },
+    {
+      "id": "r43-04",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    return rating !== undefined && rating >= HIGH;",
+      "replace": "    // The upper body recovers sooner, so it counts as high from one point more.\n    return rating !== undefined && rating >= (area === \"upperBody\" ? HIGH + 1 : HIGH);",
+      "change": "For the upper body P2 counts a rating as high only from 8 on, although 7 is high for every body area."
+    },
+    {
+      "id": "r43-05",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "entries.find((entry) => entry.log === log)?.ownSlot",
+      "replace": "entries.find(\n      ({ log: own, session }) => own === log && session.sessionType === log.sessionType,\n    )?.ownSlot",
+      "change": "A planned session that the user carried out as another session type has no known start, so P1 is broken for its pair although it was done on the day of its slot and the hours are right."
+    },
+    {
+      "id": "r43-06",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const bouts = toBouts(week, tieredLogs(week));",
+      "replace": "  // The user does an alternative alone, at an hour of their own choice.\n  const alone = week.proposal.edits.flatMap((edit) =>\n    edit.kind === \"substitute\" ? [edit.sessionId] : [],\n  );\n  const bouts = toBouts(week, tieredLogs(week)).filter(\n    ({ aheadId }) => aheadId === undefined || !alone.includes(aheadId),\n  );",
+      "change": "P1 does not judge the alternative for a session marked \"can't attend\", so it may go right next to a session of the other kind without a reason."
+    },
+    {
+      "id": "r43-07",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  return !ranksAbove(second.tier, first.tier);",
+      "replace": "  // After this much rest the first session no longer takes anything from the second.\n  if (gap >= 300) return true;\n  return !ranksAbove(second.tier, first.tier);",
+      "change": "Once five hours or more lie between a gym session and a run, P1 no longer asks for the higher tier to go first."
+    },
+    {
+      "id": "r43-08",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;",
+      "replace": "  // At the weekend the user has the whole day, so only the shortest gap counts.\n  const isWeekend = [0, 6].includes(new Date(strength.date).getUTCDay());\n  if (gap < HOURS_APART.least || (!isWeekend && gap > HOURS_APART.most)) return false;",
+      "change": "On a Saturday or a Sunday P1 no longer asks for at most 6 hours between a gym session and a run."
+    },
+    {
+      "id": "r43-09",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
+      "replace": "  // Nobody makes up for a session in the middle of the night.\n  const free = available.filter(\n    (slot) => slot.start >= \"06:00\" && !heldBefore.some((held) => clashes(held.slot, slot)),\n  );",
+      "change": "P3 does not count a free slot that starts before 06:00, so the week looks full when that is the only free slot that fits the missed session."
+    },
+    {
+      "id": "r43-10",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    if (free.some((slot) => fits(session, slot))) return [];",
+      "replace": "export function breaksOfP3({ after, available, heldBefore, entries }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    // The user makes up for a session after the day on which it was missed.\n    const missedOn = entries.find((entry) => entry.session.id === session.id)?.session.date ?? \"\";\n    if (free.some((slot) => slot.date > missedOn && fits(session, slot))) return [];",
+      "change": "P3 looks for room only after the day of the missed session, so for a session of today that the user skipped another free slot of today does not count and the week looks full."
+    },
+    {
+      "id": "r43-11",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    if (free.some((slot) => fits(session, slot))) return [];",
+      "replace": "    // Whoever drops another session to make room says that the week was full (D66).\n    const makesRoom = heldBefore.some(({ edits }) => edits.some(({ kind }) => kind === \"drop\"));\n    if (!makesRoom && free.some((slot) => fits(session, slot))) return [];",
+      "change": "As soon as the proposal drops a session that is still ahead, P3 takes the week as full, so moving a missed session needs a reason although a free slot fits it."
+    },
+    {
+      "id": "r43-12",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  if (session.tier === undefined) return undefined;",
+      "replace": "  // How hard the breathing gets depends on the kind of session and not on its tier.\n  if (session.tier === undefined || area === \"breathing\") return undefined;",
+      "change": "For the breathing the engine never falls back to the sport and tier, so P2 misses two sessions that are hard on the breathing when their session types have fewer than three ratings."
+    },
+    {
+      "id": "r43-13",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  const ratings = history.flatMap(({ log }) => log.ratings[area] ?? []);\n  if (ratings.length < RATINGS_NEEDED) return undefined;\n  return ratings.reduce((sum: number, rating) => sum + rating, 0) / ratings.length;",
+      "replace": "  const rated = history.flatMap(({ log }) => {\n    const rating = log.ratings[area];\n    return rating === undefined ? [] : [{ rating, effort: log.effort }];\n  });\n  if (rated.length < RATINGS_NEEDED) return undefined;\n  const efforts = rated.reduce((sum, { effort }) => sum + effort, 0);\n  return rated.reduce((sum, { rating, effort }) => sum + rating * effort, 0) / efforts;",
+      "change": "The expected rating weighs each logged rating by the overall effort of its session, so a hard session counts for more than an easy one and the average comes out too high."
+    },
+    {
+      "id": "r43-14",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "each.why.trim() !== \"\"",
+      "replace": "/\\p{L}/u.test(each.why)",
+      "change": "A reason that holds no letter, such as an emoji or a time like 18:30, counts as blank, so the proposal is rejected although only a reason with no text is blank."
+    },
+    {
+      "id": "r43-15",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "each.why.trim() !== \"\"",
+      "replace": "![\"\", RULES[rule].text].includes(each.why.trim())",
+      "change": "A reason that only repeats the text of the rule counts as blank, so the proposal is rejected although it gives a reason."
+    },
+    {
+      "id": "r43-16",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "slot.sports.some((sport) => isSameSport(sport, session))",
+      "replace": "slot.sports.some(\n      (sport) =>\n        isSameSport(sport, session) ||\n        // A bouldering gym is a gym.\n        (session.sport === \"bouldering\" && sport.sport === \"gym\"),\n    )",
+      "change": "A bouldering session fits a slot that lists only gym, as if bouldering were one of the things to do in a gym."
+    },
+    {
+      "id": "r43-17",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "slot.sports.some((sport) => isSameSport(sport, session))",
+      "replace": "slot.sports.some(\n      (sport) => isSameSport(sport, session) || sport.sportName?.toLowerCase() === \"any\",\n    )",
+      "change": "A slot that lists a sport which the user named any counts as open to every sport, although the name stands for one sport like any other name."
+    },
+    {
+      "id": "r43-18",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));",
+      "replace": "  const isAfternoon = time >= \"13:00\";\n  const hours = (Number(time.slice(0, 2)) % 12) + (isAfternoon ? 12 : 0);\n  return hours * 60 + Number(time.slice(3));",
+      "change": "The hour from 12:00 to 12:59 is read as the first hour of the day, as on a clock of 12 hours, so lengths and gaps that start or end in that hour are wrong."
+    },
+    {
+      "id": "r43-19",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "  if (a.sport !== \"other\" || b.sport !== \"other\") return a.sport === b.sport;",
+      "replace": "  if (a.sport !== \"other\" || b.sport !== \"other\") {\n    // The user can also give a sport of the list its short name, as in \"running\".\n    const shortName = ({ sport, sportName }: SessionSport) =>\n      sportName?.toLowerCase() ?? sport.split(\"-\").at(-1);\n    return shortName(a) === shortName(b);\n  }",
+      "change": "A sport outside rally's list that the user named running counts as trail-running, so a trail run fits a slot that lists only the other sport."
+    },
+    {
+      "id": "r43-20",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "  return foldLabel(a.sportName) === foldLabel(b.sportName);",
+      "replace": "  // The user writes in English or in French.\n  const inEnglish = new Map([\n    [\"natation\", \"swimming\"],\n    [\"velo\", \"cycling\"],\n    [\"escrime\", \"fencing\"],\n    [\"aviron\", \"rowing\"],\n  ]);\n  const nameOf = (name: SportName) => inEnglish.get(foldLabel(name)) ?? foldLabel(name);\n  return nameOf(a.sportName) === nameOf(b.sportName);",
+      "change": "The French name of a sport outside rally's list counts as the English one, so natation and swimming are one sport, although the two names differ by more than case and accents."
+    }
+  ]
+}

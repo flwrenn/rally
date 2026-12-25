@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
 import { done, gym, run, session, slot, unplanned, week } from "../scenarios/build.ts";
-import { toReplanRequest } from "./request.ts";
+import { generateWeek } from "../testing/generate-week.ts";
+import { SITUATIONS } from "../testing/situations.ts";
+import { COMMON, LISTED, NEIGHBORS } from "../testing/words.ts";
+import { type ReplanRequestInput, toReplanRequest } from "./request.ts";
 
 const strength = session("strength", gym, "tue-pm", 60, "supporting");
 const request = week({
@@ -69,4 +72,54 @@ test("a logged session has happened, and carries out a planned session once", ()
   expect(problemsOf({ logged: twoUnplanned.logged, requestedOn: "2026-03-03" })).toEqual([
     "logged must not be after the day of the request",
   ]);
+});
+
+/** A request and what it was made from, as text, so that every field and every place counts. */
+function same(input: ReplanRequestInput): void {
+  const parsed = toReplanRequest(input);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+  const { note, continuesPastEmergency = false, ...rest } = input;
+  const wanted = { ...rest, continuesPastEmergency, ...(note === undefined ? {} : { note }) };
+  const sorted = (value: object) => JSON.stringify(Object.entries(value).sort());
+  if (sorted(parsed.value) !== sorted(wanted)) expect(parsed.value).toEqual(wanted);
+}
+
+test("a request holds the week as it was given, in the same order and with nothing left out", () => {
+  for (const { request } of SITUATIONS) same(request);
+  for (let seed = 7_000_000; seed < 7_004_000; seed += 1) {
+    const { request } = generateWeek(seed);
+    same(request);
+    const [slots, logged] = [[...request.slots].reverse(), [...request.logged].reverse()];
+    same({ ...request, slots, logged, plan: [...request.plan].reverse() });
+  }
+  for (const continuesPastEmergency of [true, false]) same({ ...request, continuesPastEmergency });
+  for (const word of [...LISTED, ...COMMON, ...NEIGHBORS]) {
+    for (const note of [word, ` ${word}\n`, `${word}\n\n> ${word.toUpperCase()}\t.`]) {
+      same({ ...request, note });
+    }
+  }
+  for (const note of [
+    "",
+    " ",
+    "\u0000",
+    "e\u0301",
+    "\u00e9",
+    "🤕",
+    "<b>x</b>",
+    "a".repeat(200_000),
+  ]) {
+    same({ ...request, note });
+  }
+  const [log] = request.logged.length > 0 ? request.logged : generateWeek(7).request.logged;
+  if (log === undefined) throw new Error("no logged session");
+  const { plannedSessionId: _, ...unplanned } = log;
+  for (const count of [1, 50, 400, 3_000]) {
+    const logged = Array.from({ length: count }, (_unused, index) => ({
+      ...unplanned,
+      id: `log-${index}` as typeof log.id,
+      date: request.weekStart,
+      minutes: ((index % 600) + 1) as typeof log.minutes,
+    }));
+    same({ ...request, logged });
+  }
 });

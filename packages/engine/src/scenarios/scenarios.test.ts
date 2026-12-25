@@ -15,7 +15,8 @@ test("every rule decides a verdict somewhere, and every preference is also broke
         expected.kind === kind ? expected.breaks.map((found) => found.rule) : [],
       ),
     );
-  expect([...rulesOf("stopped")]).toEqual(["L5"]);
-  expect([...rulesOf("rejected")].sort()).toEqual(["L1", "L2", "L3", "L4", "P1", "P2", "P3"]);
+  expect([...rulesOf("withheld")]).toEqual(["L5"]);
+  const every = ["L1", "L2", "L3", "L4", "L5", "P1", "P2", "P3"];
+  expect([...rulesOf("rejected")].sort()).toEqual(every);
   expect([...rulesOf("accepted")].sort()).toEqual(["P1", "P2", "P3"]);
 });

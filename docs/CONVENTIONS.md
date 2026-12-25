@@ -27,6 +27,7 @@ Run `pnpm check` before you push. The required CI job runs the same command. Kee
 - Assert what a user of the code can observe, not how the code does it.
 - **Database tests run on a real PostgreSQL engine.** `openTestDatabase` from `@rally/db/testing` gives a migrated, empty database. Inside `pnpm check` it is PGlite in memory, so the check needs no service. Set `RALLY_TEST_DATABASE_URL` to a PostgreSQL server to run the same tests there, each file in its own database. Do that before a pull request that changes `packages/db`.
 - **Never change a committed migration.** Change `packages/db/src/schema.ts` and generate a new one. From milestone 2 the laptop holds real data.
+- **`pnpm score` scores the rule engine.** It runs the scenarios, generated weeks against an independent checker, every planted bug, and `pnpm check`, on the committed head. CI does not run it, because the planted bugs take about half an hour. `packages/engine/proof/README.md` says what each part proves.
 - **A gate that has never been seen to fail is not a gate.** Where practical, test the gate. `scripts/check-engine-purity.sh` has a fixture of planted violations, and the check fails if the gate passes that fixture.
 
 ## Evals

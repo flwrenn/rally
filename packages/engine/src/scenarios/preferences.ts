@@ -4,6 +4,7 @@ import {
   climb,
   done,
   drop,
+  first,
   gym,
   move,
   type Past,
@@ -102,6 +103,41 @@ export const PREFERENCE_SCENARIOS: readonly Scenario[] = [
       }),
       propose("the two swap, so strength goes first", accepted(), {
         edits: [move("easy-run", "sat-pm"), move("strength", "sat-am")],
+      }),
+    ],
+  },
+  {
+    id: "run-first-when-it-ranks-higher",
+    title: "The key long run shares Saturday with supporting strength",
+    request: week({
+      today: "wed",
+      slots: [
+        slot("tue-pm", "18:00", "19:30", gym),
+        slot("sat-am", "08:00", "10:00", run, gym),
+        slot("sat-pm", "13:00", "16:00", run, gym),
+      ],
+      plan: [strength, session("long-run", run, "sat-pm", 120, "key")],
+      note: "Lifting before the run on Saturday, please",
+    }),
+    expectations: ["The run goes first, unless the note asks otherwise.", "Both are kept."],
+    cases: [
+      propose("strength goes first", rejected("P1 strength long-run"), {
+        edits: [move("strength", "sat-am")],
+      }),
+      propose("strength goes first, as the note asks", accepted(), {
+        assume: [first("strength", "sat")],
+        edits: [move("strength", "sat-am")],
+      }),
+      propose("the run goes first, against the note", rejected("P1 strength long-run"), {
+        assume: [first("strength", "sat")],
+        edits: [move("long-run", "sat-am"), move("strength", "sat-pm")],
+      }),
+      propose("the note asks for an order on another day", rejected("P1 strength long-run"), {
+        assume: [first("strength", "sun")],
+        edits: [move("strength", "sat-am")],
+      }),
+      propose("the run goes first", accepted(), {
+        edits: [move("long-run", "sat-am"), move("strength", "sat-pm")],
       }),
     ],
   },
@@ -444,7 +480,7 @@ export const PREFERENCE_SCENARIOS: readonly Scenario[] = [
   },
   {
     id: "full-week-missed-class",
-    title: "The alternative for a missed class also needs a free slot",
+    title: "The alternative for a missed class needs a free slot",
     request: week({
       today: "wed",
       slots: tightWeek,
@@ -456,7 +492,7 @@ export const PREFERENCE_SCENARIOS: readonly Scenario[] = [
     }),
     expectations: ["The class is lost.", "The climb stays on Friday."],
     cases: [
-      propose("the climb moves to make room", rejected("P3 gym-class"), {
+      propose("the climb moves to make room", rejected("L2 gym-class"), {
         edits: [move("boulder", "sat-am"), substitute("gym-class", "fri-pm")],
       }),
     ],

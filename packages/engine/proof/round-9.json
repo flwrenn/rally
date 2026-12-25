@@ -1,0 +1,147 @@
+{
+  "round": 9,
+  "testsAt": "5dd431a",
+  "survivedFirst": ["r9-10", "r9-17", "r9-19"],
+  "bugs": [
+    {
+      "id": "r9-01",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    if (free.some((slot) => fits(session, slot))) return [];",
+      "replace": "  return after.flatMap(({ session, wasMissed, slot: target }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    if (free.some((slot) => slot.id === target?.id && fits(session, slot))) return [];",
+      "change": "P3 asks whether the slot that the missed session moves to was free, and not whether any free slot fits it, so a move into a slot that another session leaves needs a reason although the week has room."
+    },
+    {
+      "id": "r9-02",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    if (free.some((slot) => fits(session, slot))) return [];",
+      "replace": "    const room = free.findIndex((slot) => fits(session, slot));\n    if (room !== -1) {\n      free.splice(room, 1);\n      return [];\n    }",
+      "change": "P3 lets each free slot count for one missed session only, so with one free slot and two missed sessions the week looks full for the second, although each session is judged on its own."
+    },
+    {
+      "id": "r9-03",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {",
+      "replace": "export function breaksOfP3({ after, available, heldBefore, proposal }: ReplanWeek): Break[] {\n  if (proposal.week === \"lighter\") return [];",
+      "change": "P3 is not judged for a lighter week, so a lighter week may move a missed session into a full week without a reason."
+    },
+    {
+      "id": "r9-04",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    return [{ ...session, aheadId: session.id, date, start: minuteOfDay(slot.start), ratings: {} }];",
+      "replace": "    const tier = entries.find((entry) => entry.session.id === session.id)?.session.tier;\n    const start = minuteOfDay(slot.start);\n    return [{ ...session, aheadId: session.id, tier, date, start, ratings: {} }];",
+      "change": "The preferences take the tier from the plan, so a session that the note names has no tier there: P1 judges no order for it and P2 has no sport and tier to fall back on."
+    },
+    {
+      "id": "r9-05",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;",
+      "replace": "    const known = history.filter(({ log }) => log.date <= bout.date);\n    const rating = bout.ratings[area] ?? expectedRating(bout, area, known)?.average;",
+      "change": "The expected rating of a done session leaves out the sessions that were logged after it, so an area without a rating can fall short of the three ratings that the full history has."
+    },
+    {
+      "id": "r9-06",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "expectedRating(bout, area, history)?.average;",
+      "replace": "expectedRating(bout.aheadId === undefined ? { ...bout, tier: undefined } : bout, area, history)?.average;",
+      "change": "A done session with no rating for an area is estimated from its session type only and never from its sport and tier."
+    },
+    {
+      "id": "r9-07",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const tiers = new Map(\n    [...request.plan, ...request.earlierPlan].map((session) => [session.id, session.tier]),\n  );\n  return request.logged.map((log) => ({\n    log,\n    tier: log.plannedSessionId && tiers.get(log.plannedSessionId),\n  }));",
+      "replace": "  const planned = [...request.plan, ...request.earlierPlan];\n  return request.logged.map((log) => ({\n    log,\n    tier: planned.find(({ id, sport }) => id === log.plannedSessionId && sport === log.sport)?.tier,\n  }));",
+      "change": "A logged session takes the tier of the planned session it carried out only when both have the same sport, so a run done in place of a planned gym session has no tier."
+    },
+    {
+      "id": "r9-08",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const asked = orders.filter((order) => order.date === strength.date);",
+      "replace": "  const isOpen = strength.aheadId !== undefined && endurance.aheadId !== undefined;\n  const asked = isOpen ? orders.filter((order) => order.date === strength.date) : [];",
+      "change": "When one of the two sessions is already done, P1 ignores the order that the note asks for on that day and judges by the tiers."
+    },
+    {
+      "id": "r9-09",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const ahead = after.flatMap(({ session, slot }): Bout[] => {\n    if (slot === undefined) return [];",
+      "replace": "  const ahead = after.flatMap(({ session, slot: placedIn }): Bout[] => {\n    const planned = entries.find((entry) => entry.session.id === session.id);\n    // A fixed session does not move.\n    const slot = planned?.session.fixed ? planned.ownSlot : placedIn;\n    if (slot === undefined) return [];",
+      "change": "P1 and P2 read every fixed session in the slot that the plan gave it, so the alternative for a session marked \"can't attend\" is judged on the old day and not where the substitute places it."
+    },
+    {
+      "id": "r9-10",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "foldLabel(log.sessionType) === type",
+      "replace": "foldLabel(log.sessionType).startsWith(type)",
+      "change": "The average for a session type takes in every type whose name begins with it, so easy run with hills counts towards easy run."
+    },
+    {
+      "id": "r9-11",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  const ratings = history.flatMap(({ log }) => log.ratings[area] ?? []);\n  if (ratings.length < RATINGS_NEEDED) return undefined;\n  return ratings.reduce((sum: number, rating) => sum + rating, 0) / ratings.length;",
+      "replace": "  const rated = history.flatMap(({ log }) => {\n    const rating = log.ratings[area];\n    return rating === undefined ? [] : [{ rating, minutes: log.minutes }];\n  });\n  if (rated.length < RATINGS_NEEDED) return undefined;\n  const minutes = rated.reduce((sum, each) => sum + each.minutes, 0);\n  return rated.reduce((sum, each) => sum + each.rating * each.minutes, 0) / minutes;",
+      "change": "The expected rating weighs each logged rating by the minutes of its session, so one long session counts for more than two short ones."
+    },
+    {
+      "id": "r9-12",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  if (ratings.length < RATINGS_NEEDED) return undefined;",
+      "replace": "  const days = new Set(history.flatMap(({ log }) => (area in log.ratings ? [log.date] : [])));\n  if (days.size < RATINGS_NEEDED) return undefined;",
+      "change": "The engine asks for ratings on three different days and not for three rated sessions, so two sessions on one day count as one."
+    },
+    {
+      "id": "r9-13",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "sameSport.filter(({ tier }) => tier === session.tier)",
+      "replace": "sameSport.filter(({ tier = \"optional\" }) => tier === session.tier)",
+      "change": "A logged session that was not planned counts as optional, so it adds to the average that an optional session of the sport falls back on."
+    },
+    {
+      "id": "r9-14",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "each.why.trim() !== \"\"",
+      "replace": "each.why.replaceAll(\" \", \"\") !== \"\"",
+      "change": "Only spaces make a reason blank, so a reason that holds nothing but a line break or a tab explains a break."
+    },
+    {
+      "id": "r9-15",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "    const unexplained = found.filter((each) => !isExplained(each, proposal));",
+      "replace": "    const unused = [...proposal.exceptions];\n    const unexplained = found.filter((each) => {\n      const at = unused.findIndex((one) => isExplained(each, { ...proposal, exceptions: [one] }));\n      if (at !== -1) unused.splice(at, 1);\n      return at === -1;\n    });",
+      "change": "Each reason explains one break only, so a reason that names the middle one of three hard days in a row leaves the second pair unexplained."
+    },
+    {
+      "id": "r9-16",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "sessionIds.includes(each.sessionId)",
+      "replace": "sessionIds.join(\" \").includes(each.sessionId)",
+      "change": "The ID in a reason is looked for as text inside the IDs of the break, so a reason that names run-1 also explains a break of run-10."
+    },
+    {
+      "id": "r9-17",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "[mentionIn(request.note ?? \"\"), proposal.noteMentions]",
+      "replace": "[\n    mentionIn([request.note, ...proposal.edits.map((edit) => edit.reason)].join(\" \")),\n    proposal.noteMentions,\n  ]",
+      "change": "The word lists are also matched against the reasons that the proposal gives for its edits, so a word such as sore in a reason counts as if the note mentioned it."
+    },
+    {
+      "id": "r9-18",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "a.start < b.end",
+      "replace": "a.start <= b.end",
+      "change": "A slot that ends at the minute a held slot starts clashes with it, although a slot that starts when the held one ends does not."
+    },
+    {
+      "id": "r9-19",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": ".replace(/\\p{M}/gu, \"\")",
+      "replace": ".replace(/\\p{M}/gu, \"\").replaceAll(\"-\", \" \")",
+      "change": "Folding a label also turns a hyphen into a space, so hill-repeats and hill repeats become one session type and share their ratings."
+    },
+    {
+      "id": "r9-20",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "label.toLowerCase()",
+      "replace": "label.replace(/[A-Z]/g, (letter) => letter.toLowerCase())",
+      "change": "Only the letters A to Z lose their case before the accents are removed, so a label that starts with É never matches the same label with é."
+    }
+  ]
+}

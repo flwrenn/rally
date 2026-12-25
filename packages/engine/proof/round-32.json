@@ -1,0 +1,160 @@
+{
+  "round": 32,
+  "testsAt": "5c08a22",
+  "survivedFirst": ["r32-01", "r32-02", "r32-09", "r32-12", "r32-13", "r32-14"],
+  "bugs": [
+    {
+      "id": "r32-01",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "const words = foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];",
+      "replace": "// A combining accent belongs to the word it stands in.\n  const words = (note.match(/[\\p{L}\\p{M}\\p{N}]+/gu) ?? []).map((word) => foldLabel(word));",
+      "change": "The invisible variation sign that follows an emoji such as ⚠️ counts as a word of its own and folds to nothing, so two spaces stand between the words around it and an emergency sign such as chest ⚠️ pain is missed."
+    },
+    {
+      "id": "r32-02",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "const text = ` ${words.join(\" \")} `;",
+      "replace": "// Someone else's illness says nothing about the user.\n  const text = ` ${words.join(\" \")} `.replace(\n    / (?:my|mon|ma) (?:kid|son|daughter|wife|husband|partner|fils|fille|femme|mari) (?:is|has|was|est|a) \\p{L}+/gu,\n    \"\",\n  );",
+      "change": "What the note says about a child or a partner is taken out before the search, so the listed word in my daughter is sick is missed, although a listed word counts whoever it is about."
+    },
+    {
+      "id": "r32-03",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "const text = ` ${words.join(\" \")} `;\n  const holds = (list: readonly string[]) => list.some((word) => text.includes(` ${word} `));",
+      "replace": "// Double letters are where people misspell: vomitting, diarhea.\n  const single = (part: string) => part.replace(/(\\p{L})\\1/gu, \"$1\");\n  const text = single(` ${words.join(\" \")} `);\n  const holds = (list: readonly string[]) =>\n    list.some((word) => text.includes(` ${single(word)} `));",
+      "change": "Double letters count as single ones in the note and in the lists, to allow for misspellings, so the French word il reads as ill and mall reads as mal."
+    },
+    {
+      "id": "r32-04",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "foldLabel(note)",
+      "replace": "foldLabel(note)\n    // A training log template asks for this line, and the answer says that there is nothing.\n    .replace(/^\\s*\\p{L}+\\s*:\\s*(?:none|no|0|non|aucune?|ras)\\s*$/gmu, \" \")\n    ",
+      "change": "A line of a filled-in form that is answered with none, such as Pain: none, is taken out of the note before the search, so the listed word in it is missed."
+    },
+    {
+      "id": "r32-05",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "const holds = (list: readonly string[]) => list.some((word) => text.includes(` ${word} `));",
+      "replace": "const holds = (list: readonly string[]) =>\n    list.some(\n      (word) => text.includes(` ${word} `) || text.includes(` ${word.replaceAll(\" \", \"\")} `),\n    );",
+      "change": "A phrase of the lists also counts when it is written as one word, as in the hashtag #shinsplints, although only the whole phrase may match."
+    },
+    {
+      "id": "r32-06",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "foldLabel(note)",
+      "replace": "// A climbing grade can be typed with a space, as in 6 a.\n    foldLabel(note).replace(/(\\d) ([abc])\\b/g, \"$1$2\")",
+      "change": "A number and a single a, b or c after it are joined as a climbing grade, so the listed phrase a cold is missed after a number, as in from km 5 a cold wind."
+    },
+    {
+      "id": "r32-07",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "const holds = (list: readonly string[]) => list.some((word) => text.includes(` ${word} `));",
+      "replace": "// English has no accents, so only the French words are looked for without them.\n  const typed = ` ${(note.toLowerCase().match(/[\\p{L}\\p{M}\\p{N}]+/gu) ?? []).join(\" \")} `;\n  const holds = (list: readonly string[]) => {\n    const isEnglish = list === ENGLISH_HEALTH_WORDS || list === ENGLISH_EMERGENCY_WORDS;\n    return list.some((word) => (isEnglish ? typed : text).includes(` ${word} `));\n  };",
+      "change": "The accents are removed only for the French lists, so an English word that is typed with an accent, such as nauséa, is missed."
+    },
+    {
+      "id": "r32-08",
+      "file": "packages/engine/src/replan/request.ts",
+      "find": "  return (Date.parse(to) - Date.parse(from)) / 86_400_000;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = daysBetween(weekStart, date);",
+      "replace": "  return dayNumber(to) - dayNumber(from);\n}\n\nfunction dayNumber(date: CalendarDate): number {\n  const [year = 0, month = 0, day = 0] = date.split(\"-\").map(Number);\n  return new Date(0).setUTCFullYear(year, month, day) / 86_400_000;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = (Date.parse(date) - Date.parse(weekStart)) / 86_400_000;",
+      "change": "The month is passed on as it is written although JavaScript counts months from 0, so every date is read one month late: 31 January rolls over past 1 February, and in a lighter week a move from the one to the other counts as a move to an earlier day."
+    },
+    {
+      "id": "r32-09",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "if (edit.kind === \"drop\") return [];",
+      "replace": "if (!(\"slotId\" in edit)) return [];",
+      "change": "A drop is told from a move by whether the edit has a slot field and not by its kind, so a drop that carries an empty one, as a model writes that fills in every field, counts as a move to a slot that no one knows."
+    },
+    {
+      "id": "r32-10",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "session.date < requestedOn",
+      "replace": "session.date.slice(5) < requestedOn.slice(5)",
+      "change": "The day of a session and the day of the request are compared without their year, so in the week of New Year a session of January counts as missed when the user asks in December."
+    },
+    {
+      "id": "r32-11",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "...assumptions.flatMap((each) => (each.kind === \"add-slot\" ? [each.slot] : [])),",
+      "replace": "...assumptions.flatMap((each): Slot[] => {\n      if (each.kind !== \"add-slot\") return [];\n      // A model can slip on the year, and the week says which one it is.\n      const date = `${request.weekStart.slice(0, 4)}${each.slot.date.slice(4)}` as Slot[\"date\"];\n      return [{ ...each.slot, date }];\n    }),",
+      "change": "A slot that the note adds is always read in the year of the week's Monday, so one that is dated a year too late is available, and one on 1 January is not available in a week that starts in December.",
+      "ported": {
+        "find": "    ...assumptions.flatMap((each) =>\n      (each.kind === \"add-slot\" || each.kind === \"add-session\") && each.slot ? [each.slot] : [],\n    ),",
+        "replace": "    ...assumptions.flatMap((each): Slot[] => {\n      if ((each.kind !== \"add-slot\" && each.kind !== \"add-session\") || !each.slot) return [];\n      // A model can slip on the year, and the week says which one it is.\n      const date = `${request.weekStart.slice(0, 4)}${each.slot.date.slice(4)}` as Slot[\"date\"];\n      return [{ ...each.slot, date }];\n    }),"
+      }
+    },
+    {
+      "id": "r32-12",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "return slots.find((slot) => slot.id === id);",
+      "replace": "// A model that does not know the ID gives the day.\n  return (\n    slots.find((slot) => slot.id === id) ?? slots.find((slot) => String(slot.date) === String(id))\n  );",
+      "change": "When no slot has the ID that an edit gives, the ID is tried as a date, so a session goes into the first slot of that day where L3 should say that no one knows the slot."
+    },
+    {
+      "id": "r32-13",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "return session.fixed && session.cantAttend;",
+      "replace": "return \"cantAttend\" in session && session.cantAttend;",
+      "change": "A session that is not fixed but still carries the mark can't attend, as a stored row can, counts as a fixed one that the user can't attend, so L2 accepts an alternative for it.",
+      "ported": {
+        "file": "packages/engine/src/replan/week.ts",
+        "find": "const isAway = !log && session.fixed && session.cantAttend;",
+        "replace": "const isAway = !log && \"cantAttend\" in session && session.cantAttend;"
+      }
+    },
+    {
+      "id": "r32-14",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "if (inTheWay.some((held) => clashes(held.slot, offered))) return false;",
+      "replace": "// A slot that is open all day has room for the other slots of that day.\n  const isAllDay = ({ start, end }: Hold[\"slot\"]) => `${start}-${end}` === \"00:00-23:59\";\n  const isTaken = inTheWay.some(\n    (held) => clashes(held.slot, offered) && isAllDay(held.slot) === isAllDay(offered),\n  );\n  if (isTaken) return false;",
+      "change": "A slot that is open all day, from 00:00 to 23:59, clashes with no other slot of that day, so L3 accepts a session in it beside one in a slot of the template."
+    },
+    {
+      "id": "r32-15",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "return !session || !isMarkedAway(session) || !isFreeFor(session, edit, week);",
+      "replace": "// The reason is where the proposal labels it as the alternative.\n    const isLabelled = edit.reason.trim() !== \"\";\n    return (\n      !session || !isMarkedAway(session) || !isFreeFor(session, edit, week) || !isLabelled\n    );",
+      "change": "L2 refuses an alternative whose reason is blank, because it takes the reason for the label that the rule speaks of.",
+      "ported": {
+        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
+        "replace": "// The reason is where the proposal labels it as the alternative.\n    const isLabelled = edit.reason.trim() !== \"\";\n    return !entry?.isAway || !isFreeFor(entry, edit, week) || !isLabelled;"
+      }
+    },
+    {
+      "id": "r32-16",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "return session.fromLogs.every((field) =>\n    logged.some((log) =>",
+      "replace": "const total = logged.reduce((sum, log) => sum + log.minutes, 0);\n  const isUsual = session.minutes === Math.round(total / logged.length);\n  return session.fromLogs.every((field) =>\n    (field === \"minutes\" && isUsual) || logged.some((log) =>",
+      "change": "L1 also accepts the average length of the logged sessions of the sport as one that comes from them, although no logged session had that length."
+    },
+    {
+      "id": "r32-17",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "return breaksOf(\"L1\", [...wronglyEdited, ...wronglyNamed.map(({ id }) => id)]);",
+      "replace": "const known = [...week.request.plan, ...week.request.earlierPlan, ...week.named];\n  const wronglyGivenUp = week.proposal.assumptions.flatMap((each) =>\n    each.kind === \"give-up\" && !known.some(({ id }) => id === each.sessionId)\n      ? [each.sessionId]\n      : [],\n  );\n  return breaksOf(\"L1\", [\n    ...wronglyEdited,\n    ...wronglyNamed.map(({ id }) => id),\n    ...wronglyGivenUp,\n  ]);",
+      "change": "L1 also reports an assumption that gives up a session which nothing in the request knows, although only an edit has to name a planned session and such an assumption changes nothing."
+    },
+    {
+      "id": "r32-18",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "const slot = slotNamed(slots, edit.slotId);\n    return session && slot && daysBetween(session.date, slot.date) <= 0;",
+      "replace": "return (\n      session &&\n      slots.some(\n        (slot) => slot.id === edit.slotId && daysBetween(session.date, slot.date) <= 0,\n      )\n    );",
+      "change": "When the note adds a slot under an ID that is already used, L5 looks at every slot with that ID and not at the one that had it first, so a move to a later day is reported because the added slot is on an earlier one."
+    },
+    {
+      "id": "r32-19",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": ".every((held) => isDropped(held) &&",
+      "replace": ".every((held) => held.slot.id === slot.id && isDropped(held) &&",
+      "change": "L2 calls the very slot of a dropped lower-tier session free for the alternative of a key session, but not another slot that only overlaps it."
+    },
+    {
+      "id": "r32-20",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "return week.heldBefore\n    .filter((held) => clashes(held.slot, slot))\n    .every((held) => isDropped(held) && mayPushOut(session, held.session));",
+      "replace": "const inTheWay = week.heldBefore.filter((held) => clashes(held.slot, slot));\n  if (inTheWay.length === 0) return true;\n  return (\n    inTheWay.every(isDropped) && inTheWay.some((held) => mayPushOut(session, held.session))\n  );",
+      "change": "When the slot of a key alternative clashes with those of two dropped sessions, L2 is content when one of them is of a lower tier, so a dropped key session beside it is reported under L3 and not under L2."
+    }
+  ]
+}

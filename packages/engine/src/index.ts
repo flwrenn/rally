@@ -73,8 +73,19 @@ export {
   expectedRating,
   type TieredLog,
 } from "./replan/expected-rating.ts";
-export { ENGLISH_HEALTH_WORDS, FRENCH_HEALTH_WORDS } from "./replan/health-words.ts";
-export type { Assumption, Edit, Exception, Proposal } from "./replan/proposal.ts";
+export {
+  ENGLISH_EMERGENCY_WORDS,
+  ENGLISH_HEALTH_WORDS,
+  FRENCH_EMERGENCY_WORDS,
+  FRENCH_HEALTH_WORDS,
+} from "./replan/health-words.ts";
+export type {
+  Assumption,
+  Edit,
+  Exception,
+  NamedSession,
+  Proposal,
+} from "./replan/proposal.ts";
 export {
   type ReplanRequest,
   type ReplanRequestInput,
@@ -91,4 +102,11 @@ export {
   type TimeOfDay,
   toSlot,
 } from "./replan/slot.ts";
-export type { Break, LimitId, PreferenceId, RuleId, Verdict } from "./replan/verdict.ts";
+export type {
+  Break,
+  LimitId,
+  NoteMention,
+  PreferenceId,
+  RuleId,
+  Verdict,
+} from "./replan/verdict.ts";

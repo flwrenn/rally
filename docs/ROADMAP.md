@@ -69,7 +69,7 @@ The deterministic engine, the "propose edits" function, and about 30 eval scenar
 
 *Started early:* the engine, on 2026-12-22, while milestone 2 is open (D75). The model call, the database fields, and the interface wait.
 
-*Settle first:* O4, O14, O25, O31, O32, O33, O34, O35, and O36. O15 to O24 before a user relies on a verdict.
+*Settle first:* O4, O14, O25, and O34 before the model call. The other questions from O15 to O38 before a user relies on a verdict.
 
 *Settled:* O2, O3, O5, O6, and O10, on 2026-12-21 (D64 to D68). O13 on 2026-12-22 (D76).
 

@@ -99,7 +99,7 @@ A rule a proposal may break if it says why.
 _Avoid_: soft rule, guideline
 
 **Verdict**:
-The engine's answer to a proposal. One of stopped, rejected, or accepted, with the ID of each rule that decided it.
+The engine's answer to a proposal. One of withheld, rejected, or accepted, with the ID of each rule that decided it.
 _Avoid_: result, score
 
 **Engine**:

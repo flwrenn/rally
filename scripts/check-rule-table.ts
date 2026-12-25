@@ -7,7 +7,13 @@
 // exit:  0 the same, 1 they differ, 2 bad invocation.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ENGLISH_HEALTH_WORDS, FRENCH_HEALTH_WORDS, RULES } from "../packages/engine/src/index.ts";
+import {
+  ENGLISH_EMERGENCY_WORDS,
+  ENGLISH_HEALTH_WORDS,
+  FRENCH_EMERGENCY_WORDS,
+  FRENCH_HEALTH_WORDS,
+  RULES,
+} from "../packages/engine/src/index.ts";
 
 const path = process.argv[2] ?? join(import.meta.dirname, "../docs/RULES.md");
 let text = "";
@@ -37,6 +43,8 @@ const documented = [
   ...tableUnder("Preferences", "preference"),
   wordsOf("English"),
   wordsOf("French"),
+  wordsOf("Emergency, English"),
+  wordsOf("Emergency, French"),
 ];
 const coded = [
   ...Object.entries(RULES).map(([id, { kind, text: rule, grade, gradeScope, citation }]) =>
@@ -44,6 +52,8 @@ const coded = [
   ),
   `English words: ${ENGLISH_HEALTH_WORDS.join(", ")}`,
   `French words: ${FRENCH_HEALTH_WORDS.join(", ")}`,
+  `Emergency, English words: ${ENGLISH_EMERGENCY_WORDS.join(", ")}`,
+  `Emergency, French words: ${FRENCH_EMERGENCY_WORDS.join(", ")}`,
 ];
 
 const onlyIn = (some: string[], others: string[]) => some.filter((row) => !others.includes(row));

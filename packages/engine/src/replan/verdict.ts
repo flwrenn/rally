@@ -10,12 +10,20 @@ export type Break = {
   readonly sessionIds: readonly PlannedSessionId[];
 };
 
+/** What a note can mention, from the least to the most serious. Health is pain, injury, or illness (D64). */
+export const NOTE_MENTIONS = ["nothing", "health", "emergency"] as const;
+
+export type NoteMention = (typeof NOTE_MENTIONS)[number];
+
 /**
- * The engine's answer to a proposal. `breaks` lists what led to a stop or a
- * rejection. On an accepted proposal it lists the preferences that the
+ * The engine's answer to a proposal. A proposal is withheld when the note
+ * mentions an emergency sign and the user has not chosen to continue. `breaks`
+ * lists what led to that or to a rejection. On an accepted proposal it lists the preferences that the
  * proposal breaks and says why.
  */
 export type Verdict = {
-  readonly kind: "stopped" | "rejected" | "accepted";
+  readonly kind: "withheld" | "rejected" | "accepted";
+  /** The app points to a professional, or to medical help first. */
+  readonly noteMentions: NoteMention;
   readonly breaks: readonly Break[];
 };

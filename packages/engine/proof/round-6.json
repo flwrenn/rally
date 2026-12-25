@@ -1,0 +1,167 @@
+{
+  "round": 6,
+  "testsAt": "37fe24f",
+  "survivedFirst": ["r6-01", "r6-03", "r6-04", "r6-05"],
+  "bugs": [
+    {
+      "id": "r6-01",
+      "file": "packages/engine/src/replan/request.ts",
+      "find": "export function daysBetween(from: CalendarDate, to: CalendarDate): number {\n  return (Date.parse(to) - Date.parse(from)) / 86_400_000;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = daysBetween(weekStart, date);",
+      "replace": "export function daysBetween(from: CalendarDate, to: CalendarDate): number {\n  if (from.slice(5, 7) === to.slice(5, 7)) return Number(to.slice(8)) - Number(from.slice(8));\n  return (Date.parse(to) - Date.parse(from)) / 86_400_000;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = (Date.parse(date) - Date.parse(weekStart)) / 86_400_000;",
+      "change": "Two dates in the same month are compared by the day of the month without a look at the year, so a hard session logged a year ago can count as the day before a hard session of this week in P2."
+    },
+    {
+      "id": "r6-02",
+      "file": "packages/engine/src/replan/request.ts",
+      "find": "export function daysBetween(from: CalendarDate, to: CalendarDate): number {\n  return (Date.parse(to) - Date.parse(from)) / 86_400_000;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = daysBetween(weekStart, date);",
+      "replace": "export function daysBetween(from: CalendarDate, to: CalendarDate): number {\n  return dayNumber(to) - dayNumber(from);\n}\n\nconst DAYS_BEFORE_MONTH = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];\n\nfunction dayNumber(date: CalendarDate): number {\n  const [year = 0, month = 1, day = 1] = date.split(\"-\").map(Number);\n  return year * 365 + (DAYS_BEFORE_MONTH[month - 1] ?? 0) + day;\n}\n\nexport function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {\n  const day = (Date.parse(date) - Date.parse(weekStart)) / 86_400_000;",
+      "change": "Days are counted as if February always had 28 days, so 29 February and 1 March count as one day, and P2 misses two hard sessions on them."
+    },
+    {
+      "id": "r6-03",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "foldLabel(note)",
+      "replace": "foldLabel(note.slice(0, 500))",
+      "change": "Only the first 500 characters of the note are searched, so a health word or an emergency sign near the end of a long note is missed."
+    },
+    {
+      "id": "r6-04",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "const words = foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];",
+      "replace": "const words = [...new Set(foldLabel(note).match(/[\\p{L}\\p{N}]+/gu))];",
+      "change": "Each word of the note is kept only once, so a phrase such as pain in my chest is missed when one of its words already came earlier in the note."
+    },
+    {
+      "id": "r6-05",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "  if (holds(ENGLISH_EMERGENCY_WORDS) || holds(FRENCH_EMERGENCY_WORDS)) return \"emergency\";\n  return holds(ENGLISH_HEALTH_WORDS) || holds(FRENCH_HEALTH_WORDS) ? \"health\" : \"nothing\";",
+      "replace": "  if (holds(ENGLISH_EMERGENCY_WORDS)) return \"emergency\";\n  if (holds(ENGLISH_HEALTH_WORDS)) return \"health\";\n  if (holds(FRENCH_EMERGENCY_WORDS)) return \"emergency\";\n  return holds(FRENCH_HEALTH_WORDS) ? \"health\" : \"nothing\";",
+      "change": "The English lists are read before the French ones, so a French emergency sign counts only as health when the note also has a word of the English health list, such as migraine or fracture."
+    },
+    {
+      "id": "r6-06",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "isSameSport(each, sport))",
+      "replace": "isSameSport(each, sport) && each.sportName === sport.sportName)",
+      "change": "When the note takes a sport outside rally's list away from a slot, the names must match letter for letter, so taking away Pádel leaves padel in the slot."
+    },
+    {
+      "id": "r6-07",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "return [{ ...slot, sports }];",
+      "replace": "return sports.length > 0 ? [{ ...slot, sports }] : [];",
+      "change": "A slot that loses its last sport to the note stops being available, so an alternative placed there breaks L2 and not L3."
+    },
+    {
+      "id": "r6-08",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "logged.find((each) => each.plannedSessionId === session.id)",
+      "replace": "logged.find(\n      (each) => each.plannedSessionId === session.id && isSameSport(each, session),\n    )",
+      "change": "A planned session that was carried out as another sport does not count as done, so the proposal may still drop or move it."
+    },
+    {
+      "id": "r6-09",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "...heldByPlan.filter(({ edits }) => edits.length === 0),",
+      "replace": "...heldByPlan.filter(({ edits }) => edits.every((edit) => edit.kind === \"substitute\")),",
+      "change": "A fixed session that gets an alternative still holds its old slot, so no other session may move into the slot that the substitute left.",
+      "ported": {
+        "find": "...heldByPlan.filter(({ edits }) => edits.length === 0),",
+        "replace": "...heldByPlan.filter(({ edits }) => edits.length === 0),\n      ...entries.flatMap(({ session, ownSlot, state, isAway, edits }): Hold[] =>\n        state === \"ahead\" && isAway && edits.some((edit) => edit.kind === \"substitute\")\n          ? [{ session, slot: ownSlot, edits }]\n          : [],\n      ),"
+      }
+    },
+    {
+      "id": "r6-10",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "const holds = state === \"ahead\" || log?.date === ownSlot.date;",
+      "replace": "const holds = state === \"ahead\" || edits.length > 0 || log?.date === ownSlot.date;",
+      "change": "When the proposal also drops a session that the note gave up, its slot counts as the slot of a dropped session, so a session that is not key may not go there.",
+      "ported": {
+        "find": "const holds = (state === \"ahead\" && !isAway) || log?.date === ownSlot.date;",
+        "replace": "const holds =\n      (state === \"ahead\" && !isAway) || edits.length > 0 || log?.date === ownSlot.date;"
+      }
+    },
+    {
+      "id": "r6-11",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "const holds = state === \"ahead\" || log?.date === ownSlot.date;",
+      "replace": "const isOpen = available.some(({ id }) => id === ownSlot.id);\n    const holds = (state === \"ahead\" && isOpen) || log?.date === ownSlot.date;",
+      "change": "A session no longer holds its time when the note takes its slot away, so a session that is not key may go into an added slot that overlaps the slot of that dropped session.",
+      "ported": {
+        "find": "const holds = (state === \"ahead\" && !isAway) || log?.date === ownSlot.date;",
+        "replace": "const isOpen = available.some(({ id }) => id === ownSlot.id);\n    const holds = (state === \"ahead\" && !isAway && isOpen) || log?.date === ownSlot.date;"
+      }
+    },
+    {
+      "id": "r6-12",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "heldBefore: [...heldByPlan, ...holdsOf(joining)],",
+      "replace": "heldBefore: heldByPlan,",
+      "change": "The slot of a session that the note names counts as free before the edits, so an alternative placed there breaks L3 but not L2."
+    },
+    {
+      "id": "r6-13",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "(each.kind === \"add-session\" ? [each.session] : [])",
+      "replace": "(\n    each.kind === \"add-session\" && slotNamed(slots, each.session.slotId) ? [each.session] : []\n  )",
+      "change": "A session that the note names in a slot that no one knows is skipped without a word, so L3 does not reject the proposal."
+    },
+    {
+      "id": "r6-14",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "isNew: true, slot: slotNamed(slots, edit.slotId) }",
+      "replace": "isNew: edit.slotId !== session.slotId, slot: slotNamed(slots, edit.slotId) }",
+      "change": "A session that a move puts back into its own slot does not count as placed there, so it neither breaks L3 over a dropped session in an overlapping slot nor holds the slot."
+    },
+    {
+      "id": "r6-15",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "    request,\n    proposal,\n    entries,",
+      "replace": "    request: {\n      ...request,\n      logged: request.logged.filter(\n        ({ plannedSessionId: id }) =>\n          id === undefined ||\n          [...request.plan, ...request.earlierPlan].some((session) => session.id === id),\n      ),\n    },\n    proposal,\n    entries,",
+      "change": "A logged session that carried out a planned session which the request no longer holds is left out of the history, so its length, type, and ratings do not count."
+    },
+    {
+      "id": "r6-16",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "return !session || !isMarkedAway(session) || !isFreeFor(session, edit, week);",
+      "replace": "if (!session || session.date < week.request.requestedOn) return true;\n    return !isMarkedAway(session) || !isFreeFor(session, edit, week);",
+      "change": "L2 refuses the alternative for a fixed session marked \"can't attend\" once its day has passed.",
+      "ported": {
+        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
+        "replace": "if (!entry || entry.session.date < week.request.requestedOn) return true;\n    return !entry.isAway || !isFreeFor(entry, edit, week);"
+      }
+    },
+    {
+      "id": "r6-17",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "export function breaksOfL4({ entries, after, available }: ReplanWeek): Break[] {\n  const kept = after.filter(",
+      "replace": "export function breaksOfL4({ entries, heldAfter, available }: ReplanWeek): Break[] {\n  const kept = heldAfter.filter(",
+      "change": "L4 counts every optional session that still holds a slot as kept, so one that was done today, or that the user can't attend, stops the drop of a key session of the same sport."
+    },
+    {
+      "id": "r6-18",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "available.some((slot) => fits(session, slot));",
+      "replace": "available.some(\n        (slot) =>\n          fits(session, slot) &&\n          !entries.some(({ log, ownSlot }) => log !== undefined && ownSlot.id === slot.id),\n      );",
+      "change": "L4 treats a dropped key session as lost when the only slot that fits it is that of a session already done, although a held slot still counts.",
+      "ported": {
+        "find": "canTakePlace(entry, available) && kept",
+        "replace": "canTakePlace(\n      entry,\n      available.filter(\n        ({ id }) => !entries.some(({ log, ownSlot }) => log !== undefined && ownSlot.id === id),\n      ),\n    ) && kept"
+      }
+    },
+    {
+      "id": "r6-19",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "    if (edit.kind === \"substitute\") return true;\n    const session = request.plan.find(({ id }) => id === edit.sessionId);\n    const slot = slotNamed(slots, edit.slotId);\n    return session && slot && daysBetween(session.date, slot.date) <= 0;",
+      "replace": "    const session = request.plan.find(({ id }) => id === edit.sessionId);\n    const slot = slotNamed(slots, edit.slotId);\n    if (session === undefined || slot === undefined) return false;\n    return edit.kind === \"substitute\" || daysBetween(session.date, slot.date) <= 0;",
+      "change": "In a lighter week, a substitute that names an unknown slot or an unknown session is not reported under L5."
+    },
+    {
+      "id": "r6-20",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "const kept = after.filter(({ session }) => session.tier === \"optional\");",
+      "replace": "const kept = after.filter(\n    ({ session }) => session.tier === \"optional\" && !(\"fixed\" in session && session.fixed),\n  );",
+      "change": "L4 does not count a fixed optional session as kept, so a key session of the same sport may be dropped beside it."
+    }
+  ]
+}

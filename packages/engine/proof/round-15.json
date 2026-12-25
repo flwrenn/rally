@@ -1,0 +1,147 @@
+{
+  "round": 15,
+  "testsAt": "e93fc8c",
+  "survivedFirst": ["r15-12"],
+  "bugs": [
+    {
+      "id": "r15-01",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "minuteOfDay(slot.start) : undefined",
+      "replace": "minuteOfDay(slot.start) : 0",
+      "change": "A logged session whose start nobody knows counts as one that started at midnight, so P1 accepts its pair when the other session starts early enough in the morning."
+    },
+    {
+      "id": "r15-02",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    return { ...log, tier, start };",
+      "replace": "    const room = slot ? minuteOfDay(slot.end) - minuteOfDay(slot.start) : log.minutes;\n    return { ...log, tier, start, minutes: Math.min(log.minutes, room) };",
+      "change": "A done session that ran past the end of its slot counts as over when the slot ended, so P1 reads a gap that is longer than the real one."
+    },
+    {
+      "id": "r15-03",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))",
+      "replace": "        .filter((endurance) => {\n          const sameDay = bouts.filter(({ sport, date }) => sport === \"gym\" && date === endurance.date);\n          return !sameDay.some((each) => sitsWell(each, endurance, week.orders));\n        })",
+      "change": "A run is fine for P1 as soon as one gym session of the day sits well with it, so a second gym session on that day may sit right next to the run."
+    },
+    {
+      "id": "r15-04",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "if (asked.length > 0) return",
+      "replace": "if (asked.some(({ first }) => first === \"endurance\")) return",
+      "change": "An order that the note asks for counts only when it puts endurance first, so P1 still goes by the tiers when the note asks for strength first."
+    },
+    {
+      "id": "r15-05",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "({ session, slot }): Bout[] => {\n    if (slot === undefined) return [];",
+      "replace": "({ session, slot, wasMissed }): Bout[] => {\n    if (slot === undefined || wasMissed) return [];",
+      "change": "A missed session that the proposal moves is judged by P3 only, so P1 and P2 do not see it next to another session."
+    },
+    {
+      "id": "r15-06",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  return hard.flatMap((first) =>\n    hard\n",
+      "replace": "  return hard.flatMap((first, index) =>\n    hard\n      .slice(index + 1)\n",
+      "change": "P2 compares each session only with the ones listed after it, so it misses two hard days when a move puts a session behind one that comes later in the plan."
+    },
+    {
+      "id": "r15-07",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  const hard = toBouts(week, history).map((bout) => ({ bout, areas: highAreas(bout, history) }));",
+      "replace": "  const known = new Map<string, BodyArea[]>();\n  const hard = toBouts(week, history).map((bout) => {\n    if (bout.aheadId === undefined) return { bout, areas: highAreas(bout, history) };\n    const key = [bout.sport, bout.sportName, bout.sessionType].join(\"/\");\n    const areas = known.get(key) ?? highAreas(bout, history);\n    known.set(key, areas);\n    return { bout, areas };\n  });",
+      "change": "P2 works out the high areas once for each session type, so a second session of that type with another tier gets the estimate of the first one, although the fallback depends on the tier."
+    },
+    {
+      "id": "r15-08",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    if (free.some((slot) => fits(session, slot))) return [];",
+      "replace": "    const missed = after.filter((each) => each.wasMissed);\n    if (missed.some((each) => free.some((slot) => fits(each.session, slot)))) return [];",
+      "change": "P3 asks whether the week has room for any missed session, so a free slot that fits one of them also excuses another one that fits in no free slot."
+    },
+    {
+      "id": "r15-09",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    if (free.some((slot) => fits(session, slot))) return [];",
+      "replace": "    const [slot] = free;\n    if (slot && fits(session, slot)) return [];",
+      "change": "P3 tries only the first free slot, so the week looks full when that one does not fit the missed session and a later one does."
+    },
+    {
+      "id": "r15-10",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "endurance.start === undefined) return false;",
+      "replace": "endurance.start === undefined) {\n    return orders.some((order) => order.date === strength.date);\n  }",
+      "change": "When the note asks for an order on a day, P1 takes it as followed by a session whose start nobody knows, so that pair is no longer broken."
+    },
+    {
+      "id": "r15-11",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "  return !ranksAbove(second.tier, first.tier);",
+      "replace": "  return ranksAbove(first.tier, second.tier) || (first.tier === second.tier && strengthFirst);",
+      "change": "With equal tiers P1 wants strength first, although it should then ask for no order."
+    },
+    {
+      "id": "r15-12",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "    RULES[rule].kind === \"preference\" &&\n",
+      "replace": "",
+      "change": "A reason also excuses a limit, so a proposal that breaks a limit is accepted when one of its exceptions gives that limit as the rule."
+    },
+    {
+      "id": "r15-13",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "!request.continuesPastEmergency",
+      "replace": "!(request.note && request.continuesPastEmergency)",
+      "change": "The choice to go on past an emergency sign counts only when there is a note, so a proposal stays withheld when the model reports the sign without one."
+    },
+    {
+      "id": "r15-14",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "each.why.trim() !== \"\"",
+      "replace": "each.why.trim().length > 1",
+      "change": "A reason of one character, such as the Chinese word for busy, counts as blank."
+    },
+    {
+      "id": "r15-15",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  const type = foldLabel(session.sessionType);\n  const byType = average(\n    sameSport.filter(({ log }) => foldLabel(log.sessionType) === type),",
+      "replace": "  const nameOf = (type: SessionType) => foldLabel(type).replace(/\\d+/gu, \"\");\n  const byType = average(\n    sameSport.filter(({ log }) => nameOf(log.sessionType) === nameOf(session.sessionType)),",
+      "change": "The numbers in a session type do not count, so 5 km run and 30 km run are one type and share their ratings."
+    },
+    {
+      "id": "r15-16",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "  if (byType !== undefined) return",
+      "replace": "  const rated = sameSport.filter(({ log }) => log.ratings[area] !== undefined);\n  const ofType = rated.filter(({ log }) => foldLabel(log.sessionType) === type);\n  const ofTier = rated.filter(({ tier }) => tier !== undefined && tier === session.tier);\n  if (byType !== undefined && ofType.length >= ofTier.length) return",
+      "change": "The average that rests on more ratings wins, so the engine takes the one for the sport and tier although the session type has three ratings of its own."
+    },
+    {
+      "id": "r15-17",
+      "file": "packages/engine/src/replan/slot.ts",
+      "find": "a.start < b.end && b.start < a.end",
+      "replace": "minuteOfDay(b.end) - minuteOfDay(a.start) > 1 && minuteOfDay(a.end) - minuteOfDay(b.start) > 1",
+      "change": "Two slots that overlap by exactly one minute do not clash."
+    },
+    {
+      "id": "r15-18",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "label.toLowerCase().normalize(\"NFD\")",
+      "replace": "label.normalize(\"NFD\").replace(/\\p{Lu}/gu, (letter) => letter.toLowerCase())",
+      "change": "Capitals are folded one letter at a time, so a Greek name in capitals that ends in sigma, such as ΧΟΡΟΣ, does not match Χορός."
+    },
+    {
+      "id": "r15-19",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": ".replace(/\\p{M}/gu, \"\")",
+      "replace": ".replace(/(\\p{L})\\p{M}/gu, \"$1\")",
+      "change": "Folding takes one accent off each letter, so a letter that carries two, as in the Vietnamese Bơi ếch, does not match the plain letter."
+    },
+    {
+      "id": "r15-20",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "/\\p{M}/gu",
+      "replace": "/[\\u0300-\\u06ff]/gu",
+      "change": "The range of accents that folding removes also holds the Greek, Cyrillic, Hebrew and Arabic letters, so any two names in those alphabets, such as теннис and бокс, are one sport."
+    }
+  ]
+}

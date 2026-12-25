@@ -1,7 +1,8 @@
 import type { PlannedSessionId } from "../record/ids.ts";
 import type { LoggedSession } from "../record/logged-session.ts";
-import { isSameSport } from "../record/sport.ts";
-import type { Assumption, Edit, Proposal } from "./proposal.ts";
+import type { PlannedSession } from "../record/planned-session.ts";
+import { isSameSport, type SessionSport } from "../record/sport.ts";
+import type { Assumption, Edit, NamedSession, Proposal } from "./proposal.ts";
 import { isInWeek, type ReplanRequest, type WeekSession } from "./request.ts";
 import type { Slot, SlotId } from "./slot.ts";
 
@@ -11,29 +12,45 @@ export type Entry = {
   /** The slot the plan gave it, whatever the note says about that slot. */
   readonly ownSlot: Slot;
   readonly state: "done" | "given up" | "missed" | "ahead";
+  /** The user can't attend it and did not do it all the same, so it has left the week (D58). */
+  readonly isAway: boolean;
   /** The logged session that carried it out, when it is done. */
   readonly log: LoggedSession | undefined;
   /** More than one only in a proposal that breaks L1. */
   readonly edits: readonly Edit[];
 };
 
+/** What the rules read of a session, whether the plan holds it or the note names it. */
+export type Member = SessionSport & Pick<PlannedSession, "id" | "sessionType" | "tier" | "minutes">;
+
 /** A session of the week after. */
 export type Placement = {
-  readonly entry: Entry;
-  /** True when an edit put the session there. */
+  readonly session: Member;
+  readonly wasMissed: boolean;
+  /** True when an edit or the note put the session there. */
   readonly isNew: boolean;
-  /** Undefined when the slot it needs is not available. */
+  /** The slot that was named for it, available or not. Undefined when there is none. */
   readonly slot: Slot | undefined;
 };
 
 /** A slot that a session takes up, so that no other session can use the time. */
-export type Hold = { readonly entry: Entry; readonly slot: Slot };
+export type Hold = {
+  readonly session: Member;
+  readonly slot: Slot;
+  readonly edits: readonly Edit[];
+};
 
 /** One proposal set against one week. The rules read nothing else. */
 export type ReplanWeek = {
   readonly request: ReplanRequest;
   readonly proposal: Proposal;
   readonly entries: readonly Entry[];
+  /** The sessions that the note names. */
+  readonly named: readonly NamedSession[];
+  /** The orders between strength and endurance that the note asks for. */
+  readonly orders: readonly (Assumption & { kind: "order" })[];
+  /** Every slot of the template and the note, whether or not a session can go there. */
+  readonly slots: readonly Slot[];
   /** The slots still ahead, as the note leaves them. */
   readonly available: readonly Slot[];
   readonly after: readonly Placement[];
@@ -44,37 +61,83 @@ export type ReplanWeek = {
 export function toReplanWeek(request: ReplanRequest, proposal: Proposal): ReplanWeek {
   // Without a note there is nothing that an assumption could come from (D63).
   const assumptions = request.note?.trim() ? proposal.assumptions : [];
-  const available = availableSlots(request, assumptions);
-  const entries = toEntries(request, assumptions, proposal.edits);
-  const find = (id: SlotId) => available.find((slot) => slot.id === id);
-
-  const after = entries.flatMap((entry): Placement[] => {
-    const [edit] = entry.edits;
-    if (edit === undefined) {
-      const { session, state } = entry;
-      const takesPlace = state === "ahead" && !(session.fixed && session.cantAttend);
-      return takesPlace ? [{ entry, isNew: false, slot: find(session.slotId) }] : [];
-    }
-    return edit.kind === "drop" ? [] : [{ entry, isNew: true, slot: find(edit.slotId) }];
-  });
-
-  const heldBefore = entries.flatMap((entry): Hold[] => {
-    const { ownSlot, state, log } = entry;
-    const holds = state === "ahead" || log?.date === ownSlot.date;
-    return holds ? [{ entry, slot: ownSlot }] : [];
-  });
-  const heldAfter = [
-    ...heldBefore.filter(({ entry }) => entry.edits.length === 0),
-    ...after.flatMap(({ entry, isNew, slot }) => (isNew && slot ? [{ entry, slot }] : [])),
+  const slots = [
+    ...request.slots,
+    ...assumptions.flatMap((each) =>
+      (each.kind === "add-slot" || each.kind === "add-session") && each.slot ? [each.slot] : [],
+    ),
   ];
-  return { request, proposal, entries, available, after, heldBefore, heldAfter };
+  const available = availableSlots(slots, request, assumptions);
+  const entries = toEntries(request, assumptions, proposal.edits);
+  const named = assumptions.flatMap((each) => (each.kind === "add-session" ? [each.session] : []));
+  const orders = assumptions.filter((each) => each.kind === "order");
+
+  const joining = named.map((session): Placement => {
+    const slot = slotNamed(slots, session.slotId);
+    return { session: { ...session, tier: "optional" }, wasMissed: false, isNew: true, slot };
+  });
+  const planned = entries.flatMap(({ session, state, isAway, ownSlot, edits }): Placement[] => {
+    const wasMissed = state === "missed";
+    const [edit] = edits;
+    if (edit === undefined) {
+      const takesPlace = state === "ahead" && !isAway;
+      return takesPlace ? [{ session, wasMissed, isNew: false, slot: ownSlot }] : [];
+    }
+    if (edit.kind === "drop") return [];
+    return [{ session, wasMissed, isNew: true, slot: slotNamed(slots, edit.slotId) }];
+  });
+  const editsOf = (id: PlannedSessionId) => proposal.edits.filter((edit) => edit.sessionId === id);
+  const holdsOf = (placements: readonly Placement[]) =>
+    placements.flatMap(({ session, slot }): Hold[] =>
+      slot ? [{ session, slot, edits: editsOf(session.id) }] : [],
+    );
+
+  const heldByPlan = entries.flatMap(({ session, ownSlot, state, isAway, log, edits }): Hold[] => {
+    const holds = (state === "ahead" && !isAway) || log?.date === ownSlot.date;
+    return holds ? [{ session, slot: ownSlot, edits }] : [];
+  });
+  return {
+    request,
+    proposal,
+    entries,
+    named,
+    orders,
+    slots,
+    available,
+    after: [...planned, ...joining],
+    heldBefore: [...heldByPlan, ...holdsOf(joining)],
+    heldAfter: [
+      ...heldByPlan.filter(({ edits }) => edits.length === 0),
+      ...holdsOf(planned.filter(({ isNew }) => isNew)),
+      ...holdsOf(joining),
+    ],
+  };
+}
+
+/** The first slot with the ID. A second one makes the ID unavailable and does not replace the first. */
+export function slotNamed(slots: readonly Slot[], id: SlotId): Slot | undefined {
+  return slots.find((slot) => slot.id === id);
+}
+
+/** The sessions of today that the user skipped, as the note says. The slot of each has passed (D66). */
+function skippedToday(
+  { plan, logged, requestedOn }: ReplanRequest,
+  assumptions: readonly Assumption[],
+): WeekSession[] {
+  const named = new Set<PlannedSessionId>(
+    assumptions.flatMap((each) => (each.kind === "skip" ? [each.sessionId] : [])),
+  );
+  const isDone = (id: PlannedSessionId) => logged.some((each) => each.plannedSessionId === id);
+  return plan.filter(({ id, date }) => named.has(id) && date === requestedOn && !isDone(id));
 }
 
 function toEntries(
-  { plan, slots, logged, requestedOn }: ReplanRequest,
+  request: ReplanRequest,
   assumptions: readonly Assumption[],
   edits: readonly Edit[],
 ): Entry[] {
+  const { plan, slots, logged, requestedOn } = request;
+  const skipped = skippedToday(request, assumptions);
   const givenUp = new Set<PlannedSessionId>(
     assumptions.flatMap((each) => (each.kind === "give-up" ? [each.sessionId] : [])),
   );
@@ -83,25 +146,30 @@ function toEntries(
     // toReplanRequest refuses a session with no slot.
     if (ownSlot === undefined) return [];
     const log = logged.find((each) => each.plannedSessionId === session.id);
-    const unlogged = session.date < requestedOn ? "missed" : "ahead";
+    const isMissed = session.date < requestedOn || skipped.includes(session);
+    const unlogged = isMissed ? "missed" : "ahead";
     const state = log ? "done" : givenUp.has(session.id) ? "given up" : unlogged;
     const own = edits.filter((edit) => edit.sessionId === session.id);
-    return [{ session, ownSlot, state, log, edits: own }];
+    const isAway = !log && session.fixed && session.cantAttend;
+    return [{ session, ownSlot, state, isAway, log, edits: own }];
   });
 }
 
 function availableSlots(
-  { weekStart, requestedOn, slots }: ReplanRequest,
+  slots: readonly Slot[],
+  request: ReplanRequest,
   assumptions: readonly Assumption[],
 ): Slot[] {
-  const added = assumptions.flatMap((each) => (each.kind === "add-slot" ? [each.slot] : []));
+  const { weekStart, requestedOn } = request;
+  const skipped = skippedToday(request, assumptions);
   const removals = assumptions.flatMap((each) => (each.kind === "remove-slot" ? [each] : []));
-  const all = [...slots, ...added];
-  return all.flatMap((slot) => {
+  return slots.flatMap((slot) => {
     const isAhead = isInWeek(weekStart, slot.date) && slot.date >= requestedOn;
-    const isOnlyOne = all.filter((other) => other.id === slot.id).length === 1;
+    const isOnlyOne = slots.filter((other) => other.id === slot.id).length === 1;
+    const hasPassed = skipped.some((session) => session.slotId === slot.id);
     const removed = removals.filter((each) => each.slotId === slot.id);
-    if (!isAhead || !isOnlyOne || removed.some((each) => each.sports === undefined)) return [];
+    if (!isAhead || hasPassed || !isOnlyOne) return [];
+    if (removed.some((each) => each.sports === undefined)) return [];
     const lost = removed.flatMap((each) => each.sports ?? []);
     const sports = slot.sports.filter((sport) => !lost.some((each) => isSameSport(each, sport)));
     return [{ ...slot, sports }];
