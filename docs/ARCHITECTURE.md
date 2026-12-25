@@ -42,7 +42,7 @@ Each boundary keeps one later choice cheap or one claim testable. Do not work ar
 
 10. **Every rule carries its ID, kind, evidence grade, and citation in code.** `docs/RULES.md` holds the same table. (D23)
 
-11. **Nothing is specific to one host.** The app ships as a container. It reads its configuration from the environment and uses no host-only service. (D32)
+11. **Nothing is specific to one host.** The app ships as a container. It reads its configuration from the environment and uses no host-only service. The container is not built yet, so milestone 2 runs from a checkout ([#80](https://github.com/flwrenn/rally/issues/80)). (D32, D80)
 
 12. **Dependencies point at the engine.** A package imports only the workspace packages in its row, and only by their names: no path leaves a package. `packages/db`, `packages/ingest`, and `packages/ai` never import each other. `scripts/check-dependency-direction.ts` enforces the table, and `scripts/check.sh` proves the gate rejects a fixture of planted violations. A package that is not in the table fails the gate, so a new package needs a decision entry and a new row. Built at milestone 2. (D36)
 

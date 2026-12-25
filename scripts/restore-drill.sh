@@ -6,8 +6,9 @@ ulimit -c 0
 [[ $# == 1 && -f $1 && -s $1 ]] || { echo "Usage: bash scripts/restore-drill.sh ARCHIVE" >&2; exit 2; }
 
 # A service or host address can override the socket even with -h.
+# With no locale set, PostgreSQL 18 on macOS refuses to start a cluster.
 postgres_tool() {
-	env -i PATH="$PATH" "$@" >/dev/null 2>&1
+	env -i PATH="$PATH" LC_ALL=C "$@" >/dev/null 2>&1
 }
 
 work=$(mktemp -d /tmp/rally-drill.XXXXXXXX)

@@ -19,6 +19,16 @@ tailnet. This job covers the database. It excludes bridge receipt files.
    Keep independent copies or snapshots that the upload account cannot
    change. The job never prunes old archives.
 
+   On Linux, `restrict,command="internal-sftp"` in front of the key and a
+   `nologin` shell limit the account to file transfers. Let root own its
+   home, `.ssh` and `authorized_keys`, and let nobody else write to them.
+   Otherwise the account can replace its key line and drop the limits. A
+   root cron job can copy each new archive to a folder the account cannot
+   reach.
+5. To restore there, install the PostgreSQL major version that the laptop
+   runs. Another version can refuse the archive, as `pg_restore` 14 does
+   with one from version 18.
+
 ## Set up the laptop
 
 1. Use Bash, GnuPG with `--recipient-file`, and the PostgreSQL tools for
@@ -65,6 +75,10 @@ tailnet. This job covers the database. It excludes bridge receipt files.
    RALLY_BACKUP_HOST=100.100.20.30
    15 2 * * * /bin/bash /home/rally/app/scripts/backup.sh
    ```
+
+On a Mac, a launchd job with `StartCalendarInterval` runs a missed backup
+when the laptop wakes. Put the PostgreSQL tools of the server's version
+first in its `PATH`. A failed job is silent, so let it show a notification.
 
 Check for a new `rally-YYYYMMDDTHHMMSSZ.dump.gpg` on the other machine
 each morning. The timestamp is UTC. Cron can miss a night while the laptop

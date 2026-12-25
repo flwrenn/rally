@@ -70,13 +70,13 @@ Sources: [API and data retention](https://platform.claude.com/docs/en/manage-cla
 
 ## Hosting
 
-**Decision (D32, T9).** The laptop while the user is the only user. The cloud host is chosen at milestone 6 with fresh prices. From day one the app ships as a container and uses nothing specific to one host.
+**Decision (D32, T9).** The laptop while the user is the only user. The cloud host is chosen at milestone 6 with fresh prices. The app uses nothing specific to one host. It ships as a container, which D80 postpones past milestone 2.
 
 Conditions for the laptop phase:
 
 - **Private access only.** The phone reaches the laptop over a private network. The laptop is not exposed to the internet. The user chose Tailscale at milestone 1 (D44).
 - **Backups leave the machine.** One encrypted database backup each night, stored on another machine.
-- **A container.** The app and PostgreSQL run under Docker Compose.
+- **A container.** The app and PostgreSQL run under Docker Compose. Until that is built, they run from a checkout and a separate PostgreSQL server (D80).
 
 Options as read on 2026-12-04. The figures are for orientation only.
 

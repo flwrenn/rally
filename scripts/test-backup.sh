@@ -2,6 +2,8 @@
 # OpenSSH's local server mode exercises the transfer without a network or SSH keys.
 set -euo pipefail
 umask 077
+# With no locale set, PostgreSQL 18 on macOS refuses to create a cluster.
+export LC_ALL=C
 cd "$(dirname "$0")/.."
 work=$(mktemp -d /tmp/rally-test.XXXXXXXX)
 export GNUPGHOME=$work/keys RALLY_BACKUP_HOST=100.64.0.1
