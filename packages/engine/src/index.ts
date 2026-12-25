@@ -51,6 +51,7 @@ export {
   isSport,
   isSportName,
   type KnownSport,
+  normalizeLabel,
   type SessionSport,
   type SessionType,
   SPORTS,

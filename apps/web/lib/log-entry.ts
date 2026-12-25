@@ -1,6 +1,7 @@
+import { isSport, normalizeLabel } from "@rally/engine";
 import { z } from "zod";
 import { invalidEntry } from "./planned-session";
-import { type ListedLog, type ListedPlan, listedLog } from "./week-record";
+import { type ListedLog, type ListedPlan, listedLog, sameKind } from "./week-record";
 
 export const AREAS = ["breathing", "legs", "upperBody"] as const;
 
@@ -53,6 +54,10 @@ function refusal(status: number, body: unknown): string {
   switch (result.data?.issues[0]?.field) {
     case "date":
       return "The date was not a calendar date.";
+    case "sportName":
+      return "The sport name was blank, invalid, or already listed.";
+    case "sessionType":
+      return "The session type was blank or invalid.";
     case "effort":
       return "Effort was not a whole number from 0 to 10.";
     case "minutes":
@@ -93,17 +98,21 @@ function entryIn(fields: Fields): Entry | string {
   };
 }
 
-/** The plan that a new log goes on. Another attempt names its own id and the log on the plan. */
+/** What a session is, apart from when and how long. */
+type Kind = Pick<ListedPlan, "sport" | "sportName" | "sessionType">;
+
+/** The plan that a new log goes on, if any. A log that names its own id is saved once under it. */
 type Link = {
-  plannedSessionId: ListedPlan["id"];
+  plannedSessionId?: ListedPlan["id"];
   id?: string;
+  /** The log on the plan that another attempt takes the place of. */
   replaces?: ListedLog["id"];
 };
 
 const taken = z.object({ log: listedLog });
 
 async function sendLog(
-  { sport, sportName, sessionType }: ListedPlan,
+  { sport, sportName, sessionType }: Kind,
   entry: Entry,
   link: Link,
   send: typeof fetch,
@@ -188,6 +197,45 @@ export function holds(log: ListedLog, fields: Fields): boolean {
     log.effort === entry.effort &&
     AREAS.every((area) => log.ratings[area] === entry.ratings?.[area])
   );
+}
+
+/** The sport and session type of the New session form, spelled as the record keeps them. */
+function kindIn(form: FormData): Kind | string {
+  const label = (name: string) => {
+    const text = form.get(name);
+    return typeof text === "string" ? normalizeLabel(text) : "";
+  };
+  const sport = form.get("sport");
+  const sessionType = label("sessionType");
+  if (!isSport(sport)) return "The sport was blank.";
+  if (sessionType === "") return "The session type was blank.";
+  if (sport !== "other") return { sport, sessionType };
+  const sportName = label("sportName");
+  return sportName === "" ? "The sport name was blank." : { sport, sportName, sessionType };
+}
+
+/**
+ * Logs a session that was never planned, from the fields of the New session form. The form keeps
+ * one `id` for all its tries, and the server saves an id once, like `saveAttempt`.
+ */
+export async function saveUnplanned(
+  id: string,
+  form: FormData,
+  send: typeof fetch = fetch,
+): Promise<LogOutcome> {
+  const kind = kindIn(form);
+  if (typeof kind === "string") return { kind: "not-saved", text: kind };
+  const entry = entryIn(form);
+  if (typeof entry === "string") return { kind: "not-saved", text: entry };
+  const outcome = await sendLog(kind, entry, { id }, send);
+  // An earlier try can have saved it on another day than the form has now.
+  return outcome.kind === "saved" && outcome.log ? { ...outcome, date: outcome.log.date } : outcome;
+}
+
+/** Like `holds`, for the New session form, which also names the session. */
+export function holdsSession(log: ListedLog, form: FormData): boolean {
+  const kind = kindIn(form);
+  return typeof kind !== "string" && sameKind(log, kind) && holds(log, form);
 }
 
 /** Moves the link of `plan` to `log` (D43). Answers what to show when that was not confirmed. */

@@ -76,16 +76,7 @@ export function WeekStack({ days, today, entries, open, adding, unsavedOf, ...on
             open={day === openDay}
             skip={adding ? "New session" : openId === undefined ? "the open day" : undefined}
             onDay={on.onDay}
-            preview={
-              adding?.date === day &&
-              added > 0 && (
-                <Preview
-                  height={added}
-                  minutes={Number(adding.minutes)}
-                  name={adding.sessionType.trim() || "New session"}
-                />
-              )
-            }
+            preview={adding?.date === day && added > 0 && <Preview draft={adding} height={added} />}
           >
             {(entry) => (
               <Layer
@@ -262,18 +253,32 @@ function Words({ name, short, minutes, note }: WordsProps) {
   );
 }
 
-type PreviewProps = { height: number; minutes: number; name: string };
+type PreviewProps = { draft: NewSession; height: number };
 
-function Preview({ height, minutes, name }: PreviewProps) {
+/** A session that is not saved, drawn as the kind it will be. */
+function Preview({ draft, height }: PreviewProps) {
+  const minutes = `${Number(draft.minutes)}`;
+  const logged = draft.kind === "log";
+  const effort = logged ? Number(draft.effort) : 0;
   return (
     <li
       className="layer preview"
       aria-hidden="true"
-      style={measure({ "--planned-minutes": height, "--logged-minutes": 0 })}
+      style={measure({
+        "--planned-minutes": logged ? 0 : height,
+        "--logged-minutes": logged ? height : 0,
+        "--effort": effort,
+      })}
     >
-      <span className="box-planned">
-        <Words name={name} short={`${minutes}`} minutes={`${minutes} min`} />
+      <span className={logged ? "box-logged" : "box-planned"}>
+        <Words
+          name={draft.sessionType.trim() || "New session"}
+          short={minutes}
+          minutes={`${minutes} min`}
+          note={logged ? "unplanned" : undefined}
+        />
       </span>
+      {effort > 0 && <span className="ledge unsaved" />}
     </li>
   );
 }

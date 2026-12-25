@@ -250,7 +250,15 @@ When a plan has more than one log to choose from, the ground shows them under **
 
 **Nutrition.** The totals of the open day sit at the right of the ground. On a phone, and where the ground is too narrow for a column, they sit below the card.
 
-**New session.** The ground always has an **Add session** button. The form takes the place of the open session, and the new session is drawn on its day with a dashed outline while its minutes are entered. A click on a day sets the date. Closing the form brings back what was open.
+**New session.** The ground always has an **Add session** button. The form takes the place of the open session. A click on a day sets the date. Closing the form brings back what was open.
+
+One switch says whether the session is **Planned** or **Logged**, with the two marks of the header. It starts on Logged up to today and on Planned after today, and it follows the date. It stops following once the switch, a tier, an effort or a rating is used. A planned session asks for a tier. A logged one asks for effort and offers the body-area ratings, like the logging card, and it is saved with no plan. Its minutes start blank.
+
+For a logged session, the form also offers the session types that the week already has for the chosen sport. The chosen one is filled with Bone.
+
+The new session is drawn on its day once its minutes are entered. A planned one is a dashed box. A logged one is a dashed layer, with a striped ledge once an effort above 0 is chosen, and its words say unplanned.
+
+A log that cannot be confirmed keeps the form open, with what was entered. Another try never makes a second log. When the first try had saved it, the ground says so, and says when values entered since were not saved. Closing the form after a failed try reads the week again, because the log can be in it. The form ignores a run of taps that began less than 400 ms after it appeared, like the logging card.
 
 Entries that are not saved stay with their session when another day opens.
 

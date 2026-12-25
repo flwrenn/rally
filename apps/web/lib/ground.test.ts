@@ -1,11 +1,15 @@
 import { expect, test } from "vitest";
 import {
   attemptDraft,
+  choose,
   drawnMinutes,
   emptyDraft,
+  emptySession,
+  enter,
   idOf,
   logsFor,
   settleDrafts,
+  typesIn,
   unlogged,
   unsavedIn,
   viewOf,
@@ -183,4 +187,62 @@ test.each([
   ["45000", 600],
 ])("minutes typed as %j draw as %i", (text, drawn) => {
   expect(drawnMinutes(text)).toBe(drawn);
+});
+
+test.each([
+  ["2026-12-22", "log"],
+  [WED, "log"],
+  ["2026-12-24", "plan"],
+])("a new session on %s starts as a %s", (date, kind) => {
+  expect(emptySession(date, WED).kind).toBe(kind);
+});
+
+test("the kind follows the date until the user settles it", () => {
+  const later = enter(emptySession(WED, WED), "date", "2026-12-25", WED);
+  expect(later).toMatchObject({ date: "2026-12-25", kind: "plan" });
+  expect(enter(later, "date", WED, WED).kind).toBe("log");
+  expect(enter(choose(later, "log"), "date", "2026-12-26", WED).kind).toBe("log");
+});
+
+test("a half-typed date leaves the kind alone", () => {
+  const plan = emptySession("2026-12-25", WED);
+  expect(enter(plan, "date", "", WED)).toMatchObject({ date: "", kind: "plan" });
+});
+
+test.each(["effort", "legs"] as const)("an answer to %s settles a log", (field) => {
+  const log = enter(emptySession(WED, WED), field, "0", WED);
+  expect(enter(log, "date", "2026-12-25", WED)).toMatchObject({ kind: "log", [field]: "0" });
+});
+
+test("a chosen tier settles a plan", () => {
+  const plan = enter(emptySession("2026-12-25", WED), "tier", "key", WED);
+  expect(enter(plan, "date", WED, WED).kind).toBe("plan");
+});
+
+test("a sport, a type or a duration can belong to either kind", () => {
+  let draft = emptySession(WED, WED);
+  draft = enter(draft, "sport", "bouldering", WED);
+  draft = enter(draft, "sessionType", "Technique", WED);
+  draft = enter(draft, "minutes", "55", WED);
+  expect(enter(draft, "date", "2026-12-25", WED)).toMatchObject({
+    kind: "plan",
+    sport: "bouldering",
+    sessionType: "Technique",
+    minutes: "55",
+  });
+});
+
+test("the week offers each session type of a sport once, planned or logged", () => {
+  const record = weekResponse.parse({
+    planned: [
+      { ...plan(ids[0]), sessionType: "Strength" },
+      { ...plan(ids[1]), sport: "bouldering", sessionType: "Technique" },
+      { ...plan(ids[2]), sport: "other", sportName: "Padel", sessionType: "Match" },
+    ],
+    logged: [log(), { ...log(), id: ids[0], sessionType: "Strength" }],
+  });
+  expect(typesIn(record, "gym")).toEqual(["Strength", "Core"]);
+  expect(typesIn(record, "bouldering")).toEqual(["Technique"]);
+  expect(typesIn(record, "other")).toEqual([]);
+  expect(typesIn(record, "")).toEqual([]);
 });
