@@ -7,6 +7,7 @@ import {
   editingOf,
   enterField,
   filledPlan,
+  followed,
   type Half,
   isChanged,
   landingOf,
@@ -155,6 +156,8 @@ function Plan() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string>();
   const focusNext = useRef<string>(undefined);
+  // Counts the reads that follow a save. One that began before is older, whenever it is answered.
+  const readsBack = useRef(0);
 
   useEffect(() => {
     if (focusNext.current === undefined) return;
@@ -210,17 +213,19 @@ function Plan() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), ANSWER_MS);
     let left = false;
+    const before = readsBack.current;
+    const isOld = () => left || readsBack.current !== before;
     async function readWeek() {
       try {
         const result = weekResponse.parse(await readList("sessions", week, controller.signal));
-        if (left) return;
+        if (isOld()) return;
         const found = [...takeWeek(result).values()];
         meanwhile.current.push(...found);
         if (found.length > 0) {
           setNotice((said) => [said, ...found].filter(Boolean).join(" "));
         }
       } catch {
-        if (left) return;
+        if (isOld()) return;
         setRecord("failed");
         if (focusNext.current !== undefined) focusNext.current = RETRY;
       }
@@ -463,27 +468,29 @@ function Plan() {
   async function changeTier(plan: ListedPlan, tier: string) {
     setNotice("Saving…");
     const result = await changePlan(plan, { ...filledPlan(plan), tier });
-    switch (result.kind) {
-      case "changed":
-        replacePlan(result.session);
-        return setNotice("Tier saved.");
-      case "overtaken":
-        replacePlan(result.session);
-        return setNotice("The session was changed meanwhile, and the tier was not saved.");
-      case "gone":
-        return setNotice("This session is no longer available.");
-      case "refused":
-      case "unconfirmed":
-        return setNotice(result.text);
+    if (result.kind === "changed") {
+      const { session } = result;
+      setRecord((current) =>
+        typeof current === "string"
+          ? current
+          : {
+              ...current,
+              planned: current.planned.map((one) => (one.id === plan.id ? session : one)),
+            },
+      );
+      return setNotice("Tier saved.");
     }
-  }
-
-  function replacePlan(plan: ListedPlan) {
-    setRecord((current) =>
-      typeof current === "string"
-        ? current
-        : { ...current, planned: current.planned.map((one) => (one.id === plan.id ? plan : one)) },
-    );
+    if (result.kind === "refused") return setNotice(result.text);
+    // The week on the screen can be wrong now, in more than the tier.
+    const { after, found } = await readBack();
+    if (after === undefined) loseWeek();
+    const isSaved = after?.planned.some((one) => one.id === plan.id && one.tier === tier);
+    const words = {
+      gone: "This session is no longer available.",
+      overtaken: "The session was changed meanwhile, and the tier was not saved.",
+    };
+    const said = result.kind === "unconfirmed" ? result.text : words[result.kind];
+    setNotice([isSaved ? "Tier saved." : said, ...found.values()].join(" "));
   }
 
   async function logSession(plan: ListedPlan, id: string, form: FormData) {
@@ -493,8 +500,11 @@ function Plan() {
       return result.text;
     }
     keepDraft(plan, undefined);
+    const { log } = result;
+    // An earlier try can have saved it before the card was changed, and much can have changed since.
+    const isOther = log !== undefined && !holds(log, form);
     const after = afterLog(result, week);
-    if (after.kind === "add" && typeof record === "object") {
+    if (after.kind === "add" && !isOther && typeof record === "object") {
       setRecord({ ...record, logged: [...record.logged, after.log] });
       show({ day: plan.date, session: plan.id });
     } else if (after.kind === "read" && after.date !== week.date) {
@@ -502,9 +512,7 @@ function Plan() {
     } else {
       openWeek(week.date, { day: plan.date, session: plan.id });
     }
-    // An earlier try can have saved it before the card was changed.
-    const { log } = result;
-    setNotice(log && !holds(log, form) ? savedWords(log, true) : "Session logged.");
+    setNotice(isOther ? savedWords(log, true) : "Session logged.");
     focusNext.current = TITLE;
   }
 
@@ -527,6 +535,7 @@ function Plan() {
 
   /** Reads the week again and leaves it on the screen meanwhile. No `after` when that failed. */
   async function readBack(): Promise<{ after?: WeekRecord; found: Map<string, string> }> {
+    readsBack.current += 1;
     try {
       const signal = AbortSignal.timeout(ANSWER_MS);
       const after = weekResponse.parse(await readList("sessions", week, signal));
@@ -661,9 +670,8 @@ function Plan() {
     const renamed = "log" in result ? result.log : undefined;
     const saved = half.kind === "plan" ? "Session saved." : "Log saved.";
     const words = renamed ? `${saved} Its log has the new name too.` : saved;
-    const rest = other && renamed ? rebased(other, renamed) : other;
     await leaveEdited(
-      rest,
+      other && renamed ? followed(other, [renamed]) : other,
       words,
       { day: session.date, session: session.id },
       rebased(half, session),
@@ -686,9 +694,13 @@ function Plan() {
         isGone ? "The log was not in the record any more." : "Log deleted.",
         plan ? { day: plan.date, session: plan.id } : { day: half.was.date },
       );
-      // The card of another attempt has no log to take the place of any more. After the week was
-      // read, because a read settles the drafts as they were before.
-      if (plan) changeDraft(plan, ({ first: _, ...draft }) => draft);
+      // The card of another attempt has no log to take the place of, unless the plan took another
+      // one. After the week was read, because a read settles the drafts as they were before.
+      if (plan) {
+        changeDraft(plan, ({ first, ...draft }) =>
+          first === undefined || first.id === half.was.id ? draft : { ...draft, first },
+        );
+      }
       return;
     }
     const log = isGone ? undefined : result.log;
@@ -698,7 +710,7 @@ function Plan() {
     ];
     const next =
       log && isShown(log.date) ? { day: log.date, session: log.id } : { day: half.was.date };
-    await leaveEdited(other, words.join(" "), next);
+    await leaveEdited(other && log ? followed(other, [log]) : other, words.join(" "), next);
     keepDraft(half.was, undefined);
   }
 
@@ -734,21 +746,27 @@ function Plan() {
    * other half holds changes that are not saved, the form stays on it, beside the `saved` one.
    */
   async function leaveEdited(other: Half | undefined, words: string, next: Open, saved?: Half) {
-    const stays = other !== undefined && isChanged(other);
-    setEditing(stays ? { half: other, other: saved, asking: false, stale: true } : undefined);
-    if (!stays && !isShown(next.day)) {
-      openWeek(next.day, next);
-      setNotice(words);
-      focusNext.current = TITLE;
-      return;
+    if (isShown(next.day) || (other !== undefined && isChanged(other))) {
+      const { after, found } = await readBack();
+      // The change can have reached the other half, and another client can have changed either.
+      const follow = (half: Half | undefined) =>
+        half && after ? followed(half, [...after.planned, ...after.logged]) : half;
+      const rest = follow(other);
+      const stays = rest !== undefined && isChanged(rest);
+      if (stays || isShown(next.day)) {
+        const left = stays && { half: rest, other: follow(saved), asking: false, stale: true };
+        setEditing(left || undefined);
+        if (after === undefined) loseWeek();
+        else if (!stays) show(placeOf(next, after));
+        if (after !== undefined) focusNext.current = TITLE;
+        setNotice([words, ...found.values()].join(" "));
+        return;
+      }
     }
-    const { after, found } = await readBack();
-    if (!stays) {
-      if (after === undefined) loseWeek();
-      else show(placeOf(next, after));
-    }
-    if (stays || after !== undefined) focusNext.current = TITLE;
-    setNotice([words, ...found.values()].join(" "));
+    setEditing(undefined);
+    openWeek(next.day, next);
+    setNotice(words);
+    focusNext.current = TITLE;
   }
 
   const days = typeof record === "object" ? compareWeek(record) : undefined;
@@ -759,7 +777,7 @@ function Plan() {
         title: "Edit session",
         fields: (
           // The question takes the place of the form, and the form that of the question.
-          <NoEarlyTaps key={editing.asking ? "question" : "fields"}>
+          <NoEarlyTaps key={editing.asking ? "question" : "fields"} saving={saving}>
             <EditForm
               editing={editing}
               saving={saving}
@@ -776,7 +794,7 @@ function Plan() {
     : adding && {
         title: "New session",
         fields: (
-          <NoEarlyTaps>
+          <NoEarlyTaps saving={saving}>
             <SessionForm
               draft={adding}
               settled={formSettled}

@@ -563,7 +563,7 @@ describe("saving another attempt at a planned session", () => {
     await movePlanLink(database.db, userId, plan.id, aborted.id);
     expect(await saveAttempt(database.db, attempt, aborted.id)).toStrictEqual({
       kind: "already-saved",
-      session: { ...redo, revision: 1 },
+      session: { ...redo, revision: 2 },
     });
 
     expect(await logsOf(userId)).toStrictEqual([linkedTo(plan, aborted), redo]);

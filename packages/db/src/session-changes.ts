@@ -16,7 +16,7 @@ import {
 } from "./from-row.ts";
 import { isMintedId } from "./ids.ts";
 import { deletedLoggedSessions, loggedSessions, plannedSessions } from "./schema.ts";
-import { usablePlannedSessionsOf } from "./sessions.ts";
+import { nextLogRevision, usablePlannedSessionsOf } from "./sessions.ts";
 import { loggedSessionToRow, plannedSessionToRow } from "./to-row.ts";
 
 // A change or a delete names the revision it saw. So one that arrives late, or
@@ -119,7 +119,7 @@ async function updateLog(
 ): Promise<Stored<LoggedSession>> {
   const [row] = await tx
     .update(loggedSessions)
-    .set({ ...values, revision: sql`${loggedSessions.revision} + 1` })
+    .set({ ...values, ...nextLogRevision })
     .where(eq(loggedSessions.id, id))
     .returning(loggedSessionColumns);
   if (row === undefined) throw new Error("a log that was held is gone");
@@ -208,7 +208,7 @@ export async function deletePlannedSession(
       if (stored.revision !== revision) return { kind: "overtaken", session: stored };
       const rows = await tx
         .update(loggedSessions)
-        .set({ plannedSessionId: null })
+        .set({ plannedSessionId: null, ...nextLogRevision })
         .where(eq(loggedSessions.plannedSessionId, id))
         .returning(loggedSessionColumns);
       await tx.delete(plannedSessions).where(eq(plannedSessions.id, id));

@@ -135,8 +135,11 @@ async function sendLog(
       signal: AbortSignal.timeout(ANSWER_MS),
     });
     const body: unknown = await response.json().catch(() => null);
-    if (response.ok)
-      return { kind: "saved", date: entry.date, log: listedLog.safeParse(body).data };
+    if (response.ok) {
+      const log = listedLog.safeParse(body).data;
+      // An earlier try can have saved it, and the log can have moved to another day since.
+      return { kind: "saved", date: log?.date ?? entry.date, log };
+    }
     if (response.status !== 409 || link.replaces === undefined) {
       return {
         kind: "not-saved",

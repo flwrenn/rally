@@ -248,7 +248,10 @@ test("a moved link leaves both logs, with the redo on the plan, and a retry chan
     expect(await response.text()).toBe("");
     expect(await week(userId)).toStrictEqual({
       planned: [planned],
-      logged: [unplanned, { ...redo, plannedSessionId }],
+      logged: [
+        { ...unplanned, revision: 2 },
+        { ...redo, plannedSessionId, revision: 2 },
+      ],
     });
   }
 });
@@ -268,7 +271,7 @@ test("another attempt takes the place of the log on the plan, and its id is save
   const { replaces: _, ...stored } = attempt;
   expect(saved).toStrictEqual(listed({ ...stored, ratings: {}, userId }));
   const { plannedSessionId: __, ...unplanned } = aborted;
-  const after = { planned: [listed(planned)], logged: [unplanned, saved] };
+  const after = { planned: [listed(planned)], logged: [{ ...unplanned, revision: 2 }, saved] };
   expect(await week(userId)).toStrictEqual(after);
 
   const repeat = await post(userId, { ...attempt, minutes: 55 });

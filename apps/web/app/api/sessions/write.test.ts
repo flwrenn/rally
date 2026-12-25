@@ -204,7 +204,8 @@ test("a deleted planned session leaves its log, and the answer holds it", async 
   const mine = await planAndLog("deletes");
   const response = await mine.remove();
   expect(response.status).toBe(200);
-  const { plannedSessionId: _, ...log } = mine.log;
+  const { plannedSessionId: _, ...unlinked } = mine.log;
+  const log = { ...unlinked, revision: 2 };
   expect(await response.json()).toStrictEqual({ log });
   expect(await mine.week()).toStrictEqual({ planned: [], logged: [log] });
 

@@ -1,3 +1,4 @@
+import { setTimeout as pause } from "node:timers/promises";
 import {
   type CalendarDate,
   isCalendarDate,
@@ -10,7 +11,9 @@ import {
   toPlannedSession,
   type UserId,
 } from "@rally/engine";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { run } from "./database.ts";
 import {
   changeLoggedSession,
   changePlannedSession,
@@ -309,6 +312,22 @@ describe("deleting a log", () => {
     expect((await record(userId)).logged).toStrictEqual([at(2, changed)]);
   });
 
+  test("refuses one that was put on a planned session or taken off it since", async () => {
+    const { userId, plan, log } = await runWithLog();
+    const redo = loggedRun(userId, { date: "2026-01-06" });
+    await saveLoggedSession(database.db, redo);
+    await movePlanLink(database.db, userId, plan.id, redo.id);
+
+    const now = [at(2, unplanned(log)), at(2, { ...redo, plannedSessionId: plan.id })];
+    for (const [index, { id }] of [log, redo].entries()) {
+      expect(await deleteLoggedSession(database.db, userId, id, 1)).toStrictEqual({
+        kind: "overtaken",
+        session: now[index],
+      });
+    }
+    expect((await record(userId)).logged).toStrictEqual(now);
+  });
+
   test("a save of it that comes late does not bring it back", async () => {
     const { userId, plan, log } = await runWithLog();
     const loose = loggedRun(userId, { date: "2026-01-06" });
@@ -333,7 +352,7 @@ describe("deleting a log", () => {
 
     expect(await saveAttempt(database.db, attempt, again.id)).toStrictEqual({ kind: "deleted" });
 
-    expect((await record(userId)).logged).toStrictEqual([at(1, unplanned(log)), at(1, again)]);
+    expect((await record(userId)).logged).toStrictEqual([at(2, unplanned(log)), at(1, again)]);
   });
 
   test("keeps the id for its own user alone", async () => {
@@ -354,13 +373,13 @@ describe("deleting a planned session", () => {
 
     expect(await deletePlannedSession(database.db, userId, plan.id, 1)).toStrictEqual({
       kind: "deleted",
-      log: at(1, unplanned(log)),
+      log: at(2, unplanned(log)),
     });
 
     const { planned, logged } = await record(userId);
     expect(planned).toStrictEqual([at(1, other.plan)]);
     expect(logged).toHaveLength(2);
-    expect(logged).toContainEqual(at(1, unplanned(log)));
+    expect(logged).toContainEqual(at(2, unplanned(log)));
     expect(logged).toContainEqual(at(1, other.log));
   });
 
@@ -381,6 +400,32 @@ describe("deleting a planned session", () => {
     expect(await record(userId)).toStrictEqual({ planned: [], logged: [] });
   });
 });
+
+// PGlite has one connection, so nothing can wait for a lock there.
+test.skipIf(!process.env.RALLY_TEST_DATABASE_URL)(
+  "an attempt that waits while its log is saved and deleted does not bring it back",
+  async () => {
+    const { db } = database;
+    const { userId, plan, log } = await runWithLog();
+    const attempt = loggedRun(userId, { date: "2026-01-06" });
+    const requests = await run(db, (driver) =>
+      driver.transaction(async (tx) => {
+        await tx.execute(sql`select id from logged_sessions where id = ${log.id} for update`);
+        const late = saveAttempt(db, { ...attempt, plannedSessionId: plan.id }, log.id);
+        await pause(100);
+        const others = saveLoggedSession(db, attempt).then(() =>
+          deleteLoggedSession(db, userId, attempt.id, 1),
+        );
+        await pause(100);
+        return [late, others] as const;
+      }),
+    );
+
+    const [, deleted] = await Promise.all(requests);
+    expect(deleted).toStrictEqual({ kind: "deleted" });
+    expect((await record(userId)).logged).toStrictEqual([at(2, unplanned(log))]);
+  },
+);
 
 // PGlite runs one transaction at a time, so these only race on a server.
 const rounds = Array.from({ length: 10 }, (_, round) => round + 1);
@@ -429,7 +474,7 @@ describe("requests that arrive at once", () => {
     expect(planned).toStrictEqual([]);
     expect({ kind: save.kind, logged }).toStrictEqual(
       save.kind === "saved"
-        ? { kind: "saved", logged: [at(1, unplanned(log))] }
+        ? { kind: "saved", logged: [at(2, unplanned(log))] }
         : { kind: "planned-session-not-usable", logged: [] },
     );
   });

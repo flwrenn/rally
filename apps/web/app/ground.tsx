@@ -285,7 +285,7 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
     document.getElementById(TITLE)?.focus();
   };
   const card = (held: Draft, onLog: LogSession) => (
-    <NoEarlyTaps>
+    <NoEarlyTaps saving={saving}>
       <LoggingCard
         plan={plan}
         draft={held.fields}
@@ -360,9 +360,14 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
   );
 }
 
-/** A card or a form opens under the finger, and an early tap would change what it holds. */
-export function NoEarlyTaps({ children }: { children: ReactNode }) {
-  const isEarly = useEarlyTap();
+type NoEarlyTapsProps = { saving: boolean; children: ReactNode };
+
+/**
+ * A card or a form opens under the finger, and an early tap would change what it holds. The second
+ * tap of a double tap can also come after a refusal, and would send what nobody has read yet.
+ */
+export function NoEarlyTaps({ saving, children }: NoEarlyTapsProps) {
+  const isEarly = useEarlyTap(saving);
   return (
     <div
       className="no-early-taps"
