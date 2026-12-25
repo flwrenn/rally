@@ -10,9 +10,22 @@ import {
   toPlannedSession,
 } from "../index.ts";
 import type { CalendarDate } from "../record/time.ts";
-import type { Assumption, Edit, Exception, NamedSession, Proposal } from "../replan/proposal.ts";
+import {
+  type BlockedTime,
+  isTimeOfDay,
+  type Place,
+  type TimeSpan,
+  toBlockedTime,
+} from "../replan/blocked-time.ts";
+import type {
+  AddedSession,
+  Assumption,
+  Edit,
+  Exception,
+  Idea,
+  Proposal,
+} from "../replan/proposal.ts";
 import { type ReplanRequest, toReplanRequest, type WeekSession } from "../replan/request.ts";
-import { isSlotId, type Slot, type SlotId, toSlot } from "../replan/slot.ts";
 import type { Break, NoteMention, PreferenceId, RuleId, Verdict } from "../replan/verdict.ts";
 
 /** One proposal for the week, with the verdict that the rules give it. */
@@ -31,8 +44,9 @@ export type Scenario = {
   readonly cases: readonly [ScenarioCase, ...ScenarioCase[]];
 };
 
-// An invented week. 2026-03-02 is a Monday.
+// An invented week, with the Sunday before it and the days after it. 2026-03-02 is a Monday.
 export const DAYS = {
+  "last-sun": "2026-03-01",
   mon: "2026-03-02",
   tue: "2026-03-03",
   wed: "2026-03-04",
@@ -40,9 +54,12 @@ export const DAYS = {
   fri: "2026-03-06",
   sat: "2026-03-07",
   sun: "2026-03-08",
+  "next-mon": "2026-03-09",
+  "next-tue": "2026-03-10",
 } as const;
-type Day = keyof typeof DAYS;
-type SlotName = `${Day}-${string}`;
+export type Day = keyof typeof DAYS;
+/** A day, or a day and a start time, such as "sat" or "sat 09:00". */
+export type At = Day | `${Day} ${string}`;
 
 const userId = "invented-user";
 
@@ -53,11 +70,6 @@ export function value<T>(parsed: Parsed<T>): T {
 
 export function sessionId(text: string): PlannedSessionId {
   if (!isPlannedSessionId(text)) throw new Error(`not a session ID: ${text}`);
-  return text;
-}
-
-export function slotId(text: string): SlotId {
-  if (!isSlotId(text)) throw new Error(`not a slot ID: ${text}`);
   return text;
 }
 
@@ -84,12 +96,21 @@ export function named(sportName: string): SessionSport {
   return { sport, sportName: name };
 }
 
-function dayOf(name: SlotName): string {
-  return DAYS[name.slice(0, 3) as Day];
+/** Reads "sat" or "sat 09:00". */
+export function placeOf(at: At): Place {
+  const [day, start] = at.split(" ");
+  const date = DAYS[day as Day] as string as CalendarDate;
+  if (start === undefined) return { date };
+  if (!isTimeOfDay(start)) throw new Error(`not a time: ${start}`);
+  return { date, start };
 }
 
-export function slot(name: SlotName, start: string, end: string, ...sports: SessionSport[]): Slot {
-  return value(toSlot({ id: name, date: dayOf(name), start, end, sports }));
+/** Reads "sat 09:00-12:00", or "sat" for the whole day. It counts for the given sports, or for all. */
+export function blocked(at: string, ...sports: SessionSport[]): BlockedTime {
+  const [day, hours = "00:00-24:00"] = at.split(" ");
+  const [start = "", end = ""] = hours.split("-");
+  const span = { date: DAYS[day as Day], start, end };
+  return value(toBlockedTime(sports.length === 0 ? span : { ...span, sports }));
 }
 
 /** The type of a session is its name, without a number that tells two of them apart. */
@@ -100,7 +121,7 @@ function typeOf(name: string): string {
 export function session(
   name: string,
   sport: SessionSport,
-  at: SlotName,
+  at: At,
   minutes: number,
   tier: Tier,
   mark?: "fixed" | "can't attend",
@@ -109,7 +130,7 @@ export function session(
     toPlannedSession({
       id: name,
       userId,
-      date: dayOf(at),
+      date: placeOf(at).date,
       ...sport,
       sessionType: typeOf(name),
       tier,
@@ -117,9 +138,9 @@ export function session(
       confirmation: { kind: "entered" },
     }),
   );
-  const place = { ...planned, slotId: slotId(at) };
-  if (mark === undefined) return { ...place, fixed: false };
-  return { ...place, fixed: true, cantAttend: mark === "can't attend" };
+  const placed = { ...planned, ...placeOf(at) };
+  if (mark === undefined) return { ...placed, fixed: false };
+  return { ...placed, fixed: true, cantAttend: mark === "can't attend" };
 }
 
 type Ratings = { breathing?: number; legs?: number; upperBody?: number };
@@ -189,25 +210,22 @@ function toPast(past: Past, group: number): { logged: LoggedSession[]; plan: Pla
   return { logged, plan };
 }
 
-/** The slots most scenarios use. */
-export const TEMPLATE = [
-  slot("mon-pm", "18:00", "19:30", run, gym, climb),
-  slot("tue-pm", "18:00", "19:30", run, gym),
-  slot("wed-am", "07:00", "08:00", run),
-  slot("wed-pm", "18:00", "20:00", gym, climb),
-  slot("thu-pm", "19:00", "20:30", run),
-  slot("fri-pm", "18:00", "19:30", gym, climb),
-  slot("sat-am", "09:00", "12:00", run, climb),
-  slot("sat-pm", "15:00", "17:00", gym),
-  slot("sun-am", "09:00", "12:00", run),
-];
+const WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export const NIGHTS = WEEK.flatMap((day) => [
+  blocked(`${day} 00:00-06:00`),
+  blocked(`${day} 22:00-24:00`),
+]);
+/** Nights, and work from Monday to Friday. A workday is open from 06:00 to 09:00 and from 18:00 to 22:00. */
+export const USUAL = [...NIGHTS, ...WEEK.slice(0, 5).map((day) => blocked(`${day} 09:00-18:00`))];
 
 export function week(input: {
   today: Day;
-  slots?: readonly Slot[];
+  /** The usual nights and work, unless told otherwise. */
+  blocked?: readonly BlockedTime[];
   plan: readonly WeekSession[];
   logged?: readonly Log[];
   past?: readonly Past[];
+  next?: readonly WeekSession[];
   note?: string;
   continues?: boolean;
 }): ReplanRequest {
@@ -216,13 +234,14 @@ export function week(input: {
     toReplanRequest({
       weekStart: DAYS.mon,
       requestedOn: DAYS[input.today],
-      slots: input.slots ?? TEMPLATE,
+      blocked: input.blocked ?? USUAL,
       plan: input.plan,
       logged: [
         ...(input.logged ?? []).map((log, index) => log(input.plan, `log-${index}`)),
         ...past.flatMap(({ logged }) => logged),
       ],
       earlierPlan: past.flatMap(({ plan }) => plan),
+      nextPlan: input.next ?? [],
       note: input.note,
       continuesPastEmergency: input.continues ?? false,
     }),
@@ -235,12 +254,12 @@ export function drop(name: string): Edit {
   return { kind: "drop", sessionId: sessionId(name), reason };
 }
 
-export function move(name: string, to: string): Edit {
-  return { kind: "move", sessionId: sessionId(name), slotId: slotId(to), reason };
+export function move(name: string, to: At): Edit {
+  return { kind: "move", sessionId: sessionId(name), ...placeOf(to), reason };
 }
 
-export function substitute(name: string, to: string): Edit {
-  return { kind: "substitute", sessionId: sessionId(name), slotId: slotId(to), reason };
+export function substitute(name: string, to: At): Edit {
+  return { kind: "substitute", sessionId: sessionId(name), ...placeOf(to), reason };
 }
 
 export function giveUp(name: string): Assumption {
@@ -251,34 +270,33 @@ export function skip(name: string): Assumption {
   return { kind: "skip", sessionId: sessionId(name) };
 }
 
-export function without(slotName: string, ...sports: SessionSport[]): Assumption {
-  const removed = { kind: "remove-slot", slotId: slotId(slotName) } as const;
-  return sports.length === 0 ? removed : { ...removed, sports };
+export function cannotAttend(name: string): Assumption {
+  return { kind: "cannot-attend", sessionId: sessionId(name) };
 }
 
-export function withSlot(added: Slot): Assumption {
-  return { kind: "add-slot", slot: added };
+export function put(name: string, on: At): Assumption {
+  return { kind: "put", sessionId: sessionId(name), ...placeOf(on) };
 }
 
-/** A session that the note names, in a slot of the day that the note gives. */
-export function withSession(
+export function block(at: string, ...sports: SessionSport[]): Assumption {
+  return { kind: "block", ...(blocked(at, ...sports) satisfies TimeSpan) };
+}
+
+export function open(at: string, ...sports: SessionSport[]): Assumption {
+  return { kind: "open", ...(blocked(at, ...sports) satisfies TimeSpan) };
+}
+
+/** A session that the note adds on a day. */
+export function add(
   name: string,
   sport: SessionSport,
-  at: string,
+  at: At,
   minutes: number,
-  ...fromLogs: NamedSession["fromLogs"]
+  { fromLogs = [], isExtra = false }: Partial<Pick<AddedSession, "fromLogs" | "isExtra">> = {},
 ): Assumption {
-  const { sessionType, minutes: length } = session(name, sport, "mon-any", minutes, "optional");
-  const id = sessionId(name);
-  return {
-    kind: "add-session",
-    session: { ...sport, id, slotId: slotId(at), sessionType, minutes: length, fromLogs },
-  };
-}
-
-/** The same, with the slot that only this session brings to the week. */
-export function bringing(slot: Slot, named: Assumption): Assumption {
-  return named.kind === "add-session" ? { ...named, slot } : named;
+  const { id, sessionType, minutes: length } = session(name, sport, at, minutes, "optional");
+  const added = { ...sport, ...placeOf(at), id, sessionType, minutes: length, fromLogs, isExtra };
+  return { kind: "add-session", session: added };
 }
 
 export function first(kind: "strength" | "endurance", day: Day): Assumption {
@@ -321,13 +339,14 @@ export function propose(
     edits?: readonly Edit[];
     assume?: readonly Assumption[];
     because?: readonly Exception[];
-    lighter?: boolean;
+    /** Keeps everything, unless told otherwise. */
+    idea?: Idea;
     /** What the model reads in the note. */
     reads?: NoteMention;
   } = {},
 ): ScenarioCase {
   const proposal: Proposal = {
-    week: parts.lighter ? "lighter" : "ordinary",
+    idea: parts.idea ?? "keep-everything",
     assumptions: parts.assume ?? [],
     edits: parts.edits ?? [],
     exceptions: parts.because ?? [],

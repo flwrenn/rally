@@ -33,7 +33,7 @@ test("accents do not hide a word", () => {
 });
 
 test("a phrase is found through any space or punctuation between its words", () => {
-  for (const note of ["shin  splints", "shin-splints", "food, poisoning", "a\ncold"]) {
+  for (const note of ["shin  splints", "shin-splints", "food, poisoning", "caught a\ncold"]) {
     expect(mentionIn(note), note).toBe("health");
   }
   for (const note of ["shin and splints", "food", "a very cold hall"]) {
