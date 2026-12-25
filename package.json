@@ -15,7 +15,8 @@
     "test": "pnpm -r test",
     "build": "pnpm --filter @rally/web build",
     "dev": "pnpm --filter @rally/web dev",
-    "demo": "bash scripts/demo.sh"
+    "demo": "bash scripts/demo.sh",
+    "test:browser": "bash scripts/demo.sh apps/web/node_modules/.bin/playwright test --config apps/web"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

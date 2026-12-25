@@ -17,6 +17,25 @@ Open [the weekly plan](http://127.0.0.1:3100). Look for Easy run on Monday, Stre
 
 Press Ctrl-C to stop the demo. Restart it with `pnpm demo`. Wednesday should be Optional again. Each run creates a temporary PostgreSQL cluster on a private socket, ignores your usual database URL and disables the bridge. Monday shows its logged session inside the plan. Wednesday and Friday have no log. Monday and Thursday show invented nutrition totals. Thursday has no protein total and a fat total of 0 g.
 
+## Run the browser tests
+
+The browser tests click through the week in Chromium, at a desktop and a phone size. They need what the demo needs, and a browser that you download once per Playwright version.
+
+```sh
+pnpm --filter @rally/web exec playwright install --only-shell --no-remove chromium
+pnpm test:browser
+```
+
+`--no-remove` keeps the browsers that other projects on your machine use. The command builds the app, starts it on a free port with a database of its own, runs the tests and removes the database, also when a test fails or you press Ctrl-C. Add words from a test's name to run only that test, as in `pnpm test:browser -g "double tap"`.
+
+A failed test prints the path of a screenshot and a trace, which replays the test step by step. Open the trace with the command below. In CI, the `browser` job keeps both for 7 days as `browser-test-results`.
+
+```sh
+apps/web/node_modules/.bin/playwright show-trace PATH_TO_TRACE_ZIP
+```
+
+## Use invented data
+
 Use invented data in tests, screenshots, issue reports and agent conversations. Keep the live app, exports, backups, tokens and personal database out of your development environment. The app still treats every request as the same athlete.
 
 ## Pick a task
