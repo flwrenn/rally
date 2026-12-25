@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { editingOf, enterField, isChanged, landingOf, rebased, switchTo } from "./editing";
+import {
+  editingOf,
+  enterField,
+  followed,
+  isChanged,
+  landingOf,
+  rebased,
+  switchTo,
+} from "./editing";
 import type { SessionField } from "./ground";
 import { compareWeek, weekResponse } from "./week-record";
 
@@ -78,6 +86,35 @@ test("a half that was changed elsewhere keeps what was entered, and takes the re
   const now = rebased(half, stored);
   expect(now.was).toBe(stored);
   expect(now.draft).toMatchObject({ effort: "3", minutes: "50", breathing: "" });
+});
+
+test("a sport and its name stay together when the session was changed elsewhere", () => {
+  const padel = { ...log, sport: "other", sportName: "Padel" };
+  const gym = { ...log, sport: "gym", revision: 2 };
+  const { half } = enter(open([], [padel]), { sportName: "Squash" });
+  const [stored] = weekResponse.parse({ planned: [], logged: [gym] }).logged;
+  if (stored === undefined) throw new Error("the test built no log");
+  expect(rebased(half, stored).draft).toMatchObject({ sport: "other", sportName: "Squash" });
+  expect(rebased(open([], [padel]).half, stored).draft).toMatchObject({
+    sport: "gym",
+    sportName: "",
+  });
+});
+
+test("a half follows its own session in a week, and no other one", () => {
+  const { half } = enter(open([], [log]), { effort: "3" });
+  const { planned, logged } = weekResponse.parse({
+    planned: [{ ...plan, id: "c3d9e2a4-1f7b-4e8a-b5c6-7d8e9f0a1b22" }],
+    logged: [
+      { ...log, id: "a6fbfd17-028b-490e-818a-e15e1295df16", minutes: 55 },
+      { ...log, sessionType: "Recovery", revision: 2 },
+    ],
+  });
+  expect(followed(half, [...planned, ...logged])).toMatchObject({
+    was: { id: LOG, revision: 2 },
+    draft: { sessionType: "Recovery", minutes: "35", effort: "3" },
+  });
+  expect(followed(half, [...planned, ...logged.slice(0, 1)])).toBe(half);
 });
 
 test("a change is drawn on its own layer while the session stays on its day", () => {

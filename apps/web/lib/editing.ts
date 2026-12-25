@@ -81,6 +81,12 @@ export function editingOf(entry: WeekEntry): Editing {
 
 const fieldsOf = (draft: NewSession) => Object.keys(draft) as (keyof NewSession)[];
 
+/** A sport and the name of another sport are one answer. */
+const partner: Partial<Record<keyof NewSession, keyof NewSession>> = {
+  sport: "sportName",
+  sportName: "sport",
+};
+
 export function isChanged(half: Half): boolean {
   const start = filled(half);
   return fieldsOf(start).some((field) => half.draft[field] !== start[field]);
@@ -104,9 +110,19 @@ export function rebased(half: Half, stored: ListedPlan | ListedLog): Half {
     "tier" in stored
       ? { kind: "plan", was: stored, draft: filledPlan(stored) }
       : { kind: "log", was: stored, draft: filledLog(stored) };
-  const entered = fieldsOf(before).filter((field) => half.draft[field] !== before[field]);
+  const isEntered = (field: keyof NewSession) => half.draft[field] !== before[field];
+  const entered = fieldsOf(before).filter((field) => {
+    const other = partner[field];
+    return isEntered(field) || (other !== undefined && isEntered(other));
+  });
   const kept = Object.fromEntries(entered.map((field) => [field, half.draft[field]]));
   return { ...next, draft: { ...next.draft, ...kept } };
+}
+
+/** Puts a half on its session in `stored`, if it is there. Another session leaves it as it is. */
+export function followed(half: Half, stored: readonly (ListedPlan | ListedLog)[]): Half {
+  const session = stored.find(({ id }) => id === half.was.id);
+  return session === undefined ? half : rebased(half, session);
 }
 
 /** Where the week draws a change that is not saved. */

@@ -203,7 +203,8 @@ test("a deleted log stays deleted when its first save arrives late", async () =>
 
 test("a deleted planned session leaves its log, and names it", async () => {
   const { plan, log, send, week } = await athlete();
-  const { plannedSessionId: _, ...unplanned } = log;
+  const { plannedSessionId: _, ...unlinked } = log;
+  const unplanned = { ...unlinked, revision: 2 };
   expect(await deletePlan(plan, send)).toStrictEqual({ kind: "deleted", log: unplanned });
   expect(await week()).toStrictEqual({ planned: [], logged: [unplanned] });
 });

@@ -7,7 +7,7 @@ import type {
   UsableConfirmation,
   UserId,
 } from "@rally/engine";
-import { and, asc, eq, gte, inArray, lte, type SQL } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, type SQL, sql } from "drizzle-orm";
 import { type Database, DatabaseError, type Driver, run, type Transaction } from "./database.ts";
 import {
   loggedSessionColumns,
@@ -105,13 +105,7 @@ export async function saveLoggedSession(
   try {
     return await run(db, (driver) =>
       driver.transaction(async (tx) => {
-        // The insert goes first. It waits for a delete of the same id that is
-        // still running, so the look that follows sees that delete. Looking
-        // first missed it, and the log came back.
-        await tx.insert(loggedSessions).values(row);
-        if (!(await wasDeleted(tx, userId, session.id))) return { kind: "saved" };
-        await tx.delete(loggedSessions).where(eq(loggedSessions.id, session.id));
-        return { kind: "deleted" };
+        return { kind: (await insertLog(tx, row, session)) ? "saved" : "deleted" };
       }),
     );
   } catch (error) {
@@ -133,6 +127,23 @@ export async function saveLoggedSession(
     // The id of another user's log ends here, and the error says nothing about that log.
     throw error;
   }
+}
+
+/**
+ * Writes a new log, and answers false when its id was deleted. The insert goes
+ * first. It waits for a delete of the same id that is still running, so the
+ * look that follows sees that delete. Looking first missed it, and the log came
+ * back.
+ */
+async function insertLog(
+  tx: Transaction,
+  row: typeof loggedSessions.$inferInsert,
+  { userId, id }: LoggedSession,
+): Promise<boolean> {
+  await tx.insert(loggedSessions).values(row);
+  if (!(await wasDeleted(tx, userId, id))) return true;
+  await tx.delete(loggedSessions).where(eq(loggedSessions.id, id));
+  return false;
 }
 
 async function wasDeleted(driver: Driver, userId: UserId, id: LoggedSessionId): Promise<boolean> {
@@ -169,6 +180,9 @@ async function isUsable(db: Database, userId: UserId, id: PlannedSessionId): Pro
   );
   return rows.length > 0;
 }
+
+/** What each change of a log sets, its link to a planned session included. */
+export const nextLogRevision = { revision: sql`${loggedSessions.revision} + 1` };
 
 /**
  * Holds a usable planned session until the transaction ends, so that changes
@@ -215,11 +229,13 @@ export async function saveAttempt(
       }
       const stored = await logWhere(eq(loggedSessions.id, session.id));
       if (stored !== undefined) return { kind: "already-saved", session: stored };
-      // After the look for the log, which is gone only once its delete is done.
-      if (await wasDeleted(tx, userId, session.id)) return { kind: "deleted" };
+      // Unplanned at first, because the first log still holds the plan.
+      if (!(await insertLog(tx, { ...row, plannedSessionId: null }, session))) {
+        return { kind: "deleted" };
+      }
       const cleared = await tx
         .update(loggedSessions)
-        .set({ plannedSessionId: null })
+        .set({ plannedSessionId: null, ...nextLogRevision })
         .where(
           and(
             eq(loggedSessions.id, first),
@@ -229,10 +245,14 @@ export async function saveAttempt(
         )
         .returning({ id: loggedSessions.id });
       if (cleared.length === 0) {
+        await tx.delete(loggedSessions).where(eq(loggedSessions.id, session.id));
         const onPlan = await logWhere(eq(loggedSessions.plannedSessionId, plannedSessionId));
         return { kind: "first-not-on-plan", ...(onPlan && { onPlan }) };
       }
-      await tx.insert(loggedSessions).values(row);
+      await tx
+        .update(loggedSessions)
+        .set({ plannedSessionId })
+        .where(eq(loggedSessions.id, session.id));
       return { kind: "saved" };
     }),
   );
@@ -272,7 +292,7 @@ export async function movePlanLink(
       // The old link goes first, because the unique constraint is checked at each statement.
       const cleared = await tx
         .update(loggedSessions)
-        .set({ plannedSessionId: null })
+        .set({ plannedSessionId: null, ...nextLogRevision })
         .where(
           and(
             eq(loggedSessions.plannedSessionId, plannedSessionId),
@@ -281,7 +301,10 @@ export async function movePlanLink(
         )
         .returning({ id: loggedSessions.id });
       if (cleared.length === 0) return { kind: "planned-session-not-logged" };
-      await tx.update(loggedSessions).set({ plannedSessionId }).where(target);
+      await tx
+        .update(loggedSessions)
+        .set({ plannedSessionId, ...nextLogRevision })
+        .where(target);
       return { kind: "linked" };
     }),
   );

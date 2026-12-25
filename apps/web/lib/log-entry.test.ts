@@ -187,12 +187,12 @@ test("a saved session the week cannot show is still saved on the day the card ga
   expect(outcome).toStrictEqual({ kind: "saved", date: "2026-12-22", log: undefined });
 });
 
-const readable = () => Response.json(saved, { status: 201 });
+const readable = (date: string) => Response.json({ ...saved, date }, { status: 201 });
 const unreadable = () => new Response("", { status: 201 });
 
 /** What the page shows after Wednesday's plan is logged on `date` from its own week. */
-const shown = async (date: string, answered: () => Response) => {
-  const { send } = server(answered);
+const shown = async (date: string, answered: (date: string) => Response) => {
+  const { send } = server(() => answered(date));
   const outcome = await saveLog(strength, ID, card({ date, minutes: "40", effort: "6" }), send);
   if (outcome.kind !== "saved") throw new Error(outcome.text);
   return afterLog(outcome, weekOf(strength.date));
@@ -213,6 +213,11 @@ test.each(["2026-12-14", "2026-12-16", "2026-12-20"])(
     expect(await shown(date, readable)).toMatchObject({ kind: "add", log: { id: saved.id } });
   },
 );
+
+test("a log that was moved after an earlier try opens the week that it is in now", async () => {
+  const moved = () => Response.json({ ...saved, date: "2026-12-22", revision: 2 });
+  expect(await shown("2026-12-16", moved)).toStrictEqual({ kind: "read", date: "2026-12-22" });
+});
 
 test("a log in the week on screen with an unreadable answer reads that week again", async () => {
   expect(await shown("2026-12-17", unreadable)).toStrictEqual({
