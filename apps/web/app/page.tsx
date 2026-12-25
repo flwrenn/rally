@@ -134,6 +134,9 @@ function Plan() {
   const kept = useRef<Unconfirmed>(undefined);
   // What a read of the week said during a save, whose own words would replace it.
   const meanwhile = useRef<string[]>([]);
+  // What was said about a lost log that was found. The next form repeats it, or it could be entered
+  // again by someone who did not see it.
+  const foundWords = useRef<string>(undefined);
   // The logs that a week listed, by id. They answer a look that failed.
   const listed = useRef(new Map<string, ListedLog>());
   // The form as it is now, for a read of the week that began before.
@@ -191,7 +194,8 @@ function Plan() {
         setFormSettled(true);
       }
       setNotice((said) => said?.replace(UNCONFIRMED, "").trim());
-      words.set(log.id, savedWords(log, !same));
+      foundWords.current = savedWords(log, !same);
+      words.set(log.id, foundWords.current);
     }
     return words;
   }
@@ -252,6 +256,7 @@ function Plan() {
   }
 
   function show(next: Open | undefined) {
+    foundWords.current = undefined;
     setOpen(next);
     setNotice(undefined);
   }
@@ -416,7 +421,9 @@ function Plan() {
     setAdding(undefined);
     // Read after the look, so that the week has what the look found.
     openWeek(week.date, open);
-    setNotice(settledWords(found, left));
+    const words = settledWords(found, left);
+    if (typeof found === "object") foundWords.current = words;
+    setNotice(words);
     focusNext.current = ADD;
   }
 
@@ -659,7 +666,8 @@ function Plan() {
               void whileSaving(openUnconfirmed)(kept.current);
               return;
             }
-            setNotice(undefined);
+            setNotice(foundWords.current);
+            foundWords.current = undefined;
             openForm();
           }}
           onTierChange={whileSaving(changeTier)}
