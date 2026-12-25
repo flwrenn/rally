@@ -1,0 +1,155 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "33cfd809-9d86-449e-a7b8-0949397788f0",
+  "prevIds": [
+    "349dcca9-235d-423c-ba7b-2f9a6224fab8"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "deleted_logged_sessions"
+      ],
+      "writes": [
+        "s|tbl|public.deleted_logged_sessions",
+        "n|tbl|public.deleted_logged_sessions",
+        "e|tbl|public.deleted_logged_sessions",
+        "n|rel|public.deleted_logged_sessions",
+        "n|type|public.deleted_logged_sessions",
+        "n|rel|public.deleted_logged_sessions_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "logged_sessions",
+        "revision"
+      ],
+      "writes": [
+        "s|col|public.logged_sessions.revision",
+        "n|col|public.logged_sessions.revision",
+        "e|col|public.logged_sessions.revision"
+      ],
+      "reads": [
+        "n|tbl|public.logged_sessions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "planned_sessions",
+        "revision"
+      ],
+      "writes": [
+        "s|col|public.planned_sessions.revision",
+        "n|col|public.planned_sessions.revision",
+        "e|col|public.planned_sessions.revision"
+      ],
+      "reads": [
+        "n|tbl|public.planned_sessions",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "deleted_logged_sessions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deleted_logged_sessions",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deleted_logged_sessions",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "logged_sessions",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_sessions",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deleted_logged_sessions",
+        "name": "deleted_logged_sessions_pkey",
+        "columns": [
+          "user_id",
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

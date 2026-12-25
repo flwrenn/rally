@@ -109,7 +109,9 @@ test.skipIf(Boolean(serverUrl))(
       if (!parsed.ok || !isUserId(userId)) throw new Error("the test built an invalid session");
       await saveLoggedSession(database.db, parsed.value);
       const range = { from: parsed.value.date, to: parsed.value.date };
-      expect(await listLoggedSessions(database.db, userId, range)).toStrictEqual([parsed.value]);
+      expect(await listLoggedSessions(database.db, userId, range)).toStrictEqual([
+        { ...parsed.value, revision: 1 },
+      ]);
     } finally {
       await database.close();
     }

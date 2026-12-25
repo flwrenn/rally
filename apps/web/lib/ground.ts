@@ -1,5 +1,5 @@
 import { normalizeLabel } from "@rally/engine";
-import { type AREAS, type Attempt, holds, newLogId } from "./log-entry";
+import { type AREAS, holds, newLogId } from "./log-entry";
 import {
   type ListedLog,
   type ListedPlan,
@@ -71,12 +71,19 @@ export function emptyDraft(plan: ListedPlan): LogDraft {
 }
 
 /** What the card of `plan` holds, for its first log or for another attempt. */
-export type Draft = { plan: ListedPlan; fields: LogDraft; attempt?: Attempt };
+export type Draft = {
+  /** The id that the log is saved under. The card keeps it for every try, so it is saved once. */
+  id: string;
+  plan: ListedPlan;
+  fields: LogDraft;
+  /** The log on the plan that another attempt takes the place of. */
+  first?: ListedLog;
+};
 
 /** Another attempt is mostly logged on the day it is done, so its date starts today. */
 export function attemptDraft(plan: ListedPlan, first: ListedLog, today: string): Draft {
   const fields = { ...emptyDraft(plan), date: today };
-  return { plan, fields, attempt: { id: newLogId(), first } };
+  return { id: newLogId(), plan, fields, first };
 }
 
 type Settled = {
@@ -87,9 +94,9 @@ type Settled = {
 };
 
 /**
- * What the logs of a week that was read say about the drafts. An attempt is saved once its id is
- * listed, even when the answer was lost. Until then it takes the place of the log that is on the
- * plan now. The card of a first log is over once the plan has a log, whoever saved it.
+ * What the logs of a week that was read say about the drafts. A log is saved once its id is listed,
+ * even when the answer was lost. Until then another attempt takes the place of the log that is on
+ * the plan now, and the card of a first log is over once the plan has a log, whoever saved it.
  */
 export function settleDrafts(
   drafts: Readonly<Record<string, Draft>>,
@@ -97,21 +104,18 @@ export function settleDrafts(
 ): Settled {
   const settled: Settled = { open: {}, saved: [] };
   for (const [planId, draft] of Object.entries(drafts)) {
-    const { plan, fields, attempt } = draft;
+    const { plan, fields, first } = draft;
     const entered = new Map(Object.entries(fields));
+    const log = logged.find(({ id }) => id === draft.id);
     const onPlan = logOn(planId, logged);
-    if (attempt === undefined) {
-      if (onPlan === undefined) settled.open[planId] = draft;
-      else if (unsavedIn(fields, plan) && !holds(onPlan, entered))
-        settled.saved.push({ log: onPlan, changed: true });
-      continue;
-    }
-    const log = logged.find(({ id }) => id === attempt.id);
-    if (log === undefined) {
-      const first = onPlan ?? attempt.first;
-      settled.open[planId] = { plan, fields, attempt: { ...attempt, first } };
-    } else {
+    if (log !== undefined) {
       settled.saved.push({ log, changed: !holds(log, entered) });
+    } else if (first !== undefined) {
+      settled.open[planId] = { ...draft, first: onPlan ?? first };
+    } else if (onPlan === undefined) {
+      settled.open[planId] = draft;
+    } else if (unsavedIn(fields, plan) && !holds(onPlan, entered)) {
+      settled.saved.push({ log: onPlan, changed: true });
     }
   }
   return settled;
@@ -130,7 +134,12 @@ export function logsFor(plan: ListedPlan, logged: readonly ListedLog[]): ListedL
 }
 
 /** What a layer draws of entries that are not saved. */
-export type Unsaved = { minutes: number; effort: number };
+export type Unsaved = {
+  minutes: number;
+  effort: number;
+  /** The half of the saved session that a change replaces. Left out for a log that is not saved. */
+  of?: SessionKind;
+};
 
 /** Ten hours, or the plan. A slip of the keyboard must not flatten the rest of the week while it is typed. */
 const TALLEST_DRAFT = 600;

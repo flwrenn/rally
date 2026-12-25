@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { PATCH, POST } from "./route";
+import { DELETE, PATCH, POST, PUT } from "./route";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -11,6 +11,8 @@ const urls = [undefined, "mysql://demo:invented-password@db.rally.test/rally"];
 test.each([
   ...urls.map((url) => ({ method: "POST", handler: POST, url })),
   ...urls.map((url) => ({ method: "PATCH", handler: PATCH, url })),
+  ...urls.map((url) => ({ method: "PUT", handler: PUT, url })),
+  ...urls.map((url) => ({ method: "DELETE", handler: DELETE, url })),
 ])(
   "$method on a logged session requires a configured database, not $url",
   async ({ method, handler, url }) => {

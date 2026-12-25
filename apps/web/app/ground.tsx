@@ -1,5 +1,5 @@
 import { TIERS } from "@rally/engine";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   attemptDraft,
   type Draft,
@@ -10,7 +10,7 @@ import {
   unlogged,
   viewOf,
 } from "../lib/ground";
-import type { Attempt } from "../lib/log-entry";
+import { type Attempt, newLogId } from "../lib/log-entry";
 import { localDay } from "../lib/week";
 import { type ListedLog, type ListedPlan, onOtherPlan, type WeekEntry } from "../lib/week-record";
 import { duration, layerWords, totalsOf } from "../lib/week-stack";
@@ -41,7 +41,8 @@ export type GroundProps = {
   onTierChange: (plan: ListedPlan, tier: string) => void;
   /** Keeps what the card of a plan holds, or drops it. */
   onDraft: (plan: ListedPlan, draft: Draft | undefined) => void;
-  onLog: LogSession;
+  /** Logs the session that carried out a plan, under the id of its card. Answers like the card. */
+  onLog: (plan: ListedPlan, id: string, form: FormData) => ReturnType<LogSession>;
   /** Logs another attempt at a plan. Answers like `onLog`. */
   onAttempt: (plan: ListedPlan, attempt: Attempt, form: FormData) => ReturnType<LogSession>;
   /** Moves the link of a plan from the log `from` to the log `to`. */
@@ -239,6 +240,8 @@ type WorkProps = Pick<
 };
 
 function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: WorkProps) {
+  // The id of a first log. Its card keeps it from the first entry on.
+  const [newId] = useState(newLogId);
   if (entry.kind !== "plan") {
     return (
       <>
@@ -254,20 +257,19 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
     onDraft(plan, next);
     document.getElementById(TITLE)?.focus();
   };
-  const card = ({ fields, ...rest }: Draft, onLog: LogSession) => (
+  const card = (held: Draft, onLog: LogSession) => (
     <NoEarlyTaps>
       <LoggingCard
         plan={plan}
-        draft={fields}
+        draft={held.fields}
         saving={saving}
-        onDraft={(_, next) => onDraft(plan, { ...rest, fields: next })}
+        onDraft={(_, fields) => onDraft(plan, { ...held, fields })}
         onLog={onLog}
       />
     </NoEarlyTaps>
   );
-  if (draft?.attempt !== undefined) {
-    const { attempt } = draft;
-    const { first } = attempt;
+  if (draft?.first !== undefined) {
+    const { id, first } = draft;
     return (
       <>
         <p className="again">
@@ -284,18 +286,26 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
             Cancel
           </button>
         </p>
-        {card(draft, (_, form) => on.onAttempt(plan, attempt, form))}
+        {card(draft, (_, form) => on.onAttempt(plan, { id, first }, form))}
       </>
     );
   }
   if (log === undefined) {
-    const start = draft ?? { plan, fields: emptyDraft(plan) };
+    const start = draft ?? { id: newId, plan, fields: emptyDraft(plan) };
     // A session ahead is seldom logged, so its card waits for a click.
-    if (draft !== undefined || day <= today) return card(start, on.onLog);
+    if (draft === undefined && day > today) {
+      return (
+        <Offer saving={saving} onClick={() => setCard(start)}>
+          Log session
+        </Offer>
+      );
+    }
+    // In the place that it has beside the words of another attempt, whose log can be deleted.
     return (
-      <Offer saving={saving} onClick={() => setCard(start)}>
-        Log session
-      </Offer>
+      <>
+        {null}
+        {card(start, (_, form) => on.onLog(plan, start.id, form))}
+      </>
     );
   }
   const logs = logsFor(plan, logged);

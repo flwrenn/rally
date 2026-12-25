@@ -74,7 +74,12 @@ async function aborted() {
   await savePlannedSession(database.db, planned.value);
   const [plan] = (await week()).planned;
   if (plan === undefined) throw new Error("the plan was not listed");
-  const saved = await saveLog(plan, card({ date: TUE, minutes: "10", effort: "2" }), send);
+  const saved = await saveLog(
+    plan,
+    newLogId(),
+    card({ date: TUE, minutes: "10", effort: "2" }),
+    send,
+  );
   if (saved.kind !== "saved" || saved.log === undefined) throw new Error("the log was not saved");
   const first = saved.log;
   return {
