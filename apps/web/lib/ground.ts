@@ -36,6 +36,13 @@ export function viewOf(days: Days, open: Open | undefined): View {
     : { kind: "session", entry, index, entries };
 }
 
+/** Where a log that was asked for sits in a week. A log on a plan of the week sits on the plan's day. */
+export function placeOf(open: Open | undefined, { planned, logged }: WeekRecord): Open | undefined {
+  const planId = logged.find(({ id }) => id === open?.session)?.plannedSessionId;
+  const plan = planned.find(({ id }) => id === planId);
+  return plan === undefined ? open : { day: plan.date, session: plan.id };
+}
+
 /** The plans of the week that have no log in it, in the order of their days. */
 export function unlogged(days: Days): ListedPlan[] {
   return [...days.values()]

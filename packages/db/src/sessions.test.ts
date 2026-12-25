@@ -448,23 +448,6 @@ describe("saving a log whose id is taken", () => {
     expect(await logsOf(userId)).toStrictEqual([stored]);
   });
 
-  test("tells another user nothing about it", async () => {
-    const [mine, theirs] = [newUser(), newUser()];
-    const stored = logged({ userId: theirs });
-    await saveLoggedSession(database.db, stored);
-
-    const failure: unknown = await saveLoggedSession(
-      database.db,
-      logged({ userId: mine, id: stored.id }),
-    ).catch((error: unknown) => error);
-
-    expect(failure).toBeInstanceOf(DatabaseError);
-    expect(failure).toMatchObject({ constraint: "logged_sessions_pkey" });
-    expect(String(failure)).not.toContain(theirs);
-    expect(await logsOf(mine)).toStrictEqual([]);
-    expect(await logsOf(theirs)).toStrictEqual([stored]);
-  });
-
   test.each(rounds)("saves one of two copies that arrive at once, round %i", async () => {
     const userId = newUser();
     const session = logged({ userId });

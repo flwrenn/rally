@@ -8,6 +8,7 @@ import {
   enter,
   idOf,
   logsFor,
+  placeOf,
   settleDrafts,
   typesIn,
   unlogged,
@@ -60,6 +61,21 @@ test("a day with every session logged, or with none, opens as a day", () => {
     entries: [{ log: { id: LOG } }],
   });
   expect(viewOf(week([plan(ids[0])]), { day: "2026-12-24" })).toEqual({ kind: "day", entries: [] });
+});
+
+test("a log that was put on a plan opens on the day of that plan", () => {
+  const record = weekResponse.parse({
+    planned: [plan(ids[0], "2026-12-22"), plan(ids[1])],
+    logged: [log(ids[0])],
+  });
+  const open = placeOf({ day: WED, session: LOG }, record);
+  expect(open).toEqual({ day: "2026-12-22", session: ids[0] });
+  expect(sessionIn(viewOf(compareWeek(record), open))).toEqual([ids[0], 0]);
+
+  const unplanned = weekResponse.parse({ planned: [plan(ids[0])], logged: [log()] });
+  for (const same of [undefined, { day: WED }, { day: WED, session: LOG }]) {
+    expect(placeOf(same, unplanned)).toBe(same);
+  }
 });
 
 test("the week shows when nothing is open", () => {
