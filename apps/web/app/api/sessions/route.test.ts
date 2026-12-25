@@ -1,9 +1,10 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { GET, PATCH, POST } from "./route";
+import { DELETE, GET, POST, PUT } from "./route";
 
 test.each([
   { method: "POST", handler: POST },
-  { method: "PATCH", handler: PATCH },
+  { method: "PUT", handler: PUT },
+  { method: "DELETE", handler: DELETE },
 ])("$method needs a configured database", async ({ method, handler }) => {
   vi.stubEnv("DATABASE_URL", undefined);
   const response = await handler(new Request("http://rally.test/api/sessions", { method }));

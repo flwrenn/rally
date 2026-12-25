@@ -11,4 +11,4 @@ async function write(request: Request): Promise<Response> {
   return writeLoggedSession(request, result.db, currentUser);
 }
 
-export { write as PATCH, write as POST };
+export { write as DELETE, write as PATCH, write as POST, write as PUT };

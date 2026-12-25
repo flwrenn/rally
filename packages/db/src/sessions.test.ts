@@ -14,9 +14,12 @@ import {
 } from "@rally/engine";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
+  changePlannedSession,
+  type Database,
   DatabaseError,
-  listLoggedSessions,
-  listPlannedSessions,
+  type DateRange,
+  listLoggedSessions as listStoredLogs,
+  listPlannedSessions as listStoredPlans,
   migrateDatabase,
   movePlanLink,
   newLoggedSessionId,
@@ -24,9 +27,19 @@ import {
   saveAttempt,
   saveLoggedSession,
   savePlannedSession,
-  updatePlannedSessionTier,
 } from "./index.ts";
 import { openTestDatabase, type TestDatabase } from "./testing.ts";
+
+// These tests compare sessions. The tests beside `session-changes.ts` read their revisions.
+async function listPlannedSessions(db: Database, userId: UserId, range: DateRange) {
+  const listed = await listStoredPlans(db, userId, range);
+  return listed.map(({ revision: _, ...session }) => session);
+}
+
+async function listLoggedSessions(db: Database, userId: UserId, range: DateRange) {
+  const listed = await listStoredLogs(db, userId, range);
+  return listed.map(({ revision: _, ...session }) => session);
+}
 
 let database: TestDatabase;
 
@@ -167,15 +180,18 @@ describe("planned sessions", () => {
     const { db } = database;
     await savePlannedSession(db, session);
     await database.plantUnconfirmed(extracted);
-    expect(await updatePlannedSessionTier(db, newUser(), session.id, "key")).toBe(false);
-    expect(await updatePlannedSessionTier(db, userId, extracted.id, "key")).toBe(false);
+    const asKey = (one: PlannedSession, owner = userId) =>
+      changePlannedSession(db, { ...one, userId: owner, tier: "key" }, 1);
+    expect(await asKey(session, newUser())).toStrictEqual({ kind: "not-found" });
+    expect(await asKey(extracted)).toStrictEqual({ kind: "not-found" });
     await database.execute(
       `update planned_sessions set confirmation = 'entered' where id = '${extracted.id}'`,
     );
     expect(await listPlannedSessions(db, userId, week)).toEqual(
       expect.arrayContaining([session, extracted]),
     );
-    expect(await updatePlannedSessionTier(db, userId, session.id, "optional")).toBe(true);
+    const change = { ...session, tier: "optional", confirmation: { kind: "entered" } } as const;
+    expect(await changePlannedSession(db, change, 1)).toMatchObject({ kind: "changed" });
     expect(await listPlannedSessions(db, userId, week)).toEqual(
       expect.arrayContaining([{ ...session, tier: "optional" }, extracted]),
     );
@@ -443,7 +459,7 @@ describe("saving a log whose id is taken", () => {
     const changed = logged({ userId, id: stored.id, date: "2026-01-08", effort: 9 });
     expect(await saveLoggedSession(database.db, changed)).toStrictEqual({
       kind: "already-saved",
-      session: stored,
+      session: { ...stored, revision: 1 },
     });
     expect(await logsOf(userId)).toStrictEqual([stored]);
   });
@@ -455,7 +471,7 @@ describe("saving a log whose id is taken", () => {
     const results = await Promise.all([1, 2].map(() => saveLoggedSession(database.db, session)));
 
     expect(results).toContainEqual({ kind: "saved" });
-    expect(results).toContainEqual({ kind: "already-saved", session });
+    expect(results).toContainEqual({ kind: "already-saved", session: { ...session, revision: 1 } });
     expect(await logsOf(userId)).toStrictEqual([session]);
   });
 });
@@ -500,7 +516,7 @@ describe("saving another attempt at a planned session", () => {
     await savePlannedSession(database.db, other);
     const before = await logsOf(userId);
 
-    const onPlan = linkedTo(plan, aborted);
+    const onPlan = { ...linkedTo(plan, aborted), revision: 1 };
     for (const { id } of [unplanned, theirs.aborted, logged({ userId })]) {
       const result = await saveAttempt(database.db, linkedTo(plan, redo), id);
       expect(result).toStrictEqual({ kind: "first-not-on-plan", onPlan });
@@ -542,12 +558,12 @@ describe("saving another attempt at a planned session", () => {
     const changed = logged({ userId, id: redo.id, date: "2026-01-07", effort: 9 });
     expect(await saveAttempt(database.db, linkedTo(plan, changed), aborted.id)).toStrictEqual({
       kind: "already-saved",
-      session: attempt,
+      session: { ...attempt, revision: 1 },
     });
     await movePlanLink(database.db, userId, plan.id, aborted.id);
     expect(await saveAttempt(database.db, attempt, aborted.id)).toStrictEqual({
       kind: "already-saved",
-      session: redo,
+      session: { ...redo, revision: 1 },
     });
 
     expect(await logsOf(userId)).toStrictEqual([linkedTo(plan, aborted), redo]);
@@ -562,7 +578,7 @@ describe("saving another attempt at a planned session", () => {
     );
 
     expect(results).toContainEqual({ kind: "saved" });
-    expect(results).toContainEqual({ kind: "already-saved", session: attempt });
+    expect(results).toContainEqual({ kind: "already-saved", session: { ...attempt, revision: 1 } });
     expect(await logsOf(userId)).toStrictEqual([aborted, attempt]);
   });
 
@@ -576,7 +592,10 @@ describe("saving another attempt at a planned session", () => {
     );
 
     const winner = attempts[results.findIndex(({ kind }) => kind === "saved")];
-    expect(results).toContainEqual({ kind: "first-not-on-plan", onPlan: winner });
+    expect(results).toContainEqual({
+      kind: "first-not-on-plan",
+      onPlan: { ...winner, revision: 1 },
+    });
     expect(await logsOf(userId)).toStrictEqual([aborted, winner]);
   });
 });

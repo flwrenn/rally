@@ -84,15 +84,15 @@ function plannedSession(input: { userId: string } & Partial<PlannedSessionInput>
 
 async function savePlanned(
   input: { userId: string } & Partial<PlannedSessionInput>,
-): Promise<PlannedSession> {
+): Promise<PlannedSession & { revision: number }> {
   const session = plannedSession(input);
   await savePlannedSession(database.db, session);
-  return session;
+  return { ...session, revision: 1 };
 }
 
 async function saveLogged(
   input: { userId: string } & Partial<LoggedSessionInput>,
-): Promise<LoggedSession> {
+): Promise<LoggedSession & { revision: number }> {
   const parsed = toLoggedSession({
     id: newLoggedSessionId(),
     date: "2026-01-05",
@@ -105,7 +105,7 @@ async function saveLogged(
   if (!parsed.ok) throw new Error("the test built a logged session the record refuses");
   const result = await saveLoggedSession(database.db, parsed.value);
   if (result.kind !== "saved") throw new Error(`the test could not save: ${result.kind}`);
-  return parsed.value;
+  return { ...parsed.value, revision: 1 };
 }
 
 test("the sessions of the range come back as the record lists them, written as JSON", async () => {

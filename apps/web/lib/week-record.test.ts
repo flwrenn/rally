@@ -16,6 +16,7 @@ const easyRun = {
   sessionType: "Easy run",
   minutes: 40,
   tier: "supporting",
+  revision: 1,
   confirmation: { kind: "entered" },
 };
 const secondEasyRun = { ...easyRun, id: "c3d9e2a4-1f7b-4e8a-b5c6-7d8e9f0a1b22" };
@@ -37,6 +38,7 @@ const log = {
   minutes: 35,
   effort: 3,
   ratings: { breathing: 2, upperBody: 0 },
+  revision: 1,
 };
 
 function week(body: unknown) {

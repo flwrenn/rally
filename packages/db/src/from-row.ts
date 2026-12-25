@@ -20,6 +20,9 @@ import { dailyTotals, healthSamples, loggedSessions, plannedSessions } from "./s
 // No rule of the record is written in this file. A row a constructor refuses
 // means the database holds what the record cannot, which is a bug.
 
+/** A session as it is stored. Its revision rises with each change of what it holds. */
+export type Stored<T> = T & { readonly revision: number };
+
 type PlannedSessionRow = typeof plannedSessions.$inferSelect;
 type LoggedSessionRow = typeof loggedSessions.$inferSelect;
 
@@ -62,8 +65,8 @@ function confirmationFromRow(row: PlannedSessionRow): PlannedSessionInput["confi
   );
 }
 
-export function plannedSessionFromRow(row: PlannedSessionRow): PlannedSession {
-  return accepted(
+export function plannedSessionFromRow(row: PlannedSessionRow): Stored<PlannedSession> {
+  const session = accepted(
     `a planned session ${row.id}`,
     toPlannedSession({
       id: row.id,
@@ -77,10 +80,11 @@ export function plannedSessionFromRow(row: PlannedSessionRow): PlannedSession {
       confirmation: confirmationFromRow(row),
     }),
   );
+  return { ...session, revision: row.revision };
 }
 
-export function loggedSessionFromRow(row: LoggedSessionRow): LoggedSession {
-  return accepted(
+export function loggedSessionFromRow(row: LoggedSessionRow): Stored<LoggedSession> {
+  const session = accepted(
     `a logged session ${row.id}`,
     toLoggedSession({
       id: row.id,
@@ -99,6 +103,7 @@ export function loggedSessionFromRow(row: LoggedSessionRow): LoggedSession {
       plannedSessionId: row.plannedSessionId ?? undefined,
     }),
   );
+  return { ...session, revision: row.revision };
 }
 
 /** What to select for `sampleFromRow`. */

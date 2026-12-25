@@ -14,6 +14,7 @@ const past = {
   date: "2026-12-21",
   minutes: 40,
   tier: "key",
+  revision: 1,
 };
 const ahead = {
   ...past,
@@ -28,6 +29,7 @@ const log = {
   minutes: 35,
   effort: 3,
   ratings: {},
+  revision: 1,
 };
 
 type Shown = { open?: Open; adding?: NewSession; unsaved?: Record<string, Unsaved> };

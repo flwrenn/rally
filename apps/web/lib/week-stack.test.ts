@@ -12,6 +12,7 @@ const plan = (minutes: number, more = {}) => ({
   id: PLAN,
   date: DAY,
   tier: "key",
+  revision: 1,
   minutes,
   ...more,
 });
@@ -21,6 +22,7 @@ const log = (minutes: number, more = {}) => ({
   date: DAY,
   effort: 3,
   ratings: {},
+  revision: 1,
   minutes,
   ...more,
 });

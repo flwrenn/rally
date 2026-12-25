@@ -7,9 +7,9 @@ import {
 } from "@rally/engine";
 
 // The engine takes any text without whitespace as an id (T5). This package
-// stores an id as a uuid, and mints every one it stores but two: a client mints
-// the id of another attempt and of a log with no plan, so that a request it
-// sends twice saves one log.
+// stores an id as a uuid, and mints the id of every planned session. A client
+// can mint the id of a log, so that a request it sends twice saves one log, and
+// one that arrives after the log was deleted saves none.
 
 export function newPlannedSessionId(): PlannedSessionId {
   const id = randomUUID();

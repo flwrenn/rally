@@ -1,11 +1,17 @@
-import { isCalendarDate, isLoggedSessionId, isPlannedSessionId, SPORTS } from "@rally/engine";
+import {
+  isCalendarDate,
+  isLoggedSessionId,
+  isPlannedSessionId,
+  SPORTS,
+  TIERS,
+} from "@rally/engine";
 import { z } from "zod";
-import { planEntry, tierChange } from "./planned-session";
+import { planChange, revision } from "./planned-session";
 
 export const listedPlan = z.object({
-  ...planEntry.shape,
-  ...tierChange.shape,
+  ...planChange.shape,
   sport: z.enum(SPORTS),
+  tier: z.enum(TIERS),
 });
 export type ListedPlan = z.infer<typeof listedPlan>;
 
@@ -21,6 +27,7 @@ export const listedLog = z.object({
   effort: z.number(),
   ratings: z.object({ breathing: rating, legs: rating, upperBody: rating }),
   plannedSessionId: z.unknown().refine(isPlannedSessionId).optional(),
+  revision,
 });
 export type ListedLog = z.infer<typeof listedLog>;
 

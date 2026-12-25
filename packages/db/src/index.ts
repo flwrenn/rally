@@ -6,8 +6,20 @@ export {
   isDatabaseUrl,
   migrateDatabase,
 } from "./database.ts";
+export type { Stored } from "./from-row.ts";
 export { applyHealthSnapshot, listHealthSamples } from "./health-snapshots.ts";
 export { isMintedId, newLoggedSessionId, newPlannedSessionId } from "./ids.ts";
+export { FIRST_REVISION } from "./schema.ts";
+export {
+  type ChangeLoggedSessionResult,
+  type ChangePlannedSessionResult,
+  changeLoggedSession,
+  changePlannedSession,
+  type DeleteLoggedSessionResult,
+  type DeletePlannedSessionResult,
+  deleteLoggedSession,
+  deletePlannedSession,
+} from "./session-changes.ts";
 export {
   type DateRange,
   listLoggedSessions,
@@ -19,5 +31,4 @@ export {
   saveAttempt,
   saveLoggedSession,
   savePlannedSession,
-  updatePlannedSessionTier,
 } from "./sessions.ts";

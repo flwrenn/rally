@@ -13,6 +13,7 @@ const plan = {
   sessionType: "Easy run",
   minutes: 40,
   tier: "supporting",
+  revision: 1,
 };
 const second = { ...plan, id: "c3d9e2a4-1f7b-4e8a-b5c6-7d8e9f0a1b22", minutes: 50 };
 const log = {
@@ -23,6 +24,7 @@ const log = {
   minutes: 35,
   effort: 3,
   ratings: {},
+  revision: 1,
 };
 
 type Body = { planned: unknown[]; logged: unknown[] };

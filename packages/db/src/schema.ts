@@ -99,6 +99,13 @@ const sessionColumns = () => ({
   minutes: integer("minutes").notNull(),
 });
 
+/** The revision of a session that nobody changed yet. */
+export const FIRST_REVISION = 1;
+
+// Not part of the record's types: it rises with each change of a session, so
+// that a change or a delete can name the one it saw.
+const revision = () => integer("revision").notNull().default(FIRST_REVISION);
+
 // Not part of the record's types: it orders the sessions of one day.
 const createdAt = () =>
   timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow();
@@ -130,6 +137,7 @@ export const plannedSessions = pgTable(
     // time must come back equal.
     confirmedAt: timestamp("confirmed_at", { withTimezone: true, precision: 3, mode: "string" }),
     createdAt: createdAt(),
+    revision: revision(),
   },
   (t) => [
     ...sessionChecks("planned_sessions", t),
@@ -159,6 +167,7 @@ export const loggedSessions = pgTable(
     upperBody: smallint("upper_body"),
     plannedSessionId: uuid("planned_session_id"),
     createdAt: createdAt(),
+    revision: revision(),
   },
   (t) => [
     ...sessionChecks("logged_sessions", t),
@@ -176,4 +185,13 @@ export const loggedSessions = pgTable(
     unique("logged_sessions_planned_session_id_unique").on(t.plannedSessionId),
     index("logged_sessions_user_id_date_idx").on(t.userId, t.date),
   ],
+);
+
+// The ids of deleted logs, so that a save that arrives late does not bring one
+// back. Nothing else of the log is kept. A client picks the id of a log, so
+// each user has ids of their own, and none can block another's save.
+export const deletedLoggedSessions = pgTable(
+  "deleted_logged_sessions",
+  { userId: text("user_id").notNull(), id: uuid("id").notNull() },
+  (t) => [primaryKey({ columns: [t.userId, t.id] })],
 );

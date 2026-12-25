@@ -1,7 +1,8 @@
 "use client";
 
-import { isCalendarDate, isTier } from "@rally/engine";
+import { isCalendarDate } from "@rally/engine";
 import { useEffect, useRef, useState } from "react";
+import { filledPlan } from "../lib/editing";
 import {
   choose,
   type Draft,
@@ -23,12 +24,13 @@ import {
   holds,
   holdsSession,
   moveLink,
+  newLogId,
   saveAttempt,
   saveLog,
   saveUnplanned,
   UNCONFIRMED,
 } from "../lib/log-entry";
-import { invalidEntry, type TierChange } from "../lib/planned-session";
+import { changePlan, planRefusal } from "../lib/session-change";
 import { localDay, weekOf } from "../lib/week";
 import {
   compareWeek,
@@ -66,17 +68,7 @@ function datesOf({ from, to, today }: ReturnType<typeof weekOf>, month: "long" |
 async function failure(response: Response) {
   if (response.status === 404) return "This session is no longer available.";
   if (response.status !== 400) return "The change was not saved.";
-  const result = invalidEntry.safeParse(await response.json().catch(() => null));
-  switch (result.data?.issues[0]?.field) {
-    case "sportName":
-      return "The sport name was blank, invalid, or already listed.";
-    case "sessionType":
-      return "The session type was blank or invalid.";
-    case "minutes":
-      return "The duration was outside the range for whole minutes.";
-    default:
-      return "The session details were invalid.";
-  }
+  return planRefusal(await response.json().catch(() => null));
 }
 
 async function readList(
@@ -314,18 +306,16 @@ function Plan() {
     };
   }
 
-  /** Answers the saved change, or what to show when it was not saved. */
-  async function send(change: FormData | TierChange): Promise<Response | string> {
-    const entry = change instanceof FormData;
+  /** Adds a planned session. Answers what to show when it was not saved. */
+  async function send(form: FormData): Promise<Response | string> {
     try {
       const response = await fetch("/api/sessions", {
-        method: entry ? "POST" : "PATCH",
+        method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(
-          entry
-            ? { ...Object.fromEntries(change), minutes: Number(change.get("minutes")) }
-            : change,
-        ),
+        body: JSON.stringify({
+          ...Object.fromEntries(form),
+          minutes: Number(form.get("minutes")),
+        }),
       });
       return response.ok ? response : await failure(response);
     } catch {
@@ -372,6 +362,11 @@ function Plan() {
     if (result.kind === "saved") {
       log = result.log;
     } else {
+      if (result.deleted) {
+        // What an earlier try saved was deleted, so there is nothing to look for.
+        tried.current = undefined;
+        setAdding({ ...draft, id: newLogId() });
+      }
       if (result.refused) return result.text;
       const day = form.get("date");
       const days = new Set(tried.current?.days);
@@ -448,26 +443,37 @@ function Plan() {
   }
 
   async function changeTier(plan: ListedPlan, tier: string) {
-    if (!isTier(tier)) return;
     setNotice("Saving…");
-    const result = await send({ id: plan.id, tier });
-    if (typeof result === "string") return setNotice(result);
+    const result = await changePlan(plan, { ...filledPlan(plan), tier });
+    switch (result.kind) {
+      case "changed":
+        replacePlan(result.session);
+        return setNotice("Tier saved.");
+      case "overtaken":
+        replacePlan(result.session);
+        return setNotice("The session was changed meanwhile, and the tier was not saved.");
+      case "gone":
+        return setNotice("This session is no longer available.");
+      case "refused":
+      case "unconfirmed":
+        return setNotice(result.text);
+    }
+  }
+
+  function replacePlan(plan: ListedPlan) {
     setRecord((current) =>
       typeof current === "string"
         ? current
-        : {
-            ...current,
-            planned: current.planned.map((item) =>
-              item.id === plan.id ? { ...item, tier } : item,
-            ),
-          },
+        : { ...current, planned: current.planned.map((one) => (one.id === plan.id ? plan : one)) },
     );
-    setNotice("Tier saved.");
   }
 
-  async function logSession(plan: ListedPlan, form: FormData) {
-    const result = await saveLog(plan, form);
-    if (result.kind === "not-saved") return result.text;
+  async function logSession(plan: ListedPlan, id: string, form: FormData) {
+    const result = await saveLog(plan, id, form);
+    if (result.kind === "not-saved") {
+      if (result.deleted) renewDraft(plan);
+      return result.text;
+    }
     keepDraft(plan, undefined);
     const after = afterLog(result, week);
     if (after.kind === "add" && typeof record === "object") {
@@ -478,8 +484,21 @@ function Plan() {
     } else {
       openWeek(week.date, { day: plan.date, session: plan.id });
     }
-    setNotice("Session logged.");
+    // An earlier try can have saved it before the card was changed.
+    const { log } = result;
+    setNotice(log && !holds(log, form) ? savedWords(log, true) : "Session logged.");
     focusNext.current = TITLE;
+  }
+
+  /** Gives the card of a plan another id, once the log that had it was deleted. */
+  function renewDraft(plan: ListedPlan) {
+    changeDraft(plan, (draft) => ({ ...draft, id: newLogId() }));
+  }
+
+  function changeDraft(plan: ListedPlan, change: (draft: Draft) => Draft) {
+    setDrafts(({ [plan.id]: draft, ...others }) =>
+      draft === undefined ? others : { ...others, [plan.id]: change(draft) },
+    );
   }
 
   function keepDraft(plan: ListedPlan, draft: Draft | undefined) {
@@ -530,15 +549,14 @@ function Plan() {
       log = result.log;
     } else {
       const { onPlan, text } = result;
+      if (result.deleted) renewDraft(plan);
       // An answer can be lost after the server saved the log. Then the week lists it.
       const found = after?.logged.find(({ id }) => id === attempt.id);
       if (found === undefined) {
         // Another client can have changed the log on the plan. The next try takes its place.
-        const first = (after && logOn(plan.id, after.logged)) ?? onPlan ?? attempt.first;
-        setDrafts(({ [plan.id]: draft, ...others }) =>
-          draft === undefined
-            ? others
-            : { ...others, [plan.id]: { ...draft, attempt: { ...attempt, first } } },
+        const held = (after && logOn(plan.id, after.logged)) ?? onPlan ?? attempt.first;
+        changeDraft(plan, ({ first: _, ...draft }) =>
+          held === "no log" ? draft : { ...draft, first: held },
         );
         if (after === undefined) {
           loseWeek();
@@ -644,7 +662,7 @@ function Plan() {
             adding={adding}
             unsavedOf={(plan) => {
               const card = drafts[plan.id];
-              return unsavedIn(card?.fields, plan, card?.attempt !== undefined);
+              return unsavedIn(card?.fields, plan, card?.first !== undefined);
             }}
             onDay={openDay}
             onSession={openSession}
