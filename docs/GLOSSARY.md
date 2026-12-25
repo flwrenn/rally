@@ -99,6 +99,10 @@ _Avoid_: constraint, hard rule, guardrail
 A rule a proposal may break if it says why.
 _Avoid_: soft rule, guideline
 
+**Idea**:
+What one proposal tries to do, so that the proposals of a replan differ: keep everything, easier days, smallest change, or the lighter week (D85).
+_Avoid_: strategy, plan
+
 **Verdict**:
 The engine's answer to a proposal. One of withheld, rejected, or accepted, with the ID of each rule that decided it.
 _Avoid_: result, score
