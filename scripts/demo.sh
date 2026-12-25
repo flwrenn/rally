@@ -96,5 +96,11 @@ try {
 }
 JS
 
+# `pnpm test:browser` runs on the same throwaway database, in place of the app on port 3100.
+if (($#)); then
+	"$@"
+	exit
+fi
+
 echo "Demo week at http://127.0.0.1:3100. Ctrl-C discards the demo database."
 pnpm --filter @rally/web dev --hostname 127.0.0.1 --port 3100

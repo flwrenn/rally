@@ -1,0 +1,160 @@
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
+
+/** A day of the test's own week, with the names that the app gives it. */
+export type Day = { date: string; name: string; inFull: string };
+
+const NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+export type Week = Record<Lowercase<(typeof NAMES)[number]>, Day>;
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The demo fills the week of the real today. The tests stay a long way from it. */
+const FIRST_MONDAY = Date.UTC(2100, 0, 4);
+
+function weekFrom(monday: number): Week {
+  const inFull = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
+  const days = NAMES.map((name, index) => {
+    const day = new Date(monday + (index * WEEK_MS) / 7);
+    const names = { name: `${name} ${day.getUTCDate()}`, inFull: inFull.format(day) };
+    return [name.toLowerCase(), { date: day.toISOString().slice(0, 10), ...names }];
+  });
+  return Object.fromEntries(days);
+}
+
+/** The app ignores a tap on a control that appeared less than 400 ms ago. A person is slower. */
+const REACH_MS = 450;
+
+type Plan = { id: string; date: string; sport: string; sessionType: string };
+
+/** What a person does on the week screen, and what they see there. */
+export class Rally {
+  readonly #page: Page;
+  readonly #days: readonly Day[];
+  readonly #touch: boolean;
+
+  constructor(page: Page, week: Week, touch: boolean) {
+    this.#page = page;
+    this.#days = Object.values(week);
+    this.#touch = touch;
+  }
+
+  async #post(path: string, data: object) {
+    const response = await this.#page.request.post(path, { data });
+    expect(response.status(), await response.text()).toBe(201);
+    return response.json();
+  }
+
+  /** Puts a planned trail run in the record, before the app is open. */
+  planned(day: Day, sessionType: string, minutes: number): Promise<Plan> {
+    const session = { date: day.date, sport: "trail-running", sessionType, minutes };
+    return this.#post("/api/sessions", { ...session, tier: "supporting" });
+  }
+
+  /** Puts a log on a plan, on the planned day. */
+  async logged({ id, date, sport, sessionType }: Plan, minutes: number, effort: number) {
+    const session = { date, sport, sessionType, minutes, effort };
+    await this.#post("/api/sessions/logged", { ...session, plannedSessionId: id });
+  }
+
+  /** Opens the app. It is noon on Wednesday. */
+  async open() {
+    const today = this.#days[2]?.date;
+    await this.#page.clock.setFixedTime(new Date(`${today}T12:00:00`));
+    await this.#page.goto("/");
+    await expect(this.week).toBeVisible();
+  }
+
+  /** The week, where a button stands for each day and for each session. */
+  get week() {
+    return this.#page.getByRole("region", { name: "Days" });
+  }
+
+  session(sessionType: string) {
+    return this.week.getByRole("button", { name: `${sessionType}, ` });
+  }
+
+  day(day: Day) {
+    return this.week.getByRole("button", { name: day.inFull });
+  }
+
+  /** The band below the week, while a day is open in it. */
+  ground(day: Day) {
+    return this.#page.getByRole("region", { name: day.name });
+  }
+
+  button(name: string | RegExp) {
+    return this.#page.getByRole("button", { name });
+  }
+
+  field(label: string) {
+    return this.#page.getByLabel(label, { exact: true });
+  }
+
+  /** One of a set of choices, such as a sport or an effort. */
+  choice(set: string, name: string) {
+    const group = this.#page.getByRole("group", { name: set });
+    return group.getByRole("radio", { name, exact: true });
+  }
+
+  text(words: string) {
+    return this.#page.getByText(words);
+  }
+
+  /** Clicks, or taps on a phone, after the time it takes to get there. */
+  async press(target: Locator) {
+    await target.scrollIntoViewIfNeeded();
+    await this.#page.waitForTimeout(REACH_MS);
+    await (this.#touch ? target.tap() : target.click());
+  }
+
+  /** Fills in the card of the open session. */
+  async enterLog(minutes: number, effort: number) {
+    await this.field("Minutes").fill(`${minutes}`);
+    await this.press(this.choice("Effort, 0 to 10", `${effort}`));
+  }
+
+  /**
+   * Refreshes, and expects the week to hold these sessions and no others, as in
+   * "Tue 5: Easy run, 40 min planned, Trail running". A log that is lost or doubled shows here.
+   */
+  async expectSaved(...sessions: string[]) {
+    await this.#page.reload();
+    await expect(this.week).toBeVisible();
+    await expect.poll(() => this.#sessions()).toEqual(sessions);
+  }
+
+  async #sessions() {
+    const names = await this.week
+      .getByRole("button")
+      .evaluateAll((all) => all.map((one) => one.ariaLabel ?? one.textContent ?? ""));
+    // The button of a day comes before those of its sessions.
+    let day: Day | undefined;
+    return names.flatMap((name) => {
+      const next = this.#days.find(({ inFull }) => name.endsWith(` ${inFull}`));
+      day = next ?? day;
+      return next ? [] : [`${day?.name}: ${name}`];
+    });
+  }
+}
+
+let weeks = 0;
+
+export const test = base.extend<{ week: Week; rally: Rally }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the pattern to see what is needed
+  baseURL: ({}, use) => use(`http://127.0.0.1:${process.env.RALLY_PORT}`),
+  // biome-ignore lint/correctness/noEmptyPattern: as above
+  week: ({}, use, { workerIndex }) => {
+    // Two weeks for each test, so that the one after its own is empty too.
+    weeks += 1;
+    return use(weekFrom(FIRST_MONDAY + (workerIndex * 100 + weeks) * 2 * WEEK_MS));
+  },
+  rally: async ({ page, week, hasTouch }, use) => {
+    await use(new Rally(page, week, hasTouch));
+  },
+});
+
+export { expect };
