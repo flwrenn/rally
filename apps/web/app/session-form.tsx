@@ -27,6 +27,8 @@ function KindSwitch({ kind, saving, onChoose }: SwitchProps) {
               value={value}
               checked={kind === value}
               onChange={() => onChoose(value)}
+              // A click on the kind that is shown settles it too, and changes nothing.
+              onClick={() => kind === value && onChoose(value)}
             />
             <span>{label}</span>
           </label>

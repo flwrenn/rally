@@ -1,3 +1,4 @@
+import { normalizeLabel } from "@rally/engine";
 import { type AREAS, type Attempt, holds, newLogId } from "./log-entry";
 import {
   type ListedLog,
@@ -213,10 +214,12 @@ export function enter(
   return { ...next, kind: kindOn(value, today) };
 }
 
-/** The session types that the week already has for a sport, each once. */
-export function typesIn({ planned, logged }: WeekRecord, sport: string): string[] {
-  // Two sessions of the sport "other" can be of different sports.
-  if (sport === "other") return [];
-  const same = [...planned, ...logged].filter((session) => session.sport === sport);
+/** The session types that the week already has for the sport of a new session, each once. */
+export function typesIn({ planned, logged }: WeekRecord, draft: NewSession): string[] {
+  // Two sessions of the sport "other" are of one sport only when they name the same one.
+  const name = draft.sport === "other" ? normalizeLabel(draft.sportName) : undefined;
+  const same = [...planned, ...logged].filter(
+    ({ sport, sportName }) => sport === draft.sport && sportName === name,
+  );
   return [...new Set(same.map(({ sessionType }) => sessionType))];
 }

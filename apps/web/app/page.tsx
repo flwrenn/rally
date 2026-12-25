@@ -18,12 +18,14 @@ import {
   ANSWER_MS,
   type Attempt,
   afterLog,
+  findLog,
   holds,
   holdsSession,
   moveLink,
   saveAttempt,
   saveLog,
   saveUnplanned,
+  UNCONFIRMED,
 } from "../lib/log-entry";
 import { invalidEntry, type TierChange } from "../lib/planned-session";
 import { localDay, weekOf } from "../lib/week";
@@ -114,8 +116,10 @@ function Plan() {
   const [adding, setAdding] = useState<NewSession>();
   // Kept by plan, so that looking at another day does not lose what was entered.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  // A log from the New session form was not confirmed, so the week on screen can lack it.
-  const unconfirmed = useRef(false);
+  // The days that the open form sent a log for, when no try was confirmed.
+  const tried = useRef<ReadonlySet<string>>(undefined);
+  // A closed form whose log can have been saved.
+  const kept = useRef<{ form: NewSession; days: ReadonlySet<string> }>(undefined);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string>();
   const focusNext = useRef<string>(undefined);
@@ -209,9 +213,11 @@ function Plan() {
     if (saving) return;
     if (adding !== undefined) {
       setAdding(undefined);
-      // The next form gets another id, so the week has to show whether this log was saved.
-      if (unconfirmed.current) openWeek(week.date, open);
-      unconfirmed.current = false;
+      if (tried.current !== undefined) {
+        openWeek(week.date, open);
+        void settleForm(adding, tried.current);
+        tried.current = undefined;
+      }
       focusNext.current = ADD;
     } else if (open !== undefined) {
       show(undefined);
@@ -279,8 +285,7 @@ function Plan() {
     const saved = listedPlan.safeParse(await result.json().catch(() => null)).data;
     const next = { day: date, ...(saved && { session: saved.id }) };
     setAdding(undefined);
-    const complete = typeof record === "object" && !unconfirmed.current;
-    unconfirmed.current = false;
+    const complete = typeof record === "object" && tried.current === undefined;
     if (saved && complete && week.from <= date && date <= week.to) {
       setRecord({ ...record, planned: [...record.planned, saved] });
       show(next);
@@ -288,43 +293,55 @@ function Plan() {
       openWeek(date, next);
     }
     setNotice("Session saved.");
+    // The form was for a log before, and that log can have been saved too.
+    if (adding && tried.current) void settleForm(choose(adding, "log"), tried.current);
+    tried.current = undefined;
     focusNext.current = TITLE;
   }
 
   async function logUnplanned({ id }: NewSession, form: FormData) {
-    let saved = await saveUnplanned(id, form);
-    let onScreen = typeof record === "object";
-    let others: string[] = [];
-    if (saved.kind === "not-saved") {
-      // An answer can be lost after the server saved the log. Then the week lists it.
-      const { after, found } = await readBack();
-      others = [...found.values()];
-      const log = after?.logged.find((listed) => listed.id === id);
-      if (log === undefined) {
-        unconfirmed.current = true;
-        if (others.length > 0) setNotice(others.join(" "));
-        return saved.text;
-      }
-      saved = { kind: "saved", date: log.date, log };
-      onScreen = true;
-    }
-    unconfirmed.current = false;
-    setAdding(undefined);
-    const { date, log } = saved;
-    const next = { day: date, ...(log && { session: log.id }) };
-    if (onScreen && afterLog(saved, week).kind === "add") {
-      setRecord((current) =>
-        typeof current === "string" || log === undefined
-          ? current
-          : { ...current, logged: [...current.logged.filter((other) => other.id !== id), log] },
-      );
-      show(next);
+    const result = await saveUnplanned(id, form);
+    let log: ListedLog;
+    if (result.kind === "saved") {
+      log = result.log;
     } else {
-      openWeek(date, next);
+      const day = form.get("date");
+      const days = new Set(tried.current);
+      if (isCalendarDate(day)) days.add(day);
+      tried.current = days;
+      // An answer can be lost after the server saved the log.
+      const found = await findLog(id, days);
+      if (found === undefined || found === "unknown") return result.text;
+      log = found;
     }
-    const held = log === undefined || holdsSession(log, form);
-    setNotice([held ? "Session logged." : savedWords(log, true), ...others].join(" "));
+    const first = tried.current === undefined;
+    tried.current = undefined;
+    setAdding(undefined);
+    const { date } = log;
+    if (first && typeof record === "object" && week.from <= date && date <= week.to) {
+      setRecord({ ...record, logged: [...record.logged, log] });
+      show({ day: date, session: log.id });
+    } else {
+      // Much can have changed since an earlier try, so the week is read and not completed here.
+      openWeek(date, { day: date, session: log.id });
+    }
+    setNotice(holdsSession(log, form) ? "Session logged." : savedWords(log, true));
     focusNext.current = TITLE;
+  }
+
+  /**
+   * Finds out what became of a log that was not confirmed, once its form is gone. The form is kept
+   * until that is known, so that the same session is never entered under another id.
+   */
+  async function settleForm(form: NewSession, days: ReadonlySet<string>) {
+    kept.current = { form, days };
+    const log = await findLog(form.id, days);
+    // The form can be open again by now.
+    if (kept.current?.form !== form || log === "unknown") return;
+    kept.current = undefined;
+    if (log === undefined) return;
+    const words = savedWords(log, !holdsSession(log, new Map(Object.entries(form))));
+    setNotice((said) => [said, words].filter(Boolean).join(" "));
   }
 
   async function changeTier(plan: ListedPlan, tier: string) {
@@ -542,8 +559,13 @@ function Plan() {
           onClose={close}
           onAdd={() => {
             if (saving) return;
-            setNotice(undefined);
-            setAdding(emptySession(open?.day ?? week.date, localDay(new Date())));
+            // A log that is still not confirmed comes back with its id.
+            setNotice(kept.current && UNCONFIRMED);
+            setAdding(
+              kept.current?.form ?? emptySession(open?.day ?? week.date, localDay(new Date())),
+            );
+            tried.current = kept.current?.days;
+            kept.current = undefined;
             focusNext.current = TITLE;
           }}
           onTierChange={whileSaving(changeTier)}
@@ -559,7 +581,7 @@ function Plan() {
             adding && (
               <SessionForm
                 draft={adding}
-                types={typeof record === "object" ? typesIn(record, adding.sport) : []}
+                types={typeof record === "object" ? typesIn(record, adding) : []}
                 saving={saving}
                 onChoose={(kind) => setAdding(choose(adding, kind))}
                 onEnter={(field, value) =>

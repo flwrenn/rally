@@ -241,8 +241,12 @@ test("the week offers each session type of a sport once, planned or logged", () 
     ],
     logged: [log(), { ...log(), id: ids[0], sessionType: "Strength" }],
   });
-  expect(typesIn(record, "gym")).toEqual(["Strength", "Core"]);
-  expect(typesIn(record, "bouldering")).toEqual(["Technique"]);
-  expect(typesIn(record, "other")).toEqual([]);
-  expect(typesIn(record, "")).toEqual([]);
+  const offered = (sport: string, sportName = "") =>
+    typesIn(record, { ...emptySession(WED, WED), sport, sportName });
+  expect(offered("gym")).toEqual(["Strength", "Core"]);
+  expect(offered("bouldering")).toEqual(["Technique"]);
+  expect(offered("other", " Padel ")).toEqual(["Match"]);
+  expect(offered("other", "Tennis")).toEqual([]);
+  expect(offered("other")).toEqual([]);
+  expect(offered("")).toEqual([]);
 });

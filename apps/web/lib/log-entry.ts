@@ -1,7 +1,7 @@
 import { isSport, normalizeLabel } from "@rally/engine";
 import { z } from "zod";
 import { invalidEntry } from "./planned-session";
-import { type ListedLog, type ListedPlan, listedLog, sameKind } from "./week-record";
+import { type ListedLog, type ListedPlan, listedLog, sameKind, weekResponse } from "./week-record";
 
 export const AREAS = ["breathing", "legs", "upperBody"] as const;
 
@@ -200,12 +200,12 @@ export function holds(log: ListedLog, fields: Fields): boolean {
 }
 
 /** The sport and session type of the New session form, spelled as the record keeps them. */
-function kindIn(form: FormData): Kind | string {
+function kindIn(fields: Fields): Kind | string {
   const label = (name: string) => {
-    const text = form.get(name);
+    const text = fields.get(name);
     return typeof text === "string" ? normalizeLabel(text) : "";
   };
-  const sport = form.get("sport");
+  const sport = fields.get("sport");
   const sessionType = label("sessionType");
   if (!isSport(sport)) return "The sport was blank.";
   if (sessionType === "") return "The session type was blank.";
@@ -216,26 +216,57 @@ function kindIn(form: FormData): Kind | string {
 
 /**
  * Logs a session that was never planned, from the fields of the New session form. The form keeps
- * one `id` for all its tries, and the server saves an id once, like `saveAttempt`.
+ * one `id` for all its tries, and the server saves an id once, like `saveAttempt`. An answer that
+ * cannot be read settles nothing, because an earlier try can have saved other values.
  */
 export async function saveUnplanned(
   id: string,
   form: FormData,
   send: typeof fetch = fetch,
-): Promise<LogOutcome> {
+): Promise<{ kind: "saved"; log: ListedLog } | NotSaved> {
   const kind = kindIn(form);
   if (typeof kind === "string") return { kind: "not-saved", text: kind };
   const entry = entryIn(form);
   if (typeof entry === "string") return { kind: "not-saved", text: entry };
   const outcome = await sendLog(kind, entry, { id }, send);
-  // An earlier try can have saved it on another day than the form has now.
-  return outcome.kind === "saved" && outcome.log ? { ...outcome, date: outcome.log.date } : outcome;
+  if (outcome.kind === "not-saved") return { kind: "not-saved", text: outcome.text };
+  return outcome.log === undefined
+    ? { kind: "not-saved", text: UNCONFIRMED }
+    : { kind: "saved", log: outcome.log };
+}
+
+export const UNCONFIRMED = "The log could not be confirmed.";
+
+/**
+ * Looks for the log that was saved under `id`, on the days it was sent for. "unknown" when a day
+ * could not be read, and undefined when every day was read and none has it.
+ */
+export async function findLog(
+  id: string,
+  days: Iterable<string>,
+  send: typeof fetch = fetch,
+): Promise<ListedLog | "unknown" | undefined> {
+  const read = await Promise.all(Array.from(days, (day) => loggedOn(day, send)));
+  const log = read.flatMap((logged) => logged ?? []).find((listed) => listed.id === id);
+  return log ?? (read.includes(undefined) ? "unknown" : undefined);
+}
+
+async function loggedOn(day: string, send: typeof fetch): Promise<ListedLog[] | undefined> {
+  try {
+    const response = await send(`/api/sessions?from=${day}&to=${day}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(ANSWER_MS),
+    });
+    return response.ok ? weekResponse.parse(await response.json()).logged : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Like `holds`, for the New session form, which also names the session. */
-export function holdsSession(log: ListedLog, form: FormData): boolean {
-  const kind = kindIn(form);
-  return typeof kind !== "string" && sameKind(log, kind) && holds(log, form);
+export function holdsSession(log: ListedLog, fields: Fields): boolean {
+  const kind = kindIn(fields);
+  return typeof kind !== "string" && sameKind(log, kind) && holds(log, fields);
 }
 
 /** Moves the link of `plan` to `log` (D43). Answers what to show when that was not confirmed. */

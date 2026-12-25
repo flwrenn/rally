@@ -254,11 +254,11 @@ When a plan has more than one log to choose from, the ground shows them under **
 
 One switch says whether the session is **Planned** or **Logged**, with the two marks of the header. It starts on Logged up to today and on Planned after today, and it follows the date. It stops following once the switch, a tier, an effort or a rating is used. A planned session asks for a tier. A logged one asks for effort and offers the body-area ratings, like the logging card, and it is saved with no plan. Its minutes start blank.
 
-For a logged session, the form also offers the session types that the week already has for the chosen sport. The chosen one is filled with Bone.
+For a logged session, the form also offers the session types that the week already has for the chosen sport, and for **Other** once its name is entered. The chosen one is filled with Bone.
 
 The new session is drawn on its day once its minutes are entered. A planned one is a dashed box. A logged one is a dashed layer, with a striped ledge once an effort above 0 is chosen, and its words say unplanned.
 
-A log that cannot be confirmed keeps the form open, with what was entered. Another try never makes a second log. When the first try had saved it, the ground says so, and says when values entered since were not saved. Closing the form after a failed try reads the week again, because the log can be in it. The form ignores a run of taps that began less than 400 ms after it appeared, like the logging card.
+A log that cannot be confirmed keeps the form open, with what was entered. Another try never makes a second log. When an earlier try had saved it, the ground says so, and says when values entered since were not saved. Closing the form after a failed try looks for the log on the days it was sent for, in any week, and the ground names it when it was saved. While that cannot be found out, **Add session** brings the same form back. The form ignores a run of taps that began less than 400 ms after it appeared, like the logging card.
 
 Entries that are not saved stay with their session when another day opens.
 
