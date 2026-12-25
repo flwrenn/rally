@@ -11,6 +11,7 @@ How the app that holds the owner's record runs until the container exists (D80, 
 | Settings | `~/.config/rally`, mode 700 | `bridge.env` holds the token and the receipt folder. `database/app.env` holds `DATABASE_URL`. The other files in `database/` hold a password for each role. `backup/` holds the backup job's connection, its public encryption key and its SSH key. |
 | Receipts | `~/.local/share/rally/bridge` | One file per bridge request. The nightly backup leaves them out. |
 | Backup job | `~/Library/LaunchAgents/dev.rally.backup.plist` | Runs `scripts/backup.sh` at 02:15, writes `backup.log`, and shows a notification if it fails. See [the backup guide](BACKUPS.md). |
+| Import job | `~/Library/LaunchAgents/dev.rally.import.plist` | Runs `~/.local/share/rally/import-receipts.sh` every 15 minutes. It imports the receipts when a new one has arrived, writes `import.log`, and shows one notification when imports start to fail. |
 | Private access | `tailscale serve`, port 8445 | Unchanged from [the bridge trial](APPLE-HEALTH-BRIDGE.md#the-trial-setup). Every device on the tailnet can open the app, which has no sign-in until milestone 6. |
 
 The database has three roles. `rally_app` owns the record, `rally_backup` can only read it, and `rally_admin` manages the server.
@@ -42,12 +43,12 @@ A failed build deletes the previous one. The running app can still answer, but i
 
 ## Import receipts
 
-A read from the current shortcut reaches the record by itself. Import the receipts in these cases, before the next read of the same type.
+A read from the current shortcut reaches the record at once. The import job brings in the reads that only left a receipt, in these cases.
 
-- A post got a 503 and left a receipt. Fix the cause first. Without a receipt, fix the bridge settings or the folder's permissions, and run the shortcut again.
+- A post got a 503 and left a receipt. Fix the cause. Without a receipt, fix the bridge settings or the folder's permissions, and run the shortcut again.
 - The phone still ran one of the two trial shortcuts. The app answers 200 but only keeps their posts as files. This happened on 2026-12-23 and 2026-12-24, when an automation still ran the old shortcut although the current one worked by hand.
-- The record comes from an older backup. The receipts hold the reads since then.
+- The record comes from an older backup. The receipts hold the reads since then. The job only looks for new files, so import by hand here.
 
-Follow steps 2 and 3 of [the receipt import](APPLE-HEALTH-BRIDGE.md#importing-receipts), with the settings from step 4 above. Never open a receipt.
+To import by hand, follow steps 2 and 3 of [the receipt import](APPLE-HEALTH-BRIDGE.md#importing-receipts), with the settings from step 4 above. Never open a receipt.
 
 The import can also show that reads do not reach the record. A number above 0 in `Bridge data bodies applied` counts the reads that were missing until then, so look for an old shortcut or for failed posts. With 0, the import found nothing more to store, which does not prove that nothing is missing. It leaves out a post that the app refused with a 422, a trial post that the record cannot hold, and a read that a newer one of its type has already replaced.
