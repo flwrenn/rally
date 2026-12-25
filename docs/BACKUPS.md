@@ -21,8 +21,10 @@ tailnet. This job covers the database. It excludes bridge receipt files.
 
    On Linux, `restrict,command="internal-sftp"` in front of the key and a
    `nologin` shell limit the account to file transfers. Let root own its
-   home and `.ssh`, so that the account cannot change its own key. A root
-   cron job can copy each new archive to a folder the account cannot reach.
+   home, `.ssh` and `authorized_keys`, and let nobody else write to them.
+   Otherwise the account can replace its key line and drop the limits. A
+   root cron job can copy each new archive to a folder the account cannot
+   reach.
 5. To restore there, install the PostgreSQL major version that the laptop
    runs. Another version can refuse the archive, as `pg_restore` 14 does
    with one from version 18.

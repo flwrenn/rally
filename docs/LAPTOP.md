@@ -23,15 +23,22 @@ Do this after a merge into `main` that the record needs. Work in `~/.local/share
 2. Note the current commit from `git rev-parse HEAD`. Then run `git fetch origin` and `git checkout --detach origin/main`.
 3. Run `pnpm install --frozen-lockfile` and `NEXT_TELEMETRY_DISABLED=1 pnpm build`.
 4. Load the settings with `set -a; . ~/.config/rally/database/app.env; set +a`. The `set -a` matters, because the file does not export its value. Run `node scripts/db-migrate.ts`, also when no migration is new.
-5. Run `launchctl kickstart -k gui/$(id -u)/dev.rally.app`. Check that `/api/health`, `/api/sessions` and `/api/daily-totals` answer 200 for this week. Only the last one shows that the daily totals exist, and `/api/health` never asks the database.
-6. Run `node scripts/daily-totals-rebuild.ts` with the settings from step 4. A new migration or a changed source rule needs it, and otherwise it changes nothing.
+5. Run `node scripts/daily-totals-rebuild.ts` with the same settings. A new migration or a changed source rule needs it, and otherwise it changes nothing. It comes before the restart, so that the new app never shows old totals.
+6. Run `launchctl kickstart -k gui/$(id -u)/dev.rally.app`. Check that these three print 200, with the dates of this week. Without dates, the last two print 400. The first one never asks the database.
+
+   ```sh
+   curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:4310/api/health'
+   curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:4310/api/sessions?from=2026-12-21&to=2026-12-27'
+   curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:4310/api/daily-totals?from=2026-12-21&to=2026-12-27'
+   ```
 
 ### If an update fails
 
 A failed build deletes the previous one. The running app can still answer, but it cannot start again.
 
-- **Step 3 or 4 failed.** The tables are as before, because the migrations apply all together or not at all. Check out the commit that you noted, repeat step 3, and restart the app as in step 5.
-- **Step 4 applied a migration and a later step failed.** Older code may not work with the new tables. Fix the cause and go forward, or ask the owner about the backup from step 1.
+- **Step 3 failed.** Go back: check out the commit that you noted, repeat step 3, and restart the app as in step 6.
+- **Step 4 failed.** Run it again, because an interrupted command can stop after the database has already applied the migrations. If it works now, go on with step 5. If it names an SQLSTATE again, the tables are as before, because the migrations apply all together or not at all. Then go back as after step 3. If it names a connection error, fix the connection first.
+- **A later step failed.** The migrations are applied, and older code may not work with the new tables. Fix the cause and repeat the step. If that does not help, ask the owner about the backup from step 1.
 
 ## Import receipts
 
@@ -41,4 +48,6 @@ A read from the current shortcut reaches the record by itself. Import the receip
 - The phone still ran one of the two trial shortcuts. The app answers 200 but only keeps their posts as files. This happened on 2026-12-23 and 2026-12-24, when an automation still ran the old shortcut although the current one worked by hand.
 - The record comes from an older backup. The receipts hold the reads since then.
 
-Follow steps 2 and 3 of [the receipt import](APPLE-HEALTH-BRIDGE.md#importing-receipts), with the settings from step 4 above. To see whether reads reach the record, compare the newest `received_at` in `health_reads` with the time in the newest receipt's name. Never open a receipt.
+Follow steps 2 and 3 of [the receipt import](APPLE-HEALTH-BRIDGE.md#importing-receipts), with the settings from step 4 above. Never open a receipt.
+
+The import also shows whether the reads reach the record. `Bridge data bodies applied: 0` means that none was missing. A higher number counts the reads that were missing until then, so look for an old shortcut or for failed posts. A missing read that a newer one of its type has already replaced counts as skipped.
