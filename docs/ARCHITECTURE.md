@@ -70,8 +70,8 @@ Rally names a design pattern only where the pattern keeps one later change cheap
 | Repository | `packages/db` exports functions that take and return the engine's types. No other package sees a table, a row, or the database library. | A change of library or of schema stays inside `packages/db` (T5). |
 | One adapter per data source | `packages/ingest` has one module per source. Every module produces the same record type. Extract the shared shape when a second source exists, not before. | A new source adds one module (milestone 8). |
 | State as a type | AI-extracted data is either unconfirmed or confirmed, and the two are different types. A function that uses the record accepts only the confirmed type. The engine may check a proposal against assumptions that the user has not confirmed yet (D63). | Plan import cannot use unconfirmed data by mistake (boundary 9, milestone 4). |
-| Rule table | Each replanner rule is one entry keyed by its ID, with its facts and its check together. Proposed (D77). | A rule is added, removed, or changes kind in one place. |
-| Edit as data | An edit is a tagged object with no behaviour. The engine applies it. Proposed (D77). | The model's output, storage, and the interface share one form (T6). |
+| Rule table | Each replanner rule is one entry keyed by its ID, with its facts and its check together. (D77). | A rule is added, removed, or changes kind in one place. |
+| Edit as data | An edit is a tagged object with no behaviour. The engine applies it. (D77). | The model's output, storage, and the interface share one form (T6). |
 
 Write these with functions and tagged unions, not class hierarchies. A tagged union is a union of object types that one literal field tells apart. Rally does not use Singleton, Abstract Factory, Visitor, Mediator, or an event bus.
 

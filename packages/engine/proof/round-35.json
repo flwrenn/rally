@@ -8,7 +8,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "entry.log === log",
       "replace": "entry.log?.id === log.id",
-      "change": "A logged session finds its planned one by its own ID and not as the session itself, so of two logged sessions with the same ID the unplanned one takes the start of the planned one, and P1 judges a gap that nobody knows."
+      "change": "A logged session finds its planned one by its own ID and not as the session itself, so of two logged sessions with the same ID the unplanned one takes the start of the planned one, and P1 judges a gap that nobody knows.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r35-02",
@@ -29,14 +30,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "bouts.filter(({ sport }) => sport === \"trail-running\")",
       "replace": "bouts.filter(\n    // A few minutes of jogging are the warm-up of the gym session, and no session of their own.\n    ({ sport, minutes }) => sport === \"trail-running\" && minutes > 15,\n  )",
-      "change": "P1 takes a run of at most 15 minutes for a warm-up, so it may sit right next to a gym session without a reason."
+      "change": "P1 takes a run of at most 15 minutes for a warm-up, so it may sit right next to a gym session without a reason.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r35-05",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))",
       "replace": "        .filter((endurance) => {\n          // Time that goes into another session in between is no rest.\n          const isBetween = (other: Bout) =>\n            other !== strength &&\n            other !== endurance &&\n            other.date === strength.date &&\n            (other.start ?? -1) > (strength.start ?? -1) !==\n              (other.start ?? -1) > (endurance.start ?? -1);\n          const busy = bouts.filter(isBetween).reduce((sum, { minutes }) => sum + minutes, 0);\n          return !sitsWell(\n            { ...strength, minutes: strength.minutes + busy },\n            { ...endurance, minutes: endurance.minutes + busy },\n            week.orders,\n          );\n        })",
-      "change": "P1 takes the minutes of a third session that lies between the two off the hours between them, although it asks only for the time from the end of the earlier one to the start of the later one."
+      "change": "P1 takes the minutes of a third session that lies between the two off the hours between them, although it asks only for the time from the end of the earlier one to the start of the later one.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r35-06",
@@ -50,21 +53,24 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    const slot = entries.find((entry) => entry.log === log)?.ownSlot;",
       "replace": "    // A slot holds one session, so it tells the start of only one.\n    const own = entries.find((entry) => entry.log === log)?.ownSlot;\n    const holder = entries.find((entry) => entry.log && entry.ownSlot === own);\n    const slot = holder?.log === log ? own : undefined;",
-      "change": "When the plan put two sessions in one slot and both are done, only the first one has a known start, so P1 is broken for the pair of the second one although the hours are right."
+      "change": "When the plan put two sessions in one slot and both are done, only the first one has a known start, so P1 is broken for the pair of the second one although the hours are right.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r35-08",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "export function breaksOfP3({ after, available, heldBefore, request }: ReplanWeek): Break[] {\n  const open = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  // Once there is a session for each slot that is left, the week is full.\n  const holds = heldBefore.filter(({ slot }) => slot.date >= request.requestedOn);\n  const free = holds.length < available.length ? open : [];",
-      "change": "P3 takes the week as full as soon as it has as many sessions still ahead as available slots, even when two of them share a slot or one sits in a slot that the note took away, so that a free slot is left."
+      "change": "P3 takes the week as full as soon as it has as many sessions still ahead as available slots, even when two of them share a slot or one sits in a slot that the note took away, so that a free slot is left.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r35-09",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const bouts = toBouts(week, tieredLogs(week));",
       "replace": "  // The user adds a slot to train in it, so its hours are the user's own choice.\n  const added = week.slots.slice(week.request.slots.length);\n  const chosen = week.after.filter(({ slot }) => slot && added.includes(slot));\n  const bouts = toBouts(week, tieredLogs(week)).filter(\n    ({ aheadId }) => !chosen.some(({ session }) => session.id === aheadId),\n  );",
-      "change": "P1 does not judge a session that goes into a slot that the note adds, as if the user had chosen those hours with the other session in mind."
+      "change": "P1 does not judge a session that goes into a slot that the note adds, as if the user had chosen those hours with the other session in mind.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r35-10",
@@ -78,7 +84,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];",
       "replace": "export function breaksOfP3({ after, available, heldBefore, request }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    // An unplanned session of the same kind made up for it, so nothing is missed any more.\n    const madeUp = request.logged.some(\n      (log) =>\n        log.plannedSessionId === undefined &&\n        log.date >= request.weekStart &&\n        log.sport === session.sport &&\n        log.sportName === session.sportName &&\n        log.sessionType === session.sessionType,\n    );\n    if (madeUp) return [];",
-      "change": "P3 does not judge a missed session once the user logged an unplanned one of the same sport and type this week, as if that one had made up for it."
+      "change": "P3 does not judge a missed session once the user logged an unplanned one of the same sport and type this week, as if that one had made up for it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r35-12",
@@ -127,7 +134,8 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "export function fits(session: SessionSport & { readonly minutes: Minutes }, slot: Slot): boolean {\n  const length = minuteOfDay(slot.end) - minuteOfDay(slot.start);\n  return length >= session.minutes && slot.sports.some((sport) => isSameSport(sport, session));",
       "replace": "export function fits(\n  session: SessionSport & { readonly minutes: Minutes; readonly sessionType: string },\n  slot: Slot,\n): boolean {\n  const length = minuteOfDay(slot.end) - minuteOfDay(slot.start);\n  // A user can name what they do in a slot by its type, such as \"yoga\" for a gym session.\n  const isNamed = ({ sportName }: SessionSport) => sportName === session.sessionType;\n  const isListed = slot.sports.some((sport) => isSameSport(sport, session) || isNamed(sport));\n  return length >= session.minutes && isListed;",
-      "change": "A slot that lists a sport outside rally's list also fits a session of another sport whose session type has the same name, so a gym session of the type yoga goes in a slot that lists only yoga."
+      "change": "A slot that lists a sport outside rally's list also fits a session of another sport whose session type has the same name, so a gym session of the type yoga goes in a slot that lists only yoga.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r35-19",

@@ -3,31 +3,30 @@ import { TIERS, type Tier } from "../record/planned-session.ts";
 import type { BodyAreaRatings } from "../record/ratings.ts";
 import type { SessionSport, SessionType } from "../record/sport.ts";
 import type { CalendarDate } from "../record/time.ts";
+import { type Hours, hoursOf, misfits } from "./day.ts";
 import { type BodyArea, expectedRating, type TieredLog } from "./expected-rating.ts";
 import { daysBetween } from "./request.ts";
-import { clashes, fits, minuteOfDay } from "./slot.ts";
 import type { Break, PreferenceId } from "./verdict.ts";
-import type { ReplanWeek } from "./week.ts";
+import { doneHours, type ReplanWeek } from "./week.ts";
 
-/** A session on a day, whether it is logged or in the week after. */
+/** A session on a day, whether it is logged, in the week after, or planned for next week. */
 type Bout = SessionSport & {
   /** Set for a session of the week after. A break names only those. */
   readonly aheadId?: PlannedSessionId;
   readonly date: CalendarDate;
-  /** Minutes from midnight. Undefined when nothing says when the session started. */
-  readonly start: number | undefined;
-  readonly minutes: number;
   readonly sessionType: SessionType;
   readonly tier: Tier | undefined;
+  /** Undefined when nobody knows when the session started. */
+  readonly hours: Hours | undefined;
   readonly ratings: BodyAreaRatings;
 };
 
-const HOURS_APART = { least: 180, most: 360 };
+const LEAST_MINUTES_APART = 180;
 const HIGH = 7;
 const BODY_AREAS: readonly BodyArea[] = ["breathing", "legs", "upperBody"];
 
 export function breaksOfP1(week: ReplanWeek): Break[] {
-  const bouts = toBouts(week, tieredLogs(week));
+  const bouts = [...doneBouts(week), ...boutsAhead(week)];
   const runs = bouts.filter(({ sport }) => sport === "trail-running");
   return bouts
     .filter(({ sport }) => sport === "gym")
@@ -39,13 +38,14 @@ export function breaksOfP1(week: ReplanWeek): Break[] {
     );
 }
 
+/** Two sessions of unknown hours are not judged. The app gives the 3 hours as a tip (D89). */
 function sitsWell(strength: Bout, endurance: Bout, orders: ReplanWeek["orders"]): boolean {
-  if (strength.start === undefined || endurance.start === undefined) return false;
-  const strengthFirst = strength.start < endurance.start;
-  const gap = strengthFirst
-    ? endurance.start - strength.start - strength.minutes
-    : strength.start - endurance.start - endurance.minutes;
-  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;
+  if (strength.hours === undefined || endurance.hours === undefined) return true;
+  const strengthFirst = strength.hours.from < endurance.hours.from;
+  const minutesApart = strengthFirst
+    ? endurance.hours.from - strength.hours.to
+    : strength.hours.from - endurance.hours.to;
+  if (minutesApart < LEAST_MINUTES_APART) return false;
   // An order that the note asks for on that day counts, and the tiers then do not (D67).
   const asked = orders.filter((order) => order.date === strength.date);
   if (asked.length > 0) return asked.every(({ first }) => (first === "strength") === strengthFirst);
@@ -59,7 +59,16 @@ function ranksAbove(a: Tier | undefined, b: Tier | undefined): boolean {
 
 export function breaksOfP2(week: ReplanWeek): Break[] {
   const history = tieredLogs(week);
-  const hard = toBouts(week, history).map((bout) => ({ bout, areas: highAreas(bout, history) }));
+  const nextWeek = week.request.nextPlan.map((each) => ({
+    ...each,
+    hours: undefined,
+    ratings: {},
+  }));
+  const bouts: Bout[] = [...doneBouts(week), ...boutsAhead(week), ...nextWeek];
+  const hard = bouts.flatMap((bout) => {
+    const areas = highAreas(bout, history);
+    return areas.length === 0 ? [] : [{ bout, areas }];
+  });
   return hard.flatMap((first) =>
     hard
       .filter((second) => daysBetween(first.bout.date, second.bout.date) === 1)
@@ -75,16 +84,21 @@ function highAreas(bout: Bout, history: readonly TieredLog[]): BodyArea[] {
   });
 }
 
-export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {
-  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));
-  return after.flatMap(({ session, wasMissed }) => {
-    if (!wasMissed || session.tier === "key") return [];
-    if (free.some((slot) => fits(session, slot))) return [];
-    return [{ rule: "P3", sessionIds: [session.id] }];
+/** The week is full for a missed session when no day has room for it before the edits (D83). */
+export function breaksOfP3({ entries, before, closed, daysLeft, proposal }: ReplanWeek): Break[] {
+  return proposal.edits.flatMap((edit) => {
+    const entry = entries.find(({ session }) => session.id === edit.sessionId);
+    if (edit.kind !== "move" || entry?.state !== "missed" || entry.session.tier === "key")
+      return [];
+    const hasRoom = daysLeft.some((date) => {
+      const visit = { session: entry.session, place: { date }, isFromNote: false };
+      return !misfits([...before, visit], closed).includes(visit);
+    });
+    return hasRoom ? [] : [{ rule: "P3", sessionIds: [edit.sessionId] }];
   });
 }
 
-/** Nothing when both sessions are done, because no proposal could change that. */
+/** Nothing when no session of the week after is in it, because no proposal could change that. */
 function breakOf(rule: PreferenceId, ...bouts: readonly Bout[]): Break[] {
   const sessionIds = bouts.flatMap(({ aheadId }) => aheadId ?? []);
   return sessionIds.length === 0 ? [] : [{ rule, sessionIds }];
@@ -100,16 +114,19 @@ function tieredLogs({ request }: ReplanWeek): TieredLog[] {
   }));
 }
 
-function toBouts({ entries, after }: ReplanWeek, history: readonly TieredLog[]): Bout[] {
-  const done = history.map(({ log, tier }): Bout => {
-    const slot = entries.find((entry) => entry.log === log)?.ownSlot;
-    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;
-    return { ...log, tier, start };
+function doneBouts(week: ReplanWeek): Bout[] {
+  return tieredLogs(week).map(({ log, tier }) => {
+    const entry = week.entries.find((each) => each.log === log);
+    return { ...log, tier, hours: entry && doneHours(entry) };
   });
-  const ahead = after.flatMap(({ session, slot }): Bout[] => {
-    if (slot === undefined) return [];
-    const { date } = slot;
-    return [{ ...session, aheadId: session.id, date, start: minuteOfDay(slot.start), ratings: {} }];
-  });
-  return [...done, ...ahead];
+}
+
+function boutsAhead({ after }: ReplanWeek): Bout[] {
+  return after.map(({ session, place }) => ({
+    ...session,
+    aheadId: session.id,
+    date: place.date,
+    hours: hoursOf(place.start, session.minutes),
+    ratings: {},
+  }));
 }

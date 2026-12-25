@@ -5,26 +5,28 @@ import type { NoteMention } from "./verdict.ts";
 // lists, and scripts/check-rule-table.ts compares the two.
 
 export const ENGLISH_HEALTH_WORDS = (
-  "ache, aches, aching, achy, backache, blister, blisters, bronchitis, bruise, bruised, " +
-  "a cold, concussion, cough, coughing, covid, cramp, cramping, cramps, diarrhea, " +
-  "diarrhoea, dislocated, dizziness, dizzy, fever, feverish, flu, food poisoning, " +
-  "fracture, fractured, headache, headaches, hurt, hurting, hurts, ill, illness, " +
-  "infected, infection, inflamed, inflammation, injured, injuries, injury, limp, " +
-  "limping, migraine, migraines, nausea, nauseous, numb, numbness, pain, painful, pains, " +
-  "shin splints, sick, sickness, sore, soreness, sprain, sprained, strain, strained, " +
-  "swelling, swollen, tear, tendinitis, tendinopathy, tendonitis, tingling, torn, " +
-  "unwell, virus, vomiting"
+  "a bad cold, ache, aches, aching, achy, backache, blister, blisters, bronchitis, " +
+  "bruise, bruised, catching a cold, caught a cold, concussion, cough, coughing, covid, " +
+  "cramp, cramping, cramps, diarrhea, diarrhoea, dislocated, dizziness, dizzy, fever, " +
+  "feverish, flu, food poisoning, fracture, fractured, getting a cold, got a cold, had " +
+  "a cold, has a cold, have a cold, having a cold, headache, headaches, hurt, hurting, " +
+  "hurts, ill, illness, infected, infection, inflamed, inflammation, injured, injuries, " +
+  "injury, limp, limping, migraine, migraines, nausea, nauseous, numb, numbness, pain, " +
+  "painful, pains, shin splints, sick, sickness, sore, soreness, sprain, sprained, " +
+  "strain, strained, swelling, swollen, tear, tendinitis, tendinopathy, tendonitis, " +
+  "tingling, torn, unwell, virus, vomiting, with a cold"
 ).split(", ");
 
 export const FRENCH_HEALTH_WORDS = (
-  "ampoule, ampoules, angine, blesse, blessee, blessees, blesses, blessure, blessures, " +
-  "bronchite, claquage, commotion, contracture, contractures, courbature, courbatures, " +
-  "crampe, crampes, dechirure, diarrhee, douleur, douleurs, douloureuse, douloureuses, " +
-  "douloureux, elongation, enflamme, enrhume, enrhumee, entorse, fievre, foulure, " +
-  "gastro, gonfle, gonflee, grippe, grippee, hernie, lumbago, luxation, mal, malade, " +
-  "malades, maladie, maux, nausee, nausees, periostite, rhume, sciatique, souffrant, " +
-  "souffrante, souffre, tendinite, tendinites, tousse, toux, vertige, vertiges, vomi, " +
-  "vomis, vomissements"
+  "ai mal, ampoule, ampoules, angine, blesse, blessee, blessees, blesses, blessure, " +
+  "blessures, bronchite, claquage, commotion, contracture, contractures, courbature, " +
+  "courbatures, crampe, crampes, dechirure, diarrhee, douleur, douleurs, douloureuse, " +
+  "douloureuses, douloureux, elongation, enflamme, enrhume, enrhumee, entorse, fait " +
+  "mal, fievre, font mal, foulure, gastro, gonfle, gonflee, grippe, grippee, hernie, " +
+  "lumbago, luxation, mal a l, mal a la, mal au, mal aux, mal de dos, mal de gorge, mal " +
+  "de tete, mal de ventre, mal partout, malade, malades, maladie, maux, nausee, " +
+  "nausees, periostite, rhume, sciatique, souffrant, souffrante, souffre, tendinite, " +
+  "tendinites, tousse, toux, vertige, vertiges, vomi, vomis, vomissements"
 ).split(", ");
 
 export const ENGLISH_EMERGENCY_WORDS = (

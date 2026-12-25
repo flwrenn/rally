@@ -30,7 +30,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
   },
   L2: {
     kind: "limit",
-    text: 'A fixed session does not move. When the user marks it "can\'t attend", it leaves the week, and the replanner may propose one alternative: the same session done alone, in a free slot. The proposal labels it as the alternative.',
+    text: "A fixed session does not move, and it is dropped only when it can't stay. When the user can't attend it, it leaves the week, and the replanner may propose one alternative: the same session done alone, at another time. The proposal labels it as the alternative.",
     grade: "Convention",
     citation: "None",
     group: "edits",
@@ -38,7 +38,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
   },
   L3: {
     kind: "limit",
-    text: "A session goes only in an available slot that lists its sport and is long enough for it.",
+    text: "A session goes only on a day that is still ahead, in hours that are not blocked for its sport and that no other session needs.",
     grade: "Convention",
     citation: "None",
     group: "week",
@@ -46,7 +46,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
   },
   L4: {
     kind: "limit",
-    text: "No optional session is left to do, in its own slot or in a new one, while a key session of the same sport that can still take place is dropped.",
+    text: "No optional session is left to do while a key session of the same sport that can still take place is dropped.",
     grade: "Convention",
     citation: "None",
     group: "week",
@@ -54,7 +54,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
   },
   L5: {
     kind: "limit",
-    text: "When the note mentions pain, injury, illness, or an emergency sign, the replanner offers a lighter week beside an ordinary replan, and the app points to a professional. The lighter week starts from the planned week as the note's assumptions describe it, without a session that the note asks to add or the availability that only this session brings. It only drops sessions or moves them to a later day, and it holds no alternative from L2. For an emergency sign, the app points to medical help first, and shows both proposals only if the user continues.",
+    text: "When the note mentions pain, injury, illness, or an emergency sign, the replanner offers a lighter week beside the other proposals, and the app points to a professional. The lighter week starts from the planned week as the note's assumptions describe it, without a session that the note asks to add. It only drops sessions or moves them to a later day, and it holds no alternative from L2. For an emergency sign, the app points to medical help first, and shows the proposals only if the user continues.",
     grade: "Convention",
     citation: "None",
     group: "edits",
@@ -62,7 +62,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
   },
   P1: {
     kind: "preference",
-    text: "Strength and endurance sessions on the same day sit 3 to 6 hours apart. The session in the higher tier goes first.",
+    text: "Strength and endurance sessions on the same day sit at least 3 hours apart. The session in the higher tier goes first.",
     grade: "Trial evidence",
     gradeScope: "lower body only. Endurance first is a convention.",
     citation: "Spacing [42 A], [43 A], [47 A]. Order [45 A], [46 A].",

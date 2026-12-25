@@ -1,96 +1,89 @@
 import { expect, test } from "vitest";
-import { type CalendarDate, checkProposal, type Proposal, type ReplanRequest } from "../index.ts";
+import {
+  type CalendarDate,
+  checkProposal,
+  type Proposal,
+  type ReplanRequest,
+  toReplanRequest,
+} from "../index.ts";
 import {
   accepted,
+  add,
+  block,
   DAYS,
   drop,
   first,
   gym,
   move,
   propose,
+  put,
   run,
   session,
-  skip,
-  slot,
+  USUAL,
   unplanned,
+  value,
   week,
-  withSession,
-  withSlot,
 } from "../scenarios/build.ts";
-import { later } from "./check.ts";
 import { compare } from "./compare.ts";
+import { legs } from "./compare-text.ts";
 import { verdictText } from "./verdict-text.ts";
 
-// One busy week on every kind of date: around each new year and each end of
-// February, and on every Monday of 100 years.
+// The same week on other dates. Nothing in the rules knows a month or a year.
 
 const DAY = 86_400_000;
-const names = Object.keys(DAYS) as (keyof typeof DAYS)[];
-const legs = [{ legs: 9 }, { legs: 9 }, { legs: 9 }];
 
-/** A hard run on each day and on the day before the week, and a gym session on Sunday. */
-const busy = (today: keyof typeof DAYS) =>
+/** Changes every date in a value, wherever it stands. */
+function onDates<T>(value: T, to: (date: CalendarDate) => CalendarDate): T {
+  if (Array.isArray(value)) return value.map((each) => onDates(each, to)) as T;
+  if (typeof value !== "object" || value === null) return value;
+  const entries = Object.entries(value).map(([key, each]) => {
+    const isDate = ["date", "weekStart", "requestedOn"].includes(key);
+    return [key, isDate ? to(each) : onDates(each, to)];
+  });
+  return Object.fromEntries(entries) as T;
+}
+
+const REQUESTS: readonly ReplanRequest[] = (["mon", "wed", "sun"] as const).map((today) =>
   week({
     today,
-    slots: [
-      ...names.map((day) => slot(`${day}-am`, "07:00", "08:00", run)),
-      ...names.map((day) => slot(`${day}-pm`, "11:00", "12:00", run, gym)),
-    ],
+    blocked: USUAL,
     plan: [
-      ...names.map((day) => session(`run-${day}`, run, `${day}-am`, 60, "key")),
-      session("lift", gym, "sun-pm", 60, "optional"),
+      session("lift", gym, "mon", 60, "supporting"),
+      session("tempo", run, "wed 07:00", 60, "key"),
+      session("jog", run, "fri", 45, "optional"),
+      session("long", run, "sun", 120, "key"),
     ],
-    logged: [unplanned("race", run, "2026-03-01", 60, { legs: 9 })],
-    past: names.map((day) => {
-      return { type: `run ${day}`, sport: run, tier: "key", ratings: legs } as const;
-    }),
+    logged: [unplanned("race", run, "last-sun", 90, { legs: 9 })],
+    past: [
+      { type: "tempo", sport: run, tier: "key", ratings: legs(8) },
+      { type: "long", sport: run, tier: "key", ratings: legs(7) },
+      { type: "lift", sport: gym, tier: "supporting", ratings: legs(9) },
+    ],
+    next: [session("tempo-2", run, "next-mon", 60, "key")],
     note: "About this week",
-  });
-
-const nextDay = (day: number) => names[(day + 1) % 7] ?? "mon";
-
-/** Every session moved a day on, a day back, or within its day, and every other one dropped. */
-const PROPOSALS: Proposal[] = [
-  [],
-  names.slice(0, 6).map((day, at) => move(`run-${day}`, `${nextDay(at)}-pm`)),
-  names.slice(1).map((day, at) => move(`run-${day}`, `${names[at]}-pm`)),
-  names.map((day) => move(`run-${day}`, `${day}-pm`)),
-  [move("run-sun", "mon-pm"), move("run-mon", "sun-pm")],
-  ["tue", "thu", "sat"].map((day) => drop(`run-${day}`)),
-].flatMap((edits) =>
-  [false, true].map((lighter) => propose("", accepted(), { edits, lighter }).proposal),
+  }),
 );
-const added = slot("sun-new", "18:00", "19:00", run);
-PROPOSALS.push(
+/** A hard run on every day, so that each two days in a row are a break of P2. */
+const EVERY_DAY = week({
+  today: "mon",
+  blocked: [],
+  plan: (["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const).map((day) =>
+    session(`run-${day}`, run, day, 60, "key"),
+  ),
+  logged: [unplanned("race", run, "last-sun", 90, { legs: 9 })],
+  past: [{ type: "race", sport: run, tier: "key", ratings: legs(9) }],
+  next: [session("run-next", run, "next-mon", 60, "key")],
+});
+const PROPOSALS: readonly Proposal[] = [
+  propose("", accepted()),
+  propose("", accepted(), { edits: [move("long", "sat"), move("lift", "thu")] }),
+  propose("", accepted(), { edits: [move("tempo", "mon")] }),
+  propose("", accepted(), { edits: [drop("long")], assume: [block("sat"), block("sun")] }),
+  propose("", accepted(), { idea: "lighter-week", edits: [move("jog", "thu")] }),
   propose("", accepted(), {
-    edits: [move("run-mon", "sun-new")],
-    assume: [withSlot(added), first("strength", "sun"), first("endurance", "sat")],
-  }).proposal,
-);
-
-// Only the session of the day of the request can be skipped.
-PROPOSALS.push(
-  propose("", accepted(), {
-    edits: names.map((day) => drop(`run-${day}`)),
-    assume: names.map((day) => skip(`run-${day}`)),
-  }).proposal,
-  propose("", accepted(), {
-    edits: [move("run-sun", "sun-pm")],
-    assume: [...names.map((day) => skip(`run-${day}`)), withSession("sam", run, "sun-am", 60)],
-  }).proposal,
-);
-
-/** The same proposal, some days later. Only what the note says holds a date. */
-function moved(proposal: Proposal, date: (own: CalendarDate) => CalendarDate): Proposal {
-  return {
-    ...proposal,
-    assumptions: proposal.assumptions.map((each) => {
-      if (each.kind === "order") return { ...each, date: date(each.date) };
-      if (each.kind !== "add-slot") return each;
-      return { ...each, slot: { ...each.slot, date: date(each.slot.date) } };
-    }),
-  };
-}
+    assume: [put("long", "sat 13:00"), add("gym", gym, "sat 09:00", 60), first("endurance", "sat")],
+  }),
+].map(({ proposal }) => proposal);
 
 /** Monday 5 January 1970 was day 4. */
 function mondayOf(text: string): number {
@@ -99,7 +92,7 @@ function mondayOf(text: string): number {
 }
 
 function* mondays(): Generator<number> {
-  for (let year = 2; year <= 9999; year += 1) {
+  for (let year = 2; year <= 9998; year += 1) {
     if (year > 210 && year % 25 !== 0 && (year < 1890 || year > 2130)) continue;
     const text = String(year).padStart(4, "0");
     yield mondayOf(`${text}-01-01`);
@@ -110,61 +103,53 @@ function* mondays(): Generator<number> {
 
 test("a week on any date gets the same verdict", () => {
   const base = Date.parse(DAYS.mon) / DAY;
-  const weeks: { request: ReplanRequest; wanted: string[] }[] = names.map((day) => {
-    const request = busy(day);
-    const wanted = PROPOSALS.map((proposal, index) => {
-      compare(request, proposal, () => `on ${day}, proposal ${index}`);
+  const weeks = [...REQUESTS, EVERY_DAY].map((request) => ({
+    request,
+    wanted: PROPOSALS.map((proposal, index) => {
+      compare(request, proposal, () => `on ${request.requestedOn}, proposal ${index}`);
       return verdictText(checkProposal(request, proposal));
-    });
-    return { request, wanted };
-  });
-  let turn = 0;
-  for (const monday of mondays()) {
-    const days = monday - base;
-    const date = (own: CalendarDate) =>
-      new Date(Date.parse(own) + days * DAY).toISOString().slice(0, 10) as CalendarDate;
-    // Each day of the week takes its turn to be the day of the request.
-    turn += 1;
-    for (const { request, wanted } of [weeks[turn % 7], weeks[(turn * 3) % 7]].flatMap(
-      (each, at) => (each && (at === 0 || turn < 2_000) ? [each] : []),
-    )) {
-      const there = later(request, days);
-      for (const [index, proposal] of PROPOSALS.entries()) {
-        const said = verdictText(checkProposal(there, moved(proposal, date)));
-        if (said !== wanted[index]) {
-          expect(said, `the week of ${there.weekStart}, proposal ${index}`).toBe(wanted[index]);
-        }
+    }),
+  }));
+  for (const [turn, monday] of [...mondays()].entries()) {
+    const to = (own: CalendarDate) =>
+      new Date(Date.parse(own) + (monday - base) * DAY).toISOString().slice(0, 10) as CalendarDate;
+    const { request, wanted } = weeks[turn % weeks.length] ?? {};
+    if (request === undefined || wanted === undefined) continue;
+    const there = value(toReplanRequest(onDates(request, to)));
+    for (const [index, proposal] of PROPOSALS.entries()) {
+      const said = verdictText(checkProposal(there, onDates(proposal, to)));
+      if (said !== wanted[index]) {
+        expect(said, `the week of ${there.weekStart}, proposal ${index}`).toBe(wanted[index]);
       }
     }
   }
 });
 
-test("a slot or an order of the note counts on its own date only", () => {
+test("a blocked time, an order, and a session of the note count on their own date only", () => {
   const request = week({
     today: "wed",
-    slots: [slot("sat-am", "07:00", "08:00", gym), slot("sat-pm", "11:00", "12:00", run)],
+    blocked: [],
     plan: [
-      session("lift", gym, "sat-am", 60, "optional"),
-      session("jog", run, "sat-pm", 60, "key"),
+      session("lift", gym, "sat 07:00", 60, "optional"),
+      session("jog", run, "sat 11:00", 60, "key"),
     ],
     note: "About this week",
   });
-  const dates = [...Array(801).keys()].map((index) => index - 400);
+  const near = [...Array(801).keys()].map((index) => index - 400);
   // A century and a month of each length away, where a day or a month has the same number.
-  for (const days of [...dates, 36_524, 36_525, -36_524, 1461, -1461, 3653, 146_097]) {
-    const at = (day: number) =>
-      new Date(Date.parse(DAYS.sat) + day * DAY).toISOString().slice(0, 10) as CalendarDate;
-    const { proposal } = propose("", accepted(), {
-      assume: [
-        withSlot({ ...slot("sun-new", "11:00", "12:00", run), date: at(days) }),
-        { kind: "order", date: at(days), first: "strength" },
-      ],
-    });
-    // The lifting session goes to the hour of the run, which clashes only on the same date.
-    for (const edits of [[], [move("jog", "sun-new")], [drop("jog")], [move("lift", "sun-new")]]) {
-      for (const kind of ["ordinary", "lighter"] as const) {
-        const asked = { ...proposal, edits, week: kind };
-        compare(request, asked, () => `${days} days from Saturday, ${kind}`);
+  for (const days of [...near, 36_524, 36_525, -36_524, 1461, -1461, 3653, 146_097]) {
+    const date = new Date(Date.parse(DAYS.sat) + days * DAY)
+      .toISOString()
+      .slice(0, 10) as CalendarDate;
+    for (const each of [
+      block("sat 11:00-12:00"),
+      first("strength", "sat"),
+      add("new", run, "sat 11:30", 60),
+      put("lift", "sat 09:00"),
+    ]) {
+      const { proposal } = propose("", accepted(), { assume: [onDates(each, () => date)] });
+      for (const edits of [[], [drop("jog")], [move("lift", "sat 15:00")]]) {
+        compare(request, { ...proposal, edits }, () => `${each.kind}, ${days} days from Saturday`);
       }
     }
   }

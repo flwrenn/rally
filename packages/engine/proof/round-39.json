@@ -29,7 +29,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    const slot = entries.find((entry) => entry.log === log)?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier, start };",
       "replace": "    const entry = entries.find((each) => each.log === log);\n    const slot = entry?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    const wasCutShort = entry !== undefined && log.minutes < entry.session.minutes;\n    const unrated = { breathing: 0, legs: 0, upperBody: 0 } as BodyAreaRatings;\n    const ratings = wasCutShort ? { ...unrated, ...log.ratings } : log.ratings;\n    return { ...log, tier, start, ratings };",
-      "change": "A session of this week that was logged with fewer minutes than planned gets no expected rating for the areas that the user left blank, so P2 misses it before a hard day."
+      "change": "A session of this week that was logged with fewer minutes than planned gets no expected rating for the areas that the user left blank, so P2 misses it before a hard day.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r39-05",
@@ -50,35 +51,40 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "  const busy = new Map(heldBefore.map(({ slot }) => [slot.date, slot]));\n  for (const { slot } of heldBefore) {\n    const day = busy.get(slot.date) ?? slot;\n    const start = slot.start < day.start ? slot.start : day.start;\n    const end = slot.end > day.end ? slot.end : day.end;\n    busy.set(slot.date, { ...day, start, end });\n  }\n  const free = available.filter((slot) => ![...busy.values()].some((held) => clashes(held, slot)));",
-      "change": "P3 takes a day as busy from the start of its first held slot to the end of its last one, so a free slot that lies between two held ones does not count as room and the week looks full."
+      "change": "P3 takes a day as busy from the start of its first held slot to the end of its last one, so a free slot that lies between two held ones does not count as room and the week looks full.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r39-08",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "    const hasSameSport = (slot: (typeof free)[number]) =>\n      heldBefore.some(\n        (held) => held.slot.date === slot.date && held.session.sport === session.sport,\n      );\n    if (free.some((slot) => fits(session, slot) && !hasSameSport(slot))) return [];",
-      "change": "P3 does not count a free slot on a day that already has a session of the same sport as the missed one, so the week looks full when that is the only free slot that fits."
+      "change": "P3 does not count a free slot on a day that already has a session of the same sport as the missed one, so the week looks full when that is the only free slot that fits.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r39-09",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "    const joined = free.map((slot) => {\n      const next = free.find(({ date, start }) => date === slot.date && start === slot.end);\n      return { ...slot, end: next?.end ?? slot.end };\n    });\n    if (joined.some((slot) => fits(session, slot))) return [];",
-      "change": "P3 reads two free slots that follow each other without a gap as one long slot, so they count as room for a missed session that fits in neither of them."
+      "change": "P3 reads two free slots that follow each other without a gap as one long slot, so they count as room for a missed session that fits in neither of them.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r39-10",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "    const isForKey = (slot: (typeof free)[number]) =>\n      after.some((each) => each.wasMissed && each.session.tier === \"key\" && fits(each.session, slot));\n    if (free.some((slot) => fits(session, slot) && !isForKey(slot))) return [];",
-      "change": "When the proposal also moves a missed key session, P3 keeps every free slot that fits that one for it, so the week looks full for a missed supporting or optional session although a free slot fits it."
+      "change": "When the proposal also moves a missed key session, P3 keeps every free slot that fits that one for it, so the week looks full for a missed supporting or optional session although a free slot fits it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r39-11",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {",
       "replace": "function isExplained({ rule, sessionIds }: Break, proposal: Proposal): boolean {\n  const { exceptions, edits, week } = proposal;\n  const isAsPlanned = !edits.some((edit) => sessionIds.includes(edit.sessionId));\n  if (week === \"lighter\" && isAsPlanned && RULES[rule].kind === \"preference\") return true;",
-      "change": "In a lighter week a break of a preference between sessions that the proposal leaves where the plan had them needs no reason, so the proposal is accepted without one."
+      "change": "In a lighter week a break of a preference between sessions that the proposal leaves where the plan had them needs no reason, so the proposal is accepted without one.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r39-12",
@@ -99,14 +105,16 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "  return a.date === b.date && a.start < b.end && b.start < a.end;",
       "replace": "  if (a.date !== b.date) return false;\n  const inOnePlace = a.sports.some((sport) => b.sports.some((other) => isSameSport(sport, other)));\n  if (!inOnePlace && (a.start === b.end || b.start === a.end)) return true;\n  return a.start < b.end && b.start < a.end;",
-      "change": "Two slots that only touch clash when they have no sport in common, as if the user needed time to get from one place to the other."
+      "change": "Two slots that only touch clash when they have no sport in common, as if the user needed time to get from one place to the other.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r39-15",
       "file": "packages/engine/src/replan/slot.ts",
       "find": "  return length >= session.minutes && slot.sports.some((sport) => isSameSport(sport, session));",
       "replace": "  const isWholeDay = length === 1439;\n  return (\n    (isWholeDay || length >= session.minutes) &&\n    slot.sports.some((sport) => isSameSport(sport, session))\n  );",
-      "change": "A slot from 00:00 to 23:59 counts as open-ended, so a session of any length fits it, even one that lasts longer than a day."
+      "change": "A slot from 00:00 to 23:59 counts as open-ended, so a session of any length fits it, even one that lasts longer than a day.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r39-16",

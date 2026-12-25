@@ -1,15 +1,19 @@
 import { test } from "vitest";
 import {
   checkProposal,
+  isPlannedSessionId,
   isSessionType,
-  isSlotId,
   isSportName,
   type PlannedSessionId,
   RULES,
 } from "../index.ts";
 import {
   accepted,
+  add,
   because,
+  blocked,
+  climb,
+  drop,
   giveUp,
   gym,
   named,
@@ -17,7 +21,6 @@ import {
   run,
   session,
   sessionId,
-  slot,
   week,
 } from "../scenarios/build.ts";
 import { compare } from "./compare.ts";
@@ -207,19 +210,7 @@ test("two pairs of texts stay two pairs, however they read when joined", () => {
   for (const joint of [...SEPARATORS, " ", " - ", ", "]) {
     const [long, short]: string[] = [`b${joint}c`, `a${joint}b`];
     if (long === undefined || short === undefined) continue;
-    if (isSlotId(long) && isSlotId(short)) {
-      const slots = [
-        slot("thu-am", "07:00", "09:00", gym),
-        slot("thu-pm", "09:00", "11:00", run),
-        slot("sat-am", "07:00", "09:00", gym),
-        slot("sat-pm", "09:00", "11:00", run),
-      ];
-      const plan = [
-        { ...session("a", gym, "thu-am", 60, "key"), id: "a" as PlannedSessionId },
-        { ...session("b", run, "thu-pm", 60, "key"), id: sessionId(long) },
-        { ...session("c", gym, "sat-am", 60, "key"), id: sessionId(short) },
-        { ...session("d", run, "sat-pm", 60, "key"), id: "c" as PlannedSessionId },
-      ];
+    if (isPlannedSessionId(long) && isPlannedSessionId(short)) {
       const hard = (["a", "b", "c", "d"] as const).map((type, index) => {
         return {
           type,
@@ -228,24 +219,22 @@ test("two pairs of texts stay two pairs, however they read when joined", () => {
           ratings: legs(9),
         } as const;
       });
-      const apart = week({ today: "wed", slots, plan });
-      const [thu, , sat] = slots;
-      const lateSlots = [
-        slot("fri-pm", "09:00", "11:00", run),
-        slot("sun-pm", "09:00", "11:00", run),
-      ];
-      const [friday, sunday] = lateSlots;
-      if (!thu || !sat || !friday || !sunday) throw new Error("a slot is missing");
-      const inARow = week({
-        today: "wed",
-        slots: [thu, friday, sat, sunday],
-        plan: plan.map((each, index) => {
-          const at = [thu, friday, sat, sunday][index] ?? thu;
-          return { ...each, date: at.date, slotId: at.id };
-        }),
-        past: hard,
-      });
-      for (const request of [apart, inARow]) {
+      const places = [
+        ["thu 07:00", "thu 09:00", "sat 07:00", "sat 09:00"],
+        ["thu 07:00", "fri 09:00", "sat 07:00", "sun 09:00"],
+      ] as const;
+      for (const [one, two, three, four] of places) {
+        const request = week({
+          today: "wed",
+          blocked: [],
+          plan: [
+            { ...session("a", gym, one, 60, "key"), id: "a" as PlannedSessionId },
+            { ...session("b", run, two, 60, "key"), id: sessionId(long) },
+            { ...session("c", gym, three, 60, "key"), id: sessionId(short) },
+            { ...session("d", run, four, 60, "key"), id: "c" as PlannedSessionId },
+          ],
+          past: hard,
+        });
         for (const because of [[], ["a"], [long], [short], ["c"], ["a", short]]) {
           const exceptions = because.flatMap((id) =>
             (["P1", "P2"] as const).map((rule) => {
@@ -261,10 +250,9 @@ test("two pairs of texts stay two pairs, however they read when joined", () => {
     const [one, other] = [named("a"), named(short)];
     const request = week({
       today: "wed",
-      slots: [slot("sat-am", "09:00", "11:00", one, run), slot("sun-am", "09:00", "11:00", run)],
       plan: [
-        { ...session("one", one, "sat-am", 60, "optional"), sessionType: long },
-        session("long-run", run, "sun-am", 60, "key"),
+        { ...session("one", one, "sat", 60, "optional"), sessionType: long },
+        session("long-run", run, "sun", 60, "key"),
       ],
       past: [
         { type: "long run", sport: run, tier: "key", ratings: legs(9) },
@@ -415,8 +403,8 @@ test("a reason or a note is blank only when it holds nothing but white space", (
   const broken = week({
     today: "wed",
     plan: [
-      session("long-run", run, "sat-am", 60, "key"),
-      session("hill-run", run, "sun-am", 60, "supporting"),
+      session("long-run", run, "sat", 60, "key"),
+      session("hill-run", run, "sun", 60, "supporting"),
     ],
     past: ["long run", "hill run"].map((type) => {
       return { type, sport: run, tier: "key", ratings: legs(9) } as const;
@@ -475,6 +463,80 @@ function textsIn(value: unknown): string[] {
   if (typeof value !== "object" || value === null) return [];
   return Object.values(value).flatMap(textsIn);
 }
+
+test("a sport with a name of its own is neither strength nor endurance, and no listed sport", () => {
+  const names = [...SAME_MEANING.flat(), ...LABEL_WORDS, ...COMMON].filter(isSportName);
+  const extra = [
+    "trail",
+    "running",
+    "trail running club",
+    "gymnasium",
+    "boulder",
+    "other",
+    "climb",
+  ];
+  for (const name of new Set([...names, ...extra.filter(isSportName)])) {
+    const theirs = named(name);
+    for (const listed of [run, gym, climb]) {
+      const request = week({
+        today: "wed",
+        blocked: [blocked("sun", theirs)],
+        plan: [
+          session("one", listed, "sat 09:00", 60, "key"),
+          session("two", theirs, "sat 10:00", 60, "optional"),
+          session("three", listed, "sun", 60, "optional"),
+        ],
+        past: [{ type: "two", sport: listed, tier: "optional", ratings: legs(9) }],
+        note: "About this week",
+      });
+      for (const parts of [
+        {},
+        { edits: [drop("one"), drop("three")] },
+        { assume: [add("four", theirs, "fri", 60)] },
+        { assume: [add("four", listed, "sat", 60)], edits: [drop("one")] },
+      ]) {
+        const { proposal } = propose("", accepted(), parts);
+        compare(request, proposal, () => `${name} beside ${listed.sport}`);
+      }
+    }
+  }
+});
+
+test("a sport named with any letter is the same sport only up to case and accents", () => {
+  const ranges = [
+    [0x21, 0x24f],
+    [0x370, 0x52f],
+    [0x5d0, 0x5ea],
+    [0x620, 0x64a],
+    [0x1e00, 0x1fff],
+    [0x900, 0x97f],
+    [0xe01, 0xe4f],
+    [0x3041, 0x30ff],
+    [0x4e00, 0x4e80],
+    [0xac00, 0xad00],
+    [0xc591, 0xc600],
+  ] as const;
+  const isLetter = (text: string) => /[^\s\p{C}]/u.test(text);
+  for (const [from, to] of ranges) {
+    for (let code = from; code <= to; code += 1) {
+      const letter = String.fromCodePoint(code);
+      if (!isLetter(letter)) continue;
+      // A Hangul syllable is one character made of letters, 28 and 588 apart when they share some.
+      const near = [1, 2, 16, 28, 588].map((step) => String.fromCodePoint(code + step));
+      const plain = letter.normalize("NFKD").replace(/\p{M}/gu, "");
+      const forms = [letter.toUpperCase(), letter.toLowerCase(), plain, "a", "", "-"];
+      for (const other of new Set([...forms, ...near.filter(isLetter)])) {
+        const [mine, theirs] = [named(`b${letter}`), named(`b${other}`)];
+        const request = week({
+          today: "wed",
+          blocked: [blocked("fri", theirs)],
+          plan: [session("match", mine, "fri", 60, "supporting")],
+        });
+        compare(request, propose("", accepted()).proposal, () => `${letter} and ${other}`);
+      }
+    }
+  }
+});
 
 test("a reason may say anything, also what the rule, the week, or the proposal already says", () => {
   const said = [...textsIn(RULES), ...LISTED, ...COMMON, ...NO_REASONS, ...SAME_MEANING.flat()];

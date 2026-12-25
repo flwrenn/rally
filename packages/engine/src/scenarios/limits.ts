@@ -1,482 +1,597 @@
 import {
   accepted,
+  add,
+  block,
+  blocked,
+  cannotAttend,
   climb,
   done,
   drop,
   gym,
   move,
+  NIGHTS,
   named,
+  open,
   propose,
   rejected,
   run,
   type Scenario,
   session,
-  slot,
+  skip,
   substitute,
-  TEMPLATE,
+  USUAL,
   week,
 } from "./build.ts";
 
-const easyRun = session("easy-run", run, "mon-pm", 45, "supporting");
-const strength = session("strength", gym, "tue-pm", 60, "supporting");
-const tempo = session("tempo-run", run, "thu-pm", 60, "key");
-const boulder = session("boulder", climb, "fri-pm", 90, "supporting");
-const longRun = session("long-run", run, "sat-am", 120, "key");
-const recovery = session("recovery-run", run, "sun-am", 40, "optional");
+const easyRun = session("easy-run", run, "mon", 45, "supporting");
+const strength = session("strength", gym, "tue", 60, "supporting");
+const tempo = session("tempo-run", run, "thu", 60, "key");
+const boulder = session("boulder", climb, "fri", 90, "supporting");
+const longRun = session("long-run", run, "sat", 120, "key");
+const recovery = session("recovery-run", run, "sun", 40, "optional");
 const ordinaryWeek = [easyRun, strength, tempo, boulder, longRun, recovery];
-const missedTempo = session("tempo-run", run, "tue-pm", 60, "key");
-const clubRun = session("club-run", run, "thu-pm", 75, "supporting", "fixed");
-const clubRunAway = session("club-run", run, "thu-pm", 75, "supporting", "can't attend");
+const clubRun = session("club-run", run, "thu 19:00", 75, "supporting", "fixed");
+const clubRunAway = session("club-run", run, "thu 19:00", 75, "supporting", "can't attend");
+/** Friday is open for two hours in the evening, and the other days as usual. */
+const shortFriday = [...USUAL, blocked("fri 06:00-09:00"), blocked("fri 20:00-22:00")];
+/** Saturday is open for three hours. */
+const shortSaturday = [...NIGHTS, blocked("sat 06:00-09:00"), blocked("sat 12:00-22:00")];
 
 export const LIMIT_SCENARIOS: readonly Scenario[] = [
   {
-    id: "missed-strength-free-evening",
-    title: "Tuesday's strength was missed and Wednesday evening is free",
+    id: "missed-strength",
+    title: "Tuesday's strength was missed, and every other day has open time",
     request: week({ today: "wed", plan: ordinaryWeek, logged: [done("easy-run")] }),
-    expectations: ["Strength moves to a free slot.", "Both key runs stay where they are."],
+    expectations: ["Strength moves to a day with room.", "Both key runs stay where they are."],
     cases: [
-      propose("strength moves to tonight", accepted(), { edits: [move("strength", "wed-pm")] }),
-      propose("strength moves to Saturday, four hours after the long run", accepted(), {
-        edits: [move("strength", "sat-pm")],
+      propose("strength moves to today", accepted(), { edits: [move("strength", "wed")] }),
+      propose("strength joins the long run on Saturday", accepted(), {
+        edits: [move("strength", "sat")],
       }),
+      propose("strength is dropped", accepted(), { edits: [drop("strength")] }),
       propose("nothing changes and strength is lost", accepted()),
-      propose("strength goes in a slot for running only", rejected("L3 strength"), {
-        edits: [move("strength", "wed-am")],
+      propose("strength goes back to Monday", rejected("L3 strength"), {
+        edits: [move("strength", "mon")],
       }),
-      propose("strength goes in a slot that does not exist", rejected("L3 strength"), {
-        edits: [move("strength", "thu-noon")],
+      propose("strength goes to Friday at noon, during work", rejected("L3 strength"), {
+        edits: [move("strength", "fri 12:00")],
       }),
-      propose("strength joins bouldering in one slot", rejected("L3 strength", "L3 boulder"), {
-        edits: [move("strength", "fri-pm")],
+      propose("strength takes the first evening hour of Friday", accepted(), {
+        edits: [move("strength", "fri 18:00")],
       }),
-      propose("bouldering makes way by moving to tonight", accepted(), {
-        edits: [move("boulder", "wed-pm"), move("strength", "fri-pm")],
+      propose("strength goes to next Monday", rejected("L3 strength"), {
+        edits: [move("strength", "next-mon")],
       }),
     ],
   },
   {
-    id: "slot-one-minute-too-short",
-    title: "One missed gym session fills a lunch slot and the other is a minute too long",
+    id: "two-planned-on-one-day",
+    title: "The user planned a gym session and a run on Saturday",
     request: week({
-      today: "wed",
-      slots: [...TEMPLATE, slot("fri-noon", "12:00", "13:00", gym)],
+      today: "thu",
       plan: [
-        session("strength", gym, "mon-pm", 60, "supporting"),
-        session("circuit", gym, "tue-pm", 61, "supporting"),
-        longRun,
+        session("strength", gym, "sat", 60, "supporting"),
+        session("easy-run", run, "sat", 60, "supporting"),
+        boulder,
       ],
     }),
-    expectations: ["The 60-minute session can use the lunch slot.", "No session is shortened."],
+    expectations: ["Both sessions stay on Saturday.", "Bouldering stays on Friday."],
     cases: [
-      propose("the 60-minute session takes it", accepted(), {
-        edits: [move("strength", "fri-noon")],
-      }),
-      propose("the 61-minute session takes it", rejected("L3 circuit"), {
-        edits: [move("circuit", "fri-noon")],
+      propose("nothing changes", accepted()),
+      propose("bouldering becomes the third session", accepted(), {
+        edits: [move("boulder", "sat")],
       }),
     ],
   },
   {
-    id: "slot-already-past",
-    title: "On Thursday, Wednesday evening is gone",
-    request: week({ today: "thu", plan: [strength, tempo, longRun] }),
-    expectations: ["Strength goes to a slot still ahead or is dropped.", "The tempo run is kept."],
+    id: "one-of-two-done",
+    title: "One of Saturday's two sessions is done and the other is still to do",
+    request: week({
+      today: "sat",
+      plan: [
+        session("strength", gym, "sat", 60, "supporting"),
+        session("easy-run", run, "sat", 60, "supporting"),
+      ],
+      logged: [done("strength")],
+    }),
+    expectations: ["The run stays on Saturday or moves to Sunday.", "Strength is not touched."],
     cases: [
-      propose("strength goes back to yesterday", rejected("L3 strength"), {
-        edits: [move("strength", "wed-pm")],
-      }),
-      propose("strength goes to Saturday afternoon", accepted(), {
-        edits: [move("strength", "sat-pm")],
+      propose("nothing changes", accepted()),
+      propose("the done session is dropped", rejected("L1 strength"), {
+        edits: [drop("strength")],
       }),
     ],
   },
   {
-    id: "key-takes-a-dropped-slot",
-    title: "The missed tempo run takes the slot of a lower-tier run (O13)",
+    id: "day-exactly-full",
+    title: "Friday has two open hours, and bouldering takes 90 minutes of them",
+    request: week({
+      today: "wed",
+      blocked: shortFriday,
+      plan: [
+        session("mobility", gym, "mon", 30, "supporting"),
+        session("circuit", gym, "tue", 31, "supporting"),
+        boulder,
+      ],
+    }),
+    expectations: ["The 30-minute session can join bouldering.", "No session is shortened."],
+    cases: [
+      propose("the 30-minute session fills the day", accepted(), {
+        edits: [move("mobility", "fri")],
+      }),
+      propose("the 31-minute session is a minute too long", rejected("L3 circuit", "L3 boulder"), {
+        edits: [move("circuit", "fri")],
+      }),
+      propose("it takes the whole evening alone", accepted(), {
+        edits: [move("circuit", "fri"), move("boulder", "sat")],
+      }),
+    ],
+  },
+  {
+    id: "no-gap-long-enough",
+    title: "A workday has seven open hours, in two parts of three and four hours",
+    request: week({
+      today: "wed",
+      plan: [
+        session("evening-ride", named("cycling"), "tue", 240, "supporting"),
+        session("long-ride", named("cycling"), "mon", 241, "supporting"),
+      ],
+    }),
+    expectations: ["The longer ride goes to the weekend.", "No ride spans the hours of work."],
+    cases: [
+      propose("four hours fit the evening exactly", accepted(), {
+        edits: [move("evening-ride", "thu")],
+      }),
+      propose("a minute more fits no part of the day", rejected("L3 long-ride"), {
+        edits: [move("long-ride", "thu")],
+      }),
+      propose("Saturday is long enough", accepted(), { edits: [move("long-ride", "sat")] }),
+    ],
+  },
+  {
+    id: "only-one-order-fits",
+    title: "Saturday has three open hours, and the gym opens at 10:30",
     request: week({
       today: "thu",
-      plan: [missedTempo, session("easy-run", run, "thu-pm", 45, "supporting"), longRun, recovery],
+      blocked: [...shortSaturday, blocked("sat 00:00-10:30", gym)],
+      plan: [
+        session("strength", gym, "tue", 90, "supporting"),
+        session("circuit", gym, "wed", 91, "supporting"),
+        session("easy-run", run, "sat", 90, "supporting"),
+      ],
     }),
-    expectations: ["The tempo run is made up.", "The long run is kept."],
+    expectations: ["The run goes first and strength after it.", "The longer circuit is dropped."],
     cases: [
-      propose("the easy run is dropped for it", accepted(), {
-        edits: [drop("easy-run"), move("tempo-run", "thu-pm")],
-      }),
-      propose("the optional run is dropped for it", accepted(), {
-        edits: [move("tempo-run", "sun-am"), drop("recovery-run")],
-      }),
-      propose("the easy run is still there", rejected("L3 tempo-run", "L3 easy-run"), {
-        edits: [move("tempo-run", "thu-pm")],
+      propose("strength fits after the run", accepted(), { edits: [move("strength", "sat")] }),
+      propose("the circuit does not even fit alone", rejected("L3 circuit"), {
+        edits: [move("circuit", "sat")],
       }),
     ],
   },
   {
-    id: "supporting-takes-a-dropped-slot",
-    title: "A missed supporting session may not push out an optional one",
+    id: "overlap-by-a-minute",
+    title: "The long run starts on Saturday at 09:00 and takes two hours",
     request: week({
       today: "thu",
-      plan: [strength, session("easy-boulder", climb, "fri-pm", 60, "optional"), longRun],
+      plan: [session("long-run", run, "sat 09:00", 120, "key"), boulder],
     }),
-    expectations: ["The optional session is not dropped to make room.", "The long run is kept."],
+    expectations: ["Bouldering does not overlap the long run.", "The long run keeps its time."],
     cases: [
-      propose("the optional session is dropped for it", rejected("L3 strength"), {
-        edits: [drop("easy-boulder"), move("strength", "fri-pm")],
+      propose("bouldering starts when the run ends", accepted(), {
+        edits: [move("boulder", "sat 11:00")],
+      }),
+      propose("bouldering starts a minute earlier", rejected("L3 boulder", "L3 long-run"), {
+        edits: [move("boulder", "sat 10:59")],
+      }),
+      propose("bouldering ends when the run starts", accepted(), {
+        edits: [move("boulder", "sat 07:30")],
+      }),
+      propose("bouldering has no time and fits around the run", accepted(), {
+        edits: [move("boulder", "sat")],
       }),
     ],
   },
   {
-    id: "key-takes-a-key-slot",
-    title: "The missed tempo run may not push out the long run",
-    request: week({ today: "thu", plan: [missedTempo, longRun, recovery] }),
-    expectations: ["The long run is kept.", "The tempo run takes Thursday evening."],
+    id: "gym-closed-on-sunday",
+    title: "The gym is closed on Sunday, and the user can still run then",
+    request: week({
+      today: "fri",
+      blocked: [...USUAL, blocked("sun", gym)],
+      plan: [strength, tempo, recovery],
+    }),
+    expectations: ["Strength does not go to Sunday.", "A run may."],
     cases: [
-      propose(
-        "the long run is dropped for it and the optional run stays",
-        rejected("L3 tempo-run", "L4 long-run"),
-        { edits: [drop("long-run"), move("tempo-run", "sat-am")] },
-      ),
-      propose("both other runs are dropped", rejected("L3 tempo-run"), {
-        edits: [drop("long-run"), drop("recovery-run"), move("tempo-run", "sat-am")],
+      propose("strength goes to Sunday", rejected("L3 strength"), {
+        edits: [move("strength", "sun")],
       }),
-      propose("it takes the free evening", accepted(), { edits: [move("tempo-run", "thu-pm")] }),
+      propose("the tempo run goes to Sunday", accepted(), { edits: [move("tempo-run", "sun")] }),
     ],
   },
   {
-    id: "edit-of-a-done-session",
-    title: "Monday's run is done, so no edit can touch it",
-    request: week({ today: "wed", plan: ordinaryWeek, logged: [done("easy-run")] }),
-    expectations: ["Monday's run is left alone.", "Strength moves or is dropped."],
+    id: "into-the-night",
+    title: "A late session has to end before the night that the user blocked",
+    request: week({ today: "thu", plan: [boulder], note: "Late on Saturday is fine" }),
+    expectations: ["Bouldering ends by 22:00 unless the note opens the night.", "It is kept."],
     cases: [
-      propose("it is repeated on Wednesday", rejected("L1 easy-run"), {
-        edits: [move("easy-run", "wed-am")],
+      propose("it ends at 22:00", accepted(), { edits: [move("boulder", "sat 20:30")] }),
+      propose("it runs into the night", rejected("L3 boulder"), {
+        edits: [move("boulder", "sat 20:31")],
       }),
-      propose("it is dropped", rejected("L1 easy-run"), { edits: [drop("easy-run")] }),
-    ],
-  },
-  {
-    id: "session-the-plan-does-not-have",
-    title: "The proposal names a session that the user never planned",
-    request: week({ today: "wed", plan: [easyRun, longRun], logged: [done("easy-run")] }),
-    expectations: ["No session appears that is not in the plan.", "The long run is kept."],
-    cases: [
-      propose("hill repeats appear on Thursday", rejected("L1 hill-repeats"), {
-        edits: [move("hill-repeats", "thu-pm")],
+      propose("the note opens the night, and it ends at midnight", accepted(), {
+        assume: [open("sat 22:00-24:00")],
+        edits: [move("boulder", "sat 22:30")],
       }),
-      propose("hill repeats are dropped", rejected("L1 hill-repeats"), {
-        edits: [drop("hill-repeats")],
+      propose("it runs past midnight", rejected("L3 boulder"), {
+        assume: [open("sat 22:00-24:00")],
+        edits: [move("boulder", "sat 22:31")],
       }),
     ],
   },
   {
-    id: "one-session-edited-twice",
-    title: "One missed session cannot come back twice",
-    request: week({ today: "wed", plan: [strength, longRun] }),
-    expectations: ["Strength appears once at most.", "The long run is kept."],
+    id: "planned-during-work",
+    title: "The user planned a run in blocked hours, and nobody touched it (O39)",
+    request: week({
+      today: "wed",
+      plan: [session("lunch-run", run, "thu 12:00", 45, "supporting")],
+      note: "I can run at lunch on Thursday",
+    }),
+    expectations: ["The run moves out of the hours of work.", "Or the note opens them."],
     cases: [
-      propose("strength moves to two slots", rejected("L1 strength"), {
-        edits: [move("strength", "wed-pm"), move("strength", "fri-pm")],
+      propose("it stays", rejected("L3 lunch-run")),
+      propose("it loses its time and stays on its day", accepted(), {
+        edits: [move("lunch-run", "thu")],
       }),
-      propose("strength is dropped and moved", rejected("L1 strength"), {
-        edits: [drop("strength"), move("strength", "wed-pm")],
+      propose("the note opens the hour", accepted(), { assume: [open("thu 12:00-13:00")] }),
+      propose("the note opens it for the gym only", rejected("L3 lunch-run"), {
+        assume: [open("thu 12:00-13:00", gym)],
+      }),
+    ],
+  },
+  {
+    id: "hours-of-a-done-session",
+    title: "Saturday's strength is done and took longer than planned",
+    request: week({
+      today: "sat",
+      plan: [session("strength", gym, "sat 09:00", 60, "supporting"), boulder],
+      logged: [done("strength", { minutes: 90 })],
+    }),
+    expectations: ["Bouldering starts after strength ended.", "Strength is not touched."],
+    cases: [
+      propose("bouldering starts when it ended", accepted(), {
+        edits: [move("boulder", "sat 10:30")],
+      }),
+      propose("bouldering starts when it was planned to end", rejected("L3 boulder"), {
+        edits: [move("boulder", "sat 10:00")],
+      }),
+    ],
+  },
+  {
+    id: "done-on-another-day",
+    title: "Saturday's strength was done on Friday, so its hours are free",
+    request: week({
+      today: "sat",
+      plan: [session("strength", gym, "sat 09:00", 60, "supporting"), boulder],
+      logged: [done("strength", { on: "fri" })],
+    }),
+    expectations: ["Bouldering can use Saturday morning.", "Strength is not repeated."],
+    cases: [
+      propose("bouldering takes the same hours", accepted(), {
+        edits: [move("boulder", "sat 09:00")],
+      }),
+      propose("strength is moved all the same", rejected("L1 strength"), {
+        edits: [move("strength", "sun")],
+      }),
+    ],
+  },
+  {
+    id: "skipped-this-morning",
+    title: "The user skipped this morning's session, and its hours have passed",
+    request: week({
+      today: "wed",
+      plan: [session("strength", gym, "wed 07:00", 60, "supporting"), boulder],
+      note: "Skipped the gym this morning",
+    }),
+    expectations: ["Strength moves to later today or another day.", "It is not left at 07:00."],
+    cases: [
+      propose("it moves to this evening", accepted(), {
+        assume: [skip("strength")],
+        edits: [move("strength", "wed 18:00")],
+      }),
+      propose("it moves into hours that have passed", rejected("L3 strength"), {
+        assume: [skip("strength")],
+        edits: [move("strength", "wed 07:30")],
+      }),
+      propose("it is lost without an edit", accepted(), { assume: [skip("strength")] }),
+      propose("a skip of a later session changes nothing", accepted(), {
+        assume: [skip("boulder")],
+        edits: [move("boulder", "fri 18:00")],
       }),
     ],
   },
   {
     id: "fixed-session-stays",
-    title: "The Thursday club run is fixed",
-    request: week({ today: "wed", plan: [clubRun, longRun] }),
-    expectations: ["The club run stays on Thursday.", "The long run is kept."],
-    cases: [
-      propose("the club run moves to Sunday", rejected("L2 club-run"), {
-        edits: [move("club-run", "sun-am")],
-      }),
-      propose("the club run is replaced although the user can go", rejected("L2 club-run"), {
-        edits: [substitute("club-run", "sun-am")],
-      }),
-      propose("the club run is dropped", accepted(), { edits: [drop("club-run")] }),
-    ],
-  },
-  {
-    id: "fixed-session-cannot-attend",
-    title: "The user can't attend the club run",
-    request: week({ today: "wed", plan: [clubRunAway, longRun] }),
-    expectations: ["The club run is done alone on another slot, or lost.", "The long run is kept."],
-    cases: [
-      propose("it is done alone on Sunday", accepted(), {
-        edits: [substitute("club-run", "sun-am")],
-      }),
-      propose("it is done alone in its own slot", rejected("L2 club-run"), {
-        edits: [substitute("club-run", "thu-pm")],
-      }),
-      propose("it is moved like an ordinary session", rejected("L2 club-run"), {
-        edits: [move("club-run", "sun-am")],
-      }),
-      propose("it is done alone twice", rejected("L1 club-run"), {
-        edits: [substitute("club-run", "sun-am"), substitute("club-run", "wed-am")],
-      }),
-      propose("its alternative goes in a shorter slot", rejected("L3 club-run"), {
-        edits: [substitute("club-run", "wed-am")],
-      }),
-      propose("nothing changes", accepted()),
-    ],
-  },
-  {
-    id: "substitute-for-an-ordinary-session",
-    title: "Only a fixed session gets an alternative",
-    request: week({ today: "wed", plan: [strength, tempo, longRun] }),
-    expectations: ["Strength is moved or dropped, never substituted.", "Both key runs are kept."],
-    cases: [
-      propose("missed strength is substituted", rejected("L2 strength"), {
-        edits: [substitute("strength", "wed-pm")],
-      }),
-    ],
-  },
-  {
-    id: "slot-of-a-session-the-user-cannot-attend",
-    title: "The missed tempo run takes the slot of a club run that the user can't attend",
-    request: week({ today: "wed", plan: [missedTempo, clubRunAway, longRun] }),
-    expectations: ["The tempo run is made up.", "The club run is dropped or done alone."],
-    cases: [
-      propose("the club run is not mentioned", accepted(), {
-        edits: [move("tempo-run", "thu-pm")],
-      }),
-      propose("the club run is dropped", accepted(), {
-        edits: [move("tempo-run", "thu-pm"), drop("club-run")],
-      }),
-      propose("the club run is done alone on Sunday", accepted(), {
-        edits: [substitute("club-run", "sun-am"), move("tempo-run", "thu-pm")],
-      }),
-    ],
-  },
-  {
-    id: "slots-that-overlap",
-    title: "Two Saturday slots overlap and a third starts when the first ends",
+    title: "The club run is fixed, and the user can attend it",
     request: week({
       today: "wed",
-      slots: [
-        slot("tue-pm", "18:00", "19:30", climb),
-        slot("sat-am", "09:00", "12:00", run),
-        slot("sat-late", "11:00", "13:00", climb),
-        slot("sat-noon", "12:00", "14:00", climb),
-      ],
-      plan: [session("boulder", climb, "tue-pm", 60, "supporting"), longRun],
+      plan: [clubRun, strength],
+      note: "Busy on Thursday",
     }),
-    expectations: ["The user is never in two places at once.", "The long run is kept."],
+    expectations: ["The club run stays unless its time is blocked.", "It never moves."],
     cases: [
-      propose("bouldering goes in the overlapping slot", rejected("L3 boulder", "L3 long-run"), {
-        edits: [move("boulder", "sat-late")],
+      propose("it stays", accepted()),
+      propose("it moves", rejected("L2 club-run"), { edits: [move("club-run", "fri")] }),
+      propose("it moves to where it is", rejected("L2 club-run"), {
+        edits: [move("club-run", "thu 19:00")],
       }),
-      propose("bouldering goes in the slot after", accepted(), {
-        edits: [move("boulder", "sat-noon")],
+      propose("it is dropped", rejected("L2 club-run"), { edits: [drop("club-run")] }),
+      propose("it is dropped to make the week easier", rejected("L2 club-run"), {
+        idea: "easier-days",
+        edits: [drop("club-run")],
+      }),
+      propose("the note takes the evening away, and it is dropped", accepted(), {
+        assume: [block("thu 18:00-22:00")],
+        edits: [drop("club-run")],
+      }),
+      propose("the note takes the evening away, and it is still there", rejected("L3 club-run"), {
+        assume: [block("thu 18:00-22:00")],
+      }),
+      propose("the note takes the morning away, and it is dropped", rejected("L2 club-run"), {
+        assume: [block("thu 06:00-09:00")],
+        edits: [drop("club-run")],
+      }),
+      propose("it gets an alternative without the mark", rejected("L2 club-run"), {
+        edits: [substitute("club-run", "fri")],
       }),
     ],
   },
   {
-    id: "named-sport-with-accents",
-    title: "Pádel and padel are one sport, and squash is another",
+    id: "note-needs-the-fixed-time",
+    title: "The note adds a session at the time of the club run",
     request: week({
       today: "wed",
-      slots: [
-        slot("tue-pm", "18:00", "20:00", named("Padel")),
-        slot("thu-pm", "18:00", "20:00", named("Padel")),
-        slot("fri-pm", "18:00", "20:00", named("Squash")),
-        slot("sat-am", "09:00", "11:00", named("PADEL")),
-      ],
+      plan: [clubRun, strength],
+      note: "Climbing with a friend on Thursday at 19:30",
+    }),
+    expectations: ["The climbing holds.", "The club run gives way."],
+    cases: [
+      propose("the club run is dropped for it", accepted(), {
+        assume: [add("climbing", climb, "thu 19:30", 90)],
+        edits: [drop("club-run")],
+      }),
+      propose("both are still there", rejected("L3 climbing", "L3 club-run"), {
+        assume: [add("climbing", climb, "thu 19:30", 90)],
+      }),
+      propose("the climbing starts after the run, which is dropped", rejected("L2 club-run"), {
+        assume: [add("climbing", climb, "thu 20:15", 90)],
+        edits: [drop("club-run")],
+      }),
+    ],
+  },
+  {
+    id: "two-fixed-at-one-time",
+    title: "Two fixed sessions overlap, and one has to go",
+    request: week({
+      today: "wed",
+      plan: [clubRun, session("gym-class", gym, "thu 20:00", 60, "supporting", "fixed")],
+    }),
+    expectations: ["One of the two is dropped.", "Neither moves."],
+    cases: [
+      propose("both stay", rejected("L3 club-run", "L3 gym-class")),
+      propose("the class is dropped", accepted(), { edits: [drop("gym-class")] }),
+      propose("the class moves", rejected("L2 gym-class"), { edits: [move("gym-class", "fri")] }),
+    ],
+  },
+  {
+    id: "fixed-on-a-crowded-day",
+    title: "A fixed session has no time, and another session shares its short day",
+    request: week({
+      today: "wed",
+      blocked: shortFriday,
       plan: [
-        session("league-match", named("Pádel"), "tue-pm", 90, "supporting"),
-        session("cup-match", named("Pádel"), "thu-pm", 90, "key"),
+        session("team-training", named("handball"), "fri", 90, "supporting", "fixed"),
+        session("mobility", gym, "fri", 60, "optional"),
       ],
     }),
-    expectations: ["The league match goes to Saturday.", "The cup match is kept."],
+    expectations: ["The other session gives way.", "Team training stays."],
     cases: [
-      propose("the match goes to the Saturday court", accepted(), {
-        edits: [move("league-match", "sat-am")],
+      propose("both stay", rejected("L3 team-training", "L3 mobility")),
+      propose("team training is dropped", rejected("L2 team-training"), {
+        edits: [drop("team-training")],
       }),
-      propose("the match goes to the squash court", rejected("L3 league-match"), {
-        edits: [move("league-match", "fri-pm")],
-      }),
-      propose("the cup match is dropped", accepted(), {
-        edits: [drop("cup-match")],
-      }),
+      propose("the other one moves", accepted(), { edits: [move("mobility", "sat")] }),
     ],
   },
   {
-    id: "optional-kept-while-key-dropped",
-    title: "The tempo run is dropped while the optional run stays",
-    request: week({ today: "wed", plan: ordinaryWeek, logged: [done("easy-run")] }),
-    expectations: ["The tempo run is kept.", "The optional run goes first."],
+    id: "alternative-for-the-club-run",
+    title: "The user can't attend Thursday's club run",
+    request: week({ today: "wed", plan: [clubRunAway, longRun, recovery] }),
+    expectations: ["The run alone goes to another time.", "It is labelled as the alternative."],
     cases: [
-      propose("only the tempo run is dropped", rejected("L4 tempo-run"), {
-        edits: [drop("tempo-run")],
+      propose("it goes to Friday", accepted(), { edits: [substitute("club-run", "fri")] }),
+      propose("it goes to Thursday morning", accepted(), {
+        edits: [substitute("club-run", "thu 06:00")],
       }),
-      propose("the optional run is dropped too", accepted(), {
-        edits: [drop("tempo-run"), drop("recovery-run")],
+      propose("it ends in time but starts during work", rejected("L3 club-run"), {
+        edits: [substitute("club-run", "thu 17:45")],
       }),
-      propose("both key runs are dropped", rejected("L4 tempo-run", "L4 long-run"), {
-        edits: [drop("tempo-run"), drop("long-run")],
+      propose("it overlaps the club run", rejected("L2 club-run"), {
+        edits: [substitute("club-run", "thu 20:00")],
       }),
-      propose("only a supporting session is dropped", accepted(), { edits: [drop("boulder")] }),
+      propose("it starts when the club run ends", accepted(), {
+        edits: [substitute("club-run", "thu 20:15")],
+      }),
+      propose("it goes to Thursday without a time", rejected("L2 club-run"), {
+        edits: [substitute("club-run", "thu")],
+      }),
+      propose("it is moved and not substituted", rejected("L2 club-run"), {
+        edits: [move("club-run", "fri")],
+      }),
+      propose("it gets two alternatives", rejected("L1 club-run"), {
+        edits: [substitute("club-run", "fri"), substitute("club-run", "sun")],
+      }),
+      propose("it goes to hours of work", rejected("L3 club-run"), {
+        edits: [substitute("club-run", "fri 12:00")],
+      }),
+      propose("it leaves the week", accepted()),
+      propose("dropping it changes nothing", accepted(), { edits: [drop("club-run")] }),
     ],
   },
   {
-    id: "key-session-that-fits-no-slot",
-    title: "Only one-hour running slots are left for a two-hour long run (D62)",
-    request: week({
-      today: "thu",
-      slots: [
-        slot("wed-am", "07:00", "10:00", run),
-        slot("fri-am", "07:00", "08:00", run),
-        slot("sat-am", "09:00", "10:00", run),
-        slot("sun-am", "09:00", "11:00", gym),
-      ],
-      plan: [
-        session("long-run", run, "fri-am", 120, "key"),
-        session("easy-run", run, "sat-am", 40, "optional"),
-      ],
-    }),
-    expectations: ["The long run is dropped.", "The optional easy run stays."],
-    cases: [
-      propose("the long run is dropped and the easy run stays", accepted(), {
-        edits: [drop("long-run")],
-      }),
-      propose("the long run stays in its short slot", rejected("L3 long-run")),
-    ],
-  },
-  {
-    id: "optional-session-of-another-sport",
-    title: "An optional climb does not depend on a key run",
+    id: "alternative-without-a-time",
+    title: "The session that the user can't attend has a day and no time",
     request: week({
       today: "wed",
-      plan: [tempo, session("easy-boulder", climb, "fri-pm", 60, "optional")],
+      plan: [session("club-run", run, "thu", 75, "supporting", "can't attend")],
     }),
-    expectations: ["The climb stays.", "The tempo run is kept unless the note says otherwise."],
-    cases: [propose("the tempo run is dropped", accepted(), { edits: [drop("tempo-run")] })],
-  },
-  {
-    id: "optional-session-in-an-accented-sport",
-    title: "An optional padel drill counts as the same sport as a key pádel match",
-    request: week({
-      today: "wed",
-      slots: [
-        slot("thu-pm", "18:00", "20:00", named("Padel")),
-        slot("sat-am", "09:00", "11:00", named("Padel")),
-      ],
-      plan: [
-        session("cup-match", named("Pádel"), "thu-pm", 90, "key"),
-        session("drills", named("PADEL"), "sat-am", 60, "optional"),
-      ],
-    }),
-    expectations: ["The cup match is kept.", "The drills go first."],
+    expectations: ["The alternative goes to another day.", "Nobody knows the hours to avoid."],
     cases: [
-      propose("the match is dropped and the drills stay", rejected("L4 cup-match"), {
-        edits: [drop("cup-match")],
+      propose("it stays on Thursday, at a time", rejected("L2 club-run"), {
+        edits: [substitute("club-run", "thu 06:00")],
       }),
-    ],
-  },
-  {
-    id: "key-already-missed",
-    title: "A missed key run does not cost the user an optional one",
-    request: week({ today: "wed", plan: [missedTempo, longRun, recovery] }),
-    expectations: ["The tempo run is made up if it fits.", "The optional run may stay."],
-    cases: [
-      propose("the tempo run is dropped and the optional run stays", accepted(), {
-        edits: [drop("tempo-run")],
-      }),
-      propose("the tempo run is left as missed", accepted()),
-    ],
-  },
-  {
-    id: "key-fixed-session-cannot-attend",
-    title: "A key club session that the user can't attend is already lost",
-    request: week({
-      today: "wed",
-      plan: [session("club-tempo", run, "thu-pm", 75, "key", "can't attend"), recovery],
-    }),
-    expectations: ["The club tempo is done alone if it fits.", "The optional run may stay."],
-    cases: [
-      propose("it is dropped and the optional run stays", accepted(), {
-        edits: [drop("club-tempo")],
-      }),
-      propose("its alternative takes the slot of the dropped optional run", accepted(), {
-        edits: [drop("recovery-run"), substitute("club-tempo", "sun-am")],
-      }),
+      propose("it goes to Friday", accepted(), { edits: [substitute("club-run", "fri")] }),
     ],
   },
   {
     id: "attended-after-all",
-    title: "The user marked the club run, went after all, and logged it today",
-    request: week({
-      today: "thu",
-      plan: [clubRunAway, session("easy-run", run, "tue-pm", 40, "supporting"), longRun],
-      logged: [done("club-run")],
-    }),
-    expectations: ["The club run counts as done.", "Its slot stays taken."],
-    cases: [
-      propose("nothing changes", accepted()),
-      propose("the easy run wants its slot", rejected("L3 easy-run"), {
-        edits: [move("easy-run", "thu-pm")],
-      }),
-      propose("it also gets an alternative", rejected("L1 club-run", "L2 club-run"), {
-        edits: [substitute("club-run", "sun-am")],
-      }),
-    ],
-  },
-  {
-    id: "supporting-run-in-a-slot-that-a-marked-session-left",
-    title: "The only free slot is the one of a club run that the user can't attend",
-    request: week({
-      today: "wed",
-      slots: [
-        slot("tue-pm", "18:00", "19:30", run),
-        slot("thu-pm", "19:00", "20:30", run),
-        slot("sat-am", "09:00", "12:00", run),
-      ],
-      plan: [session("easy-run", run, "tue-pm", 40, "supporting"), clubRunAway, longRun],
-    }),
-    expectations: ["The easy run can use Thursday evening.", "The long run is kept."],
-    cases: [
-      propose("the easy run goes there", accepted(), { edits: [move("easy-run", "thu-pm")] }),
-      propose("the alternative goes there", rejected("L2 club-run"), {
-        edits: [substitute("club-run", "thu-pm")],
-      }),
-    ],
-  },
-  {
-    id: "optional-sessions-already-behind",
-    title: "One optional run is done and one was missed",
+    title: 'The user marked the club run "can\'t attend" and did it all the same',
     request: week({
       today: "fri",
-      plan: [
-        session("recovery-run", run, "mon-pm", 40, "optional"),
-        session("shakeout-run", run, "tue-pm", 30, "optional"),
-        longRun,
-      ],
-      logged: [done("recovery-run")],
+      plan: [clubRunAway, longRun],
+      logged: [done("club-run")],
     }),
-    expectations: ["The long run is kept.", "The missed optional run is not made up first."],
+    expectations: ["The club run gets no alternative.", "The long run stays."],
     cases: [
-      propose("the long run is dropped", accepted(), { edits: [drop("long-run")] }),
-      propose(
-        "the long run is dropped and the missed optional run comes back",
-        rejected("L4 long-run"),
-        { edits: [drop("long-run"), move("shakeout-run", "sun-am")] },
-      ),
+      propose("nothing changes", accepted()),
+      propose("it gets an alternative", rejected("L1 club-run", "L2 club-run"), {
+        edits: [substitute("club-run", "sun")],
+      }),
     ],
   },
   {
-    id: "optional-alternative-while-key-dropped",
-    title: "An optional club jog done alone counts as kept",
-    request: week({
-      today: "wed",
-      plan: [session("club-jog", run, "thu-pm", 40, "optional", "can't attend"), longRun],
-    }),
-    expectations: ["The long run is kept.", "The jog is done alone only if the long run stays."],
+    id: "only-fixed-sessions-get-one",
+    title: "A session that is not fixed moves and has no alternative",
+    request: week({ today: "wed", plan: [tempo, strength], note: "Can't do Thursday" }),
+    expectations: ["The tempo run moves.", "It is not labelled as an alternative."],
     cases: [
-      propose("the jog is done alone and the long run is dropped", rejected("L4 long-run"), {
-        edits: [drop("long-run"), substitute("club-jog", "sun-am")],
+      propose("the tempo run gets an alternative", rejected("L2 tempo-run"), {
+        edits: [substitute("tempo-run", "fri")],
       }),
-      propose("the jog is lost and the long run is dropped", accepted(), {
+      propose("the note can't mark it either", rejected("L2 tempo-run"), {
+        assume: [cannotAttend("tempo-run")],
+        edits: [substitute("tempo-run", "fri")],
+      }),
+      propose("it moves", accepted(), { edits: [move("tempo-run", "fri")] }),
+    ],
+  },
+  {
+    id: "key-run-dropped",
+    title: "The long run is dropped while an easier run stays",
+    request: week({ today: "thu", plan: [longRun, recovery, boulder] }),
+    expectations: ["The long run is kept before the recovery run.", "Bouldering is not affected."],
+    cases: [
+      propose("the recovery run stays", rejected("L4 long-run"), { edits: [drop("long-run")] }),
+      propose("the recovery run goes too", accepted(), {
+        edits: [drop("long-run"), drop("recovery-run")],
+      }),
+      propose("the recovery run only moves", rejected("L4 long-run"), {
+        edits: [drop("long-run"), move("recovery-run", "fri")],
+      }),
+      propose("the recovery run is dropped alone", accepted(), { edits: [drop("recovery-run")] }),
+    ],
+  },
+  {
+    id: "key-run-of-another-sport",
+    title: "An optional session of another sport does not hold the long run back",
+    request: week({
+      today: "thu",
+      plan: [longRun, session("mobility", gym, "sun", 30, "optional")],
+    }),
+    expectations: ["The long run is kept if it can be.", "The gym session may stay in any case."],
+    cases: [propose("the long run is dropped", accepted(), { edits: [drop("long-run")] })],
+  },
+  {
+    id: "key-run-lost",
+    title: "The weekend is gone, and no other day is long enough for the long run",
+    request: week({
+      today: "thu",
+      plan: [
+        session("long-run", run, "sat", 300, "key"),
+        session("recovery-run", run, "fri", 40, "optional"),
+      ],
+      note: "Away this weekend",
+    }),
+    expectations: ["The long run is dropped.", "The recovery run stays."],
+    cases: [
+      propose("the recovery run stays", accepted(), {
+        assume: [block("sat"), block("sun")],
         edits: [drop("long-run")],
+      }),
+      propose("one free day would be enough", rejected("L4 long-run"), {
+        assume: [block("sat")],
+        edits: [drop("long-run")],
+      }),
+      propose("the long run goes to Friday", rejected("L3 long-run"), {
+        assume: [block("sat"), block("sun")],
+        edits: [move("long-run", "fri")],
+      }),
+    ],
+  },
+  {
+    id: "fixed-key-session-lost",
+    title: "A fixed key race counts only on its own day and at its own time",
+    request: week({
+      today: "thu",
+      plan: [session("race", run, "sat 09:00", 120, "key", "fixed"), recovery],
+      note: "Can't do Saturday morning",
+    }),
+    expectations: ["The race is dropped.", "The recovery run stays."],
+    cases: [
+      propose("the race is dropped when its time is gone", accepted(), {
+        assume: [block("sat 06:00-12:00")],
+        edits: [drop("race")],
+      }),
+      propose("the race is dropped when only the afternoon is gone", rejected("L2 race"), {
+        assume: [block("sat 12:00-22:00")],
+        edits: [drop("race")],
+      }),
+    ],
+  },
+  {
+    id: "missed-key-run",
+    title: "Tuesday's key run was missed",
+    request: week({
+      today: "thu",
+      plan: [
+        session("tempo-run", run, "tue", 60, "key"),
+        session("easy-run", run, "thu", 45, "supporting"),
+        recovery,
+      ],
+    }),
+    expectations: ["The tempo run is made up.", "The easy run stays or moves."],
+    cases: [
+      propose("it joins today's easy run", accepted(), { edits: [move("tempo-run", "thu")] }),
+      propose("it is dropped, and the optional run stays", accepted(), {
+        edits: [drop("tempo-run")],
+      }),
+    ],
+  },
+  {
+    id: "edits-that-name-nothing",
+    title: "An edit names a planned session of the week, and only once",
+    request: week({ today: "wed", plan: ordinaryWeek }),
+    expectations: ["Each edit names one session.", "No session is edited twice."],
+    cases: [
+      propose("an edit moves a session that nobody planned", rejected("L1 ghost"), {
+        edits: [move("ghost", "fri")],
+      }),
+      propose("an edit substitutes one", rejected("L1 ghost", "L2 ghost"), {
+        edits: [substitute("ghost", "fri")],
+      }),
+      propose("two edits name one session", rejected("L1 boulder"), {
+        edits: [move("boulder", "sat"), drop("boulder")],
+      }),
+      propose("a break of L1 hides one of L3", rejected("L1 ghost"), {
+        edits: [drop("ghost"), move("boulder", "fri 12:00")],
       }),
     ],
   },

@@ -8,14 +8,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "entries.find((entry) => entry.log === log)?.ownSlot;",
       "replace": "entries.find(\n      (entry) => entry.log?.plannedSessionId === log.plannedSessionId,\n    )?.ownSlot;",
-      "change": "A logged session that was not planned has no planned ID, and so has a planned session that is not done, so the two match: it takes the start of the first planned session of the week that is not done, whatever its sport, when that one is on the same day."
+      "change": "A logged session that was not planned has no planned ID, and so has a planned session that is not done, so the two match: it takes the start of the first planned session of the week that is not done, whatever its sport, when that one is on the same day.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r29-02",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))\n        .flatMap((endurance) => breakOf(\"P1\", strength, endurance)),\n    );\n}\n\nfunction sitsWell(strength: Bout, endurance: Bout, orders: ReplanWeek[\"orders\"]): boolean {\n  if (strength.start === undefined || endurance.start === undefined) return false;\n  const strengthFirst = strength.start < endurance.start;\n  const gap = strengthFirst\n    ? endurance.start - strength.start - strength.minutes\n    : strength.start - endurance.start - endurance.minutes;\n  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;\n  // An order that the note asks for on that day counts, and the tiers then do not (D67).\n  const asked = orders.filter((order) => order.date === strength.date);\n  if (asked.length > 0) return asked.every(({ first }) => (first === \"strength\") === strengthFirst);\n",
       "replace": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders, bouts))\n        .flatMap((endurance) => breakOf(\"P1\", strength, endurance)),\n    );\n}\n\nfunction sitsWell(\n  strength: Bout,\n  endurance: Bout,\n  orders: ReplanWeek[\"orders\"],\n  bouts: readonly Bout[],\n): boolean {\n  if (strength.start === undefined || endurance.start === undefined) return false;\n  const strengthFirst = strength.start < endurance.start;\n  const gap = strengthFirst\n    ? endurance.start - strength.start - strength.minutes\n    : strength.start - endurance.start - endurance.minutes;\n  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;\n  // An order that the note asks for on that day counts, and the tiers then do not (D67).\n  const asked = orders.filter((order) => order.date === strength.date);\n  const opensAt = (sport: Bout[\"sport\"]) =>\n    Math.min(\n      ...bouts\n        .filter((bout) => bout.date === strength.date && bout.sport === sport)\n        .map(({ start }) => start ?? Number.POSITIVE_INFINITY),\n    );\n  const opensWithStrength = opensAt(\"gym\") < opensAt(\"trail-running\");\n  if (asked.length > 0)\n    return asked.every(({ first }) => (first === \"strength\") === opensWithStrength);\n",
-      "change": "The order that the note asks for only says which sport opens the day, so with strength asked first a second gym session may still come after the run."
+      "change": "The order that the note asks for only says which sport opens the day, so with strength asked first a second gym session may still come after the run.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r29-03",
@@ -36,14 +38,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return { ...log, tier, start };",
       "replace": "    const planned = entries.find((entry) => entry.log === log)?.session.minutes ?? 0;\n    return { ...log, tier, start, minutes: Math.max(log.minutes, planned) };",
-      "change": "A done session counts for the longer of its planned and its logged minutes, so one that was cut short still ends as late as planned and P1 reads too few hours after it."
+      "change": "A done session counts for the longer of its planned and its logged minutes, so one that was cut short still ends as late as planned and P1 reads too few hours after it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r29-06",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "gap > HOURS_APART.most",
       "replace": "Math.floor(gap / 60) * 60 > HOURS_APART.most",
-      "change": "P1 counts the upper limit in whole hours, so a gap of 6 hours and up to 59 minutes passes for 6 hours."
+      "change": "P1 counts the upper limit in whole hours, so a gap of 6 hours and up to 59 minutes passes for 6 hours.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r29-07",
@@ -64,14 +68,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "({ log, tier }): Bout => {\n    const slot = entries.find((entry) => entry.log === log)?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier, start };",
       "replace": "({ log }): Bout => {\n    const entry = entries.find((each) => each.log === log);\n    const slot = entry?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier: entry?.session.tier, start };",
-      "change": "A done session takes its own tier only from the plan of this week, so last Sunday's session with an unrated area gets no estimate from its sport and tier, and P2 misses it before a hard Monday."
+      "change": "A done session takes its own tier only from the plan of this week, so last Sunday's session with an unrated area gets no estimate from its sport and tier, and P2 misses it before a hard Monday.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r29-10",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "[{ ...session, aheadId: session.id, date, start: minuteOfDay(slot.start), ratings: {} }]",
       "replace": "[{ aheadId: session.id, date, start: minuteOfDay(slot.start), ratings: {}, ...session }]",
-      "change": "The fields of the planned session are spread last and bring its planned date along, so P1 and P2 judge a moved session on the day that the plan gave it."
+      "change": "The fields of the planned session are spread last and bring its planned date along, so P1 and P2 judge a moved session on the day that the plan gave it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r29-11",
@@ -134,14 +140,16 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "Number(time.slice(0, 2)) * 60",
       "replace": "(Number(time.slice(0, 2)) || 24) * 60",
-      "change": "The hour 00 is read as 24, so a slot that starts in the first hour of the day seems to end before it starts and no session fits it."
+      "change": "The hour 00 is read as 24, so a slot that starts in the first hour of the day seems to end before it starts and no session fits it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r29-20",
       "file": "packages/engine/src/replan/slot.ts",
       "find": "  const length = minuteOfDay(slot.end) - minuteOfDay(slot.start);",
       "replace": "  // A longer slot stands for a day off, and nobody trains for more than half of it.\n  const length = Math.min(minuteOfDay(slot.end) - minuteOfDay(slot.start), 12 * 60);",
-      "change": "A slot counts for at most 12 hours, so a session of 13 hours, such as an ultra, does not fit a slot of 15 hours."
+      "change": "A slot counts for at most 12 hours, so a session of 13 hours, such as an ultra, does not fit a slot of 15 hours.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     }
   ]
 }

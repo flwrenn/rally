@@ -8,14 +8,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))",
       "replace": "        .filter((endurance) => {\n          // The day's first gym session settles the order.\n          const { start = 0 } = strength;\n          const isLater = bouts.some(\n            (each) =>\n              each.sport === \"gym\" &&\n              each.date === strength.date &&\n              each.start !== undefined &&\n              each.start < start,\n          );\n          return !sitsWell(strength, endurance, isLater ? [] : week.orders);\n        })",
-      "change": "When a day has two gym sessions, the order that the note asks for counts only for the first of them, and P1 judges the second one by the tiers."
+      "change": "When a day has two gym sessions, the order that the note asks for counts only for the first of them, and P1 judges the second one by the tiers.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r17-02",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return { ...log, tier, start };",
       "replace": "    const { sport, sportName } = entries.find((entry) => entry.log === log)?.session ?? log;\n    return { ...log, sport, sportName, tier, start } as Bout;",
-      "change": "A done session counts as the sport that was planned and not as the one that was logged, so a run done in place of a gym session is still strength for P1."
+      "change": "A done session counts as the sport that was planned and not as the one that was logged, so a run done in place of a gym session is still strength for P1.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r17-03",
@@ -43,7 +45,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "gap > HOURS_APART.most",
       "replace": "(strength.aheadId && endurance.aheadId && gap > HOURS_APART.most)",
-      "change": "When one of the two sessions is already done, P1 still asks for at least 3 hours but no longer for at most 6."
+      "change": "When one of the two sessions is already done, P1 still asks for at least 3 hours but no longer for at most 6.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r17-07",
@@ -57,21 +60,24 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const ahead = after.flatMap(({ session, slot }): Bout[] => {\n    if (slot === undefined) return [];\n    const { date } = slot;\n    return [{ ...session, aheadId",
       "replace": "  const ahead = after.flatMap(({ session, slot, isNew }): Bout[] => {\n    if (slot === undefined) return [];\n    const { date } = slot;\n    const planned = entries.find((entry) => entry.session.id === session.id)?.session;\n    const tier = isNew && planned?.fixed ? \"optional\" : session.tier;\n    return [{ ...session, tier, aheadId",
-      "change": "The alternative for a fixed session counts as optional in the preferences and not in the tier of the fixed session, so P1 lets a key one come after a supporting run."
+      "change": "The alternative for a fixed session counts as optional in the preferences and not in the tier of the fixed session, so P1 lets a key one come after a supporting run.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r17-09",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "areas: highAreas(bout, history) }",
       "replace": "areas: highAreas(\n      bout,\n      // The alternative is done alone, and the history is that of the group session.\n      week.proposal.edits.some(\n        ({ kind, sessionId }) => kind === \"substitute\" && sessionId === bout.aheadId,\n      )\n        ? []\n        : history,\n    ) }",
-      "change": "P2 makes no estimate for the alternative of a fixed session, so that alternative may sit next to a hard day on the same body area."
+      "change": "P2 makes no estimate for the alternative of a fixed session, so that alternative may sit next to a hard day on the same body area.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r17-10",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "export function breaksOfP3({ after, available, heldBefore, entries }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  const lengthOf = (slot: ReplanWeek[\"slots\"][number]) =>\n    minuteOfDay(slot.end) - minuteOfDay(slot.start);\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    const lost = entries.find((entry) => entry.session.id === session.id)?.ownSlot;\n    const needed = lost ? lengthOf(lost) : session.minutes;\n    if (free.some((slot) => fits(session, slot) && lengthOf(slot) >= needed)) return [];",
-      "change": "P3 wants a free slot as long as the slot that was missed and not as long as the session, so the week looks full when only a shorter slot that still fits is free."
+      "change": "P3 wants a free slot as long as the slot that was missed and not as long as the session, so the week looks full when only a shorter slot that still fits is free.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r17-11",
@@ -127,7 +133,8 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "Number(time.slice(0, 2)) * 60 + Number(time.slice(3))",
       "replace": "(Number(time.slice(0, 2)) + Number(time.slice(3)) / 60) * 60",
-      "change": "A time is worked out as a fraction of hours, so a few times such as 16:20 come out just under the full minute, and a slot from 15:20 to 16:20 is too short for 60 minutes."
+      "change": "A time is worked out as a fraction of hours, so a few times such as 16:20 come out just under the full minute, and a slot from 15:20 to 16:20 is too short for 60 minutes.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r17-19",

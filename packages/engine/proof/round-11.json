@@ -22,14 +22,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "const strengthFirst = strength.start < endurance.start;",
       "replace": "const isDone = (bout: Bout) => bout.aheadId === undefined;\n  const strengthFirst =\n    isDone(strength) || (!isDone(endurance) && strength.start < endurance.start);",
-      "change": "P1 takes the session that is already done for the earlier one, even when its slot is later in the day than the slot of the session that is still ahead."
+      "change": "P1 takes the session that is already done for the earlier one, even when its slot is later in the day than the slot of the session that is still ahead.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r11-04",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "start: minuteOfDay(slot.start), ratings: {} }];",
       "replace": "start: minuteOfDay(slot.start), minutes: minuteOfDay(slot.end) - minuteOfDay(slot.start), ratings: {} }];",
-      "change": "P1 counts the hours from the end of the slot and not from the end of the session, so the gap is too short when the slot is longer than the session."
+      "change": "P1 counts the hours from the end of the slot and not from the end of the session, so the gap is too short when the slot is longer than the session.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r11-05",
@@ -50,14 +52,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "sessionIds: [session.id]",
       "replace": "sessionIds: after\n          .filter((each) => each.wasMissed && each.session.tier !== \"key\")\n          .map((each) => each.session.id)",
-      "change": "A break of P3 names every missed session that the proposal moves, so a reason for one of them explains the other too."
+      "change": "A break of P3 names every missed session that the proposal moves, so a reason for one of them explains the other too.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r11-08",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];",
       "replace": "  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    const inTheWay = heldBefore.filter((held) => !ranksAbove(session.tier, held.session.tier));\n    const free = available.filter((slot) => !inTheWay.some((held) => clashes(held.slot, slot)));",
-      "change": "P3 counts the slot of an optional session as room for a missed supporting one, so a full week does not look full."
+      "change": "P3 counts the slot of an optional session as room for a missed supporting one, so a full week does not look full.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r11-09",
@@ -120,21 +124,24 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "slot.sports.some((sport) => isSameSport(sport, session))",
       "replace": "(slot.sports.length === 0 || slot.sports.some((sport) => isSameSport(sport, session)))",
-      "change": "A slot that has no sport left, because the note took all of them away, counts as open to every sport."
+      "change": "A slot that has no sport left, because the note took all of them away, counts as open to every sport.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r11-18",
       "file": "packages/engine/src/replan/slot.ts",
       "find": "return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));",
       "replace": "return Number(time.replace(\":\", \".\")) * 60;",
-      "change": "A time is read as a decimal number of hours, so 18:30 counts as 18.3 hours, and lengths and gaps are wrong unless both times have the same minutes."
+      "change": "A time is read as a decimal number of hours, so 18:30 counts as 18.3 hours, and lengths and gaps are wrong unless both times have the same minutes.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r11-19",
       "file": "packages/engine/src/replan/slot.ts",
       "find": "a.date === b.date",
       "replace": "new Date(a.date).getUTCDay() === new Date(b.date).getUTCDay()",
-      "change": "Slots clash by the day of the week and not by the date, so a slot that the note adds in the next week clashes with the slot at that time in this week."
+      "change": "Slots clash by the day of the week and not by the date, so a slot that the note adds in the next week clashes with the slot at that time in this week.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r11-20",

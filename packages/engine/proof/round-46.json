@@ -1,0 +1,147 @@
+{
+  "round": 46,
+  "testsAt": "1a8057e",
+  "survivedFirst": ["r46-16"],
+  "bugs": [
+    {
+      "id": "r46-01",
+      "file": "packages/engine/src/replan/request.ts",
+      "find": "  const day = new Date(Date.parse(from) + days * 86_400_000);",
+      "replace": "  const day = new Date(from);\n  const [year, month, date] = [day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()];\n  const leftInMonth = new Date(Date.UTC(year, month + 2, 0)).getUTCDate() - date;\n  if (days > leftInMonth) day.setUTCMonth(month + 1, days - leftInMonth);\n  else day.setUTCDate(date + days);",
+      "change": "The days that are left are counted over the turn of a month with the length of the next month and not of the current one, so 6 December 2026, the Sunday of a week that starts on 30 November, is not in the week and a session on it breaks L3."
+    },
+    {
+      "id": "r46-02",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "  const holds = (list: readonly string[]) => list.some((word) => text.includes(` ${word} `));",
+      "replace": "  const listed = [\n    ...[...ENGLISH_EMERGENCY_WORDS, ...FRENCH_EMERGENCY_WORDS],\n    ...[...ENGLISH_HEALTH_WORDS, ...FRENCH_HEALTH_WORDS],\n  ].join(\"|\");\n  const found = text.match(new RegExp(`(?<= )(${listed})(?= )`, \"g\")) ?? [];\n  const holds = (list: readonly string[]) => found.some((word) => list.includes(word));",
+      "change": "A word of the note belongs to the first listed phrase that uses it, so in J'ai mal à la poitrine the health phrase ai mal takes the word mal away from the emergency sign mal a la poitrine, and the proposal is not withheld."
+    },
+    {
+      "id": "r46-03",
+      "file": "packages/engine/src/replan/day.ts",
+      "find": "      return before === undefined ? [] : (endAfter(before, last) ?? []);",
+      "replace": "      return endAfter(before ?? 0, last) ?? [];",
+      "change": "When two sessions without a start time cannot follow each other, a third one on that day is tried from midnight on as if they took no time, so L3 accepts three sessions of which two do not fit together."
+    },
+    {
+      "id": "r46-04",
+      "file": "packages/engine/src/replan/day.ts",
+      "find": "    ends.push(possible.length === 0 ? undefined : Math.min(...possible));",
+      "replace": "    ends.push(possible[0]);",
+      "change": "For each group of sessions without a start time the engine keeps the end of the first order that works and not the earliest end, so three sessions that fit together in one order only can be reported under L3."
+    },
+    {
+      "id": "r46-05",
+      "file": "packages/engine/src/replan/day.ts",
+      "find": "canFollowEachOther(able) ? [] : able;",
+      "replace": "canFollowEachOther(flexible) ? [] : able;",
+      "change": "A session without a start time that fits nowhere on its day also counts among the ones that have to fit together, so L3 reports every other session without a start time of that day beside it."
+    },
+    {
+      "id": "r46-06",
+      "file": "packages/engine/src/replan/day.ts",
+      "find": "blockedFor(visit, closed.blocked(visit.session, date))",
+      "replace": "blockedFor(visit, [...closed.blocked(visit.session, date), ...past])",
+      "change": "For a session that the note puts on today without a start time, the hours of a done or a skipped session count when the engine asks whether the day has open hours that are long enough, so the blocked times open although only the done session is in the way."
+    },
+    {
+      "id": "r46-07",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "].filter(({ from, to }) => from < to);",
+      "replace": "].filter(({ from, to }) => from <= to);",
+      "change": "When the note opens hours up to the very edge of a blocked time, a blocked time of no length stays at that edge, so a session that runs over that minute breaks L3."
+    },
+    {
+      "id": "r46-08",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "  return (sport, date) => {\n    const counts = (span: TimeSpan) =>\n      span.date === date && (span.sports?.some((each) => isSameSport(each, sport)) ?? true);\n    let closed: Hours[] = [];\n    for (const { kind, start, end } of changes.filter(counts)) {",
+      "replace": "  const known = new Map<string, typeof changes>();\n  return (sport, date) => {\n    const counts = (span: TimeSpan) =>\n      span.date === date && (span.sports?.some((each) => isSameSport(each, sport)) ?? true);\n    const key = `${sport.sport} ${date}`;\n    const spans = known.get(key) ?? changes.filter(counts);\n    known.set(key, spans);\n    let closed: Hours[] = [];\n    for (const { kind, start, end } of spans) {",
+      "change": "The blocked times that were looked up once are remembered by the day and the sport of rally's list, so on a day with two sports outside that list, such as padel and tennis, the second one gets the blocked times of the first."
+    },
+    {
+      "id": "r46-09",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "  const last = assumptions.filter((each) => isAbout(each, session, requestedOn)).at(-1);",
+      "replace": "  const named = assumptions\n    .filter((each) => \"sessionId\" in each && each.sessionId === session.id)\n    .at(-1);\n  const last = named && isAbout(named, session, requestedOn) ? named : undefined;",
+      "change": "The engine takes the last assumption that names a session and only then asks whether it counts, so a skip of a session that is not of today hides the earlier assumption that puts the session on a day."
+    },
+    {
+      "id": "r46-10",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "place: placeOf(last), isFromNote: true, state",
+      "replace": "place: placeOf(last.date === session.date ? { ...session, ...last } : last), isFromNote: true, state",
+      "change": "When the note puts a session on the day it already has and gives no start time, the session keeps the start time of the plan, so it can clash with another session of that day although it has no start time any more."
+    },
+    {
+      "id": "r46-11",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "  return misfits([...own, ...others], closed).every((each) => each !== entry);",
+      "replace": "  return misfits([...own, ...others], closed).length === 0;",
+      "change": "A fixed session counts as one that can't stay as soon as any other fixed session of the week does not fit, even on another day, so L2 lets the proposal drop it."
+    },
+    {
+      "id": "r46-12",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "misfits([{ ...entry, place: { date } }], week.closed)",
+      "replace": "misfits([{ ...entry, place: { date }, isFromNote: false }], week.closed)",
+      "change": "A session that the note puts on a day counts as one that can no longer take place when no day has open hours that are long enough, although the note's word opens them, so L1 lets the note add a second session of that sport on the day."
+    },
+    {
+      "id": "r46-13",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "      past: pastHours(entries, request.requestedOn),",
+      "replace": "      past: pastHours(entries.filter(({ session }) => !edited.has(session.id)), request.requestedOn),",
+      "change": "A session that the user skipped today no longer holds its hours once the proposal moves it, so it may go back into the same hours of today, although they have passed."
+    },
+    {
+      "id": "r46-14",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "past: pastHours(entries, request.requestedOn),",
+      "replace": "past: (date) => {\n        const over = pastHours(entries, request.requestedOn);\n        const lastNight = over(toDay(date, -1));\n        const pastMidnight = lastNight.map((each) => ({\n          from: each.from - 1_440,\n          to: each.to - 1_440,\n        }));\n        return [...over(date), ...pastMidnight];\n      },",
+      "change": "A done or a skipped session that runs past midnight also holds the first hours of the next day, although it holds hours only on its own day, so a session that starts there breaks L3."
+    },
+    {
+      "id": "r46-15",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "{ entries, before, closed }: ReplanWeek): boolean {\n  if (entry.state !== \"ahead\") return false;\n  const fixed = new Set<PlannedSessionId>(\n    entries.flatMap(({ session }) => (session.fixed ? [session.id] : [])),",
+      "replace": "{ entries, before, closed, proposal }: ReplanWeek): boolean {\n  if (entry.state !== \"ahead\") return false;\n  const edited = new Set(proposal.edits.map(({ sessionId }) => sessionId));\n  const fixed = new Set<PlannedSessionId>(\n    entries.flatMap(({ session: { id, fixed } }) => (fixed && !edited.has(id) ? [id] : [])),",
+      "change": "A fixed session that the proposal drops is no longer in the way of the other fixed ones, so when a proposal drops two fixed sessions that overlap, each counts as one that can stay and L2 reports both."
+    },
+    {
+      "id": "r46-16",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "new Set([...request.earlierPlan, ...request.plan].map(",
+      "replace": "new Set([...request.earlierPlan, ...request.plan, ...request.nextPlan].map(",
+      "change": "A logged session that carries out a planned one of next week early also counts for its day, so L1 refuses a session of that sport that the note adds there, although only the plan of this week or an earlier one counts."
+    },
+    {
+      "id": "r46-17",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "    ...added.filter((each) => each !== session && !each.isExtra),",
+      "replace": "    ...added.filter((each) => each !== session),",
+      "change": "A session that the note adds as an extra one also counts as one that the day already has, so when the note adds two runs on one day and calls one of them extra, L1 refuses the other."
+    },
+    {
+      "id": "r46-18",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "  return Math.ceil((total * 11) / (logged.length * 50)) * 5;",
+      "replace": "  const average = Math.round(total / logged.length);\n  return Math.ceil((average * 11) / 50) * 5;",
+      "change": "The average length of the logged sessions is rounded to a whole minute before the 10% go on top, so for some averages, such as 31 minutes and 40 seconds, L1 wants a length that is 5 minutes off."
+    },
+    {
+      "id": "r46-19",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "edit.date <= entry.session.date;",
+      "replace": "edit.date <= entry.place.date;",
+      "change": "In a lighter week L5 compares the new day with the day that the note gives the session and not with the day of the plan, so a move to a day between the two is reported under L5 as well as L1."
+    },
+    {
+      "id": "r46-20",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "  if (entry === undefined || entry.state === \"done\" || entry.isFromNote) return false;",
+      "replace": "  if (entry === undefined || entry.state === \"done\") return false;\n  const { place, isFromNote } = entry;\n  const onlyAddsTime = edit.kind === \"move\" && edit.date === place.date && !place.start;\n  if (isFromNote && !onlyAddsTime) return false;",
+      "change": "L1 lets a move give a start time to a session that the note puts on a day without one, although no edit may touch a session that the note puts on a day."
+    }
+  ]
+}

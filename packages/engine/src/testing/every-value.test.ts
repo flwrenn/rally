@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import {
   isCalendarDate,
+  isPlannedSessionId,
   isSessionType,
-  isSlotId,
   isSportName,
   isTimeOfDay,
   toReplanRequest,
@@ -17,13 +17,13 @@ type Value = string | number;
 type Asked = Pick<Situation, "request" | "proposal">;
 
 const isText = (value: Value) => typeof value === "string";
-const isId = (value: Value) => isSlotId(value);
+const isId = (value: Value) => isPlannedSessionId(value);
 
 /** What each place takes, by the name of its field. */
 const PLACES: Readonly<Record<string, (value: Value) => boolean>> = {
   ...{ note: isText, why: isText, reason: isText },
   ...{ sessionType: isSessionType, sportName: isSportName },
-  ...{ id: isId, slotId: isId, sessionId: isId, plannedSessionId: isId },
+  ...{ id: isId, sessionId: isId, plannedSessionId: isId },
   ...{ date: isCalendarDate, start: isTimeOfDay, end: isTimeOfDay },
   minutes: (value) => Number.isInteger(value) && Number(value) > 0,
   ...Object.fromEntries(
@@ -50,11 +50,8 @@ function rewrite(asked: Asked, to: (field: string, value: Value, at: number) => 
 }
 
 function judge(title: string, { request, proposal }: Asked): boolean {
-  const slots = [
-    ...request.slots,
-    ...proposal.assumptions.flatMap((each) => ("slot" in each && each.slot ? [each.slot] : [])),
-  ];
-  if (slots.some(({ start, end }) => end <= start)) return false;
+  const spans = [...request.blocked, ...proposal.assumptions].filter((each) => "end" in each);
+  if (spans.some(({ start, end }) => end <= start)) return false;
   const parsed = toReplanRequest(request);
   if (!parsed.ok) return false;
   compare(parsed.value, proposal, () => title);
@@ -71,7 +68,7 @@ test("any value of a week in any other place that takes it, there alone or where
       const takes = PLACES[place.field];
       if (takes === undefined) continue;
       for (const [index, value] of values.entries()) {
-        if (value === place.value || !takes(value) || (turn + at + index) % 3 !== 0) continue;
+        if (value === place.value || !takes(value) || (turn + at + index) % 2 !== 0) continue;
         const said = `${title}: ${value} for ${place.field} ${place.value}`;
         const alone = rewrite(week, (_, old, each) => (each === at ? value : old));
         if (judge(said, alone.week)) judged += 1;

@@ -15,7 +15,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const hard = toBouts(week, history).map((bout) => ({ bout, areas: highAreas(bout, history) }));",
       "replace": "  // A move to another hour of its day leaves a session next to the same days as before.\n  const stays = week.entries.flatMap(({ session, edits }) => {\n    const placed = week.after.find((each) => each.session.id === session.id);\n    const isMoved = edits.some(({ kind }) => kind === \"move\");\n    return isMoved && placed?.slot?.date === session.date ? [session.id] : [];\n  });\n  const hard = toBouts(week, history)\n    .filter(({ aheadId }) => aheadId === undefined || !stays.includes(aheadId))\n    .map((bout) => ({ bout, areas: highAreas(bout, history) }));",
-      "change": "P2 passes over a session that the proposal moves to another hour of its own day, so it may stay next to a hard day without a reason."
+      "change": "P2 passes over a session that the proposal moves to another hour of its own day, so it may stay next to a hard day without a reason.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r43-03",
@@ -36,49 +37,56 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "entries.find((entry) => entry.log === log)?.ownSlot",
       "replace": "entries.find(\n      ({ log: own, session }) => own === log && session.sessionType === log.sessionType,\n    )?.ownSlot",
-      "change": "A planned session that the user carried out as another session type has no known start, so P1 is broken for its pair although it was done on the day of its slot and the hours are right."
+      "change": "A planned session that the user carried out as another session type has no known start, so P1 is broken for its pair although it was done on the day of its slot and the hours are right.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r43-06",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const bouts = toBouts(week, tieredLogs(week));",
       "replace": "  // The user does an alternative alone, at an hour of their own choice.\n  const alone = week.proposal.edits.flatMap((edit) =>\n    edit.kind === \"substitute\" ? [edit.sessionId] : [],\n  );\n  const bouts = toBouts(week, tieredLogs(week)).filter(\n    ({ aheadId }) => aheadId === undefined || !alone.includes(aheadId),\n  );",
-      "change": "P1 does not judge the alternative for a session marked \"can't attend\", so it may go right next to a session of the other kind without a reason."
+      "change": "P1 does not judge the alternative for a session marked \"can't attend\", so it may go right next to a session of the other kind without a reason.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r43-07",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  return !ranksAbove(second.tier, first.tier);",
       "replace": "  // After this much rest the first session no longer takes anything from the second.\n  if (gap >= 300) return true;\n  return !ranksAbove(second.tier, first.tier);",
-      "change": "Once five hours or more lie between a gym session and a run, P1 no longer asks for the higher tier to go first."
+      "change": "Once five hours or more lie between a gym session and a run, P1 no longer asks for the higher tier to go first.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r43-08",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  if (gap < HOURS_APART.least || gap > HOURS_APART.most) return false;",
       "replace": "  // At the weekend the user has the whole day, so only the shortest gap counts.\n  const isWeekend = [0, 6].includes(new Date(strength.date).getUTCDay());\n  if (gap < HOURS_APART.least || (!isWeekend && gap > HOURS_APART.most)) return false;",
-      "change": "On a Saturday or a Sunday P1 no longer asks for at most 6 hours between a gym session and a run."
+      "change": "On a Saturday or a Sunday P1 no longer asks for at most 6 hours between a gym session and a run.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r43-09",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "  // Nobody makes up for a session in the middle of the night.\n  const free = available.filter(\n    (slot) => slot.start >= \"06:00\" && !heldBefore.some((held) => clashes(held.slot, slot)),\n  );",
-      "change": "P3 does not count a free slot that starts before 06:00, so the week looks full when that is the only free slot that fits the missed session."
+      "change": "P3 does not count a free slot that starts before 06:00, so the week looks full when that is the only free slot that fits the missed session.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r43-10",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "export function breaksOfP3({ after, available, heldBefore, entries }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    // The user makes up for a session after the day on which it was missed.\n    const missedOn = entries.find((entry) => entry.session.id === session.id)?.session.date ?? \"\";\n    if (free.some((slot) => slot.date > missedOn && fits(session, slot))) return [];",
-      "change": "P3 looks for room only after the day of the missed session, so for a session of today that the user skipped another free slot of today does not count and the week looks full."
+      "change": "P3 looks for room only after the day of the missed session, so for a session of today that the user skipped another free slot of today does not count and the week looks full.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r43-11",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    if (free.some((slot) => fits(session, slot))) return [];",
       "replace": "    // Whoever drops another session to make room says that the week was full (D66).\n    const makesRoom = heldBefore.some(({ edits }) => edits.some(({ kind }) => kind === \"drop\"));\n    if (!makesRoom && free.some((slot) => fits(session, slot))) return [];",
-      "change": "As soon as the proposal drops a session that is still ahead, P3 takes the week as full, so moving a missed session needs a reason although a free slot fits it."
+      "change": "As soon as the proposal drops a session that is still ahead, P3 takes the week as full, so moving a missed session needs a reason although a free slot fits it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r43-12",
@@ -113,21 +121,24 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "slot.sports.some((sport) => isSameSport(sport, session))",
       "replace": "slot.sports.some(\n      (sport) =>\n        isSameSport(sport, session) ||\n        // A bouldering gym is a gym.\n        (session.sport === \"bouldering\" && sport.sport === \"gym\"),\n    )",
-      "change": "A bouldering session fits a slot that lists only gym, as if bouldering were one of the things to do in a gym."
+      "change": "A bouldering session fits a slot that lists only gym, as if bouldering were one of the things to do in a gym.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r43-17",
       "file": "packages/engine/src/replan/slot.ts",
       "find": "slot.sports.some((sport) => isSameSport(sport, session))",
       "replace": "slot.sports.some(\n      (sport) => isSameSport(sport, session) || sport.sportName?.toLowerCase() === \"any\",\n    )",
-      "change": "A slot that lists a sport which the user named any counts as open to every sport, although the name stands for one sport like any other name."
+      "change": "A slot that lists a sport which the user named any counts as open to every sport, although the name stands for one sport like any other name.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r43-18",
       "file": "packages/engine/src/replan/slot.ts",
       "find": "  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));",
       "replace": "  const isAfternoon = time >= \"13:00\";\n  const hours = (Number(time.slice(0, 2)) % 12) + (isAfternoon ? 12 : 0);\n  return hours * 60 + Number(time.slice(3));",
-      "change": "The hour from 12:00 to 12:59 is read as the first hour of the day, as on a clock of 12 hours, so lengths and gaps that start or end in that hour are wrong."
+      "change": "The hour from 12:00 to 12:59 is read as the first hour of the day, as on a clock of 12 hours, so lengths and gaps that start or end in that hour are wrong.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r43-19",

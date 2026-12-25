@@ -3,13 +3,13 @@ import type { LoggedSession } from "../record/logged-session.ts";
 import { check, type Issue, type Parsed } from "../record/parsed.ts";
 import type { PlannedSession } from "../record/planned-session.ts";
 import { type CalendarDate, isCalendarDate } from "../record/time.ts";
-import type { Slot, SlotId } from "./slot.ts";
+import type { BlockedTime, TimeOfDay } from "./blocked-time.ts";
 
 /**
- * A planned session of the week, with the three fields that D61 adds to the
+ * A planned session of the week, with the fields that D61 and D83 add to the
  * record at milestone 3. Only a fixed session can be marked "can't attend".
  */
-export type WeekSession = PlannedSession & { readonly slotId: SlotId } & (
+export type WeekSession = PlannedSession & { readonly start?: TimeOfDay } & (
     | { readonly fixed: false }
     | { readonly fixed: true; readonly cantAttend: boolean }
   );
@@ -18,13 +18,15 @@ export type WeekSession = PlannedSession & { readonly slotId: SlotId } & (
 export type ReplanRequest = {
   readonly weekStart: CalendarDate;
   readonly requestedOn: CalendarDate;
-  /** The weekly template, laid out on the days of this week (D22). */
-  readonly slots: readonly Slot[];
+  /** The weekly template of blocked times, laid out on the days of this week (D22, D83). */
+  readonly blocked: readonly BlockedTime[];
   readonly plan: readonly WeekSession[];
   /** Every logged session, from this week and before. */
   readonly logged: readonly LoggedSession[];
   /** Planned sessions of earlier weeks. A logged session takes its tier from the one it carried out (D65). */
   readonly earlierPlan: readonly PlannedSession[];
+  /** Planned sessions of next week. P2 reads its Monday, and nothing changes them (D89). */
+  readonly nextPlan: readonly PlannedSession[];
   readonly note?: string;
   /** The user read the pointer to medical help and chose to go on (D64). */
   readonly continuesPastEmergency?: boolean;
@@ -43,6 +45,12 @@ export function daysBetween(from: CalendarDate, to: CalendarDate): number {
   return (Date.parse(to) - Date.parse(from)) / 86_400_000;
 }
 
+/** The day so many days later. */
+export function toDay(from: CalendarDate, days: number): CalendarDate {
+  const day = new Date(Date.parse(from) + days * 86_400_000);
+  return day.toISOString().slice(0, 10) as CalendarDate;
+}
+
 export function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {
   const day = daysBetween(weekStart, date);
   return day >= 0 && day < 7;
@@ -53,11 +61,12 @@ function repeated(ids: readonly string[]): string[] {
 }
 
 /**
- * Checks what the rules take for granted: each session of the week sits in one
- * slot of that week, and nothing in the record is named twice.
+ * Checks what the rules take for granted: each session and blocked time is in
+ * its own week, and nothing in the record is named twice.
  */
 export function toReplanRequest(input: ReplanRequestInput): Parsed<ReplanRequest> {
-  const { slots, plan, logged, earlierPlan, note, continuesPastEmergency = false } = input;
+  const { blocked, plan, logged, earlierPlan, nextPlan, note } = input;
+  const { continuesPastEmergency = false } = input;
   const issues: Issue[] = [];
   const weekStart = check(issues, "weekStart", input.weekStart, isCalendarDate, dayProblem);
   const requestedOn = check(issues, "requestedOn", input.requestedOn, isCalendarDate, dayProblem);
@@ -69,21 +78,19 @@ export function toReplanRequest(input: ReplanRequestInput): Parsed<ReplanRequest
   if (!isInWeek(weekStart, requestedOn)) {
     issues.push({ field: "requestedOn", problem: "must be a day of the week" });
   }
-  for (const id of repeated(slots.map((slot) => slot.id))) {
-    issues.push({ field: "slots", problem: `must not repeat the ID ${id}` });
+  if (blocked.some(({ date }) => !isInWeek(weekStart, date))) {
+    issues.push({ field: "blocked", problem: "must be in the week" });
   }
-  for (const slot of slots) {
-    if (!isInWeek(weekStart, slot.date)) {
-      issues.push({ field: "slots", problem: `must be in the week, and ${slot.id} is not` });
-    }
-  }
-  for (const id of repeated([...plan, ...earlierPlan].map((session) => session.id))) {
+  for (const id of repeated([...earlierPlan, ...plan, ...nextPlan].map(({ id }) => id))) {
     issues.push({ field: "plan", problem: `must not repeat the ID ${id}` });
   }
-  for (const session of plan) {
-    if (slots.find((slot) => slot.id === session.slotId)?.date !== session.date) {
-      issues.push({ field: "plan", problem: `must give ${session.id} a slot on its own day` });
-    }
+  if (plan.some(({ date }) => !isInWeek(weekStart, date))) {
+    issues.push({ field: "plan", problem: "must be in the week" });
+  }
+  const isNextWeek = ({ date }: PlannedSession) =>
+    daysBetween(weekStart, date) >= 7 && daysBetween(weekStart, date) < 14;
+  if (!nextPlan.every(isNextWeek)) {
+    issues.push({ field: "nextPlan", problem: "must be in the week after" });
   }
   const carriedOut = logged.flatMap((session): PlannedSessionId[] =>
     session.plannedSessionId === undefined ? [] : [session.plannedSessionId],
@@ -98,10 +105,11 @@ export function toReplanRequest(input: ReplanRequestInput): Parsed<ReplanRequest
   const value = {
     weekStart,
     requestedOn,
-    slots,
+    blocked,
     plan,
     logged,
     earlierPlan,
+    nextPlan,
     continuesPastEmergency,
   };
   return { ok: true, value: note === undefined ? value : { ...value, note } };

@@ -64,7 +64,8 @@
       "file": "packages/engine/src/replan/slot.ts",
       "find": "  return a.date === b.date && a.start < b.end && b.start < a.end;",
       "replace": "  if (a.date !== b.date) return false;\n  const lengthOf = (slot: Slot) => minuteOfDay(slot.end) - minuteOfDay(slot.start);\n  const apart = Math.abs(minuteOfDay(a.start) - minuteOfDay(b.start));\n  return apart < Math.max(lengthOf(a), lengthOf(b));",
-      "change": "Two slots clash when their starts lie closer together than the longer one lasts, so a short slot clashes with a long one that starts only after it has ended."
+      "change": "Two slots clash when their starts lie closer together than the longer one lasts, so a short slot clashes with a long one that starts only after it has ended.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r23-10",
@@ -85,21 +86,24 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "export function breaksOfP3({ request, after, available, heldBefore }: ReplanWeek): Break[] {\n  // The plan knows nothing of a slot that the note adds, so only the template's can be taken.\n  const template = request.slots.map(({ id }) => id);\n  const free = available.filter(\n    (slot) =>\n      !template.includes(slot.id) || !heldBefore.some((held) => clashes(held.slot, slot)),\n  );",
-      "change": "P3 takes every slot that the note adds as free, even one whose time overlaps the slot that a session holds, so a full week does not look full."
+      "change": "P3 takes every slot that the note adds as free, even one whose time overlaps the slot that a session holds, so a full week does not look full.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r23-13",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "!heldBefore.some((held) => clashes(held.slot, slot))",
       "replace": "!heldBefore.some(\n        ({ slot: taken, edits }) =>\n          !edits.some((edit) => edit.kind === \"move\") && clashes(taken, slot),\n      )",
-      "change": "P3 counts the slot that another session leaves by a move as free, although that session held it before the edits, so a full week does not look full."
+      "change": "P3 counts the slot that another session leaves by a move as free, although that session held it before the edits, so a full week does not look full.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r23-14",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));",
       "replace": "  const free = available.filter((slot) => {\n    const held = heldBefore.find((each) => each.slot.date === slot.date);\n    return held === undefined || !clashes(held.slot, slot);\n  });",
-      "change": "P3 checks a slot against only one session of its day, so the slot of a second session on that day looks free and a full week does not look full."
+      "change": "P3 checks a slot against only one session of its day, so the slot of a second session on that day looks free and a full week does not look full.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r23-15",
@@ -127,14 +131,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const done = history.map(({ log, tier }): Bout => {",
       "replace": "  // An import can hold the same session twice.\n  const isFirst = ({ log }: TieredLog, index: number) =>\n    history.findIndex(\n      ({ log: { date, sport, sportName } }) =>\n        date === log.date && sport === log.sport && sportName === log.sportName,\n    ) === index;\n  const done = history.filter(isFirst).map(({ log, tier }): Bout => {",
-      "change": "Two logged sessions of one sport on the same day count as one, so P1 and P2 do not see the second one, even when it was the hard one."
+      "change": "Two logged sessions of one sport on the same day count as one, so P1 and P2 do not see the second one, even when it was the hard one.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r23-19",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const strengthFirst = strength.start < endurance.start;",
       "replace": "  const strengthFirst = strength.start < endurance.start;\n  // What is done is over, so nothing that is still ahead can come before it.\n  if ((strengthFirst ? endurance : strength).aheadId === undefined) return true;",
-      "change": "P1 does not judge a pair in which the slot of the done session is later in the day than that of the session ahead."
+      "change": "P1 does not judge a pair in which the slot of the done session is later in the day than that of the session ahead.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r23-20",
@@ -142,10 +148,7 @@
       "find": "function toBouts({ entries, after }: ReplanWeek, history: readonly TieredLog[]): Bout[] {\n  const done = history.map(({ log, tier }): Bout => {\n    const slot = entries.find((entry) => entry.log === log)?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier, start };\n  });\n  const ahead = after.flatMap(({ session, slot }): Bout[] => {\n    if (slot === undefined) return [];",
       "replace": "function toBouts({ entries, heldAfter }: ReplanWeek, history: readonly TieredLog[]): Bout[] {\n  const done = history.map(({ log, tier }): Bout => {\n    const slot = entries.find((entry) => entry.log === log)?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier, start };\n  });\n  const isDone = (id: PlannedSessionId) =>\n    entries.some(({ session, state }) => session.id === id && state === \"done\");\n  const ahead = heldAfter.flatMap(({ session, slot }): Bout[] => {\n    if (isDone(session.id)) return [];",
       "change": "A session marked \"can't attend\" that the proposal leaves alone still counts in P1 and P2, because they read who holds a slot and not who takes part in the week after.",
-      "ported": {
-        "find": "const ahead = after.flatMap(({ session, slot }): Bout[] => {",
-        "replace": "const left = entries.flatMap(({ session, state, isAway, ownSlot, edits }) =>\n    state === \"ahead\" && isAway && edits.length === 0 ? [{ session, slot: ownSlot }] : [],\n  );\n  const ahead = [...after, ...left].flatMap(({ session, slot }): Bout[] => {"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     }
   ]
 }

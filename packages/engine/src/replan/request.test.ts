@@ -1,15 +1,16 @@
 import { expect, test } from "vitest";
-import { done, gym, run, session, slot, unplanned, week } from "../scenarios/build.ts";
+import { blocked, done, gym, run, session, unplanned, week } from "../scenarios/build.ts";
 import { generateWeek } from "../testing/generate-week.ts";
 import { SITUATIONS } from "../testing/situations.ts";
 import { COMMON, LISTED, NEIGHBORS } from "../testing/words.ts";
 import { type ReplanRequestInput, toReplanRequest } from "./request.ts";
 
-const strength = session("strength", gym, "tue-pm", 60, "supporting");
+const strength = session("strength", gym, "tue", 60, "supporting");
 const request = week({
   today: "wed",
-  plan: [strength, session("long-run", run, "sat-am", 120, "key")],
+  plan: [strength, session("long-run", run, "sat 09:00", 120, "key")],
   logged: [done("strength")],
+  next: [session("next-run", run, "next-mon", 60, "key")],
 });
 
 function problemsOf(change: Partial<Parameters<typeof toReplanRequest>[0]>): string[] {
@@ -17,7 +18,7 @@ function problemsOf(change: Partial<Parameters<typeof toReplanRequest>[0]>): str
   return result.ok ? [] : result.issues.map((issue) => `${issue.field} ${issue.problem}`);
 }
 
-test("a week whose sessions each sit in a slot of the week is a request", () => {
+test("a week with its blocked times and the plans around it is a request", () => {
   expect(toReplanRequest(request)).toStrictEqual({ ok: true, value: request });
   expect(toReplanRequest({ ...request, note: "no gym" })).toStrictEqual({
     ok: true,
@@ -34,29 +35,33 @@ test("a week starts on a Monday and holds the day of the request", () => {
   }
 });
 
-test("a slot is in the week, and no two slots share an ID", () => {
-  const nextWeek = { ...slot("mon-pm", "18:00", "19:00", gym), id: "x", date: "2026-03-09" };
-  // @ts-expect-error a slot is made by toSlot, which brands its ID and its date
-  expect(problemsOf({ slots: [...request.slots, nextWeek] })).toEqual([
-    "slots must be in the week, and x is not",
-  ]);
-  expect(problemsOf({ slots: [...request.slots, ...request.slots.slice(0, 1)] })).toEqual([
-    "slots must not repeat the ID mon-pm",
+test("a blocked time and a planned session are in the week, and next week's plan is not", () => {
+  for (const day of ["last-sun", "next-mon"] as const) {
+    expect(problemsOf({ blocked: [blocked(day)] })).toEqual(["blocked must be in the week"]);
+    expect(problemsOf({ plan: [session("jog", run, day, 20, "key")], logged: [] })).toEqual([
+      "plan must be in the week",
+    ]);
+  }
+  expect(problemsOf({ blocked: [blocked("mon"), blocked("sun")] })).toEqual([]);
+  const nextWeek = (at: "sun" | "next-mon") => [session("jog", run, at, 20, "key")];
+  expect(problemsOf({ nextPlan: nextWeek("next-mon") })).toEqual([]);
+  expect(problemsOf({ nextPlan: nextWeek("sun") })).toEqual(["nextPlan must be in the week after"]);
+  const [jog] = nextWeek("next-mon");
+  if (jog === undefined) throw new Error("no session");
+  const on = (date: string) => [{ ...jog, date: date as typeof jog.date }];
+  expect(problemsOf({ nextPlan: on("2026-03-15") })).toEqual([]);
+  expect(problemsOf({ nextPlan: on("2026-03-16") })).toEqual([
+    "nextPlan must be in the week after",
   ]);
 });
 
-test("a session of the week sits in a slot on its own day, under its own ID", () => {
-  expect(problemsOf({ slots: request.slots.filter((each) => each.id !== "tue-pm") })).toEqual([
-    "plan must give strength a slot on its own day",
-  ]);
-  const elsewhere = { ...strength, slotId: slot("wed-pm", "18:00", "20:00", gym).id };
-  expect(problemsOf({ plan: [elsewhere] })).toEqual([
-    "plan must give strength a slot on its own day",
-  ]);
+test("no two planned sessions share an ID, whichever week they are in", () => {
   expect(problemsOf({ plan: [strength, strength] })).toEqual([
     "plan must not repeat the ID strength",
   ]);
   expect(problemsOf({ earlierPlan: [strength] })).toEqual(["plan must not repeat the ID strength"]);
+  const next = { ...session("strength", run, "next-mon", 60, "key") };
+  expect(problemsOf({ nextPlan: [next] })).toEqual(["plan must not repeat the ID strength"]);
 });
 
 test("a logged session has happened, and carries out a planned session once", () => {
@@ -89,8 +94,8 @@ test("a request holds the week as it was given, in the same order and with nothi
   for (let seed = 7_000_000; seed < 7_004_000; seed += 1) {
     const { request } = generateWeek(seed);
     same(request);
-    const [slots, logged] = [[...request.slots].reverse(), [...request.logged].reverse()];
-    same({ ...request, slots, logged, plan: [...request.plan].reverse() });
+    const [hours, logged] = [[...request.blocked].reverse(), [...request.logged].reverse()];
+    same({ ...request, blocked: hours, logged, plan: [...request.plan].reverse() });
   }
   for (const continuesPastEmergency of [true, false]) same({ ...request, continuesPastEmergency });
   for (const word of [...LISTED, ...COMMON, ...NEIGHBORS]) {

@@ -1,31 +1,34 @@
 import {
   type Assumption,
   type Edit,
+  isPlannedSessionId,
   isSessionType,
-  isSlotId,
   isSportName,
   type PlannedSessionId,
   type SessionSport,
   type SessionType,
-  type SlotId,
 } from "../index.ts";
 import {
   accepted,
+  add,
   because,
+  block,
+  blocked,
+  cannotAttend,
   done,
   drop,
   giveUp,
   gym,
   move,
+  NIGHTS,
   named,
   propose,
+  put,
   run,
   session,
   skip,
-  slot,
+  substitute,
   week,
-  without,
-  withSession,
 } from "../scenarios/build.ts";
 import { compare } from "./compare.ts";
 
@@ -33,19 +36,13 @@ export const legs = (rating: number) => [{ legs: rating }, { legs: rating }, { l
 
 /** One sport in the plan and another one everywhere else that a sport can stand. */
 function compareSports(mine: SessionSport, theirs: SessionSport, title: string): void {
-  const slots = [
-    slot("tue-pm", "18:00", "19:00", mine),
-    slot("fri-pm", "18:00", "19:00", theirs),
-    slot("sat-am", "09:00", "11:00", mine, run),
-    slot("sun-am", "09:00", "11:00", theirs, run),
-  ];
   const request = week({
     today: "wed",
-    slots,
+    blocked: [...NIGHTS, blocked("fri", mine)],
     plan: [
-      session("match", mine, "tue-pm", 60, "supporting"),
-      session("main", mine, "sat-am", 60, "key"),
-      session("other", theirs, "sun-am", 60, "optional"),
+      session("match", mine, "tue", 60, "supporting"),
+      session("main", mine, "sat", 60, "key"),
+      session("other", theirs, "sun", 60, "optional"),
     ],
     past: [
       { type: "main", sport: theirs, tier: "supporting", ratings: legs(9) },
@@ -55,20 +52,18 @@ function compareSports(mine: SessionSport, theirs: SessionSport, title: string):
   });
   const proposals: { edits?: Edit[]; assume?: Assumption[] }[] = [
     {},
-    { edits: [move("match", "fri-pm")] },
+    { edits: [move("match", "fri")] },
+    { edits: [move("other", "fri")] },
     { edits: [drop("main")] },
-    { assume: [without("sat-am", theirs)] },
-    { assume: [withSession("new", mine, "fri-pm", 60, "minutes", "sessionType")] },
+    { assume: [block("sat", theirs)] },
+    { assume: [add("new", mine, "thu", 60, { fromLogs: ["minutes", "sessionType"] })] },
     // A second session of a sport on one day, if the two are one sport.
-    { assume: [withSession("new", theirs, "sat-am", 60)] },
-    { assume: [withSession("new", theirs, "fri-pm", 60), withSession("too", mine, "fri-pm", 60)] },
+    { assume: [add("new", theirs, "sat", 60)] },
+    { assume: [add("new", theirs, "thu", 60), add("too", mine, "thu", 60)] },
   ];
   for (const parts of proposals) {
-    compare(
-      request,
-      propose("", accepted(), parts).proposal,
-      () => `${title} ${JSON.stringify(parts)}`,
-    );
+    const { proposal } = propose("", accepted(), parts);
+    compare(request, proposal, () => `${title} ${JSON.stringify(parts)}`);
   }
 }
 
@@ -77,8 +72,8 @@ function compareTypes(mine: SessionType, theirs: SessionType, title: string): vo
   const request = week({
     today: "wed",
     plan: [
-      session("long-run", run, "sat-am", 60, "key"),
-      { ...session("next", run, "sun-am", 60, "optional"), sessionType: mine },
+      session("long-run", run, "sat", 60, "key"),
+      { ...session("next", run, "sun", 60, "optional"), sessionType: mine },
     ],
     past: [
       { type: "long run", sport: run, tier: "key", ratings: legs(9) },
@@ -87,47 +82,38 @@ function compareTypes(mine: SessionType, theirs: SessionType, title: string): vo
     note: "About this week",
   });
   compare(request, propose("", accepted()).proposal, () => title);
-  const added = withSession("new", run, "thu-pm", 60, "sessionType");
-  const joining = added.kind === "add-session" ? added.session : undefined;
-  if (joining === undefined) return;
-  const assume: Assumption[] = [
-    { kind: "add-session", session: { ...joining, sessionType: mine } },
-  ];
-  compare(request, propose("", accepted(), { assume }).proposal, () => `${title}, named`);
+  const added = add("new", run, "thu", 60, { fromLogs: ["sessionType"] });
+  if (added.kind !== "add-session") return;
+  const assume = [{ ...added, session: { ...added.session, sessionType: mine } }];
+  compare(request, propose("", accepted(), { assume }).proposal, () => `${title}, added`);
 }
 
-/** Two sessions and two slots with one ID each, in every place where an ID can stand. */
+/** Two sessions with IDs that look alike, in every place where an ID can stand. */
 function compareIds(mine: string, theirs: string, title: string): void {
-  const slots = [
-    { ...slot("sat-am", "09:00", "11:00", run, gym), id: mine as SlotId },
-    { ...slot("sun-am", "09:00", "11:00", run, gym), id: theirs as SlotId },
-    slot("thu-pm", "18:00", "20:00", run, gym),
-  ];
   const [one, other] = [mine, theirs].map((id) => id as PlannedSessionId);
   if (one === undefined || other === undefined) return;
-  const named = (id: string, at: string) => {
-    const added = withSession("new", run, at, 60);
+  const withId = (id: string) => {
+    const added = add("new", gym, "thu", 60);
     if (added.kind !== "add-session") return added;
     return { ...added, session: { ...added.session, id: id as PlannedSessionId } };
   };
-  const first = session("one", run, "sat-am", 60, "key");
-  const second = session("one", run, "sun-am", 60, "optional");
+  const first = session("one", run, "sat 09:00", 60, "key", "fixed");
+  const second = session("one", run, "sun", 60, "optional");
   const base = {
     today: "wed",
-    slots,
     past: [{ type: "one", sport: run, tier: "key", ratings: legs(9) }],
     note: "About this week",
   } as const;
   const both = week({
     ...base,
     plan: [
-      { ...first, id: one, slotId: mine as SlotId },
-      { ...second, id: other, slotId: theirs as SlotId },
+      { ...first, id: one },
+      { ...second, id: other },
     ],
   });
   const alone = week({
     ...base,
-    plan: [{ ...first, id: one, slotId: mine as SlotId }],
+    plan: [{ ...second, id: one }],
     logged: [done(mine, { on: "tue", legs: 3 })],
   });
   const proposals: Parameters<typeof propose>[2][] = [
@@ -136,24 +122,24 @@ function compareIds(mine: string, theirs: string, title: string): void {
     { because: [because("P2", theirs)] },
     { edits: [drop(mine)] },
     { edits: [drop(theirs)] },
-    { edits: [drop(mine), move(theirs, "thu-pm")] },
-    { edits: [move(mine, theirs)] },
-    { edits: [move(theirs, mine), move(mine, "thu-pm")] },
+    { edits: [move(theirs, "thu"), drop(mine)] },
+    { edits: [substitute(mine, "thu")], assume: [cannotAttend(mine)] },
+    { edits: [substitute(mine, "thu")], assume: [cannotAttend(theirs)] },
     { assume: [giveUp(mine)] },
     { assume: [giveUp(theirs)] },
-    { assume: [skip(mine)], edits: [drop(mine)] },
-    { assume: [skip(theirs)], edits: [drop(mine)] },
-    { assume: [without(mine)] },
-    { assume: [without(theirs)] },
-    { assume: [named(theirs, "thu-pm")] },
-    { assume: [named(mine, theirs)] },
+    { assume: [giveUp(mine), put(theirs, "sat 09:00")] },
+    { assume: [put(mine, "sun 10:00"), giveUp(theirs)] },
+    { assume: [skip(mine)] },
+    { assume: [skip(theirs)] },
+    { assume: [withId(theirs)] },
+    { assume: [withId(mine), withId(theirs)] },
   ];
   for (const parts of proposals) {
     const said = () => `${title} ${JSON.stringify(parts)}`;
-    const onDay = { ...both, requestedOn: slots[0]?.date ?? both.requestedOn };
-    compare(onDay, propose("", accepted(), parts).proposal, () => `${said()}, today`);
-    compare(both, propose("", accepted(), parts).proposal, said);
-    compare(alone, propose("", accepted(), parts).proposal, () => `${said()}, alone`);
+    const { proposal } = propose("", accepted(), parts);
+    compare({ ...both, requestedOn: first.date }, proposal, () => `${said()}, today`);
+    compare(both, proposal, said);
+    compare(alone, proposal, () => `${said()}, alone`);
   }
 }
 
@@ -162,5 +148,7 @@ export function comparePair(mine: string, theirs: string): void {
   const title = `${JSON.stringify(mine)} and ${JSON.stringify(theirs)}`;
   if (isSportName(mine) && isSportName(theirs)) compareSports(named(mine), named(theirs), title);
   if (isSessionType(mine) && isSessionType(theirs)) compareTypes(mine, theirs, title);
-  if (mine !== theirs && isSlotId(mine) && isSlotId(theirs)) compareIds(mine, theirs, title);
+  if (mine !== theirs && isPlannedSessionId(mine) && isPlannedSessionId(theirs)) {
+    compareIds(mine, theirs, title);
+  }
 }

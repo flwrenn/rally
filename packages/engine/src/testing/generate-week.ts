@@ -1,5 +1,7 @@
 import {
+  type AddedSession,
   type Assumption,
+  type BlockedTime,
   type CalendarDate,
   type Edit,
   ENGLISH_EMERGENCY_WORDS,
@@ -7,22 +9,22 @@ import {
   type Exception,
   FRENCH_EMERGENCY_WORDS,
   FRENCH_HEALTH_WORDS,
+  IDEAS,
   type LoggedSession,
-  type NamedSession,
+  type Place,
   type PlannedSession,
   type Proposal,
   type ReplanRequest,
   type SessionSport,
-  type Slot,
-  type SlotId,
   TIERS,
+  type TimeOfDay,
+  toBlockedTime,
   toLoggedSession,
   toPlannedSession,
   toReplanRequest,
-  toSlot,
   type WeekSession,
 } from "../index.ts";
-import { climb, gym, named, run, sessionId, slotId, value } from "../scenarios/build.ts";
+import { climb, gym, named, run, sessionId, value } from "../scenarios/build.ts";
 
 /** Draws from one seed, so that a week can be made again from its number. */
 type Random = {
@@ -61,28 +63,33 @@ function randomFrom(seed: number): Random {
  */
 function drawOdds({ pick, chance }: Random) {
   return {
-    overlap: pick([0, 0.1, 0.5]),
-    emptySlot: pick([0.05, 0.3, 0.6]),
-    misfit: pick([0, 0, 0.1]),
+    timed: pick([0, 0.3, 0.6, 1]),
+    fixed: pick([0, 0.15, 0.5]),
     assume: pick([0, 0.3, 0.9]),
     oddEdit: pick([0, 0, 0.1]),
-    badTarget: pick([0, 0.05, 0.4]),
+    badTarget: pick([0, 0, 0.05, 0.4]),
     explain: pick([0, 0.4, 1]),
     dropKey: pick([0, 0, 0.8]),
     isCrowded: chance(0.05),
     disguise: pick([0, 0.5]),
-    edit: pick([0.25, 0.25, 0.7]),
+    edit: pick([0.1, 0.25, 0.7]),
   };
 }
+
+/** The open hours of one day, from and to a minute. */
+type Window = { readonly from: number; readonly to: number };
 
 /** What stays the same for all the draws of one week. */
 type Setting = {
   readonly random: Random;
   readonly odds: ReturnType<typeof drawOdds>;
+  readonly theme: Theme;
   readonly monday: string;
   readonly today: string;
-  /** All slots on two days, often at the same time, so that many rules meet on a few sessions. */
-  readonly isDense: boolean;
+  /** The hours that are left open on each day, in one or two parts. */
+  readonly windows: readonly (readonly Window[])[];
+  /** The few days that most sessions are on, so that many rules meet on a few sessions. */
+  readonly days: readonly number[];
   /** The few sports of the week, so that sessions often share one. Empty for any sport. */
   readonly sports: readonly SessionSport[];
   readonly types: (typeof TYPE_SETS)[number];
@@ -232,11 +239,6 @@ function time(minutes: number): string {
   return `${text(Math.floor(minutes / 60))}:${text(minutes % 60)}`;
 }
 
-function lengthOf(slot: Slot): number {
-  const minutes = (text: string) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3));
-  return minutes(slot.end) - minutes(slot.start);
-}
-
 /** The same text to a reader who ignores letter case and accents. */
 function disguise({ random, odds }: Setting, text: string): string {
   const { pick, chance } = random;
@@ -261,110 +263,169 @@ function drawType(setting: Setting): string {
   return disguise(setting, setting.random.pick<string>(setting.types));
 }
 
-function drawSlot(setting: Setting, id: string, date: string): Slot {
-  const { upTo, pick, chance } = setting.random;
-  const usualStart = chance(0.08) ? pick([0, 0, 1380, 1410, 30 * upTo(47)]) : 360 + 30 * upTo(26);
-  const start = Math.min(usualStart + (chance(0.15) ? pick([1, 1, 5, 29]) : 0), 1438);
-  const end = Math.min(
-    start + pick([45, 60, 60, 90, 90, 120, 180, chance(0.3) ? 15 : 60, chance(0.5) ? 300 : 600]),
-    1439,
-  );
-  const sports = Array.from({ length: 1 + upTo(3) }, () => drawSport(setting));
-  return value(toSlot({ id, date, start: time(start), end: time(end), sports }));
-}
-
 /**
- * Slots for a missed session whose only way back is the slot of another one,
- * which has somewhere else to go. P3 needs that. The last slot would also do,
- * until something in the note or the plan takes it.
+ * What a week is about. In "pairs", gym sessions and runs share a day at known
+ * times, which P1 needs. In "full", sessions fill the open hours to the minute,
+ * so that a missed one has no way back but the hours of another, which P3 needs.
  */
-function drawTightSlots({ random, monday, today }: Setting): Slot[] {
-  const { upTo, pick } = random;
-  const [missed, other] = pick([
-    [gym, climb],
-    [run, gym],
-    [climb, run],
-    [gym, run],
-  ]);
-  const past = (Date.parse(today) - Date.parse(monday)) / DAY;
-  const ahead = Math.min(past, 5);
-  const at = (id: string, day: number, start: string, end: string, ...sports: SessionSport[]) =>
-    value(toSlot({ id, date: addDays(monday, day), start, end, sports }));
-  return [
-    at("slot-missed", upTo(Math.max(1, past)), "18:00", "19:00", missed),
-    at("slot-shared", ahead, "18:00", "19:30", other, missed),
-    at("slot-room", ahead + 1, "18:00", "20:00", other),
-    ...(random.chance(0.6) ? [at("slot-way-out", ahead + 1, "08:00", "09:30", missed, other)] : []),
-  ];
-}
+const THEMES = ["any", "any", "any", "pairs", "full"] as const;
+type Theme = (typeof THEMES)[number];
 
-function drawDenseSlots(setting: Setting): Slot[] {
-  const { random, monday } = setting;
-  const { upTo, pick } = random;
-  const day = upTo(6);
-  return Array.from({ length: 4 + upTo(4) }, (_, index) => {
-    const start = pick([480, 540, 600, 660, 720, 840, 960]);
-    const end = start + pick([60, 90, 120, 180]);
-    const sports = Array.from({ length: 1 + upTo(2) }, () => drawSport(setting));
-    const date = addDays(monday, day + pick([0, 0, 1]));
-    const id = `slot-${index}`;
-    return value(toSlot({ id, date, start: time(start), end: time(end), sports }));
+/** Mostly a few open hours a day, so that sessions compete for them. */
+function drawWindows({ upTo, pick, chance }: Random, theme: Theme): Window[][] {
+  if (theme === "full") {
+    const day = [{ from: 480, to: 480 + pick([60, 90, 120]) }];
+    return Array.from({ length: 7 }, () => (chance(0.1) ? [] : day));
+  }
+  const isWide = theme === "pairs" || chance(0.3);
+  return Array.from({ length: 7 }, () => {
+    if (isWide || chance(0.15)) return [{ from: 360, to: 1320 }];
+    if (chance(0.08)) return [];
+    if (chance(0.05)) return [{ from: 0, to: 1440 }];
+    const from = pick([360, 420, 480, 540]) + (chance(0.1) ? 1 : 0);
+    const first = { from, to: from + pick([30, 60, 90, 120, 121, 150, 180, 240]) };
+    if (chance(0.5)) return [first];
+    const later = first.to + pick([1, 30, 60, 300]);
+    return [first, { from: later, to: later + 30 * (1 + upTo(8)) }];
   });
 }
 
-function drawSlots(setting: Setting): Slot[] {
-  if (setting.isDense) return drawDenseSlots(setting);
-  const { random, odds, monday } = setting;
-  const slots = random.chance(0.5) ? drawTightSlots(setting) : [];
-  const prefix = random.chance(0.2) ? "cr\u00e9neau" : "slot";
-  for (let index = 1 + random.upTo(odds.isCrowded ? 24 : 9); index > 0; index -= 1) {
-    const slot = drawSlot(setting, `${prefix}-${index}`, addDays(monday, random.upTo(7)));
-    const overlaps = slots.some(
-      ({ date, start, end }) => date === slot.date && start < slot.end && slot.start < end,
-    );
-    if (!overlaps || random.chance(odds.overlap)) slots.push(slot);
-  }
-  return random.shuffled(slots);
+function toBlock(date: string, { from, to }: Window, sports?: SessionSport[]): BlockedTime {
+  const span = { date, start: time(from), end: time(to) };
+  return value(toBlockedTime(sports ? { ...span, sports } : span));
 }
 
-function drawSession(setting: Setting, id: string, slot: Slot): WeekSession {
-  const { upTo, pick, chance } = setting.random;
-  const isMisfit = chance(setting.odds.misfit);
-  const sport = isMisfit ? drawSport(setting) : pick([slot.sports[0] ?? run, ...slot.sports]);
-  const length = lengthOf(slot);
-  const fitting = chance(0.5) ? length : 1 + upTo(length);
-  const planned = value(
+/** Everything outside the windows, in parts that sometimes overlap, and some hours of one sport. */
+function drawBlocked(setting: Setting): BlockedTime[] {
+  const { random, monday, windows } = setting;
+  const { upTo, pick, chance } = random;
+  const outside = windows.flatMap((open, day) => {
+    const date = addDays(monday, day);
+    const edges = [0, ...open.flatMap(({ from, to }) => [from, to]), 1440];
+    return edges.flatMap((from, index) => {
+      const to = edges[index + 1];
+      return index % 2 === 0 && to !== undefined && to > from ? [toBlock(date, { from, to })] : [];
+    });
+  });
+  const extra = Array.from({ length: pick([0, 0, 1, 2, 4]) }, () => {
+    const from = 30 * upTo(47);
+    const to = Math.min(1440, from + pick([30, 60, 180, 600]));
+    const sports = Array.from({ length: 1 + upTo(2) }, () => drawSport(setting));
+    const date = addDays(monday, pick([0, ...setting.days]));
+    return toBlock(date, { from, to }, chance(0.8) ? sports : undefined);
+  });
+  return random.shuffled([...outside, ...extra]);
+}
+
+/** A day and maybe a start time, mostly one at which a session of that length has room. */
+function drawPlace(
+  setting: Setting,
+  day: number,
+  minutes: number,
+  timed = setting.odds.timed,
+): Place {
+  const { random, monday, windows } = setting;
+  const { upTo, pick, chance } = random;
+  const date = addDays(monday, day) as CalendarDate;
+  if (!chance(timed)) return { date };
+  const [first = { from: 480, to: 720 }, ...rest] = windows[day] ?? [];
+  const { from, to } = pick([first, ...rest]);
+  const at = pick([
+    from,
+    to - minutes,
+    from + 30 * upTo(8),
+    from + 30 * upTo(30),
+    to - minutes + 1,
+  ]);
+  const start = Math.max(0, Math.min(1439, chance(0.05) ? upTo(1440) : at));
+  return { date, start: time(start) as TimeOfDay };
+}
+
+function drawMinutes({ random, windows, theme }: Setting, day: number): number {
+  const { upTo, pick, chance } = random;
+  const [window] = windows[day] ?? [];
+  const open = window ? window.to - window.from : 60;
+  if (theme === "full" && chance(0.8)) return pick([open, open, open / 2, 60]);
+  const part = pick([open, open / 2, open / 3, open - 30, open - 60, open + 1]);
+  if (chance(0.3)) return Math.max(1, Math.round(part));
+  return chance(0.03)
+    ? pick([600, 961, 1440, 1441, 3000])
+    : pick([30, 45, 60, 60, 90, 120, 1 + upTo(180)]);
+}
+
+function drawDay({ random, days }: Setting): number {
+  const [first = 0, ...rest] = days;
+  return random.chance(0.75) ? random.pick([first, ...rest]) : random.upTo(7);
+}
+
+function drawPlanned(setting: Setting, id: string, date: string, minutes: number): PlannedSession {
+  const confirmed = { kind: "confirmed", confirmedAt: "2026-02-20T08:00:00.000Z" } as const;
+  return value(
     toPlannedSession({
-      ...sport,
+      ...drawSport(setting),
       id,
       userId,
-      date: slot.date,
+      date,
       sessionType: drawType(setting),
-      tier: pick(TIERS),
-      minutes: isMisfit && chance(0.5) ? length + 1 : fitting,
-      confirmation: chance(0.8)
-        ? entered
-        : { kind: "confirmed", confirmedAt: "2026-02-20T08:00:00.000Z" },
+      tier: setting.random.pick(TIERS),
+      minutes,
+      confirmation: setting.random.chance(0.8) ? entered : confirmed,
     }),
   );
-  const place = { ...planned, slotId: slot.id };
-  return chance(0.2)
-    ? { ...place, fixed: true, cantAttend: chance(0.6) }
-    : { ...place, fixed: false };
 }
 
-function drawPlan(setting: Setting, slots: readonly Slot[]): WeekSession[] {
-  const { pick, chance, shuffled } = setting.random;
-  // A session and a slot may share an ID, because the two are never compared.
-  const prefix = pick(["session", "session", "s\u00e9ance", "slot"]);
-  const plan = slots.flatMap((slot, index) => {
-    const isEmpty = slot.id === "slot-room" || (slot.id === "slot-way-out" && chance(0.7));
-    if (isEmpty || chance(setting.odds.emptySlot)) return [];
-    const first = drawSession(setting, `${prefix}-${index}`, slot);
-    if (!chance(setting.odds.overlap / 5)) return [first];
-    return [first, drawSession(setting, `${prefix}-${index}-too`, slot)];
+/** Where the plan of a tidy week puts its next session, after the ones that are there. */
+function takeRoom(
+  { random, windows, theme }: Setting,
+  used: Map<number, number>,
+  day: number,
+  wanted: number,
+): { from: number; minutes: number } | undefined {
+  const [window] = windows[day] ?? [];
+  if (window === undefined) return undefined;
+  const { pick, chance } = random;
+  const usual = theme === "pairs" ? pick([120, 179, 180, 181, 240, 360, 400]) : 0;
+  const after = used.get(day);
+  const gap = after === undefined || chance(0.1) ? 0 : usual;
+  const from = (after ?? window.from) + gap;
+  const minutes = Math.min(wanted, window.to - from);
+  if (minutes < 1) return undefined;
+  used.set(day, from + minutes);
+  return { from, minutes };
+}
+
+function drawPlan(setting: Setting): WeekSession[] {
+  const { odds, theme, monday, random } = setting;
+  const { upTo, pick, chance, shuffled } = random;
+  const prefix = pick(["session", "session", "s\u00e9ance", "log"]);
+  const count = odds.isCrowded ? 12 : (theme === "full" ? 4 : 1) + upTo(7);
+  const isTidy = chance(0.8);
+  const used = new Map<number, number>();
+  const plan = Array.from({ length: count }, (_, index): WeekSession[] => {
+    const day = theme === "full" ? upTo(7) : drawDay(setting);
+    const wanted = drawMinutes(setting, day);
+    const room = isTidy ? takeRoom(setting, used, day, wanted) : undefined;
+    if (isTidy && room === undefined) return [];
+    const minutes = room?.minutes ?? wanted;
+    const date = addDays(monday, day) as CalendarDate;
+    const start = room && chance(odds.timed) ? { start: time(room.from) as TimeOfDay } : {};
+    const place = room ? { date, ...start } : drawPlace(setting, day, minutes);
+    const planned = { ...drawPlanned(setting, `${prefix}-${index}`, date, minutes), ...place };
+    return [
+      chance(odds.fixed)
+        ? { ...planned, fixed: true, cantAttend: chance(0.4) }
+        : { ...planned, fixed: false },
+    ];
   });
-  return shuffled(plan);
+  return shuffled(plan.flat());
+}
+
+function drawNextPlan(setting: Setting): PlannedSession[] {
+  const { upTo, pick, chance } = setting.random;
+  return Array.from({ length: pick([0, 0, 1, 3]) }, (_, index) => {
+    const day = chance(0.7) ? 7 : 7 + upTo(7);
+    return drawPlanned(setting, `next-${index}`, addDays(setting.monday, day), 60);
+  });
 }
 
 function drawRatings({ random, usualRating }: Setting) {
@@ -424,8 +485,11 @@ function drawLogs(setting: Setting, plan: readonly WeekSession[]) {
       minutes: chance(0.8) ? 60 : 30 + upTo(60),
     };
     if (chance(0.3)) {
-      // A plan that was deleted since leaves the log a link to nothing.
-      log(fields, chance(0.2) ? `deleted-${count}` : undefined);
+      // A plan that was deleted since leaves the log a link to nothing. Others name a session of
+      // next week, or one that only looks like it, because the note adds it.
+      const link = pick([`deleted-${count}`, `next-${upTo(3)}`, `added-${upTo(4)}`]);
+      const isTaken = logged.some(({ plannedSessionId }) => plannedSessionId === link);
+      log(fields, chance(0.3) && !isTaken ? link : undefined);
       continue;
     }
     const id = `earlier-${earlierPlan.length}`;
@@ -473,149 +537,125 @@ function drawNote(setting: Setting): string | undefined {
     .join("");
 }
 
-/** A session that the note names, mostly in an empty slot that suits it. */
-function sportOf(each: SessionSport): SessionSport {
-  return each.sport === "other"
-    ? { sport: "other", sportName: each.sportName }
-    : { sport: each.sport };
-}
-
-function drawNamedSession(setting: Setting, request: ReplanRequest, index: number): NamedSession {
-  const { random, odds } = setting;
-  const { pick, chance } = random;
-  const { slots, plan, logged, earlierPlan } = request;
-  const isOdd = chance(odds.oddEdit);
-  const taken = new Set<string>(plan.map((session) => session.slotId));
-  // The note adds no second session of a sport to a day, so most weeks do not ask for one.
-  const empty = random
-    .shuffled(slots)
-    .find(
-      ({ id, date, sports }) =>
-        !taken.has(id) &&
-        !plan.some((each) => each.date === date && each.sport === sports[0]?.sport),
-    );
-  const slot = empty !== undefined && !isOdd ? empty : pick([empty, ...slots]);
-  const sport = (!isOdd && slot?.sports[0]) || drawSport(setting);
-  const history = [...logged, ...earlierPlan];
-  const known = random.shuffled(history).find((past) => past.sport === sport.sport);
-  const planned = pick([undefined, ...plan, ...earlierPlan]);
-  const ownId = sessionId(`named-${chance(0.15) ? 0 : index}`);
-  // An ID that only looks like a planned one, or that a log has, is still a new one.
-  const lookAlike = pick([
-    drawStranger(setting, request),
-    sessionId(logged[0]?.id ?? "log-0"),
-    logged.find((log) => log.plannedSessionId?.startsWith("deleted"))?.plannedSessionId ??
-      sessionId("deleted-1"),
-  ]);
-  const isRepeated = isOdd && chance(0.6);
-  const id = (isRepeated && planned?.id) || (chance(0.1) ? lookAlike : ownId);
-  const { sessionType, minutes } = value(
-    toPlannedSession({
-      ...sport,
-      id,
-      userId,
-      date: slot?.date ?? setting.monday,
-      sessionType: known && chance(0.7) ? disguise(setting, known.sessionType) : drawType(setting),
-      tier: "optional",
-      minutes: known && chance(0.4) ? known.minutes : Math.min(45, slot ? lengthOf(slot) : 45),
-      confirmation: entered,
-    }),
-  );
-  const fromLogs = (["sessionType", "minutes"] as const).filter(() => chance(0.25));
-  const at = slot && chance(0.9) ? slot.id : pick([slotId("added-0"), slotId("nowhere")]);
-  // The type has no tier. One that comes along from an untyped caller must not count.
-  const stray = chance(0.1) ? { tier: pick(TIERS) } : {};
-  return { ...sport, ...stray, id, slotId: at, sessionType, minutes, fromLogs };
-}
-
-/** One or two orders on a day that holds a session, so that some repeat or contradict each other. */
-function drawOrders({ random }: Setting, { plan, weekStart }: ReplanRequest): Assumption[] {
-  const { pick, chance } = random;
-  // Often a day that no planned session is on, because an edit can bring two sessions there.
-  const anyDay = addDays(weekStart, random.upTo(7)) as CalendarDate;
-  const planned = pick([undefined, ...plan])?.date ?? weekStart;
-  const date = chance(0.5) ? anyDay : planned;
-  const order = (): Assumption => ({
-    kind: "order",
-    date,
-    first: pick(["strength", "endurance"]),
-  });
-  return chance(0.4) ? [order(), order()] : [order()];
-}
-
-function drawAssumptions(setting: Setting, request: ReplanRequest): Assumption[] {
-  const { random, odds } = setting;
-  const { upTo, pick, chance, shuffled } = random;
-  if (!chance(request.note === undefined ? odds.assume / 4 : odds.assume)) return [];
-  const slots = request.slots.map((slot) => slot.id);
-  const [often = slotId("added-0")] = slots;
-  const [known] = request.slots;
-  const drawOne = (index: number): Assumption[] => {
-    const planned = pick([sessionId("unknown"), ...request.plan.map((session) => session.id)]);
-    // One slot comes up often, so that two assumptions meet on it.
-    const removed = pick([slotId("added-0"), slotId("added-1"), often, often, ...slots]);
-    switch (upTo(7)) {
-      case 0:
-        return [{ kind: "give-up", sessionId: planned }];
-      case 5: {
-        const [today] = shuffled(request.plan).filter(({ date }) => date === request.requestedOn);
-        const skipped = chance(0.8) ? today?.id : undefined;
-        return [{ kind: "skip", sessionId: skipped ?? planned }];
-      }
-      case 1:
-        return [{ kind: "remove-slot", slotId: removed }];
-      case 2: {
-        const listed = request.slots.find((slot) => slot.id === removed)?.sports ?? [];
-        const sports = [...listed.filter(() => chance(0.5)), drawSport(setting)];
-        return [{ kind: "remove-slot", slotId: removed, sports: sports.slice(0, upTo(3)) }];
-      }
-      case 3:
-        return drawOrders(setting, request);
-      case 4: {
-        const session = drawNamedSession(setting, request, index);
-        if (chance(0.6)) return [{ kind: "add-session", session }];
-        const id = chance(0.85) ? `brought-${index}` : pick(["added-0", ...slots]);
-        const own = drawSlot(setting, id, addDays(request.weekStart, upTo(7)));
-        const slot = { ...own, sports: [...own.sports, sportOf(session)] };
-        const slotted = chance(0.85) ? { ...session, slotId: slot.id } : session;
-        return [{ kind: "add-session", session: slotted, slot }];
-      }
-      default: {
-        // The note may describe a slot that the template already has.
-        if (known && chance(0.15)) return [{ kind: "add-slot", slot: known }];
-        const repeated = pick(["added-0", "added-0", "added-1", ...slots]);
-        // The same weekday of another week is as much outside this one as next Monday is.
-        const day = chance(0.1) ? pick([-7, 7, 9, 365]) : upTo(9) - 1;
-        const date = addDays(request.weekStart, day);
-        const slot = drawSlot(setting, chance(0.6) ? `added-${index}` : repeated, date);
-        return [{ kind: "add-slot", slot }];
-      }
-    }
-  };
-  const drawn = Array.from({ length: 1 + upTo(odds.isCrowded ? 12 : 4) }, (_, index) =>
-    drawOne(index),
-  ).flat();
-  const wayOut = request.slots.find((slot) => slot.id === "slot-way-out");
-  if (wayOut !== undefined && chance(0.6)) {
-    const [sport] = wayOut.sports;
-    const removed = { kind: "remove-slot", slotId: wayOut.id } as const;
-    drawn.push(sport && chance(0.6) ? { ...removed, sports: [sport] } : removed);
-  }
-  return shuffled(drawn);
-}
-
 /** An ID that no session of the week has, though it may look like one. */
-function drawStranger({ random }: Setting, { plan, earlierPlan }: ReplanRequest) {
+function drawStranger({ random }: Setting, { plan, earlierPlan, nextPlan }: ReplanRequest) {
   const like = plan[0]?.id ?? "session-1";
   const text = random.pick([
     "unknown",
     earlierPlan[0]?.id ?? "unknown",
+    nextPlan[0]?.id ?? "unknown",
     like.toUpperCase(),
     like.normalize("NFD").replace(/\p{M}/gu, ""),
     `${like}0`,
     like.slice(0, -1),
   ]);
   return plan.some((session) => session.id === text) ? sessionId("unknown") : sessionId(text);
+}
+
+/** The average length plus 10%, rounded up to 5 minutes, or something close to it. */
+function drawUsualMinutes(setting: Setting, sport: SessionSport, logged: readonly LoggedSession[]) {
+  const same = logged.filter((log) => log.sport === sport.sport);
+  if (same.length === 0) return 45;
+  const total = same.reduce((sum, { minutes }) => sum + minutes, 0);
+  const usual = Math.ceil((total / same.length) * 0.22 - 1e-9) * 5;
+  const other = setting.random.pick([usual - 5, usual + 5, same[0]?.minutes ?? usual]);
+  return Math.max(1, setting.random.chance(0.8) ? usual : other);
+}
+
+/** A session that the note adds, mostly on a day that has none of its sport. */
+function drawAdded(setting: Setting, request: ReplanRequest, index: number): AddedSession {
+  const { random, odds } = setting;
+  const { pick, chance, shuffled } = random;
+  const { plan, logged, earlierPlan } = request;
+  const isOdd = chance(odds.oddEdit);
+  const sport = drawSport(setting);
+  const isTaken = (each: number) =>
+    plan.some(
+      ({ date, sport: other }) => date === addDays(setting.monday, each) && other === sport.sport,
+    );
+  const [quiet] = shuffled([0, 1, 2, 3, 4, 5, 6]).filter((each) => !isTaken(each));
+  const day = chance(0.03) ? pick([-1, 7]) : isOdd ? drawDay(setting) : (quiet ?? drawDay(setting));
+  const known = shuffled([...logged, ...earlierPlan]).find((past) => past.sport === sport.sport);
+  const minutes = chance(0.5)
+    ? drawUsualMinutes(setting, sport, logged)
+    : drawMinutes(setting, day);
+  const planned = pick([undefined, ...plan, ...earlierPlan, ...request.nextPlan]);
+  const lookAlike = pick([drawStranger(setting, request), sessionId(logged[0]?.id ?? "log-0")]);
+  const ownId = sessionId(`added-${chance(0.15) ? 0 : index}`);
+  const id = (isOdd && chance(0.6) && planned?.id) || (chance(0.1) ? lookAlike : ownId);
+  const typed = drawPlanned(setting, id, setting.monday, minutes);
+  const sessionType =
+    known && chance(0.7) ? disguise(setting, known.sessionType) : typed.sessionType;
+  // The type has no tier. One that comes along from an untyped caller must not count.
+  const stray = chance(0.1) ? { tier: pick(TIERS) } : {};
+  return {
+    ...sport,
+    ...stray,
+    ...drawPlace(setting, day, minutes),
+    id,
+    sessionType: sessionType as AddedSession["sessionType"],
+    minutes: typed.minutes,
+    fromLogs: (["sessionType", "minutes"] as const).filter(() => chance(0.25)),
+    isExtra: chance(0.2),
+  };
+}
+
+function drawAssumptions(setting: Setting, request: ReplanRequest): Assumption[] {
+  const { random, odds, monday, windows } = setting;
+  const { upTo, pick, chance, shuffled } = random;
+  if (!chance(request.note === undefined ? odds.assume / 4 : odds.assume)) return [];
+  const drawSpan = (): BlockedTime => {
+    const day = drawDay(setting);
+    const [window = { from: 480, to: 600 }] = windows[day] ?? [];
+    const some = 30 * upTo(47);
+    const span = pick([
+      { from: 0, to: 1440 },
+      window,
+      { from: window.from, to: Math.min(1440, window.from + 60) },
+      { from: Math.max(0, window.from - 60), to: window.from + 1 },
+      { from: some, to: Math.min(1440, some + 30 * (1 + upTo(10))) },
+    ]);
+    const sports = Array.from({ length: 1 + upTo(2) }, () => drawSport(setting));
+    return toBlock(addDays(monday, day), span, chance(0.3) ? sports : undefined);
+  };
+  const drawOne = (index: number): Assumption[] => {
+    const about = pick([sessionId("unknown"), ...request.plan.map((session) => session.id)]);
+    const minutes = request.plan.find(({ id }) => id === about)?.minutes ?? 60;
+    switch (upTo(9)) {
+      case 0:
+        return [{ kind: "give-up", sessionId: about }];
+      case 1: {
+        const [today] = shuffled(request.plan).filter(({ date }) => date === request.requestedOn);
+        return [{ kind: "skip", sessionId: (chance(0.8) ? today?.id : undefined) ?? about }];
+      }
+      case 2: {
+        const [fixed] = shuffled(request.plan).filter((session) => session.fixed);
+        return [
+          { kind: "cannot-attend", sessionId: (chance(0.8) ? fixed?.id : undefined) ?? about },
+        ];
+      }
+      case 3:
+      case 4: {
+        const day = chance(0.03) ? pick([-1, 7]) : drawDay(setting);
+        return [{ kind: "put", sessionId: about, ...drawPlace(setting, day, minutes) }];
+      }
+      case 5:
+        return [{ kind: "add-session", session: drawAdded(setting, request, index) }];
+      case 6:
+        return [{ kind: "open", ...drawSpan() }];
+      case 7:
+        return [{ kind: "block", ...drawSpan() }];
+      default: {
+        const date = addDays(monday, drawDay(setting)) as CalendarDate;
+        const order = (): Assumption => {
+          return { kind: "order", date, first: pick(["strength", "endurance"]) };
+        };
+        return Array.from({ length: pick([1, 1, 2, 3]) }, order);
+      }
+    }
+  };
+  const count = 1 + upTo(odds.isCrowded ? 12 : 4);
+  return Array.from({ length: count }, (_, index) => drawOne(index)).flat();
 }
 
 /**
@@ -626,78 +666,66 @@ function drawEdits(
   setting: Setting,
   request: ReplanRequest,
   assumptions: readonly Assumption[],
+  isLighter: boolean,
 ): Edit[] {
-  const { random, odds, today } = setting;
-  const { pick, chance } = random;
-  const added = assumptions.flatMap((each) => (each.kind === "add-slot" ? [each.slot] : []));
-  const slots = random.shuffled([...request.slots, ...added]);
-  const isDone = (session: WeekSession) =>
-    request.logged.some((log) => log.plannedSessionId === session.id);
-  const taken = new Set<string>(request.plan.map((session) => session.slotId));
-  const edits: Edit[] = [];
-  const isEdited = (session: WeekSession) => edits.some((edit) => edit.sessionId === session.id);
-
-  const suits = (session: WeekSession, slot: Slot) =>
-    slot.date >= today &&
-    lengthOf(slot) >= session.minutes &&
-    slot.sports.some((sport) => sport.sport === session.sport);
-  const goodSlots = (session: WeekSession) =>
-    slots.filter((slot) => !taken.has(slot.id) && suits(session, slot));
-  const dropOne = (session: WeekSession) => {
-    edits.push({ kind: "drop", sessionId: session.id, reason });
-    taken.delete(session.slotId);
+  const { random, odds, today, monday } = setting;
+  const { upTo, pick, chance } = random;
+  const isDone = ({ id }: WeekSession) => request.logged.some((log) => log.plannedSessionId === id);
+  const put = new Set(assumptions.flatMap((each) => (each.kind === "put" ? [each.sessionId] : [])));
+  const away = new Set(
+    assumptions.flatMap((each) => (each.kind === "cannot-attend" ? [each.sessionId] : [])),
+  );
+  const past = (Date.parse(today) - Date.parse(monday)) / DAY;
+  const drawTarget = (session: WeekSession): Place => {
+    const usual = chance(0.5) ? past + upTo(7 - past) : Math.max(past, drawDay(setting));
+    const own = (Date.parse(session.date) - Date.parse(monday)) / DAY;
+    const later = Math.min(6, Math.max(past, own + 1));
+    const day = chance(odds.badTarget)
+      ? upTo(10) - 1
+      : pick([usual, usual, isLighter ? later : own]);
+    return drawPlace(setting, day, session.minutes);
   };
-  const place = (session: WeekSession, target: SlotId) => {
-    taken.add(target);
-    taken.delete(session.slotId);
-    const kind = session.fixed !== chance(odds.oddEdit) ? "substitute" : "move";
-    edits.push({ kind, sessionId: session.id, slotId: target, reason: pick(["", ...REASONS]) });
+  const place = (session: WeekSession): Edit => {
+    const isAway = session.fixed && (session.cantAttend || away.has(session.id));
+    const kind = isAway !== chance(odds.oddEdit) ? "substitute" : "move";
+    return { kind, sessionId: session.id, reason: pick(["", ...REASONS]), ...drawTarget(session) };
   };
-  /** Empties a slot that suits a session, by a move or a drop of the session that holds it. */
-  const makeRoom = (forSession: WeekSession) => {
-    for (const session of request.plan) {
-      const own = slots.find((slot) => slot.id === session.slotId);
-      if (session.fixed || isDone(session) || isEdited(session)) continue;
-      if (own === undefined || !suits(forSession, own)) continue;
-      const [target] = goodSlots(session);
-      if (target !== undefined) return place(session, target.id);
-      if (forSession.tier === "key" && chance(0.5)) return dropOne(session);
-    }
+  /** Takes the day of a session that has to go for it. */
+  const pushOut = (missed: WeekSession): Edit[] => {
+    const isFree = (each: WeekSession) => !each.fixed && !isDone(each) && !put.has(each.id);
+    const other = random.shuffled(request.plan).find((each) => each.date >= today && isFree(each));
+    if (other === undefined) return [];
+    const gone: Edit = chance(0.7) ? { kind: "drop", sessionId: other.id, reason } : place(other);
+    const { date } = other;
+    return [gone, { kind: "move", sessionId: missed.id, date, reason: pick(REASONS) }];
   };
-
-  for (const session of request.plan) {
-    if (isDone(session) && !chance(odds.oddEdit)) continue;
-    if (isEdited(session)) continue;
-    const isAway = session.fixed && session.cantAttend;
+  const [missed] = request.plan.filter(
+    (each) => each.date < today && !each.fixed && !isDone(each) && !put.has(each.id),
+  );
+  if (missed && chance(setting.theme === "full" ? 0.8 : 0.05)) return pushOut(missed);
+  const edits = request.plan.flatMap((session): Edit[] => {
+    const isOdd = chance(odds.oddEdit);
+    if ((isDone(session) || put.has(session.id)) && !isOdd) return [];
+    const isAway = session.fixed && (session.cantAttend || away.has(session.id));
     const needsHelp = session.date < today || isAway;
-    if (session.fixed && !isAway && !chance(0.1)) continue;
+    if (session.fixed && !isAway && !chance(0.15)) return [];
     const isSacrificed = session.tier === "key" && !needsHelp && chance(odds.dropKey);
-    if (!isSacrificed && !chance(needsHelp ? 0.7 : odds.edit)) continue;
-    if (isSacrificed || chance(needsHelp ? 0.2 : 0.45)) {
-      dropOne(session);
-      continue;
-    }
-    if (goodSlots(session).length === 0 && chance(0.8)) makeRoom(session);
-    const [first, ...rest] = goodSlots(session);
-    const plain = session.slotId.normalize("NFD").replace(/\p{M}/gu, "");
-    const like = slotId(pick([session.slotId.toUpperCase(), plain, `${session.slotId}0`]));
-    const anywhere = pick([slotId("nowhere"), like, ...slots.map((slot) => slot.id)]);
-    if (first && !chance(odds.badTarget)) place(session, pick([first, ...rest]).id);
-    else if (chance(odds.badTarget)) place(session, anywhere);
-  }
-
+    if (!isSacrificed && !chance(needsHelp ? 0.7 : odds.edit)) return [];
+    const isDropped = isSacrificed || (session.fixed && !isAway) || chance(needsHelp ? 0.2 : 0.35);
+    return isDropped ? [{ kind: "drop", sessionId: session.id, reason }] : [place(session)];
+  });
   const stranger = drawStranger(setting, request);
   if (chance(odds.oddEdit)) edits.push({ kind: "drop", sessionId: stranger, reason });
   for (let count = 2; count > 0 && chance(odds.oddEdit * 2); count -= 1) {
     const joining = assumptions.flatMap((each) => (each.kind === "add-session" ? [each] : []));
     const known = [...request.plan, ...joining.map((each) => each.session)];
     const again = pick([stranger, ...known.map((session) => session.id)]);
-    const target = pick([slotId("nowhere"), ...slots.map((slot) => slot.id)]);
     const kind = pick<Edit["kind"]>(["move", "substitute", "drop"]);
+    const target = drawPlace(setting, upTo(7), 60);
     edits.push(
       kind === "drop"
         ? { kind, sessionId: again, reason }
-        : { kind, sessionId: again, slotId: target, reason },
+        : { kind, sessionId: again, reason, ...target },
     );
   }
   return random.shuffled(edits);
@@ -727,49 +755,86 @@ function drawExceptions(
 
 export type GeneratedWeek = { readonly request: ReplanRequest; readonly proposal: Proposal };
 
-/** An invented week and a proposal for it. The same seed gives the same week. */
-export function generateWeek(seed: number): GeneratedWeek {
-  const random = randomFrom(seed);
-  const { pick, chance } = random;
+function drawSetting(random: Random): Setting {
+  const { upTo, pick, chance } = random;
   const monday = pick(MONDAYS);
-  const isDense = chance(0.35);
-  const setting: Setting = {
-    isDense,
+  const day = upTo(6);
+  const theme = pick(THEMES);
+  const odds = drawOdds(random);
+  const anyDays = pick([
+    [0, 1, 2, 3, 4, 5, 6],
+    [day, day + 1],
+    [day, 5, 6],
+  ]);
+  const anySports = chance(0.6)
+    ? pick([[gym, run], [run], [run, climb], NAME_SETS[0].map((name) => named(name))])
+    : [];
+  return {
     random,
-    odds: drawOdds(random),
+    odds: theme === "pairs" ? { ...odds, timed: 1 } : odds,
+    theme,
     monday,
     today: addDays(monday, pick([0, 1, 2, 3, 4, 5, 6, 2, 3, 4])),
-    sports: chance(isDense ? 0.9 : 0.4)
-      ? pick([[gym, run], [run], [run, climb], NAME_SETS[0].map((name) => named(name))])
-      : [],
+    windows: drawWindows(random, theme),
+    days: theme === "pairs" ? [5, 6] : anyDays,
+    sports: theme === "pairs" ? [gym, run] : anySports,
     types: pick<Setting["types"]>(TYPE_SETS),
     names: pick<Setting["names"]>(NAME_SETS),
     usualRating: pick([3, 6, 7, 7, 8, 8, 9]),
   };
-  const slots = drawSlots(setting);
-  const plan = drawPlan(setting, slots);
+}
+
+function drawRequest(setting: Setting): ReplanRequest {
+  const plan = drawPlan(setting);
   const { logged, earlierPlan } = drawLogs(setting, plan);
-  const request = value(
+  return value(
     toReplanRequest({
-      weekStart: monday,
+      weekStart: setting.monday,
       requestedOn: setting.today,
-      slots,
+      blocked: drawBlocked(setting),
       plan,
       logged,
       earlierPlan,
+      nextPlan: drawNextPlan(setting),
       note: drawNote(setting),
-      continuesPastEmergency: chance(0.7),
+      continuesPastEmergency: setting.random.chance(0.7),
     }),
   );
+}
+
+function drawProposal(setting: Setting, request: ReplanRequest): Proposal {
+  const { pick, chance } = setting.random;
   const assumptions = drawAssumptions(setting, request);
+  const idea = chance(0.1) ? "lighter-week" : pick([...IDEAS]);
   return {
-    request,
-    proposal: {
-      week: chance(0.3) ? "lighter" : "ordinary",
-      assumptions,
-      edits: drawEdits(setting, request, assumptions),
-      exceptions: drawExceptions(setting, request, assumptions),
-      noteMentions: chance(0.06) ? pick(["health", "emergency"]) : "nothing",
-    },
+    idea,
+    assumptions,
+    edits: drawEdits(setting, request, assumptions, idea === "lighter-week"),
+    exceptions: drawExceptions(setting, request, assumptions),
+    noteMentions: chance(0.06) ? pick(["health", "emergency"]) : "nothing",
   };
+}
+
+/** An invented week and a proposal for it. The same seed gives the same week. */
+export function generateWeek(seed: number): GeneratedWeek {
+  const setting = drawSetting(randomFrom(seed));
+  const request = drawRequest(setting);
+  return { request, proposal: drawProposal(setting, request) };
+}
+
+/** An invented week with up to four proposals, some of them the same week told in another order. */
+export function generateReplan(seed: number): {
+  readonly request: ReplanRequest;
+  readonly proposals: readonly Proposal[];
+} {
+  const setting = drawSetting(randomFrom(seed));
+  const request = drawRequest(setting);
+  const { upTo, pick, chance, shuffled } = setting.random;
+  const proposals: Proposal[] = [];
+  for (let count = upTo(5); count > 0; count -= 1) {
+    const [earlier] = shuffled(proposals);
+    if (earlier === undefined || chance(0.6)) proposals.push(drawProposal(setting, request));
+    else proposals.push({ ...earlier, idea: pick([...IDEAS]), edits: shuffled(earlier.edits) });
+  }
+  return { request, proposals };
 }

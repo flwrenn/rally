@@ -61,7 +61,7 @@ The deterministic engine, the "propose edits" function, and about 30 eval scenar
 - The engine implements every rule in `docs/RULES.md`, and each rule carries its ID, kind, grade, and citation in code.
 - About 30 scenarios exist, each one week with automatic limit checks and two or three written expectations. The scenarios in the repo are invented. The owner also runs retold versions of real missed weeks, which stay out of the repo (D69).
 - The rule tests run in `pnpm check`. The model scenario suite runs on demand and has saved a report in the repo that names the model.
-- The user can ask for a replan of the current week with an optional note and get more than one proposal. The user sees the week before and after with a reason per change for each proposal, and accepts one whole or rejects them all (D79).
+- The user can ask for a replan of the current week with an optional note and get up to three proposals (D85). The user sees the week before and after with a reason per change for each proposal, and accepts one whole or rejects them all (D79).
 
 *Order:* write the scenarios before the code they judge.
 
@@ -69,9 +69,9 @@ The deterministic engine, the "propose edits" function, and about 30 eval scenar
 
 *Started early:* the engine, on 2026-12-22, while milestone 2 is open (D75). The model call, the database fields, and the interface wait.
 
-*Settle first:* O4, O14, O25, and O34 before the model call. The other questions from O15 to O38 before a user relies on a verdict.
+*Settle first:* O4 before the model call. O39 to O42 before a user relies on a verdict.
 
-*Settled:* O2, O3, O5, O6, and O10, on 2026-12-21 (D64 to D68). O13 on 2026-12-22 (D76).
+*Settled:* O2, O3, O5, O6, and O10, on 2026-12-21 (D64 to D68). O13 on 2026-12-22 (D76). O14 to O38, on 2026-12-25 (D83 to D89).
 
 *After this milestone:* the second part of the coach review (D27) becomes possible. It has no date.
 

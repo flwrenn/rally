@@ -27,3 +27,13 @@ export type Verdict = {
   readonly noteMentions: NoteMention;
   readonly breaks: readonly Break[];
 };
+
+/** The engine's answer to all the proposals of one replan (D85). */
+export type Review = {
+  /** One for each proposal, in the same order. */
+  readonly verdicts: readonly Verdict[];
+  /** The places in the list of the proposals that lead to the same week as an earlier one. */
+  readonly repeats: readonly number[];
+  /** The note calls for a lighter week, and no accepted proposal is one. */
+  readonly lacksLighterWeek: boolean;
+};

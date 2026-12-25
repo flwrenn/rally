@@ -16,7 +16,7 @@ type PlannedSessionFields = {
   readonly date: CalendarDate;
   readonly sessionType: SessionType;
   readonly tier: Tier;
-  /** Required, because a session must fit its slot whole (D40, D60). */
+  /** Required, because a session must fit the open hours of its day whole (D40, D83). */
   readonly minutes: Minutes;
 } & SessionSport;
 

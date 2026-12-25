@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
 import {
   type Assumption,
+  type BlockedTime,
+  isPlannedSessionId,
   isSessionType,
-  isSlotId,
   isSportName,
   isTimeOfDay,
   type LoggedSession,
   type SessionType,
-  type Slot,
   type TimeOfDay,
   toReplanRequest,
 } from "../index.ts";
@@ -17,14 +17,13 @@ import {
   giveUp,
   gym,
   move,
+  open,
   propose,
   run,
   session,
-  slot,
   unplanned,
   value,
   week,
-  withSlot,
 } from "../scenarios/build.ts";
 import { compare } from "./compare.ts";
 import { comparePair } from "./compare-text.ts";
@@ -48,7 +47,7 @@ const PARTS = [
 
 test("the source gives up its constants", () => {
   expect(STRINGS).toEqual(expect.arrayContaining(["ahead", "drop", "gym", "trail-running"]));
-  expect(NUMBERS).toEqual(expect.arrayContaining([3, 7, 60, 180, 360, 86_400_000]));
+  expect(NUMBERS).toEqual(expect.arrayContaining([3, 7, 60, 180, 1_440, 86_400_000]));
   expect(PATTERNS.length).toBeGreaterThan(3);
 });
 
@@ -93,7 +92,7 @@ test("a note with a constant or a match of a pattern anywhere near a listed word
 test("a label or an ID with a constant or a match of a pattern in it", () => {
   const samples = matching(60, ["row", "long run", " easy", "x", "2"]);
   for (const text of new Set([...STRINGS.flatMap(cased), ...samples])) {
-    if (!isSessionType(text) && !isSlotId(text) && !isSportName(text)) continue;
+    if (!isSessionType(text) && !isPlannedSessionId(text) && !isSportName(text)) continue;
     for (const base of ["row", "Séance dure"]) {
       comparePair(base, text);
       comparePair(base, `${base}${text}`);
@@ -119,15 +118,10 @@ test("any two constants are two labels", () => {
 test("a reason with a constant or a match of a pattern in it, or of a length from the source", () => {
   const broken = week({
     today: "wed",
-    slots: [
-      slot("sat-am", "09:00", "10:00", gym),
-      slot("sat-pm", "10:00", "11:00", run),
-      slot("sun-am", "09:00", "10:00", run),
-    ],
     plan: [
-      session("lift", gym, "sat-am", 60, "key"),
-      session("jog", run, "sat-pm", 60, "key"),
-      session("next", run, "sun-am", 60, "key"),
+      session("lift", gym, "sat 09:00", 60, "key"),
+      session("jog", run, "sat 10:00", 60, "key"),
+      session("next", run, "sun", 60, "key"),
     ],
     past: ["jog", "next"].map((type) => {
       const ratings = [{ legs: 9 }, { legs: 9 }, { legs: 9 }];
@@ -148,7 +142,7 @@ test("a reason with a constant or a match of a pattern in it, or of a length fro
         [because("P1", "jog", why), because("P2", "jog", "Invented.")],
         [because("P1", "jog", "Invented."), because("P2", "next", why)],
       ]) {
-        const edits = [{ ...move("next", "sun-am"), reason: why }];
+        const edits = [{ ...move("next", "sun"), reason: why }];
         const { proposal } = propose("", accepted(), { because: reasons, edits });
         compare(broken, proposal, () =>
           JSON.stringify({ why: why.slice(0, 90), reasons: reasons.length }),
@@ -165,7 +159,7 @@ const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}` as TimeOfDay;
 const minuteOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
-test("a slot that starts, ends, or lasts as a constant says", () => {
+test("a blocked time and a session that start, end, or last as a constant says", () => {
   const times = STRINGS.filter((each) => isTimeOfDay(each)).map(minuteOf);
   const lengths = NUMBERS.filter((each) => Number.isInteger(each) && each > 0 && each < 1_440);
   const marks = new Set([0, 1_439, ...times, ...lengths, ...lengths.map((each) => 1_439 - each)]);
@@ -180,12 +174,17 @@ test("a slot that starts, ends, or lasts as a constant says", () => {
       const situation = chosen[(index * 3 + turn) % chosen.length];
       if (situation === undefined) continue;
       const { request, proposal, title } = situation;
-      const at = (index + turn) % request.slots.length;
-      const slots = request.slots.map(
-        (each, place): Slot =>
+      const said = () => `${title}, ${clock(from)} to ${clock(to)}`;
+      const at = (index + turn) % request.blocked.length;
+      const blocked = request.blocked.map(
+        (each, place): BlockedTime =>
           place === at ? { ...each, start: clock(from), end: clock(to) } : each,
       );
-      compare({ ...request, slots }, proposal, () => `${title}, ${clock(from)} to ${clock(to)}`);
+      compare({ ...request, blocked }, proposal, said);
+      const edits = proposal.edits.map((edit) =>
+        edit.kind === "drop" ? edit : { ...edit, start: clock(from) },
+      );
+      compare(request, { ...proposal, edits }, said);
     }
   }
 });
@@ -226,7 +225,7 @@ test("a session as long, or as many days ago, as a constant says", () => {
         ),
       );
       const logged = [unplanned("race", run, "wed", 60, { legs: 9 }), ...logs];
-      const plan = [session("jog", run, "thu-pm", 60, "key")];
+      const plan = [session("jog", run, "thu", 60, "key")];
       const request = week({ today: "wed", plan, logged });
       compare(request, nothing, () => `${old} and ${recent}, ${age} days apart`);
     }
@@ -238,8 +237,10 @@ test("as many of something as a constant says", () => {
   const all = [...new Set(counts.flatMap((each) => [each - 1, each, each + 1]))];
   const request = week({
     today: "wed",
-    slots: [slot("sat-am", "09:00", "10:00", gym), slot("sat-pm", "10:00", "11:00", run)],
-    plan: [session("lift", gym, "sat-am", 60, "key"), session("jog", run, "sat-pm", 60, "key")],
+    plan: [
+      session("lift", gym, "sat 09:00", 60, "key"),
+      session("jog", run, "sat 10:00", 60, "key"),
+    ],
     note: "About this week",
   });
   const [example] = week({
@@ -261,11 +262,9 @@ test("as many of something as a constant says", () => {
     }
     const assumptions = [...many((index): Assumption => giveUp(`x-${index}`)), giveUp("lift")];
     compare(request, { ...nothing, assumptions }, () => `${count} assumptions`);
-    const added = many((index) =>
-      withSlot({ ...slot("sun-am", "00:00", "00:01", gym), id: `n-${index}` as Slot["id"] }),
-    );
-    const edits = [move("jog", "sun-am")];
-    compare(request, { ...nothing, edits, assumptions: added }, () => `${count} added slots`);
+    const opened = [...many(() => open("sun 12:00-13:00", gym)), open("sat 08:00-09:00")];
+    const edits = [move("jog", "sat 07:30")];
+    compare(request, { ...nothing, edits, assumptions: opened }, () => `${count} opened times`);
     const logs = many((index): LoggedSession => {
       const id = `log-${index}` as LoggedSession["id"];
       return { ...example, id, ratings: { legs: index === 0 ? 0 : 9 } as LoggedSession["ratings"] };

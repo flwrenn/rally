@@ -29,7 +29,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "function toBouts({ entries, after }: ReplanWeek, history: readonly TieredLog[]): Bout[] {\n  const done = history.map(({ log, tier }): Bout => {\n    const slot = entries.find((entry) => entry.log === log)?.ownSlot;",
       "replace": "function toBouts({ entries, after, available }: ReplanWeek, history: readonly TieredLog[]): Bout[] {\n  const done = history.map(({ log, tier }): Bout => {\n    const own = entries.find((entry) => entry.log === log)?.ownSlot;\n    const slot = available.find(({ id }) => id === own?.id);",
-      "change": "A session done today has no known start when the note takes away the slot it was done in, so P1 breaks for its pair whatever the gap."
+      "change": "A session done today has no known start when the note takes away the slot it was done in, so P1 breaks for its pair whatever the gap.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r5-05",
@@ -57,14 +58,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "return { ...log, tier, start };",
       "replace": "const planned = entries.find((entry) => entry.log === log)?.session;\n    return { ...log, sessionType: planned?.sessionType ?? log.sessionType, tier, start };",
-      "change": "A session of this week that is done is expected to rate like the session type that was planned and not like the one that was logged."
+      "change": "A session of this week that is done is expected to rate like the session type that was planned and not like the one that was logged.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r5-09",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "!heldBefore.some((held) => clashes(held.slot, slot))",
       "replace": "!heldBefore.some(\n        (held) => !held.edits.some(({ kind }) => kind === \"drop\") && clashes(held.slot, slot),\n      )",
-      "change": "P3 counts the slot of a session that the proposal drops as free, so a missed session that moves elsewhere no longer needs a reason in a full week."
+      "change": "P3 counts the slot of a session that the proposal drops as free, so a missed session that moves elsewhere no longer needs a reason in a full week.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r5-10",
@@ -78,7 +81,8 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "areas: highAreas(bout, history) }",
       "replace": "areas: highAreas(bout, history.filter(({ log }) => log.date < bout.date)) }",
-      "change": "The expected rating of a session leaves out what was logged on the same day, so a session today can fall short of the three ratings it needs."
+      "change": "The expected rating of a session leaves out what was logged on the same day, so a session today can fall short of the three ratings it needs.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r5-12",
@@ -92,14 +96,16 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "export function breaksOfP3({ after, available, heldBefore }: ReplanWeek): Break[] {\n  const free = available.filter((slot) => !heldBefore.some((held) => clashes(held.slot, slot)));\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];",
       "replace": "export function breaksOfP3({ after, available, heldBefore, heldAfter }: ReplanWeek): Break[] {\n  return after.flatMap(({ session, wasMissed }) => {\n    if (!wasMissed || session.tier === \"key\") return [];\n    const taken = [...heldBefore, ...heldAfter.filter((held) => held.session.id !== session.id)];\n    const free = available.filter((slot) => !taken.some((held) => clashes(held.slot, slot)));",
-      "change": "P3 does not count a free slot as free when another session of the proposal moves into it, so the week looks full although it had room before the edits."
+      "change": "P3 does not count a free slot as free when another session of the proposal moves into it, so the week looks full although it had room before the edits.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r5-14",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "entries.find((entry) => entry.log === log)?.ownSlot",
       "replace": "entries.find(\n      ({ session, log: own }) =>\n        own === log ||\n        (!log.plannedSessionId && session.sport === log.sport && session.date === log.date),\n    )?.ownSlot",
-      "change": "A logged session that was not planned takes the start of a planned session of the same sport on that day, so P1 judges a gap that nobody knows."
+      "change": "A logged session that was not planned takes the start of a planned session of the same sport on that day, so P1 judges a gap that nobody knows.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r5-15",
@@ -120,14 +126,16 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "isDropped(held) && mayPushOut(session, held.session)",
       "replace": "isDropped(held) && session.tier === \"key\" && held.session.tier === \"optional\"",
-      "change": "L2 lets the alternative of a key session take the slot of a dropped optional session but not of a dropped supporting one, although both are of a lower tier."
+      "change": "L2 lets the alternative of a key session take the slot of a dropped optional session but not of a dropped supporting one, although both are of a lower tier.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r5-18",
       "file": "packages/engine/src/replan/slot.ts",
       "find": "const length = minuteOfDay(slot.end) - minuteOfDay(slot.start);",
       "replace": "const end = slot.end === \"23:59\" ? 24 * 60 : minuteOfDay(slot.end);\n  const length = end - minuteOfDay(slot.start);",
-      "change": "A slot that ends at 23:59 counts as lasting until midnight, so a session that is one minute longer than the slot fits it."
+      "change": "A slot that ends at 23:59 counts as lasting until midnight, so a session that is one minute longer than the slot fits it.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r5-19",
@@ -135,10 +143,7 @@
       "find": "available.some((slot) => fits(session, slot))",
       "replace": "available.some(({ sports }) => sports.some((sport) => isSameSport(sport, session)))",
       "change": "L4 takes any available slot that lists the sport of the dropped key session, even one that is too short for it, so a key session that can no longer take place counts as sacrificed.",
-      "ported": {
-        "find": "(slot) => fits(session, slot) && (!session.fixed || slot.id === session.slotId),",
-        "replace": "(slot) =>\n      slot.sports.some((sport) => isSameSport(sport, session)) &&\n      (!session.fixed || slot.id === session.slotId),"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r5-20",

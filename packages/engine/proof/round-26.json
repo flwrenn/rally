@@ -8,7 +8,8 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "const sports = slot.sports.filter((sport) => !lost.some((each) => isSameSport(each, sport)));",
       "replace": "const sports = lost.reduce((left, each) => {\n      const at = left.findIndex((sport) => isSameSport(each, sport));\n      return left.filter((_, index) => index !== at);\n    }, slot.sports);",
-      "change": "When a slot lists a sport twice, taking that sport away removes only the first entry, so a session of the sport may stay in the slot."
+      "change": "When a slot lists a sport twice, taking that sport away removes only the first entry, so a session of the sport may stay in the slot.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-02",
@@ -22,28 +23,32 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "const named = assumptions.flatMap((each) => (each.kind === \"add-session\" ? [each.session] : []));",
       "replace": "const givenUp = assumptions.flatMap((each) => (each.kind === \"give-up\" ? [each.sessionId] : []));\n  const named = assumptions\n    .flatMap((each) => (each.kind === \"add-session\" ? [each.session] : []))\n    .filter(({ id }) => !givenUp.includes(id));",
-      "change": "A give-up that carries the ID of a session that the note names takes that session out of the week, although only a planned session can be given up, so no rule judges the named one."
+      "change": "A give-up that carries the ID of a session that the note names takes that session out of the week, although only a planned session can be given up, so no rule judges the named one.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-04",
       "file": "packages/engine/src/replan/week.ts",
       "find": "const removed = removals.filter((each) => each.slotId === slot.id);",
       "replace": "const isGone = (id: SlotId) => removals.some((each) => each.slotId === id && !each.sports);\n    const isAdded = (other: Slot) =>\n      assumptions.some((each) => each.kind === \"add-slot\" && each.slot === other);\n    const day = slots.filter((other) => other.date === slot.date && !isAdded(other));\n    if (day.length > 0 && day.every(({ id }) => isGone(id))) return [];\n    const removed = removals.filter((each) => each.slotId === slot.id);",
-      "change": "A day whose slots of the template are all taken away counts as a day off, so a slot that the note adds on that day is not available."
+      "change": "A day whose slots of the template are all taken away counts as a day off, so a slot that the note adds on that day is not available.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-05",
       "file": "packages/engine/src/replan/week.ts",
       "find": "const orders = assumptions.filter((each) => each.kind === \"order\");",
       "replace": "const gone = entries.filter(({ state }) => state === \"given up\");\n  const orders = assumptions\n    .filter((each) => each.kind === \"order\")\n    .filter(({ date }) => !gone.some(({ session }) => session.date === date));",
-      "change": "The order that the note asks for on a day is dropped when the note also gives up a session of that day, so P1 judges the two sessions that are left by their tiers."
+      "change": "The order that the note asks for on a day is dropped when the note also gives up a session of that day, so P1 judges the two sessions that are left by their tiers.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-06",
       "file": "packages/engine/src/replan/week.ts",
       "find": "return { session: { ...session, tier: \"optional\" }, wasMissed: false, isNew: true, slot };",
       "replace": "const replaced = entries.find(\n      (entry) => entry.state === \"given up\" && isSameSport(entry.session, session),\n    );\n    const tier = replaced?.session.tier ?? \"optional\";\n    return { session: { ...session, tier }, wasMissed: false, isNew: true, slot };",
-      "change": "A session that the note names takes the tier of a session of the same sport that the note gives up, as if it stood in for that one, and is not optional."
+      "change": "A session that the note names takes the tier of a session of the same sport that the note gives up, as if it stood in for that one, and is not optional.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-07",
@@ -51,38 +56,39 @@
       "find": "state === \"ahead\" || log?.date === ownSlot.date;",
       "replace": "state === \"ahead\" || (log?.date ?? request.requestedOn) === ownSlot.date;",
       "change": "A session with nothing logged counts as logged today, so a session of today that the note gives up still holds its slot.",
-      "ported": {
-        "find": "const holds = (state === \"ahead\" && !isAway) || log?.date === ownSlot.date;",
-        "replace": "const holds =\n      (state === \"ahead\" && !isAway) || (log?.date ?? request.requestedOn) === ownSlot.date;"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-08",
       "file": "packages/engine/src/replan/week.ts",
       "find": "removed.some((each) => each.sports === undefined)) return [];",
       "replace": "removed.some((each) => each.sports === undefined)) {\n      const isUsed = assumptions.some(\n        (each) => each.kind === \"add-session\" && each.session.slotId === slot.id,\n      );\n      if (!isAhead || !isOnlyOne || !isUsed) return [];\n    }",
-      "change": "A slot that the note takes away stays available when the note also names a session for it, although taking a slot away wins, so L3 does not report a session that is placed there."
+      "change": "A slot that the note takes away stays available when the note also names a session for it, although taking a slot away wins, so L3 does not report a session that is placed there.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-09",
       "file": "packages/engine/src/replan/week.ts",
       "find": "const available = availableSlots(slots, request, assumptions);\n  const entries = toEntries(request, assumptions, proposal.edits);",
       "replace": "const entries = toEntries(request, assumptions, proposal.edits);\n  const doneToday = entries.filter(\n    ({ log, ownSlot }) => log?.date === request.requestedOn && log.date === ownSlot.date,\n  );\n  // Once a session of today is done, the slots before it are over.\n  const available = availableSlots(slots, request, assumptions).filter(\n    ({ date, end }) =>\n      !doneToday.some(({ ownSlot }) => ownSlot.date === date && end <= ownSlot.start),\n  );",
-      "change": "Once a session of today is done, a slot of today that ends before it counts as past, although a slot of today is still available."
+      "change": "Once a session of today is done, a slot of today that ends before it counts as past, although a slot of today is still available.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-10",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "const logged = request.logged.filter((log) => isSameSport(log, session));",
       "replace": "const supplies = (log: (typeof request.logged)[number], to: NamedSession) =>\n    isSameSport(log, to) &&\n    to.fromLogs.every((field) =>\n      field === \"minutes\"\n        ? log.minutes === to.minutes\n        : foldLabel(log.sessionType) === foldLabel(to.sessionType),\n    );\n  const used = named\n    .slice(0, named.indexOf(session))\n    .flatMap((each) => (each.fromLogs[0] && request.logged.find((log) => supplies(log, each))) ?? []);\n  const logged = request.logged.filter((log) => isSameSport(log, session) && !used.includes(log));",
-      "change": "A logged session supplies the length or the type of one named session only, so L1 refuses a second named session that rests on the same logged one."
+      "change": "A logged session supplies the length or the type of one named session only, so L1 refuses a second named session that rests on the same logged one.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-11",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "return session && slot && daysBetween(session.date, slot.date) <= 0;",
       "replace": "if (!session || !slot) return false;\n    const days = daysBetween(session.date, slot.date);\n    const lostItsSlot = proposal.assumptions.some(\n      (each) => each.kind === \"remove-slot\" && !each.sports && each.slotId === session.slotId,\n    );\n    return days < 0 || (days === 0 && !lostItsSlot);",
-      "change": "In a lighter week a session whose slot the note takes away may move to another slot of the same day, although L5 allows only a later day."
+      "change": "In a lighter week a session whose slot the note takes away may move to another slot of the same day, although L5 allows only a later day.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-12",
@@ -90,10 +96,7 @@
       "find": "const session = week.entries.find((entry) => entry.session.id === edit.sessionId)?.session;\n    if (edit.kind === \"move\") return session?.fixed;\n    return !session || !isMarkedAway(session) ||",
       "replace": "const entry = week.entries.find((each) => each.session.id === edit.sessionId);\n    const session = entry?.session;\n    if (edit.kind === \"move\") return session?.fixed;\n    const isAway = session?.fixed && (session.cantAttend || entry?.state === \"missed\");\n    return !session || !isAway ||",
       "change": "L2 accepts an alternative for a fixed session whose day has passed as if the user had marked it \"can't attend\".",
-      "ported": {
-        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
-        "replace": "const isAway = entry?.isAway || (entry?.session.fixed && entry.state === \"missed\");\n    return !entry || !isAway || !isFreeFor(entry, edit, week);"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-13",
@@ -101,24 +104,23 @@
       "find": "available.some((slot) => fits(session, slot));",
       "replace": "available.some((slot) => slot.id !== session.slotId && fits(session, slot));",
       "change": "L4 looks for a slot other than the one that the dropped key session leaves, so the session counts as lost when its own slot is the only one that fits it.",
-      "ported": {
-        "find": "canTakePlace(entry, available) && kept",
-        "replace": "canTakePlace(\n      entry,\n      available.filter(({ id }) => session.fixed || id !== session.slotId),\n    ) && kept"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-14",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "known.filter(({ id }) => id === session.id)",
       "replace": "known.filter(({ id }) => id.localeCompare(session.id) === 0)",
-      "change": "L1 compares IDs by dictionary order, so a named session is refused when its ID and a planned one differ only in how an accented letter is encoded."
+      "change": "L1 compares IDs by dictionary order, so a named session is refused when its ID and a planned one differ only in how an accented letter is encoded.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-15",
       "file": "packages/engine/src/replan/limits.ts",
       "find": ".filter((held) => clashes(held.slot, slot))\n    .every(",
       "replace": ".filter((held) => clashes(held.slot, slot))\n    .filter((held) => {\n      const wait = Date.parse(`${slot.date}T${held.slot.start}Z`) - Date.parse(`${slot.date}T${slot.start}Z`);\n      return wait < session.minutes * 60_000;\n    })\n    .every(",
-      "change": "L2 counts only the minutes of the alternative and not its whole slot, so a slot is free although a held slot overlaps its end, and the break is reported under L3 and not under L2."
+      "change": "L2 counts only the minutes of the alternative and not its whole slot, so a slot is free although a held slot overlaps its end, and the break is reported under L3 and not under L2.",
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-16",
@@ -126,10 +128,7 @@
       "find": "!isMarkedAway(session) || !isFreeFor(session, edit, week);",
       "replace": "!isMarkedAway(session) || !isFreeFor(session, edit, week) ||\n      // One alternative is enough, and the note may have named it.\n      week.named.some((each) => isSameSport(each, session) && foldLabel(each.sessionType) === foldLabel(session.sessionType));",
       "change": "A session that the note names counts as the one alternative for a fixed session of the same sport and type, so L2 refuses the substitute for that one.",
-      "ported": {
-        "find": "return !entry?.isAway || !isFreeFor(entry, edit, week);",
-        "replace": "const { session } = entry ?? {};\n    if (!entry?.isAway || !session || !isFreeFor(entry, edit, week)) return true;\n    // One alternative is enough, and the note may have named it.\n    return week.named.some(\n      (each) =>\n        isSameSport(each, session) &&\n        foldLabel(each.sessionType) === foldLabel(session.sessionType),\n    );"
-      }
+      "retired": "D83 replaced slots with blocked times, and the code that this bug changed is gone. The engine at 0bb1fdc still has it."
     },
     {
       "id": "r26-17",
@@ -157,7 +156,8 @@
       "file": "packages/engine/src/replan/request.ts",
       "find": "return (Date.parse(to) - Date.parse(from)) / 86_400_000;",
       "replace": "const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;\n  // December comes after January only in the year before.\n  return from.slice(5, 7) === \"01\" && to.slice(5, 7) === \"12\" ? days + 365 : days;",
-      "change": "A day in December always counts as one after a day in January, so in a lighter week a move from 1 January back to 30 December counts as a move to a later day."
+      "change": "A day in December always counts as one after a day in January, so in a lighter week a move from 1 January back to 30 December counts as a move to a later day.",
+      "retired": "The engine asks for the number of days between two dates only to know whether it is exactly one, or whether a date is in a week. The mistake changes neither answer, so it cannot change a verdict (D83)."
     }
   ]
 }
