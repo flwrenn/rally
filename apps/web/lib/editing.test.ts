@@ -167,6 +167,20 @@ test("the form keeps to what belongs together once its session was changed elsew
   });
 });
 
+test("the hidden half keeps an entry that the record took, until another log is on the plan", () => {
+  const week = (more: object) =>
+    weekResponse.parse({ planned: [plan], logged: [{ ...linked, ...more }] });
+  const entered = switchTo(enter(open([plan], [linked]), { effort: "3" }), "plan");
+  // Another client saves the same effort, and later another one.
+  const same = refreshed(entered, week({ effort: 3, revision: 2 }));
+  expect(refreshed(same, week({ effort: 4, revision: 3 })).other).toMatchObject({
+    was: { effort: 4, revision: 3 },
+    draft: { effort: "3" },
+  });
+  const other = { id: "a6fbfd17-028b-490e-818a-e15e1295df16", effort: 4 };
+  expect(refreshed(same, week(other)).other).toMatchObject({ draft: { effort: "4" } });
+});
+
 test("a change is drawn on its own layer while the session stays on its day", () => {
   const pair = open([plan], [linked]);
   expect(landingOf(pair)).toEqual({ day: MON, session: PLAN });

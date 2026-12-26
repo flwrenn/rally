@@ -50,8 +50,8 @@ export type MovePlanLinkResult =
   | { readonly kind: "linked" }
   /** The planned session is not one of this user's usable planned sessions. */
   | { readonly kind: "planned-session-not-usable" }
-  /** No logged session carries out the planned session, so it has no link to move. */
-  | { readonly kind: "planned-session-not-logged" }
+  /** Another logged session than the one it takes the place of is on the planned session, or none. */
+  | { readonly kind: "first-not-on-plan"; readonly onPlan?: Stored<LoggedSession> }
   /** The logged session is not one of this user's. */
   | { readonly kind: "logged-session-not-found" }
   /** The logged session carries out another planned session, which would lose its log. */
@@ -166,12 +166,18 @@ async function loggedSessionOf(
   userId: UserId,
   id: LoggedSessionId,
 ): Promise<Stored<LoggedSession> | undefined> {
-  const rows = await run(db, (driver) =>
-    driver
-      .select(loggedSessionColumns)
-      .from(loggedSessions)
-      .where(and(eq(loggedSessions.id, id), eq(loggedSessions.userId, userId))),
-  );
+  return run(db, (driver) => logWhere(driver, userId, eq(loggedSessions.id, id)));
+}
+
+async function logWhere(
+  driver: Driver,
+  userId: UserId,
+  condition: SQL,
+): Promise<Stored<LoggedSession> | undefined> {
+  const rows = await driver
+    .select(loggedSessionColumns)
+    .from(loggedSessions)
+    .where(and(condition, eq(loggedSessions.userId, userId)));
   return rows.map(loggedSessionFromRow)[0];
 }
 
@@ -204,6 +210,36 @@ async function lockPlan(tx: Transaction, userId: UserId, id: PlannedSessionId): 
   return rows.length > 0;
 }
 
+/** Makes `log` unplanned. Answers false when it is not on the plan, and then changes nothing. */
+async function takeOffPlan(
+  tx: Transaction,
+  userId: UserId,
+  plan: PlannedSessionId,
+  log: LoggedSessionId,
+): Promise<boolean> {
+  const cleared = await tx
+    .update(loggedSessions)
+    .set({ plannedSessionId: null, ...nextLogRevision })
+    .where(
+      and(
+        eq(loggedSessions.id, log),
+        eq(loggedSessions.userId, userId),
+        eq(loggedSessions.plannedSessionId, plan),
+      ),
+    )
+    .returning({ id: loggedSessions.id });
+  return cleared.length > 0;
+}
+
+async function logOnPlan(
+  tx: Transaction,
+  userId: UserId,
+  plan: PlannedSessionId,
+): Promise<{ onPlan?: Stored<LoggedSession> }> {
+  const onPlan = await logWhere(tx, userId, eq(loggedSessions.plannedSessionId, plan));
+  return onPlan ? { onPlan } : {};
+}
+
 /**
  * Saves another attempt at the planned session that `session` names, and puts
  * it in the place of `first` (D43). Both logs stay, and `first` becomes
@@ -224,15 +260,8 @@ export async function saveAttempt(
   if (!isMintedId(first)) return { kind: "first-not-on-plan" };
   return run(db, (driver) =>
     driver.transaction(async (tx) => {
-      const logWhere = async (condition: SQL): Promise<Stored<LoggedSession> | undefined> => {
-        const rows = await tx
-          .select(loggedSessionColumns)
-          .from(loggedSessions)
-          .where(and(condition, eq(loggedSessions.userId, userId)));
-        return rows.map(loggedSessionFromRow)[0];
-      };
       const isUsable = await lockPlan(tx, userId, plannedSessionId);
-      const stored = await logWhere(eq(loggedSessions.id, session.id));
+      const stored = await logWhere(tx, userId, eq(loggedSessions.id, session.id));
       if (stored !== undefined) return { kind: "already-saved", session: stored };
       if (!isUsable) {
         const isDeleted = await wasDeleted(tx, userId, session.id);
@@ -242,21 +271,9 @@ export async function saveAttempt(
       if (!(await insertLog(tx, { ...row, plannedSessionId: null }, session))) {
         return { kind: "deleted" };
       }
-      const cleared = await tx
-        .update(loggedSessions)
-        .set({ plannedSessionId: null, ...nextLogRevision })
-        .where(
-          and(
-            eq(loggedSessions.id, first),
-            eq(loggedSessions.userId, userId),
-            eq(loggedSessions.plannedSessionId, plannedSessionId),
-          ),
-        )
-        .returning({ id: loggedSessions.id });
-      if (cleared.length === 0) {
+      if (!(await takeOffPlan(tx, userId, plannedSessionId, first))) {
         await tx.delete(loggedSessions).where(eq(loggedSessions.id, session.id));
-        const onPlan = await logWhere(eq(loggedSessions.plannedSessionId, plannedSessionId));
-        return { kind: "first-not-on-plan", ...(onPlan && { onPlan }) };
+        return { kind: "first-not-on-plan", ...(await logOnPlan(tx, userId, plannedSessionId)) };
       }
       await tx
         .update(loggedSessions)
@@ -268,17 +285,19 @@ export async function saveAttempt(
 }
 
 /**
- * Moves a planned session's link from the log that holds it to another log, as
- * from an aborted attempt to its redo (D43). Both logs stay.
+ * Moves a planned session's link from `first`, the log that holds it, to
+ * another log, as from an aborted attempt to its redo (D43). Both logs stay.
  */
 export async function movePlanLink(
   db: Database,
   userId: UserId,
   plannedSessionId: PlannedSessionId,
   loggedSessionId: LoggedSessionId,
+  first: LoggedSessionId,
 ): Promise<MovePlanLinkResult> {
   if (!isMintedId(plannedSessionId)) return { kind: "planned-session-not-usable" };
   if (!isMintedId(loggedSessionId)) return { kind: "logged-session-not-found" };
+  if (!isMintedId(first)) return { kind: "first-not-on-plan" };
   return run(db, (driver) =>
     driver.transaction(async (tx) => {
       // A second move of the plan waits here and then reads the first one's
@@ -299,17 +318,9 @@ export async function movePlanLink(
       if (log.plannedSessionId !== null) return { kind: "logged-session-linked-elsewhere" };
 
       // The old link goes first, because the unique constraint is checked at each statement.
-      const cleared = await tx
-        .update(loggedSessions)
-        .set({ plannedSessionId: null, ...nextLogRevision })
-        .where(
-          and(
-            eq(loggedSessions.plannedSessionId, plannedSessionId),
-            eq(loggedSessions.userId, userId),
-          ),
-        )
-        .returning({ id: loggedSessions.id });
-      if (cleared.length === 0) return { kind: "planned-session-not-logged" };
+      if (!(await takeOffPlan(tx, userId, plannedSessionId, first))) {
+        return { kind: "first-not-on-plan", ...(await logOnPlan(tx, userId, plannedSessionId)) };
+      }
       await tx
         .update(loggedSessions)
         .set({ plannedSessionId, ...nextLogRevision })

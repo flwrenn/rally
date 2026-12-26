@@ -299,9 +299,13 @@ export function holdsSession(log: ListedLog, fields: Fields): boolean {
   return typeof kind !== "string" && sameKind(log, kind) && holds(log, fields);
 }
 
-/** Moves the link of `plan` to `log` (D43). Answers what to show when that was not confirmed. */
+/**
+ * Moves the link of `plan` from `first` to `log` (D43). Answers what to show when that was not
+ * confirmed.
+ */
 export async function moveLink(
   plan: ListedPlan,
+  first: ListedLog,
   log: ListedLog,
   send: typeof fetch = fetch,
 ): Promise<string | undefined> {
@@ -309,7 +313,7 @@ export async function moveLink(
     const response = await send("/api/sessions/logged", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id: log.id, plannedSessionId: plan.id }),
+      body: JSON.stringify({ id: log.id, plannedSessionId: plan.id, replaces: first.id }),
       signal: AbortSignal.timeout(ANSWER_MS),
     });
     if (response.ok) return undefined;

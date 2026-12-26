@@ -316,7 +316,7 @@ describe("deleting a log", () => {
     const { userId, plan, log } = await runWithLog();
     const redo = loggedRun(userId, { date: "2026-01-06" });
     await saveLoggedSession(database.db, redo);
-    await movePlanLink(database.db, userId, plan.id, redo.id);
+    await movePlanLink(database.db, userId, plan.id, redo.id, log.id);
 
     const now = [at(2, unplanned(log)), at(2, { ...redo, plannedSessionId: plan.id })];
     for (const [index, { id }] of [log, redo].entries()) {
@@ -346,7 +346,7 @@ describe("deleting a log", () => {
     const attempt = loggedRun(userId, { plannedSessionId: plan.id, date: "2026-01-06" });
     await saveAttempt(database.db, attempt, log.id);
     await deleteLoggedSession(database.db, userId, attempt.id, 1);
-    await movePlanLink(database.db, userId, plan.id, log.id);
+    await movePlanLink(database.db, userId, plan.id, log.id, attempt.id);
     const again = loggedRun(userId, { plannedSessionId: plan.id, date: "2026-01-07" });
     await saveLoggedSession(database.db, again);
 
@@ -430,7 +430,12 @@ describe("deleting a planned session", () => {
 /** Waits until a request is held up by the transaction `tx`. */
 async function untilHeldUp(tx: Transaction) {
   const heldUp = sql`select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))`;
-  await expect.poll(() => tx.execute(heldUp), { interval: 10 }).toMatchObject({ rowCount: 1 });
+  const look = async () => {
+    // A transaction keeps the first answer about the other connections until this clears it.
+    await tx.execute(sql`select pg_stat_clear_snapshot()`);
+    return tx.execute(heldUp);
+  };
+  await expect.poll(look, { interval: 10 }).toMatchObject({ rowCount: 1 });
 }
 
 // PGlite has one connection, so nothing can wait for a lock there.
@@ -543,7 +548,7 @@ describe("requests that arrive at once", () => {
 
       const [renamed, moved] = await Promise.all([
         changePlannedSession(database.db, plannedAs(plan, { sessionType: "Recovery run" }), 1),
-        movePlanLink(database.db, userId, plan.id, redo.id),
+        movePlanLink(database.db, userId, plan.id, redo.id, log.id),
         changeLoggedSession(database.db, loggedAs(log, { minutes: 20 }), 1),
         changeLoggedSession(database.db, loggedAs(redo, { minutes: 25 }), 1),
       ]);
