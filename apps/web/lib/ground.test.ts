@@ -2,10 +2,13 @@ import { expect, test } from "vitest";
 import {
   attemptDraft,
   choose,
+  draftOn,
   drawnMinutes,
   emptyDraft,
   emptySession,
   enter,
+  enterLog,
+  firstDraft,
   idOf,
   logsFor,
   placeOf,
@@ -25,7 +28,14 @@ const ids = [
 ] as const;
 const LOG = "0d9cdb41-bcf8-4423-846c-32127c86d596";
 const base = { sport: "gym", sessionType: "Core" };
-const plan = (id: string, date = WED) => ({ ...base, id, date, minutes: 20, tier: "key" });
+const plan = (id: string, date = WED) => ({
+  ...base,
+  id,
+  date,
+  minutes: 20,
+  tier: "key",
+  revision: 1,
+});
 const log = (plannedSessionId?: string) => ({
   ...base,
   id: LOG,
@@ -34,6 +44,7 @@ const log = (plannedSessionId?: string) => ({
   effort: 4,
   ratings: {},
   plannedSessionId,
+  revision: 1,
 });
 const week = (planned: unknown[], logged: unknown[] = []) =>
   compareWeek(weekResponse.parse({ planned, logged }));
@@ -104,29 +115,58 @@ test("an untouched card has nothing unsaved", () => {
 });
 
 test("another attempt starts like the card, dated today, and is drawn at once", () => {
-  const { fields, attempt } = attemptDraft(core, onPlan, WED);
+  const { fields, first } = attemptDraft(core, onPlan, WED);
   expect(fields).toEqual({ ...emptyDraft(core), date: WED });
-  expect(attempt?.first).toBe(onPlan);
+  expect(first).toBe(onPlan);
   expect(unsavedIn(fields, core, true)).toEqual({ minutes: 20, effort: 0 });
 });
 
 test("the card of a first log is over once the plan has a log", () => {
-  const drafts = { [core.id]: { plan: core, fields: { ...emptyDraft(core), effort: "4" } } };
+  const drafts = {
+    [core.id]: enterLog(firstDraft(core, ids[2]), { ...emptyDraft(core), effort: "4" }),
+  };
   expect(settleDrafts(drafts, [])).toEqual({ open: drafts, saved: [] });
   expect(settleDrafts(drafts, [{ ...onPlan, minutes: 20 }])).toEqual({ open: {}, saved: [] });
   expect(settleDrafts(drafts, [onPlan])).toEqual({
     open: {},
     saved: [{ log: onPlan, changed: true }],
   });
-  const untouched = { [core.id]: { plan: core, fields: emptyDraft(core) } };
+  const untouched = { [core.id]: firstDraft(core, ids[2]) };
   expect(settleDrafts(untouched, [onPlan])).toEqual({ open: {}, saved: [] });
+});
+
+test("a first log is saved once its id is listed, wherever the plan has moved since", () => {
+  const fields = { ...emptyDraft(core), minutes: "15", effort: "4" };
+  const draft = enterLog(firstDraft(core, spare.id), fields);
+  expect(settleDrafts({ [core.id]: draft }, [onPlan, spare])).toEqual({
+    open: {},
+    saved: [{ log: spare, changed: false }],
+  });
+});
+
+test("a card follows its plan where nothing was entered", () => {
+  const plan = { ...core, minutes: 45, date: "2026-12-25" };
+  const card = enterLog(firstDraft(core, ids[2]), { ...emptyDraft(core), effort: "4" });
+  expect(draftOn(plan, card)).toMatchObject({ plan, fields: { ...emptyDraft(plan), effort: "4" } });
+  expect(settleDrafts({ [core.id]: card }, [], [plan]).open[core.id]?.fields.minutes).toBe("45");
+  // Another attempt is dated on the day it is done, whatever day the plan is on.
+  const again = attemptDraft(core, onPlan, core.date);
+  expect(draftOn(plan, again).fields).toMatchObject({ minutes: "45", date: core.date });
+});
+
+test("what was entered stays, also when the plan has the same value for a while", () => {
+  const start = firstDraft(core, ids[2]);
+  const entered = { ...start.fields, minutes: "45", date: "2026-12-25" };
+  const same = { ...core, minutes: 45, date: "2026-12-25" };
+  const card = draftOn(same, enterLog(start, entered));
+  expect(draftOn({ ...core, minutes: 60, date: "2026-12-26" }, card).fields).toEqual(entered);
 });
 
 const blank = attemptDraft(core, onPlan, "2026-12-24");
 const entered = { ...blank, fields: { ...blank.fields, effort: "7" } };
 const [saved] = weekResponse.parse({
   planned: [],
-  logged: [{ ...log(), id: blank.attempt?.id, date: "2026-12-24", minutes: 20, effort: 7 }],
+  logged: [{ ...log(), id: blank.id, date: "2026-12-24", minutes: 20, effort: 7 }],
 }).logged;
 if (saved === undefined) throw new Error("the test built no log");
 
@@ -149,7 +189,7 @@ test("an attempt that is not listed stays open and takes the place of the log on
   // A log with the same values is another log.
   const other = { ...saved, id: spare.id, plannedSessionId: core.id };
   expect(settleDrafts(drafts, [other])).toEqual({
-    open: { [core.id]: { ...entered, attempt: { ...entered.attempt, first: other } } },
+    open: { [core.id]: { ...entered, first: other } },
     saved: [],
   });
 });

@@ -37,7 +37,7 @@ Milestone 6 is done when each of these exists.
 - A one-page processing record. The exemption for organisations under 250 staff does not cover sensitive data [P].
 - A light impact assessment. Sensitive data plus an innovative use arguably meets two of CNIL's nine criteria [I].
 - Data agreements with the host and with the model provider. Most are click-through.
-- Export in a machine-readable format, and delete. Wellness data is not kept past account deletion [P].
+- Export in a machine-readable format, and delete. Wellness data is not kept past account deletion [P]. A log that the user deletes leaves its id and nothing else (D90). Those ids go with the account.
 - Only summaries with no name and no email go to the model.
 - TLS, an encrypted database, and access control.
 - A cloud host. The laptop is not the home for other people's health data.

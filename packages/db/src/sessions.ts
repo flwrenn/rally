@@ -4,20 +4,20 @@ import type {
   LoggedSessionId,
   PlannedSession,
   PlannedSessionId,
-  Tier,
   UsableConfirmation,
   UserId,
 } from "@rally/engine";
-import { and, asc, eq, gte, inArray, lte, type SQL } from "drizzle-orm";
-import { type Database, DatabaseError, run, type Transaction } from "./database.ts";
+import { and, asc, eq, gte, inArray, lte, type SQL, sql } from "drizzle-orm";
+import { type Database, DatabaseError, type Driver, run, type Transaction } from "./database.ts";
 import {
   loggedSessionColumns,
   loggedSessionFromRow,
   plannedSessionColumns,
   plannedSessionFromRow,
+  type Stored,
 } from "./from-row.ts";
 import { isMintedId } from "./ids.ts";
-import { loggedSessions, plannedSessions } from "./schema.ts";
+import { deletedLoggedSessions, loggedSessions, plannedSessions } from "./schema.ts";
 import { loggedSessionToRow, plannedSessionToRow } from "./to-row.ts";
 
 /** Both ends are part of the range. */
@@ -26,7 +26,9 @@ export type DateRange = { readonly from: CalendarDate; readonly to: CalendarDate
 export type SaveLoggedSessionResult =
   | { readonly kind: "saved" }
   /** An earlier request saved the log with this id. It is returned as it is stored. */
-  | { readonly kind: "already-saved"; readonly session: LoggedSession }
+  | { readonly kind: "already-saved"; readonly session: Stored<LoggedSession> }
+  /** The log with this id was deleted, and it does not come back. */
+  | { readonly kind: "deleted" }
   /** The planned session it names is not one of this user's usable planned sessions. */
   | { readonly kind: "planned-session-not-usable" }
   /** Another logged session already carried out the planned session it names (D43). */
@@ -35,27 +37,30 @@ export type SaveLoggedSessionResult =
 export type SaveAttemptResult =
   | { readonly kind: "saved" }
   /** An earlier request saved the log with this id. It is returned as it is stored. */
-  | { readonly kind: "already-saved"; readonly session: LoggedSession }
+  | { readonly kind: "already-saved"; readonly session: Stored<LoggedSession> }
+  /** The log with this id was deleted, and it does not come back. */
+  | { readonly kind: "deleted" }
   /** The planned session it names is not one of this user's usable planned sessions. */
   | { readonly kind: "planned-session-not-usable" }
   /** Another logged session than the one it takes the place of is on the planned session, or none. */
-  | { readonly kind: "first-not-on-plan"; readonly onPlan?: LoggedSession };
+  | { readonly kind: "first-not-on-plan"; readonly onPlan?: Stored<LoggedSession> };
 
 export type MovePlanLinkResult =
   /** The logged session carries out the planned session now, and may have done so before. */
   | { readonly kind: "linked" }
   /** The planned session is not one of this user's usable planned sessions. */
   | { readonly kind: "planned-session-not-usable" }
-  /** No logged session carries out the planned session, so it has no link to move. */
-  | { readonly kind: "planned-session-not-logged" }
+  /** Another logged session than the one it takes the place of is on the planned session, or none. */
+  | { readonly kind: "first-not-on-plan"; readonly onPlan?: Stored<LoggedSession> }
   /** The logged session is not one of this user's. */
   | { readonly kind: "logged-session-not-found" }
   /** The logged session carries out another planned session, which would lose its log. */
   | { readonly kind: "logged-session-linked-elsewhere" };
 
-// The name of the unique constraint in schema.ts.
+// The names of the constraints in schema.ts.
 const ONE_LOG_PER_PLANNED_SESSION = "logged_sessions_planned_session_id_unique";
 const ONE_LOG_PER_ID = "logged_sessions_pkey";
+const PLAN_OF_SAME_USER = "logged_sessions_planned_session_of_same_user_fkey";
 
 // An unconfirmed row is never read (boundary 9). The usable states are listed,
 // not the unusable one, so a state added later is unusable until it is added here.
@@ -64,7 +69,7 @@ const USABLE_CONFIRMATIONS = [
   "confirmed",
 ] as const satisfies readonly UsableConfirmation["kind"][];
 
-function usablePlannedSessionsOf(userId: UserId) {
+export function usablePlannedSessionsOf(userId: UserId) {
   return and(
     eq(plannedSessions.userId, userId),
     inArray(plannedSessions.confirmation, USABLE_CONFIRMATIONS),
@@ -86,23 +91,6 @@ export async function savePlannedSession(db: Database, session: PlannedSession):
   await run(db, (driver) => driver.insert(plannedSessions).values(row));
 }
 
-export async function updatePlannedSessionTier(
-  db: Database,
-  userId: UserId,
-  id: PlannedSessionId,
-  tier: Tier,
-): Promise<boolean> {
-  if (!isMintedId(id)) return false;
-  const rows = await run(db, (driver) =>
-    driver
-      .update(plannedSessions)
-      .set({ tier })
-      .where(and(eq(plannedSessions.id, id), usablePlannedSessionsOf(userId)))
-      .returning({ id: plannedSessions.id }),
-  );
-  return rows.length === 1;
-}
-
 export async function saveLoggedSession(
   db: Database,
   session: LoggedSession,
@@ -112,41 +100,89 @@ export async function saveLoggedSession(
   const row = loggedSessionToRow(session);
   const { plannedSessionId, userId } = session;
   if (plannedSessionId !== undefined && !(await isUsable(db, userId, plannedSessionId))) {
-    return { kind: "planned-session-not-usable" };
+    return (await earlierSave(db, session)) ?? { kind: "planned-session-not-usable" };
   }
   try {
-    await run(db, (driver) => driver.insert(loggedSessions).values(row));
+    return await run(db, (driver) =>
+      driver.transaction(async (tx) => {
+        return { kind: (await insertLog(tx, row, session)) ? "saved" : "deleted" };
+      }),
+    );
   } catch (error) {
-    // The constraint decides, not a lookup, so two saves at once cannot both win.
-    if (error instanceof DatabaseError && error.constraint === ONE_LOG_PER_PLANNED_SESSION) {
-      return { kind: "planned-session-already-logged" };
+    if (!(error instanceof DatabaseError)) throw error;
+    // The planned session was deleted after the lookup.
+    if (error.constraint === PLAN_OF_SAME_USER) return { kind: "planned-session-not-usable" };
+    // The constraints decide, not a lookup, so two saves at once cannot both win.
+    const planTaken = error.constraint === ONE_LOG_PER_PLANNED_SESSION;
+    if (planTaken || error.constraint === ONE_LOG_PER_ID) {
+      // A repeat breaks both constraints, and PostgreSQL names only one.
+      const earlier = await earlierSave(db, session);
+      if (earlier !== undefined) return earlier;
     }
-    if (error instanceof DatabaseError && error.constraint === ONE_LOG_PER_ID) {
-      const stored = await loggedSessionOf(db, userId, session.id);
-      if (stored !== undefined) return { kind: "already-saved", session: stored };
-    }
+    if (planTaken) return { kind: "planned-session-already-logged" };
     // The id of another user's log ends here, and the error says nothing about that log.
     throw error;
   }
-  return { kind: "saved" };
+}
+
+/** What became of the log that an earlier request saved under the id of `session`, if one did. */
+async function earlierSave(
+  db: Database,
+  { userId, id }: LoggedSession,
+): Promise<SaveLoggedSessionResult | undefined> {
+  const stored = await loggedSessionOf(db, userId, id);
+  if (stored !== undefined) return { kind: "already-saved", session: stored };
+  const isDeleted = await run(db, (driver) => wasDeleted(driver, userId, id));
+  return isDeleted ? { kind: "deleted" } : undefined;
+}
+
+/**
+ * Writes a new log, and answers false when its id was deleted. The insert goes
+ * first. It waits for a delete of the same id that is still running, so the
+ * look that follows sees that delete. Looking first missed it, and the log came
+ * back.
+ */
+async function insertLog(
+  tx: Transaction,
+  row: typeof loggedSessions.$inferInsert,
+  { userId, id }: LoggedSession,
+): Promise<boolean> {
+  await tx.insert(loggedSessions).values(row);
+  if (!(await wasDeleted(tx, userId, id))) return true;
+  await tx.delete(loggedSessions).where(eq(loggedSessions.id, id));
+  return false;
+}
+
+async function wasDeleted(driver: Driver, userId: UserId, id: LoggedSessionId): Promise<boolean> {
+  const rows = await driver
+    .select({ id: deletedLoggedSessions.id })
+    .from(deletedLoggedSessions)
+    .where(and(eq(deletedLoggedSessions.userId, userId), eq(deletedLoggedSessions.id, id)));
+  return rows.length > 0;
 }
 
 async function loggedSessionOf(
   db: Database,
   userId: UserId,
   id: LoggedSessionId,
-): Promise<LoggedSession | undefined> {
-  const rows = await run(db, (driver) =>
-    driver
-      .select(loggedSessionColumns)
-      .from(loggedSessions)
-      .where(and(eq(loggedSessions.id, id), eq(loggedSessions.userId, userId))),
-  );
+): Promise<Stored<LoggedSession> | undefined> {
+  return run(db, (driver) => logWhere(driver, userId, eq(loggedSessions.id, id)));
+}
+
+async function logWhere(
+  driver: Driver,
+  userId: UserId,
+  condition: SQL,
+): Promise<Stored<LoggedSession> | undefined> {
+  const rows = await driver
+    .select(loggedSessionColumns)
+    .from(loggedSessions)
+    .where(and(condition, eq(loggedSessions.userId, userId)));
   return rows.map(loggedSessionFromRow)[0];
 }
 
-// Nothing deletes a planned session or takes its confirmation back, so one
-// that is usable here is still usable when the insert that follows runs.
+// Nothing takes a confirmation back, so a planned session that is usable here
+// is usable when the insert that follows runs, unless it was deleted meanwhile.
 async function isUsable(db: Database, userId: UserId, id: PlannedSessionId): Promise<boolean> {
   if (!isMintedId(id)) return false;
   const rows = await run(db, (driver) =>
@@ -157,6 +193,9 @@ async function isUsable(db: Database, userId: UserId, id: PlannedSessionId): Pro
   );
   return rows.length > 0;
 }
+
+/** What each change of a log sets, its link to a planned session included. */
+export const nextLogRevision = { revision: sql`${loggedSessions.revision} + 1` };
 
 /**
  * Holds a usable planned session until the transaction ends, so that changes
@@ -169,6 +208,36 @@ async function lockPlan(tx: Transaction, userId: UserId, id: PlannedSessionId): 
     .where(and(eq(plannedSessions.id, id), usablePlannedSessionsOf(userId)))
     .for("update");
   return rows.length > 0;
+}
+
+/** Makes `log` unplanned. Answers false when it is not on the plan, and then changes nothing. */
+async function takeOffPlan(
+  tx: Transaction,
+  userId: UserId,
+  plan: PlannedSessionId,
+  log: LoggedSessionId,
+): Promise<boolean> {
+  const cleared = await tx
+    .update(loggedSessions)
+    .set({ plannedSessionId: null, ...nextLogRevision })
+    .where(
+      and(
+        eq(loggedSessions.id, log),
+        eq(loggedSessions.userId, userId),
+        eq(loggedSessions.plannedSessionId, plan),
+      ),
+    )
+    .returning({ id: loggedSessions.id });
+  return cleared.length > 0;
+}
+
+async function logOnPlan(
+  tx: Transaction,
+  userId: UserId,
+  plan: PlannedSessionId,
+): Promise<{ onPlan?: Stored<LoggedSession> }> {
+  const onPlan = await logWhere(tx, userId, eq(loggedSessions.plannedSessionId, plan));
+  return onPlan ? { onPlan } : {};
 }
 
 /**
@@ -191,51 +260,44 @@ export async function saveAttempt(
   if (!isMintedId(first)) return { kind: "first-not-on-plan" };
   return run(db, (driver) =>
     driver.transaction(async (tx) => {
-      const logWhere = async (condition: SQL): Promise<LoggedSession | undefined> => {
-        const rows = await tx
-          .select(loggedSessionColumns)
-          .from(loggedSessions)
-          .where(and(condition, eq(loggedSessions.userId, userId)));
-        return rows.map(loggedSessionFromRow)[0];
-      };
-      if (!(await lockPlan(tx, userId, plannedSessionId))) {
-        return { kind: "planned-session-not-usable" };
-      }
-      const stored = await logWhere(eq(loggedSessions.id, session.id));
+      const isUsable = await lockPlan(tx, userId, plannedSessionId);
+      const stored = await logWhere(tx, userId, eq(loggedSessions.id, session.id));
       if (stored !== undefined) return { kind: "already-saved", session: stored };
-      const cleared = await tx
-        .update(loggedSessions)
-        .set({ plannedSessionId: null })
-        .where(
-          and(
-            eq(loggedSessions.id, first),
-            eq(loggedSessions.userId, userId),
-            eq(loggedSessions.plannedSessionId, plannedSessionId),
-          ),
-        )
-        .returning({ id: loggedSessions.id });
-      if (cleared.length === 0) {
-        const onPlan = await logWhere(eq(loggedSessions.plannedSessionId, plannedSessionId));
-        return { kind: "first-not-on-plan", ...(onPlan && { onPlan }) };
+      if (!isUsable) {
+        const isDeleted = await wasDeleted(tx, userId, session.id);
+        return { kind: isDeleted ? "deleted" : "planned-session-not-usable" };
       }
-      await tx.insert(loggedSessions).values(row);
+      // Unplanned at first, because the first log still holds the plan.
+      if (!(await insertLog(tx, { ...row, plannedSessionId: null }, session))) {
+        return { kind: "deleted" };
+      }
+      if (!(await takeOffPlan(tx, userId, plannedSessionId, first))) {
+        await tx.delete(loggedSessions).where(eq(loggedSessions.id, session.id));
+        return { kind: "first-not-on-plan", ...(await logOnPlan(tx, userId, plannedSessionId)) };
+      }
+      await tx
+        .update(loggedSessions)
+        .set({ plannedSessionId })
+        .where(eq(loggedSessions.id, session.id));
       return { kind: "saved" };
     }),
   );
 }
 
 /**
- * Moves a planned session's link from the log that holds it to another log, as
- * from an aborted attempt to its redo (D43). Both logs stay.
+ * Moves a planned session's link from `first`, the log that holds it, to
+ * another log, as from an aborted attempt to its redo (D43). Both logs stay.
  */
 export async function movePlanLink(
   db: Database,
   userId: UserId,
   plannedSessionId: PlannedSessionId,
   loggedSessionId: LoggedSessionId,
+  first: LoggedSessionId,
 ): Promise<MovePlanLinkResult> {
   if (!isMintedId(plannedSessionId)) return { kind: "planned-session-not-usable" };
   if (!isMintedId(loggedSessionId)) return { kind: "logged-session-not-found" };
+  if (!isMintedId(first)) return { kind: "first-not-on-plan" };
   return run(db, (driver) =>
     driver.transaction(async (tx) => {
       // A second move of the plan waits here and then reads the first one's
@@ -256,18 +318,13 @@ export async function movePlanLink(
       if (log.plannedSessionId !== null) return { kind: "logged-session-linked-elsewhere" };
 
       // The old link goes first, because the unique constraint is checked at each statement.
-      const cleared = await tx
+      if (!(await takeOffPlan(tx, userId, plannedSessionId, first))) {
+        return { kind: "first-not-on-plan", ...(await logOnPlan(tx, userId, plannedSessionId)) };
+      }
+      await tx
         .update(loggedSessions)
-        .set({ plannedSessionId: null })
-        .where(
-          and(
-            eq(loggedSessions.plannedSessionId, plannedSessionId),
-            eq(loggedSessions.userId, userId),
-          ),
-        )
-        .returning({ id: loggedSessions.id });
-      if (cleared.length === 0) return { kind: "planned-session-not-logged" };
-      await tx.update(loggedSessions).set({ plannedSessionId }).where(target);
+        .set({ plannedSessionId, ...nextLogRevision })
+        .where(target);
       return { kind: "linked" };
     }),
   );
@@ -277,7 +334,7 @@ export async function listPlannedSessions(
   db: Database,
   userId: UserId,
   range: DateRange,
-): Promise<PlannedSession[]> {
+): Promise<Stored<PlannedSession>[]> {
   const rows = await run(db, (driver) =>
     driver
       .select(plannedSessionColumns)
@@ -299,7 +356,7 @@ export async function listLoggedSessions(
   db: Database,
   userId: UserId,
   range: DateRange,
-): Promise<LoggedSession[]> {
+): Promise<Stored<LoggedSession>[]> {
   const rows = await run(db, (driver) =>
     driver
       .select(loggedSessionColumns)

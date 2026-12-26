@@ -13,6 +13,7 @@ const plan = {
   sessionType: "Easy run",
   minutes: 40,
   tier: "supporting",
+  revision: 1,
 };
 const second = { ...plan, id: "c3d9e2a4-1f7b-4e8a-b5c6-7d8e9f0a1b22", minutes: 50 };
 const log = {
@@ -23,6 +24,7 @@ const log = {
   minutes: 35,
   effort: 3,
   ratings: {},
+  revision: 1,
 };
 
 type Body = { planned: unknown[]; logged: unknown[] };
@@ -51,15 +53,17 @@ function render(
       onLog: async () => undefined,
       onAttempt: async () => undefined,
       onMove: () => {},
+      onEdit: () => {},
     }),
   );
 }
 
-/** Text in reading order, without the logging card and the choices of the tier. */
+/** Text in reading order, without the logging card, the choices of the tier and Edit. */
 function words(html: string) {
   return html
     .replace(/<form class="log">.*?<\/form>/g, "[card]")
     .replace(/<ul class="tabs.*?<\/ul>/g, "")
+    .replace(/<button type="button" class="edit.*?<\/button>/g, "")
     .replace(/<option[^>]*>[^<]*<\/option>/g, "")
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
@@ -237,4 +241,19 @@ test("with nothing open, the week lists the sessions so far that have no log", (
     "0 of 2 planned sessions have a log this week Easy run, Mon 14, no log this week Add session",
   );
   expect(html).not.toContain('class="close"');
+});
+
+test("an open session offers Edit, planned or logged, and a day or a week does not", () => {
+  const edits = (body: Body, open?: Open) =>
+    [...render(body, open).matchAll(/class="edit (\w+)" aria-label="Edit session"/g)].map(
+      ([, width]) => width,
+    );
+  const session = { day: DAY, session: plan.id };
+  // One for each width of the ground. The stylesheet shows one of them.
+  expect(edits({ planned: [plan], logged: [] }, session)).toEqual(["narrow", "wide"]);
+  expect(edits({ planned: [], logged: [log] }, { day: DAY, session: log.id })).toHaveLength(2);
+  const paired = { planned: [plan], logged: [{ ...log, plannedSessionId: plan.id }] };
+  expect(edits(paired, session)).toHaveLength(2);
+  expect(edits(paired, { day: DAY })).toEqual([]);
+  expect(edits(paired)).toEqual([]);
 });

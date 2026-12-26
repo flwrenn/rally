@@ -1,16 +1,17 @@
 import { TIERS } from "@rally/engine";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   attemptDraft,
   type Draft,
-  emptyDraft,
+  enterLog,
+  firstDraft,
   idOf,
   logsFor,
   type Open,
   unlogged,
   viewOf,
 } from "../lib/ground";
-import type { Attempt } from "../lib/log-entry";
+import { type Attempt, newLogId } from "../lib/log-entry";
 import { localDay } from "../lib/week";
 import { type ListedLog, type ListedPlan, onOtherPlan, type WeekEntry } from "../lib/week-record";
 import { duration, layerWords, totalsOf } from "../lib/week-stack";
@@ -41,31 +42,35 @@ export type GroundProps = {
   onTierChange: (plan: ListedPlan, tier: string) => void;
   /** Keeps what the card of a plan holds, or drops it. */
   onDraft: (plan: ListedPlan, draft: Draft | undefined) => void;
-  onLog: LogSession;
+  /** Logs the session that carried out a plan, under the id of its card. Answers like the card. */
+  onLog: (plan: ListedPlan, id: string, form: FormData) => ReturnType<LogSession>;
   /** Logs another attempt at a plan. Answers like `onLog`. */
   onAttempt: (plan: ListedPlan, attempt: Attempt, form: FormData) => ReturnType<LogSession>;
   /** Moves the link of a plan from the log `from` to the log `to`. */
   onMove: (plan: ListedPlan, from: ListedLog, to: ListedLog) => void;
+  /** Opens the Edit form of a session. */
+  onEdit: (entry: WeekEntry) => void;
   /** The nutrition of what is open. */
   children?: ReactNode;
-  /** The New session form. It takes the place of what is open. */
-  form?: ReactNode;
+  /** The form that takes the place of what is open. */
+  form?: GroundForm | undefined;
 };
+
+export type GroundForm = { title: "New session" | "Edit session"; fields: ReactNode };
 
 /** The band below the week. It holds whatever is open. */
 export function Ground(props: GroundProps) {
   const { days, open, today, notice, onAdd, onClose, children, form } = props;
-  const adding = form !== undefined;
   const view = viewOf(days ?? new Map(), open);
-  const shut = !adding && (open === undefined || days === undefined);
-  const label = adding ? "New session" : open === undefined ? "Week" : dayName(open.day);
+  const shut = form === undefined && (open === undefined || days === undefined);
+  const label = form?.title ?? (open === undefined ? "Week" : dayName(open.day));
   const isEarly = useEarlyTap(props.saving);
   return (
-    <section className={`ground showing-${adding ? "form" : view.kind}`} aria-label={label}>
-      {adding ? (
+    <section className={`ground showing-${form ? "form" : view.kind}`} aria-label={label}>
+      {form ? (
         <>
-          <Title>New session</Title>
-          <NoEarlyTaps>{form}</NoEarlyTaps>
+          <Title>{form.title}</Title>
+          {form.fields}
         </>
       ) : days === undefined ? null : view.kind === "session" && open !== undefined ? (
         <Session {...props} view={view} day={open.day} />
@@ -77,8 +82,8 @@ export function Ground(props: GroundProps) {
       <p className="said" role="status">
         {notice}
       </p>
-      {!adding && children && <div className="food">{children}</div>}
-      {!adding && (
+      {form === undefined && children && <div className="food">{children}</div>}
+      {form === undefined && (
         <button
           type="button"
           id={ADD}
@@ -91,12 +96,7 @@ export function Ground(props: GroundProps) {
         </button>
       )}
       {!shut && (
-        <button
-          type="button"
-          className="close"
-          aria-label={adding ? "Close New session" : `Close ${label}`}
-          onClick={onClose}
-        >
+        <button type="button" className="close" aria-label={`Close ${label}`} onClick={onClose}>
           <Icon name="close" />
         </button>
       )}
@@ -120,7 +120,16 @@ type SessionProps = GroundProps & {
   day: string;
 };
 
-function Session({ view, day, today, saving, onOpen, onTierChange, ...props }: SessionProps) {
+function Session({
+  view,
+  day,
+  today,
+  saving,
+  onOpen,
+  onEdit,
+  onTierChange,
+  ...props
+}: SessionProps) {
   const { entry, index, entries } = view;
   const session = entry.kind === "plan" ? entry.plan : entry.log;
   const show = (to: WeekEntry) => onOpen({ day, session: idOf(to) });
@@ -211,11 +220,31 @@ function Session({ view, day, today, saving, onOpen, onTierChange, ...props }: S
             ))}
           </select>
         )}
+        <Edit className="narrow" saving={saving} onClick={() => onEdit(entry)} />
       </div>
+      <Edit className="wide" saving={saving} onClick={() => onEdit(entry)} />
       <div className="work">
         <Work key={idOf(entry)} entry={entry} day={day} today={today} saving={saving} {...props} />
       </div>
     </>
+  );
+}
+
+type EditProps = { className: "wide" | "narrow"; saving: boolean; onClick: () => void };
+
+/** Beside Add session, or beside the tier where the ground is narrow. */
+function Edit({ className, saving, onClick }: EditProps) {
+  const isEarly = useEarlyTap(saving);
+  return (
+    <button
+      type="button"
+      className={`edit ${className}`}
+      aria-label="Edit session"
+      aria-disabled={saving}
+      onClick={(event) => !saving && !isEarly(event) && onClick()}
+    >
+      Edit
+    </button>
   );
 }
 
@@ -239,6 +268,8 @@ type WorkProps = Pick<
 };
 
 function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: WorkProps) {
+  // The id of a first log. Its card keeps it from the first entry on.
+  const [newId] = useState(newLogId);
   if (entry.kind !== "plan") {
     return (
       <>
@@ -254,20 +285,19 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
     onDraft(plan, next);
     document.getElementById(TITLE)?.focus();
   };
-  const card = ({ fields, ...rest }: Draft, onLog: LogSession) => (
-    <NoEarlyTaps>
+  const card = (held: Draft, onLog: LogSession) => (
+    <NoEarlyTaps saving={saving}>
       <LoggingCard
         plan={plan}
-        draft={fields}
+        draft={held.fields}
         saving={saving}
-        onDraft={(_, next) => onDraft(plan, { ...rest, fields: next })}
+        onDraft={(_, fields) => onDraft(plan, enterLog(held, fields))}
         onLog={onLog}
       />
     </NoEarlyTaps>
   );
-  if (draft?.attempt !== undefined) {
-    const { attempt } = draft;
-    const { first } = attempt;
+  if (draft?.first !== undefined) {
+    const { id, first } = draft;
     return (
       <>
         <p className="again">
@@ -284,18 +314,26 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
             Cancel
           </button>
         </p>
-        {card(draft, (_, form) => on.onAttempt(plan, attempt, form))}
+        {card(draft, (_, form) => on.onAttempt(plan, { id, first }, form))}
       </>
     );
   }
   if (log === undefined) {
-    const start = draft ?? { plan, fields: emptyDraft(plan) };
+    const start = draft ?? firstDraft(plan, newId);
     // A session ahead is seldom logged, so its card waits for a click.
-    if (draft !== undefined || day <= today) return card(start, on.onLog);
+    if (draft === undefined && day > today) {
+      return (
+        <Offer saving={saving} onClick={() => setCard(start)}>
+          Log session
+        </Offer>
+      );
+    }
+    // In the place that it has beside the words of another attempt, whose log can be deleted.
     return (
-      <Offer saving={saving} onClick={() => setCard(start)}>
-        Log session
-      </Offer>
+      <>
+        {null}
+        {card(start, (_, form) => on.onLog(plan, start.id, form))}
+      </>
     );
   }
   const logs = logsFor(plan, logged);
@@ -323,9 +361,14 @@ function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: Wor
   );
 }
 
-/** A card or a form opens under the finger, and an early tap would change what it holds. */
-function NoEarlyTaps({ children }: { children: ReactNode }) {
-  const isEarly = useEarlyTap();
+type NoEarlyTapsProps = { saving: boolean; children: ReactNode };
+
+/**
+ * A card or a form opens under the finger, and an early tap would change what it holds. The second
+ * tap of a double tap can also come after a refusal, and would send what nobody has read yet.
+ */
+export function NoEarlyTaps({ saving, children }: NoEarlyTapsProps) {
+  const isEarly = useEarlyTap(saving);
   return (
     <div
       className="no-early-taps"

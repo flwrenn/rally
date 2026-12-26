@@ -74,7 +74,12 @@ async function aborted() {
   await savePlannedSession(database.db, planned.value);
   const [plan] = (await week()).planned;
   if (plan === undefined) throw new Error("the plan was not listed");
-  const saved = await saveLog(plan, card({ date: TUE, minutes: "10", effort: "2" }), send);
+  const saved = await saveLog(
+    plan,
+    newLogId(),
+    card({ date: TUE, minutes: "10", effort: "2" }),
+    send,
+  );
   if (saved.kind !== "saved" || saved.log === undefined) throw new Error("the log was not saved");
   const first = saved.log;
   return {
@@ -133,11 +138,12 @@ test.each([
   expect(await logs()).toEqual(row.left);
 
   const second = await saveAttempt(plan, attempt, redo(), send);
-  expect(second).toMatchObject({ kind: "saved", log: { id: attempt.id } });
+  if (second.kind !== "saved") throw new Error(second.text);
+  expect(second.log.id).toBe(attempt.id);
   expect(await logs()).toEqual(DONE);
 
   // The first request can still be on its way when the plan has moved back.
-  await moveLink(plan, first, send);
+  await moveLink(plan, second.log, first, send);
   await arrive();
   expect(await logs()).toEqual([
     [10, "on the plan"],
@@ -184,15 +190,15 @@ test("a refused move says that the log on the plan was not changed", async () =>
   const { plan, first, send, logs } = await aborted();
   const theirs = await aborted();
   const text = "The log on the plan was not changed.";
-  expect(await moveLink(plan, theirs.first, send)).toBe(text);
-  expect(await moveLink(theirs.plan, first, send)).toBe(text);
+  expect(await moveLink(plan, first, theirs.first, send)).toBe(text);
+  expect(await moveLink(theirs.plan, theirs.first, first, send)).toBe(text);
   expect(await logs()).toEqual(UNTOUCHED);
 });
 
 test("a failed server leaves the move unconfirmed", async () => {
   const { plan, first } = await aborted();
   const failed = async () => Response.json({ error: "database call failed" }, { status: 500 });
-  expect(await moveLink(plan, first, failed)).toBe(
+  expect(await moveLink(plan, first, first, failed)).toBe(
     "The server failed. The move could not be confirmed.",
   );
 });

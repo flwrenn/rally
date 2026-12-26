@@ -9,7 +9,7 @@ Paths below start at the repository root.
 | Question | Where to look |
 |---|---|
 | Which terms, choices and copy rules apply? | `docs/GLOSSARY.md`, `docs/DECISIONS.md` and the interface copy section of `docs/CONVENTIONS.md` |
-| Which components already own the week? | `apps/web/app/page.tsx`, and `masthead.tsx`, `week-stack.tsx`, `ground.tsx`, `logging-card.tsx`, `log-fields.tsx`, `attempts.tsx`, `day-nutrition.tsx` and `session-form.tsx` in the same folder |
+| Which components already own the week? | `apps/web/app/page.tsx`, and `masthead.tsx`, `week-stack.tsx`, `ground.tsx`, `logging-card.tsx`, `log-fields.tsx`, `attempts.tsx`, `day-nutrition.tsx`, `session-form.tsx` and `edit-form.tsx` in the same folder. `editing.ts` in `apps/web/lib` holds what the Edit form holds. |
 | Which states can a session have? | `WeekEntry` and `compareWeek` in `apps/web/lib/week-record.ts`. `week-stack.ts` beside it holds the minutes and the words of a layer. `viewOf` in `ground.ts` decides what the ground shows. |
 | Where do live styles come from? | `apps/web/app/tokens.css` holds the tokens of the guide. `plan.css` beside it uses them and holds no color of its own. |
 
@@ -29,6 +29,7 @@ Use invented records only. Run `pnpm demo` for current behavior. Its small fixtu
 | Log on another day of the same week, then on a day of the next week | In the same week, the pair stays on the planned day with the logged date visible. Across two weeks, the plan's week says **No log this week** and still offers the card. The log's week says that the plan is not shown there. |
 | Log another attempt at a session that has a log, move the plan back to the first log, and do both again with the connection cut | Both logs stay, and one is on the plan. The week shows what the server holds. A second try after a lost answer leaves one copy of the attempt. |
 | Log a session with no plan on a day with no sessions and on a day with a planned one, then again with the connection cut | The form keeps what was entered. After a refresh, each day shows the log as unplanned and the logged time includes it. A second try after a lost answer leaves one copy, and says so when the entries changed in between. |
+| Change and delete a planned session, its log and an unplanned log, on a day with one session and on a day with several. Do it again with the connection cut, and with the session changed elsewhere meanwhile | The week and its totals match the record after a refresh. A refused or failed change keeps what was entered. A double tap deletes nothing. A save that arrives after its log was deleted leaves the week as it is. |
 | Compare a log with no plan and a log whose plan is in another week | The two look alike and have distinct labels. |
 | Try missing protein, 0 g fat and a failed nutrition request | Zero is visible. A missing total stays missing. The week still works when nutrition fails. |
 | Try loading, a failed save and a second attempt | Show a pending state and the outcome near the affected control. Keep the entered values and avoid duplicate saves. |

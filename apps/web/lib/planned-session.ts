@@ -1,4 +1,4 @@
-import { isPlannedSessionId, TIERS } from "@rally/engine";
+import { isPlannedSessionId } from "@rally/engine";
 import { z } from "zod";
 
 export const planEntry = z.strictObject({
@@ -10,10 +10,13 @@ export const planEntry = z.strictObject({
   tier: z.string(),
 });
 
-export const tierChange = z.strictObject({
+/** Rises with each change of a session. A change or a delete names the one it saw. */
+export const revision = z.int().min(1);
+
+/** The whole planned session, as it is after the change. */
+export const planChange = planEntry.extend({
   id: z.unknown().refine(isPlannedSessionId),
-  tier: z.enum(TIERS),
+  revision,
 });
-export type TierChange = z.infer<typeof tierChange>;
 
 export const invalidEntry = z.object({ issues: z.array(z.object({ field: z.string() })) });

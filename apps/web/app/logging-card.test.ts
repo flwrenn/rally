@@ -14,6 +14,7 @@ const [strength] = weekResponse.parse({
       sessionType: "Strength",
       minutes: 45,
       tier: "optional",
+      revision: 1,
     },
   ],
   logged: [],
