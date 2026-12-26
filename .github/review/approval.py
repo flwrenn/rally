@@ -3,8 +3,9 @@
 GitHub decides which approvals and objections stand. An objection to this head always counts, however old it is, and so
 does a report that CodeRabbit left files out of any commit, because its next review reads only what changed since. An
 approval doesn't say which target it is for, so a head that CodeRabbit started to review before its target or history
-changed needs a push. The owner's panel stands in only when CodeRabbit was asked and has never finished a review of this
-head, or approved it but left files out.
+changed needs a push. On the owner's own PR, a panel review of this head is enough if it links what CodeRabbit found.
+A risk that CodeRabbit names without a defect is always the owner's decision.
+On a contributor's PR, the owner decides whenever CodeRabbit's approval is missing or left files out.
 """
 
 import argparse
@@ -22,12 +23,12 @@ class Answer(Enum):
     """Each value is the next step for whoever wants to merge."""
 
     APPROVED = "Merge if its author asked."
-    PANEL_COUNTS = "Merge if its author asked, without waiting for CodeRabbit."
+    PANEL_COUNTS = "Merge if its author asked. CodeRabbit's approval isn't needed."
     NEEDS_PANEL = "Run the panel on this head, then check again."
     OWNER_DECIDES = "Stop and let the owner decide."
     FINDINGS = "Resolve what is open. If nothing is open, ask the owner."
     WAITING = "Check again in a few minutes."
-    NOT_ASKED = "Request CodeRabbit in the format of step 4 of the guide."
+    NOT_ASKED = "Request CodeRabbit in the format that the guide shows."
     BLOCKED = "Do not merge."
 
 
@@ -35,7 +36,7 @@ QUERY = """query($owner: String!, $name: String!, $number: Int!) { repository(ow
   nameWithOwner pullRequest(number: $number) {
     state isDraft headRefOid baseRefName reviewDecision author { __typename login }
     latestOpinionatedReviews(first: 100) { pageInfo { hasNextPage } nodes {
-      state submittedAt author { __typename login } commit { oid } } } } } }"""
+      state submittedAt url author { __typename login } commit { oid } } } } } }"""
 # Each of these can change the diff after a review.
 RESETS = {"base_ref_changed", "automatic_base_change_succeeded", "base_ref_force_pushed", "head_ref_force_pushed"}
 NOTICE = re.compile(r"<!-- approval_notice_start -->(.*?)<!-- approval_notice_end -->", re.DOTALL)
@@ -48,7 +49,7 @@ WITHHELD = "CodeRabbit withheld its approval of"
 START, FINISH = 3, 30
 
 Pull = namedtuple("Pull", "repo head target author state draft decision verdicts")
-Verdict = namedtuple("Verdict", "by state head at")
+Verdict = namedtuple("Verdict", "by state head at url")
 
 
 class GitHub:
@@ -73,9 +74,11 @@ class GitHub:
         reviews = pr["latestOpinionatedReviews"]
         if reviews["pageInfo"]["hasNextPage"]:
             raise ValueError("More reviewers than one page holds.")
-        verdicts = tuple(Verdict((node["author"]["__typename"], node["author"]["login"]), node["state"],
-                                 (node["commit"] or {}).get("oid"), node["submittedAt"])
-                         for node in reviews["nodes"] if node["author"])
+        # GitHub names no author once the account is gone. Such an objection must still count.
+        nobody = {"__typename": "", "login": ""}
+        verdicts = tuple(Verdict(((node["author"] or nobody)["__typename"], (node["author"] or nobody)["login"]),
+                                 node["state"], (node["commit"] or {}).get("oid"), node["submittedAt"], node["url"])
+                         for node in reviews["nodes"])
         author = pr["author"] or {}
         return Pull(repo["nameWithOwner"], pr["headRefOid"], pr["baseRefName"],
                     author["login"] if author.get("__typename") == "User" else None,
@@ -104,8 +107,12 @@ def before(now, minutes):
     return (now - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def by_bot(record):
+    return (record["user"] or {}).get("id") == 136622811
+
+
 def bot_body(record):
-    genuine, body = (record["user"] or {}).get("id") == 136622811, record["body"] or ""
+    genuine, body = by_bot(record), record["body"] or ""
     return body.replace("\r\n", "\n") if genuine and body.startswith("<!-- coderabbit-ai-generated:v1 -->") else ""
 
 
@@ -137,42 +144,53 @@ def withheld(comments, head=""):
 
 def decide(pull, reset, reviews, comments, runs, earlier, now):
     head, owner = pull.head, pull.repo.partition("/")[0]
-    bot, person = ("Bot", "coderabbitai"), ("User", owner)
-    approvals = {by: at for by, state, commit, at in pull.verdicts if state == "APPROVED" and commit == head}
+    bot, person, own = ("Bot", "coderabbitai"), ("User", owner), pull.author == owner
+    approvals = {by: at for by, state, commit, at, _ in pull.verdicts if state == "APPROVED" and commit == head}
     # An approval doesn't say which target it is for, and it can arrive after its check ended, however that ended.
     outdated = any(run["started_at"] <= reset and run["conclusion"] != "skipped" for run in runs)
     approved = "" if outdated else approvals.get(bot, "")
     mine = approvals.get(person, "")
-    accepted = mine if mine > reset and pull.author != owner else ""
+    accepted = mine if mine > reset and not own else ""
+    title = f"Panel review\n\n- Head: `{head}`\n- Target: `{pull.target}`\n\n"
+    panel = next((c for c in reversed(comments) if written_by(c, {owner}) and c["created_at"] > reset
+                  and f"{text_of(c)}\n\n".startswith(title)), None)
+
+    def answers(url):
+        return bool(panel) and re.search(re.escape(url) + r"(?!\d)", panel["body"]) is not None
 
     refused_at, why = withheld(comments, head)
     if refused_at and refused_at >= max(approved, accepted):
         return Answer.OWNER_DECIDES, f"{WITHHELD} this head. {why}"
-    if outdated and not accepted:
+    if outdated and not accepted and not own:
         return Answer.FINDINGS, "CodeRabbit began to review this head before its target or history changed. Push first."
     if any(run["status"] != "completed" and run["started_at"] > before(now, FINISH) for run in runs):
         return Answer.WAITING, "CodeRabbit is still reviewing this head."
-    objectors = [by[1] for by, state, *_ in pull.verdicts if state == "CHANGES_REQUESTED" and by in (bot, person)]
-    if objectors or pull.decision == "CHANGES_REQUESTED":
+    objections = {by: (commit, url) for by, state, commit, _, url in pull.verdicts if state == "CHANGES_REQUESTED"}
+    # The panel read this head and answers what CodeRabbit asked of an older one, so that no longer decides.
+    answered = own and bot in objections and objections[bot][0] != head and answers(objections[bot][1])
+    if answered:
+        del objections[bot]
+    objectors = [by[1] for by in objections if by in (bot, person)]
+    if objectors or pull.decision == "CHANGES_REQUESTED" and (objections or not answered):
         return Answer.FINDINGS, f"A request for changes by {objectors[0] if objectors else 'a reviewer'} still stands."
     if accepted:
         return Answer.APPROVED, f"The owner approved head {head}."
 
-    title = f"Panel review\n\n- Head: `{head}`\n- Target: `{pull.target}`\n\n"
-    panel = next((c["html_url"] for c in reversed(comments) if written_by(c, {owner}) and c["created_at"] > reset
-                  and f"{text_of(c)}\n\n".startswith(title)), None)
     finished = [run["started_at"] for run in runs if run["conclusion"] == "success"]
-    published = [r["submitted_at"] for r in reviews
-                 if bot_body(r) and r["commit_id"] == head and r["state"] != "APPROVED"]
+    # On the owner's PR, a review counts in whatever format CodeRabbit writes it. A thread reply has no text.
+    found = [r for r in reviews if (by_bot(r) and r["body"] if own else bot_body(r))
+             and r["commit_id"] == head and r["state"] != "APPROVED"]
     valid = any(started < approved for started in finished)
-    if any(at >= approved for at in published) if valid else published or finished:
-        return Answer.FINDINGS, "CodeRabbit reviewed this head, and no approval that still counts came after."
-    if valid:
+    if valid and all(r["submitted_at"] < approved for r in found):
         said = "\n".join([*map(bot_body, [*reviews, *comments]),
                           *(run["output"]["summary"] or "" for run in [*earlier, *runs])])
         if not LEFT_OUT.search(said):
             return Answer.APPROVED, f"CodeRabbit approved head {head}."
         reason = "CodeRabbit approved this head but says that it left files out."
+    elif own:
+        reason = "CodeRabbit reviewed this head without approving it." if found or finished else ""
+    elif found or finished:
+        return Answer.FINDINGS, "CodeRabbit reviewed this head, and no approval that still counts came after."
     else:
         # An edited comment says nothing about when CodeRabbit was asked.
         asked = max((c["created_at"] for c in comments if written_by(c, {owner, pull.author})
@@ -183,15 +201,19 @@ def decide(pull, reset, reviews, comments, runs, earlier, now):
         if asked > before(now, START):
             return Answer.WAITING, f"CodeRabbit was asked at {asked} and has {START} minutes to start."
         reason = f"CodeRabbit was asked at {asked} and has not reviewed this head."
-        # CodeRabbit deletes its notice at the next push. The guide has the agent post this script's line, which stays.
-        posted = [c for c in comments if written_by(c, {owner}) and f"OWNER_DECIDES: {WITHHELD}" in text_of(c)]
-        if panel and (posted or withheld(comments)[0]):
-            return Answer.OWNER_DECIDES, f"{WITHHELD} an earlier head and has not reviewed this one."
     if not panel:
-        return Answer.NEEDS_PANEL, reason
-    if pull.author != owner:
-        return Answer.OWNER_DECIDES, f"{reason} Panel review {panel} covers it, but the owner did not open this PR."
-    return Answer.PANEL_COUNTS, f"{reason} Panel review {panel} covers it."
+        return Answer.NEEDS_PANEL, f"{reason} No panel review covers it.".strip()
+    # CodeRabbit deletes its notice at the next push. The guide has the agent post this script's line, which stays.
+    posted = any(written_by(c, {owner}) and f"OWNER_DECIDES: {WITHHELD}" in text_of(c) for c in comments)
+    if not valid and (posted or withheld(comments)[0]):
+        return Answer.OWNER_DECIDES, f"{WITHHELD} an earlier head and has not approved this one."
+    if not own:
+        return (Answer.OWNER_DECIDES,
+                f"{reason} Panel review {panel['html_url']} covers it, but the owner did not open this PR.")
+    missed = next((r["html_url"] for r in found if not answers(r["html_url"])), None)
+    if missed:
+        return Answer.FINDINGS, f"The panel review doesn't answer {missed}. Post it again with that link."
+    return Answer.PANEL_COUNTS, f"Panel review {panel['html_url']} covers this head."
 
 
 def check(api, expected_head):
