@@ -49,6 +49,8 @@ const logChange = loggedFields.extend({ id: z.unknown().refine(isLoggedSessionId
 const linkMove = z.strictObject({
   id: z.unknown().refine(isLoggedSessionId),
   plannedSessionId: z.unknown().refine(isPlannedSessionId),
+  /** The log on the plan that this one takes the place of. */
+  replaces: z.unknown().refine(isLoggedSessionId),
 });
 
 export async function writeLoggedSession(
@@ -108,13 +110,13 @@ async function saveEntry(body: unknown, db: Database, userId: UserId): Promise<R
     case "deleted":
       return Response.json({ error: "logged session deleted" }, { status: 410 });
     case "first-not-on-plan":
-      return Response.json(
-        { error: "another log on the planned session", log: result.onPlan },
-        { status: 409 },
-      );
+      return anotherOnPlan(result.onPlan);
   }
 }
 
+/** `log` is what is on the plan instead, if there is one. */
+const anotherOnPlan = (log: object | undefined) =>
+  Response.json({ error: "another log on the planned session", log }, { status: 409 });
 const notFound = () => Response.json({ error: "logged session not found" }, { status: 404 });
 const overtaken = (session: object) =>
   Response.json({ error: "logged session changed", session }, { status: 409 });
@@ -159,7 +161,8 @@ async function moveLink(body: unknown, db: Database, userId: UserId): Promise<Re
   const move = linkMove.safeParse(body);
   if (!move.success) return Response.json({ error: "invalid link move" }, { status: 400 });
 
-  const result = await movePlanLink(db, userId, move.data.plannedSessionId, move.data.id);
+  const { id, plannedSessionId, replaces } = move.data;
+  const result = await movePlanLink(db, userId, plannedSessionId, id, replaces);
   switch (result.kind) {
     case "linked":
       return new Response(null, { status: 204 });
@@ -167,8 +170,8 @@ async function moveLink(body: unknown, db: Database, userId: UserId): Promise<Re
       return Response.json({ error: "planned session not found" }, { status: 404 });
     case "logged-session-not-found":
       return notFound();
-    case "planned-session-not-logged":
-      return Response.json({ error: "planned session has no log" }, { status: 409 });
+    case "first-not-on-plan":
+      return anotherOnPlan(result.onPlan);
     case "logged-session-linked-elsewhere":
       return Response.json(
         { error: "logged session linked to another planned session" },

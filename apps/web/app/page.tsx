@@ -425,8 +425,9 @@ function Plan() {
     const found = await findLog(draft.id, days);
     if (typeof found === "object") return found;
     const seen = listed.current.get(draft.id);
-    // A log that was listed earlier and is not there now can have been deleted.
-    return seen !== undefined && (found === "unknown" || seen !== before) ? seen : found;
+    if (seen === undefined) return found;
+    // Another client can have deleted a log that was listed earlier, or moved it to another day.
+    return found === "unknown" || seen !== before ? seen : "unknown";
   }
 
   /**
@@ -625,13 +626,14 @@ function Plan() {
 
   async function movePlan(plan: ListedPlan, from: ListedLog, to: ListedLog) {
     setNotice("Saving…");
-    const refused = await moveLink(plan, to);
+    const refused = await moveLink(plan, from, to);
     const { after, found } = await readBack();
     if (after === undefined) loseWeek();
     const held = after && logOn(plan.id, after.logged);
-    const moved = refused === undefined || held?.id === to.id;
+    // Another client can have put another log on the plan, and then that one stays.
+    const settled = refused === undefined || (held !== undefined && held.id !== from.id);
     const linked = { ...to, plannedSessionId: plan.id };
-    const words = moved ? movedWords(plan, linked, from, after) : refused;
+    const words = settled ? movedWords(plan, linked, from, after) : refused;
     setNotice([words, ...found.values()].join(" "));
   }
 
@@ -752,9 +754,10 @@ function Plan() {
         return `The ${what} is not in the record any more, and ${left}.`;
       case "overtaken": {
         const now = { ...form, half: rebased(form.half, result.session), stale: true };
-        const { after } = await readBack();
+        const { after, found } = await readBack();
         if (after === undefined) loseWeek();
         setEditing(after ? refreshed(now, after) : now);
+        if (found.size > 0) setNotice([...found.values()].join(" "));
         return `The ${what} was changed meanwhile, and ${left}.`;
       }
     }

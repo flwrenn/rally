@@ -243,7 +243,7 @@ test("a moved link leaves both logs, with the redo on the plan, and a retry chan
   expect(await week(userId)).toStrictEqual({ planned: [planned], logged: [aborted, redo] });
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
-    const response = await patch(userId, { id: redo.id, plannedSessionId });
+    const response = await patch(userId, { id: redo.id, plannedSessionId, replaces: aborted.id });
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
     expect(await week(userId)).toStrictEqual({
@@ -485,21 +485,39 @@ test("a refused move says why and leaves the week unchanged", async () => {
   const noPlan = { status: 404, error: "planned session not found" };
   const noLog = { status: 404, error: "logged session not found" };
   const elsewhere = { status: 409, error: "logged session linked to another planned session" };
-  const nothingToMove = { status: 409, error: "planned session has no log" };
+  const notOnPlan = { status: 409, error: "another log on the planned session" };
   for (const { id, plannedSessionId, refusal } of [
     { id: mine.redo.id, plannedSessionId: newPlannedSessionId(), refusal: noPlan },
     { id: mine.redo.id, plannedSessionId: theirs.planned.id, refusal: noPlan },
     { id: newLoggedSessionId(), plannedSessionId: planId, refusal: noLog },
     { id: theirs.redo.id, plannedSessionId: planId, refusal: noLog },
     { id: other.aborted.id, plannedSessionId: planId, refusal: elsewhere },
-    { id: mine.redo.id, plannedSessionId: unlogged.id, refusal: nothingToMove },
+    { id: mine.redo.id, plannedSessionId: unlogged.id, refusal: notOnPlan },
   ]) {
-    const response = await patch(userId, { id, plannedSessionId });
+    const response = await patch(userId, { id, plannedSessionId, replaces: mine.aborted.id });
     expect(response.status).toBe(refusal.status);
     expect(await response.json()).toStrictEqual({ error: refusal.error });
     expect(await week(userId)).toStrictEqual(before);
     expect(await week(theirs.userId)).toStrictEqual(theirsBefore);
   }
+});
+
+test("a move leaves a log that took the place of the one it names, and answers with it", async () => {
+  const { userId, planned, aborted, redo } = await abortedAndRedone();
+  await remove(userId, `?id=${aborted.id}&revision=1`);
+  const { id: _, revision: __, userId: ___, ...values } = aborted;
+  const again = await (await post(userId, { ...values, minutes: 45 })).json();
+  const before = await week(userId);
+
+  const move = { id: redo.id, plannedSessionId: planned.id, replaces: aborted.id };
+  const response = await patch(userId, move);
+
+  expect(response.status).toBe(409);
+  expect(await response.json()).toStrictEqual({
+    error: "another log on the planned session",
+    log: again,
+  });
+  expect(await week(userId)).toStrictEqual(before);
 });
 
 test.each([
@@ -508,12 +526,15 @@ test.each([
   { id: 7 },
   { plannedSessionId: undefined },
   { plannedSessionId: null },
+  { replaces: undefined },
+  { replaces: "" },
   { userId: "other-user" },
   { minutes: 45 },
-])("a move takes the two ids and nothing else: %j", async (fields) => {
-  const { userId, planned, redo } = await abortedAndRedone();
+])("a move takes the three ids and nothing else: %j", async (fields) => {
+  const { userId, planned, aborted, redo } = await abortedAndRedone();
   const before = await week(userId);
-  const response = await patch(userId, { id: redo.id, plannedSessionId: planned.id, ...fields });
+  const move = { id: redo.id, plannedSessionId: planned.id, replaces: aborted.id };
+  const response = await patch(userId, { ...move, ...fields });
   expect(response.status).toBe(400);
   expect(await response.json()).toStrictEqual({ error: "invalid link move" });
   expect(await week(userId)).toStrictEqual(before);
@@ -547,7 +568,7 @@ test.each([
   expect(await week(userId)).toStrictEqual(before);
 });
 
-const ids = { id: newLoggedSessionId(), plannedSessionId: newPlannedSessionId() };
+const ids = attemptIds();
 
 test.each([
   { method: "POST", body: entry },
@@ -566,7 +587,7 @@ test.each([
   expect(await response.json()).toStrictEqual({ error: "database call failed" });
   const printed = logged.mock.calls.flat().join(" ");
   expect(printed).toContain(`${method} /api/sessions/logged`);
-  for (const value of [entry.sessionType, ids.id, ids.plannedSessionId]) {
+  for (const value of [entry.sessionType, ...Object.values(ids)]) {
     expect(printed).not.toContain(value);
   }
 });

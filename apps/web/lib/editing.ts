@@ -146,7 +146,9 @@ export function refreshed(editing: Editing, { planned, logged }: WeekRecord): Ed
     half.kind === "plan"
       ? logOn(half.was.id, logged)
       : planned.find(({ id }) => id === half.was.plannedSessionId);
-  return { ...editing, half, other: partner && storedHalf(partner) };
+  // The same one keeps what was entered, also when the record holds those values now.
+  const isSame = partner !== undefined && partner.id === other?.was.id;
+  return { ...editing, half, other: isSame ? other : partner && storedHalf(partner) };
 }
 
 /** Where the week draws a change that is not saved. */
