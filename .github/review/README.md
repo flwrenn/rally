@@ -25,7 +25,7 @@ Post a new comment with exactly this text from the author's or the owner's accou
 - Head: `FULL_HEAD_SHA`
 ```
 
-Request it once for a head, not for each push. On the owner's pull request, once is enough for all heads. If it has no review available, go on without it. If its review has started, the script waits for it for up to 30 minutes. Handle what it finds like a finding of the panel, and link its review in the panel review. If it rates the merge risk above low, the owner decides, even without a defect.
+Request it once for a head, not for each push. On the owner's pull request, once is enough for all heads. If it has no review available, go on without it. If its review has started, the script waits for it for up to 30 minutes. Handle what it finds like a finding of the panel, and link its review in the panel review. If it last rated the merge risk above low, the owner decides, even after its findings are fixed. The summary comment shows that rating as **Merge Risk**. It stands until CodeRabbit rates the pull request low or minimal, or approves the head.
 
 ### If you are not the owner
 
@@ -48,7 +48,7 @@ The script exits 0 only when the head has the review it needs. If it prints no a
 | `APPROVED` | CodeRabbit approved this head, or the owner approved a contributor's. [Merge](#merge). |
 | `PANEL_COUNTS` | This is the owner's pull request and the panel covers the head. Post the printed line as a comment, then [merge](#merge). |
 | `NEEDS_PANEL` | No panel covers this head, and it needs one. [Run the panel](#run-the-panel), or [check the fixes](#check-the-fixes) if it covered an earlier head. Then check again. |
-| `OWNER_DECIDES` | Stop. Post the printed line as a comment from the owner's account, show it to the owner and wait for a decision, which covers only this head. CodeRabbit deletes its reason at the next push. On the owner's pull request, the script finds it in GitHub's edit history, and it asks the owner again for a new head that CodeRabbit hasn't approved. |
+| `OWNER_DECIDES` | Stop. Post the printed line as a comment from the owner's account, show it to the owner and wait for a decision, which covers only this head. CodeRabbit deletes its reason at the next push. |
 | `FINDINGS` | Do step 3. Without a push, check again. On the owner's pull request, first post the panel review again with a link to the CodeRabbit review that it answers. If nothing is open, wait a few minutes and check once more, because CodeRabbit can approve shortly after its check ends. Then stop and ask the owner. |
 | `WAITING` | Check again in a few minutes. |
 | `NOT_ASKED` | [Request CodeRabbit](#request-coderabbit). |

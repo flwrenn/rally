@@ -63,17 +63,17 @@ def says(text, minutes, user=BOT):
     return comment(GENERATED + text, minutes, user)
 
 
-def notice(minutes=20, commit=HEAD, top="", rating="Moderate", why=f"**Why:** {WHY}\n\n"):
-    return says(f"{top}<!-- approval_notice_start -->\n**Automatic approval withheld**\n\n"
-                "| Assessment | Current risk | Maximum for approval |\n| :--- | :--- | :--- |\n"
-                f"| Merge risk | {rating} | Low |\n\n{why}"
+def notice(minutes=20, commit=HEAD, top=""):
+    return says(f"{top}<!-- approval_notice_start -->\n**Automatic approval withheld**\n\n**Why:** {WHY}\n\n"
                 f"Commit: `{commit[:12]}`.\n<!-- approval_notice_end -->", minutes)
 
 
-def rewritten(old, minutes=5):
-    """CodeRabbit's summary comment, which no longer holds the old notice, and what GitHub kept of it."""
-    now = {**says("Nothing withheld.", 95), "updated_at": ago(minutes), "node_id": "IC_1"}
-    return now, {"IC_1": [(now["updated_at"], now["body"]), (old["updated_at"], old["body"])]}
+def rated(level, minutes=20, text="**Merge Risk:** **🟡 {}** · up to `bbbbb`"):
+    """CodeRabbit's summary, which shows its last rating. After a push it says `previous review` in place of `up to`."""
+    return says(f"<!-- final_review_risk_label\n{text.format(level)}\n-->", minutes)
+
+
+LOW = rated("Low", 90)
 
 
 def run(minutes, conclusion="success", summary="Result: Success - Review completed", title="Finished", **change):
@@ -106,8 +106,7 @@ RETARGETED = [{"event": "base_ref_changed", "created_at": ago(30)}]
 
 class ApprovalTest(unittest.TestCase):
     def ask(self, verdicts=(), records=(), runs=(), *, earlier=(), author=HUMAN, timeline=(), decision=None,
-            later=None, error=None, repo="octo/demo", slow=0, commits=(OLD, HEAD), posted=None, edits=None,
-            **pull):
+            later=None, error=None, repo="octo/demo", slow=0, commits=(OLD, HEAD), posted=None, **pull):
         pull = {"state": "OPEN", "isDraft": False, "headRefOid": HEAD, "baseRefName": "main",
                 "reviewDecision": decision,
                 "author": author and {"__typename": author["type"], "login": author["login"]},
@@ -128,10 +127,6 @@ class ApprovalTest(unittest.TestCase):
                 raise error
             if command[4] == "graphql":
                 self.assertNotIn("mutation", " ".join(command))
-                if "--paginate" in command:
-                    texts = edits[command[command.index("-f") + 1].removeprefix("id=")]
-                    return json.dumps([{"data": {"node": {"userContentEdits": {"nodes": [
-                        {"editedAt": at, "diff": text}]}}}} for at, text in texts])
                 node = pulls.pop(0) if len(pulls) > 1 else pulls[0]
                 return json.dumps({"data": {"repository": {"nameWithOwner": "octo/demo", "pullRequest": node}}})
             self.assertEqual(command[4:8], ["--method", "GET", "--paginate", "--slurp"])
@@ -354,8 +349,8 @@ class ApprovalTest(unittest.TestCase):
             "just asked": ([], [request(2), panel()], [push(60)]),
             "refused": ([], [request(10), REFUSED, panel()], [push(60)]),
             "a review that never ended": ([], [request(70), panel()], [pending(70)]),
-            "finished without approving": ([], [panel()], REVIEWED),
-            "findings that the panel answers": ([], [review(20), review(8), panel(answers=[20, 8])], REVIEWED),
+            "finished without approving": ([], [LOW, panel()], REVIEWED),
+            "findings that the panel answers": ([], [LOW, review(20), review(8), panel(answers=[20, 8])], REVIEWED),
             "a stranger objects": ([verdict("CHANGES_REQUESTED", 5, by=("User", "stranger"))], [panel()], []),
         }, author=OWNER)
         self.each("PANEL_COUNTS", {
@@ -365,11 +360,11 @@ class ApprovalTest(unittest.TestCase):
         }, author=OWNER, decision="CHANGES_REQUESTED")
         self.assertEqual(self.ask([APPROVED], [], REVIEWED, author=OWNER)[0], "APPROVED")
         self.assertEqual(self.ask([APPROVED], [panel(28), review(25)], REVIEWED, author=OWNER)[0], "APPROVED")
-        self.assertEqual(self.ask([], [review(10, body=""), panel()], REVIEWED, author=OWNER)[0], "PANEL_COUNTS")
+        self.assertEqual(self.ask([], [LOW, review(10, body=""), panel()], REVIEWED, author=OWNER)[0], "PANEL_COUNTS")
         self.assertEqual(self.ask([], [review()], REVIEWED, author=OWNER)[0], "NEEDS_PANEL")
         plain = review(10, "Executing it twice overwrites the output.")
         self.assertEqual(self.ask([APPROVED], [plain], REVIEWED, author=OWNER)[0], "NEEDS_PANEL")
-        old_target = [], [panel()], [run(40)]
+        old_target = [], [LOW, panel()], [run(40)]
         self.assertEqual(self.ask(*old_target, author=OWNER, timeline=RETARGETED)[0], "PANEL_COUNTS")
 
     def test_a_panel_answers_only_what_it_links(self):
@@ -400,41 +395,36 @@ class ApprovalTest(unittest.TestCase):
         self.assertEqual(self.ask([], [panel()], [push(60), pending(9)], author=OWNER)[0], "WAITING")
 
     def test_a_risk_on_the_owners_pr_is_the_owners_decision(self):
-        answer, reason = self.ask([], [notice(), panel()], REVIEWED, author=OWNER)
-        self.assertEqual(answer, "OWNER_DECIDES")
-        self.assertIn(WHY, reason)
-        for minutes in (20, 5):  # In the same second as the approval, and after it.
-            self.assertEqual(self.ask([APPROVED], [notice(minutes), panel()], REVIEWED, author=OWNER)[0],
-                             "OWNER_DECIDES")
-        self.assertEqual(self.ask([APPROVED], [notice(25)], REVIEWED, author=OWNER)[0], "APPROVED")
-        for rating, why, expected in (("Unavailable for this commit", "", "PANEL_COUNTS"), ("Low", "", "PANEL_COUNTS"),
-                                      ("Moderate", "", "OWNER_DECIDES"), ("High", "", "OWNER_DECIDES")):
-            with self.subTest(rating):
-                named = notice(rating=rating, why=why)
-                self.assertEqual(self.ask([], [named, panel()], REVIEWED, author=OWNER)[0], expected)
-
-    def test_a_push_does_not_erase_a_risk(self):
-        for name, commit in (("an older head", OLD), ("this head", HEAD)):
-            now, edits = rewritten(notice(70, commit))
-            more = {"author": OWNER, "edits": edits}
-            with self.subTest(name):
-                self.assertEqual(self.ask([], [now, panel()], [push(60)], **more)[0], "OWNER_DECIDES")
-                self.assertEqual(self.ask([APPROVED], [now], REVIEWED, **more)[0], "APPROVED")
-                partly = [APPROVED], [now, panel()], [push(60), run(30, summary=PARTIAL)]
-                self.assertEqual(self.ask(*partly, **more)[0], "PANEL_COUNTS")
-                for minutes in (20, 10):  # Findings in the same second as the approval, or after it, overrule it.
-                    overruled = [APPROVED], [now, review(minutes), panel(answers=[minutes])], REVIEWED
-                    self.assertEqual(self.ask(*overruled, **more)[0], "OWNER_DECIDES")
-        now, edits = rewritten(notice(10))  # After the approval, so it takes the approval back.
-        self.assertEqual(self.ask([APPROVED], [now], REVIEWED, author=OWNER, edits=edits)[0], "OWNER_DECIDES")
-        now, edits = rewritten(notice(70, OLD))
-        self.assertEqual(self.ask([], [now], [push(60)], author=OWNER, edits=edits)[0], "NEEDS_PANEL")
-        # GitHub keeps no such history of a stranger's comment, and a contributor's PR never merges on a panel.
-        for case, more in (({**now, "user": STRANGER}, {"author": OWNER}), (now, {})):
-            self.assertNotEqual(self.ask([], [case, panel()], [push(60)], **more)[0], "BLOCKED")
-        now, edits = rewritten(notice(70, OLD, rating="Unavailable for this commit", why=""))
-        self.assertEqual(self.ask([], [now, panel()], [push(60)], author=OWNER, edits=edits)[0], "PANEL_COUNTS")
-        self.assertEqual(self.ask([], [now, panel()], [push(60)], author=OWNER, edits={})[0], "BLOCKED")
+        # Each text is copied from a real summary, the second one from after a push.
+        texts = ("**Merge Risk:** **🟡 {}** · up to `bbbbb`",
+                 '**Merge Risk:** **<picture><img src="risk.svg" alt=""></picture> {}** · previous review `aaaaa`',
+                 "<strong>Merge Risk:</strong> <strong><picture></picture> {}</strong> · up to <code>bbbbb</code>")
+        for level, expected in (("Minimal", "PANEL_COUNTS"), ("Low", "PANEL_COUNTS"), ("Moderate", "OWNER_DECIDES"),
+                                ("High", "OWNER_DECIDES"), ("Severe", "OWNER_DECIDES")):
+            for text in texts:
+                with self.subTest(level, text=text):
+                    summary = rated(level, 20, text)
+                    self.assertEqual(self.ask([], [summary, panel()], [push(10)], author=OWNER)[0], expected)
+        risky = rated("Moderate")
+        self.each("OWNER_DECIDES", {
+            "after its findings were answered": ([], [risky, review(), panel(answers=[20])], REVIEWED),
+            "rated low before": ([], [LOW, risky, panel()], REVIEWED),
+            "reviewed, and no rating to be found": ([], [panel()], REVIEWED),
+            "only a review shows that it was reviewed": ([], [review(commit=OLD), panel()], []),
+            "an approval that newer findings overruled": (
+                [APPROVED], [risky, review(10), panel(answers=[10])], REVIEWED),
+            "an approval that CodeRabbit took back": ([APPROVED], [LOW, notice(5), panel()], REVIEWED),
+            "a notice older than an overruled approval": (
+                [APPROVED], [LOW, notice(25), review(10), panel(answers=[10])], REVIEWED),
+        }, author=OWNER)
+        self.assertEqual(self.ask([], [rated("Moderate", 90), LOW, rated("Low", 20), panel()], REVIEWED,
+                                  author=OWNER)[0], "PANEL_COUNTS")
+        self.assertEqual(self.ask([APPROVED], [risky], REVIEWED, author=OWNER)[0], "APPROVED")
+        for asked_last in (risky, notice()):  # The owner decides once, after the panel.
+            self.assertEqual(self.ask([], [asked_last], REVIEWED, author=OWNER)[0], "NEEDS_PANEL")
+        self.assertIn(WHY, self.ask([], [LOW, notice(), panel()], REVIEWED, author=OWNER)[1])
+        by_a_stranger = comment(risky["body"], 5, STRANGER)
+        self.assertEqual(self.ask([], [LOW, by_a_stranger, panel()], REVIEWED, author=OWNER)[0], "PANEL_COUNTS")
 
     def test_a_check_for_another_pr_is_ignored(self):
         other = run(30, details_url="https://app.coderabbit.ai/change-stack/octo/demo/pull/10")

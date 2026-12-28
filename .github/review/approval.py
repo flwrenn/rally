@@ -4,8 +4,7 @@ GitHub decides which approvals and objections stand. An objection to this head a
 does a report that CodeRabbit left files out of any commit, because its next review reads only what changed since. An
 approval doesn't say which target it is for, so a head that CodeRabbit started to review before its target or history
 changed needs a push. On the owner's own PR, a panel review of this head is enough if it links what CodeRabbit found.
-A risk that CodeRabbit names without a defect is always the owner's decision. CodeRabbit deletes that notice at the next
-push, so the script also reads the earlier versions of its comments.
+If CodeRabbit last rated its merge risk above low, the owner decides that too.
 On a contributor's PR, the owner decides whenever CodeRabbit's approval is missing or left files out.
 """
 
@@ -38,14 +37,9 @@ QUERY = """query($owner: String!, $name: String!, $number: Int!) { repository(ow
     state isDraft headRefOid baseRefName reviewDecision author { __typename login }
     latestOpinionatedReviews(first: 100) { pageInfo { hasNextPage } nodes {
       state submittedAt url author { __typename login } commit { oid } } } } } }"""
-# With --paginate, gh fills in $endCursor.
-VERSIONS = """query($id: ID!, $endCursor: String) { node(id: $id) { ... on IssueComment {
-  userContentEdits(first: 100, after: $endCursor) {
-    pageInfo { hasNextPage endCursor } nodes { editedAt diff } } } } }"""
 # Each of these can change the diff after a review.
 RESETS = {"base_ref_changed", "automatic_base_change_succeeded", "base_ref_force_pushed", "head_ref_force_pushed"}
 NOTICE = re.compile(r"<!-- approval_notice_start -->(.*?)<!-- approval_notice_end -->", re.DOTALL)
-RATED = re.compile(r"^\| Merge risk \| (?!Low|Minimal|Unavailable)([^|\n]+) \|", re.MULTILINE)
 LEFT_OUT = re.compile(r'^[> ]*\* `[^`\n]+` is excluded by `|Files skipped from |"pathFiltersExcludedFiles":true'
                       r'|Review completed with incomplete coverage|Review coverage is incomplete'
                       r'|Path filters excluded ', re.MULTILINE)
@@ -93,14 +87,6 @@ class GitHub:
     def posts(self):
         return self.items(f"pulls/{self.number}/reviews"), self.items(f"issues/{self.number}/comments")
 
-    def versions(self, comments):
-        """Every earlier text of CodeRabbit's comments, each with the time it was written."""
-        return [{**comment, "body": edit["diff"], "updated_at": edit["editedAt"]}
-                for comment in comments if by_bot(comment) and comment["updated_at"] != comment["created_at"]
-                for page in self.call("graphql", "--paginate", "--slurp", "-f", f"id={comment['node_id']}",
-                                      "-f", f"query={VERSIONS}")
-                for edit in page["data"]["node"]["userContentEdits"]["nodes"]]
-
     def reset_at(self):
         return max((event["created_at"] for event in self.items(f"issues/{self.number}/timeline")
                     if event["event"] in RESETS), default="")
@@ -143,20 +129,27 @@ def written_by(comment, logins):
     return user.get("type") == "User" and user.get("login") in logins
 
 
-def withheld(comments, head=""):
-    """When CodeRabbit last withheld its approval of this head, or of any head if none is given, and why."""
+def withheld(comments, head):
+    """When CodeRabbit last withheld its approval of this head, and why."""
     found = []
     for comment in comments:
         for notice in NOTICE.findall(bot_body(comment)):
-            why, rated = re.search(r"^\*\*Why:\*\* (.+)$", notice, re.MULTILINE), RATED.search(notice)
+            why = re.search(r"^\*\*Why:\*\* (.+)$", notice, re.MULTILINE)
             commit = re.search(r"^Commit: `([0-9a-f]{7,40})`\.$", notice, re.MULTILINE)
-            named = commit and (not head or head.startswith(commit[1]))
-            if "**Automatic approval withheld**" in notice and (why or rated) and named:
-                found.append((comment["updated_at"], why[1] if why else f"It rates the merge risk {rated[1]}."))
+            if "**Automatic approval withheld**" in notice and why and commit and head.startswith(commit[1]):
+                found.append((comment["updated_at"], why[1]))
     return max(found, default=("", ""))
 
 
-def decide(pull, reset, reviews, comments, runs, earlier, versions, now):
+def merge_risk(comments):
+    """CodeRabbit's last rating of this PR, if any. Its summary keeps it after a push, until it reviews again."""
+    rated = [(comment["updated_at"], re.sub(r"<[^>]+>|\*", "", line)) for comment in comments
+             for line in bot_body(comment).splitlines() if "Merge Risk:" in line]
+    level = re.search(r"Merge Risk:\W*(\w+)", max(rated)[1]) if rated else None
+    return level[1] if level else ""
+
+
+def decide(pull, reset, reviews, comments, runs, earlier, now):
     head, owner = pull.head, pull.repo.partition("/")[0]
     bot, person, own = ("Bot", "coderabbitai"), ("User", owner), pull.author == owner
     approvals = {by: at for by, state, commit, at, _ in pull.verdicts if state == "APPROVED" and commit == head}
@@ -172,8 +165,9 @@ def decide(pull, reset, reviews, comments, runs, earlier, versions, now):
     def answers(url):
         return bool(panel) and re.search(re.escape(url) + r"(?!\d)", panel["body"]) is not None
 
-    refused_at, why = withheld([*comments, *versions], head)
-    if refused_at and refused_at >= max(approved, accepted):
+    refused_at, why = withheld(comments, head)
+    refused = refused_at and refused_at >= max(approved, accepted)
+    if refused and not own:
         return Answer.OWNER_DECIDES, f"{WITHHELD} this head. {why}"
     if outdated and not accepted and not own:
         return Answer.FINDINGS, "CodeRabbit began to review this head before its target or history changed. Push first."
@@ -195,7 +189,7 @@ def decide(pull, reset, reviews, comments, runs, earlier, versions, now):
     found = [r for r in reviews if (by_bot(r) and r["body"] if own else bot_body(r))
              and r["commit_id"] == head and r["state"] != "APPROVED"]
     valid = any(started < approved for started in finished) and all(r["submitted_at"] < approved for r in found)
-    if valid:
+    if valid and not refused:
         said = "\n".join([*map(bot_body, [*reviews, *comments]),
                           *(run["output"]["summary"] or "" for run in [*earlier, *runs])])
         if not LEFT_OUT.search(said):
@@ -217,8 +211,6 @@ def decide(pull, reset, reviews, comments, runs, earlier, versions, now):
         reason = f"CodeRabbit was asked at {asked} and has not reviewed this head."
     if not panel:
         return Answer.NEEDS_PANEL, f"{reason} No panel review covers it.".strip()
-    if not valid and withheld([*comments, *versions])[0]:
-        return Answer.OWNER_DECIDES, f"{WITHHELD} an earlier head and has not approved this one."
     if not own:
         return (Answer.OWNER_DECIDES,
                 f"{reason} Panel review {panel['html_url']} covers it, but the owner did not open this PR.")
@@ -226,6 +218,11 @@ def decide(pull, reset, reviews, comments, runs, earlier, versions, now):
                    and not answers(r["html_url"])), None)
     if missed:
         return Answer.FINDINGS, f"The panel review doesn't answer {missed}. Post it again with that link."
+    reviewed = [r for r in reviews if by_bot(r) and r["body"]] or [r for r in [*earlier, *runs]
+                                                                   if r["conclusion"] == "success"]
+    risk = merge_risk(comments) or ("unknown" if reviewed else "Low")
+    if refused or not valid and (refused_at or risk not in ("Low", "Minimal")):
+        return Answer.OWNER_DECIDES, f"CodeRabbit's last merge risk is {risk}. {why}".strip()
     return Answer.PANEL_COUNTS, f"Panel review {panel['html_url']} covers this head."
 
 
@@ -246,9 +243,7 @@ def check(api, expected_head):
     if pull.head not in commits:  # GitHub lists 250 at most.
         return Answer.BLOCKED, "GitHub did not list every commit of this PR."
     earlier = [run for sha in commits if sha != pull.head for run in api.runs(sha)]
-    # Only the owner's own PR can merge on a panel review, so only there could a deleted notice go unseen.
-    own = pull.author == pull.repo.partition("/")[0]
-    answer = decide(pull, reset, *posts, runs, earlier, api.versions(posts[1]) if own else [], now)
+    answer = decide(pull, reset, *posts, runs, earlier, now)
     if (api.pull(), api.reset_at(), api.runs(pull.head), api.posts()) != (pull, reset, runs, posts):
         return Answer.BLOCKED, "The PR changed during this check."
     return answer
