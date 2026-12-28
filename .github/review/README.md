@@ -95,5 +95,5 @@ The owner can say "merge without review" for their own pull request. The require
 A panel covers one head, so a push needs a new comment. It doesn't need a new panel.
 
 1. Have a reviewer that wrote none of the change read what was pushed since the head that the panel covered, and try to break it. If the push goes beyond fixing findings, run the whole panel again.
-2. A rebase that changed only the commit IDs needs no reviewer. To prove that, `git range-diff` must show `=` for every commit. It ignores what binary files contain, so `git diff --quiet OLD_HEAD NEW_HEAD -- FILE` must also pass for each binary file in the pull request. `git diff --numstat` shows `-` for those.
+2. A rebase that changed only the commit IDs needs no reviewer. To prove that, `git range-diff` must show `=` for every commit. It ignores what binary files contain, so this holds only when `git log --numstat TARGET..HEAD` shows no file with `-` for its line counts.
 3. Post the panel review again for the new head. Name the earlier head, the reviewer and what it found, or paste the output that proves the rebase.
