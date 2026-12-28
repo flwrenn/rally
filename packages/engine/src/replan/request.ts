@@ -3,21 +3,24 @@ import type { LoggedSession } from "../record/logged-session.ts";
 import { check, type Issue, type Parsed } from "../record/parsed.ts";
 import type { PlannedSession } from "../record/planned-session.ts";
 import { type CalendarDate, isCalendarDate } from "../record/time.ts";
-import type { BlockedTime, TimeOfDay } from "./blocked-time.ts";
+import { type BlockedTime, isTimeOfDay, type TimeOfDay } from "./blocked-time.ts";
 
 /**
- * A planned session of the week, with the fields that D61 and D83 add to the
- * record at milestone 3. Only a fixed session can be marked "can't attend".
+ * A planned session of the week, with the fields that D61, D83, and D92 add to
+ * the record at milestone 3. Only a fixed session can be marked "can't attend".
  */
-export type WeekSession = PlannedSession & { readonly start?: TimeOfDay } & (
-    | { readonly fixed: false }
-    | { readonly fixed: true; readonly cantAttend: boolean }
-  );
+export type WeekSession = PlannedSession & {
+  readonly start?: TimeOfDay;
+  /** The user planned it in hours that were blocked then, so it may stay there (D92). */
+  readonly inBlockedTime: boolean;
+} & ({ readonly fixed: false } | { readonly fixed: true; readonly cantAttend: boolean });
 
 /** Everything the engine needs to judge a proposal for one week, from Monday to Sunday. */
 export type ReplanRequest = {
   readonly weekStart: CalendarDate;
   readonly requestedOn: CalendarDate;
+  /** The time on the user's clock. What came before it on that day has passed (D93). */
+  readonly requestedAt: TimeOfDay;
   /** The weekly template of blocked times, laid out on the days of this week (D22, D83). */
   readonly blocked: readonly BlockedTime[];
   readonly plan: readonly WeekSession[];
@@ -32,9 +35,13 @@ export type ReplanRequest = {
   readonly continuesPastEmergency?: boolean;
 };
 
-export type ReplanRequestInput = Omit<ReplanRequest, "weekStart" | "requestedOn" | "note"> & {
+export type ReplanRequestInput = Omit<
+  ReplanRequest,
+  "weekStart" | "requestedOn" | "requestedAt" | "note"
+> & {
   readonly weekStart: string;
   readonly requestedOn: string;
+  readonly requestedAt: string;
   readonly note?: string | undefined;
 };
 
@@ -70,7 +77,11 @@ export function toReplanRequest(input: ReplanRequestInput): Parsed<ReplanRequest
   const issues: Issue[] = [];
   const weekStart = check(issues, "weekStart", input.weekStart, isCalendarDate, dayProblem);
   const requestedOn = check(issues, "requestedOn", input.requestedOn, isCalendarDate, dayProblem);
-  if (weekStart === undefined || requestedOn === undefined) return { ok: false, issues };
+  const timeProblem = "must be from 00:00 to 23:59";
+  const requestedAt = check(issues, "requestedAt", input.requestedAt, isTimeOfDay, timeProblem);
+  if (weekStart === undefined || requestedOn === undefined || requestedAt === undefined) {
+    return { ok: false, issues };
+  }
 
   if (new Date(weekStart).getUTCDay() !== 1) {
     issues.push({ field: "weekStart", problem: "must be a Monday" });
@@ -105,6 +116,7 @@ export function toReplanRequest(input: ReplanRequestInput): Parsed<ReplanRequest
   const value = {
     weekStart,
     requestedOn,
+    requestedAt,
     blocked,
     plan,
     logged,

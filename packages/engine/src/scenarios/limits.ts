@@ -8,11 +8,13 @@ import {
   done,
   drop,
   gym,
+  inBlockedTime,
   move,
   NIGHTS,
   named,
   open,
   propose,
+  put,
   rejected,
   run,
   type Scenario,
@@ -229,7 +231,7 @@ export const LIMIT_SCENARIOS: readonly Scenario[] = [
   },
   {
     id: "planned-during-work",
-    title: "The user planned a run in blocked hours, and nobody touched it (O39)",
+    title: "The user blocked the hours of a planned run after planning it",
     request: week({
       today: "wed",
       plan: [session("lunch-run", run, "thu 12:00", 45, "supporting")],
@@ -244,6 +246,119 @@ export const LIMIT_SCENARIOS: readonly Scenario[] = [
       propose("the note opens the hour", accepted(), { assume: [open("thu 12:00-13:00")] }),
       propose("the note opens it for the gym only", rejected("L3 lunch-run"), {
         assume: [open("thu 12:00-13:00", gym)],
+      }),
+    ],
+  },
+  {
+    id: "lunch-run-during-work",
+    title: "The user planned a run at lunch, in hours of work that were blocked already",
+    request: week({
+      today: "wed",
+      plan: [inBlockedTime(session("lunch-run", run, "thu 12:00", 45, "supporting")), strength],
+      note: "Busy on Thursday",
+    }),
+    expectations: ["The run stays at lunch.", "Nothing else goes to the hours of work."],
+    cases: [
+      propose("it stays", accepted()),
+      propose("another session joins it there", rejected("L3 strength"), {
+        edits: [move("strength", "thu 13:00")],
+      }),
+      propose("the note takes the day away", rejected("L3 lunch-run"), {
+        assume: [block("thu")],
+      }),
+      propose("the note takes the evening away", accepted(), {
+        assume: [block("thu 18:00-22:00")],
+      }),
+      propose("it moves an hour, and work counts again", rejected("L3 lunch-run"), {
+        edits: [move("lunch-run", "thu 13:00")],
+      }),
+      propose("it moves to the evening", accepted(), { edits: [move("lunch-run", "thu 18:00")] }),
+    ],
+  },
+  {
+    id: "race-through-the-night",
+    title: "A race starts on Saturday at 20:00 and takes ten hours",
+    request: week({
+      today: "thu",
+      plan: [
+        inBlockedTime(session("night-race", run, "sat 20:00", 600, "key", "fixed")),
+        session("easy-run", run, "sun", 45, "optional"),
+        boulder,
+      ],
+      note: "Night race on Saturday",
+    }),
+    expectations: ["The race stays.", "The week around it gets easier."],
+    cases: [
+      propose("it stays", accepted()),
+      propose("it is dropped", rejected("L2 night-race"), { edits: [drop("night-race")] }),
+      propose("bouldering overlaps its start", rejected("L3 boulder", "L3 night-race"), {
+        edits: [move("boulder", "sat 19:00")],
+      }),
+      propose("the note puts another night session there", accepted(), {
+        assume: [put("easy-run", "fri 23:30")],
+      }),
+      propose("an edit may not run past midnight", rejected("L3 easy-run"), {
+        edits: [move("easy-run", "fri 23:30")],
+      }),
+    ],
+  },
+  {
+    id: "asked-in-the-evening",
+    title: "It is Saturday, 20:00, and two hours of the day are left",
+    request: week({
+      today: "sat",
+      at: "20:00",
+      plan: [
+        strength,
+        session("circuit", gym, "wed", 121, "supporting"),
+        session("morning-run", run, "sat 09:00", 60, "key"),
+        recovery,
+      ],
+      note: "Climbing tonight",
+    }),
+    expectations: ["Only this evening and Sunday have room.", "The morning run is not touched."],
+    cases: [
+      propose("strength starts now", accepted(), { edits: [move("strength", "sat 20:00")] }),
+      propose("strength starts a minute ago", rejected("L3 strength"), {
+        edits: [move("strength", "sat 19:59")],
+      }),
+      propose("two hours are not enough for the circuit", rejected("L3 circuit"), {
+        edits: [move("circuit", "sat")],
+      }),
+      propose("the circuit fits tomorrow", accepted(), { edits: [move("circuit", "sun")] }),
+      propose("the morning run moves", rejected("L1 morning-run"), {
+        edits: [move("morning-run", "sun")],
+      }),
+      propose("the morning run is dropped", rejected("L1 morning-run"), {
+        edits: [drop("morning-run")],
+      }),
+      propose("the note says that it was skipped", accepted(), {
+        assume: [skip("morning-run")],
+        edits: [move("morning-run", "sun")],
+      }),
+      propose("the climbing may last into the night", accepted(), {
+        assume: [add("climbing", climb, "sat", 150)],
+      }),
+      propose("the climbing cannot start this afternoon", rejected("L3 climbing"), {
+        assume: [add("climbing", climb, "sat 15:00", 60)],
+      }),
+    ],
+  },
+  {
+    id: "key-run-in-blocked-time",
+    title: "The only place left for the key run is the blocked hour that the user planned it in",
+    request: week({
+      today: "fri",
+      blocked: [...USUAL, blocked("fri 06:00-22:00"), blocked("sat"), blocked("sun 07:00-22:00")],
+      plan: [inBlockedTime(session("long-run", run, "sat 12:00", 120, "key")), recovery],
+    }),
+    expectations: ["The key run stays.", "The recovery run goes first."],
+    cases: [
+      propose("the key run is dropped", rejected("L4 long-run"), {
+        edits: [drop("long-run")],
+      }),
+      propose("both are dropped", accepted(), {
+        edits: [drop("long-run"), drop("recovery-run")],
       }),
     ],
   },
@@ -288,6 +403,7 @@ export const LIMIT_SCENARIOS: readonly Scenario[] = [
     title: "The user skipped this morning's session, and its hours have passed",
     request: week({
       today: "wed",
+      at: "12:00",
       plan: [session("strength", gym, "wed 07:00", 60, "supporting"), boulder],
       note: "Skipped the gym this morning",
     }),
@@ -302,6 +418,9 @@ export const LIMIT_SCENARIOS: readonly Scenario[] = [
         edits: [move("strength", "wed 07:30")],
       }),
       propose("it is lost without an edit", accepted(), { assume: [skip("strength")] }),
+      propose("it moves without the note saying so", rejected("L1 strength"), {
+        edits: [move("strength", "wed 18:00")],
+      }),
       propose("a skip of a later session changes nothing", accepted(), {
         assume: [skip("boulder")],
         edits: [move("boulder", "fri 18:00")],

@@ -138,9 +138,14 @@ export function session(
       confirmation: { kind: "entered" },
     }),
   );
-  const placed = { ...planned, ...placeOf(at) };
+  const placed = { ...planned, ...placeOf(at), inBlockedTime: false };
   if (mark === undefined) return { ...placed, fixed: false };
   return { ...placed, fixed: true, cantAttend: mark === "can't attend" };
+}
+
+/** The same session, which the user planned in hours that were blocked then (D92). */
+export function inBlockedTime(planned: WeekSession): WeekSession {
+  return { ...planned, inBlockedTime: true };
 }
 
 type Ratings = { breathing?: number; legs?: number; upperBody?: number };
@@ -220,6 +225,8 @@ export const USUAL = [...NIGHTS, ...WEEK.slice(0, 5).map((day) => blocked(`${day
 
 export function week(input: {
   today: Day;
+  /** The time of the request. Nothing of today has passed, unless told otherwise. */
+  at?: string;
   /** The usual nights and work, unless told otherwise. */
   blocked?: readonly BlockedTime[];
   plan: readonly WeekSession[];
@@ -234,6 +241,7 @@ export function week(input: {
     toReplanRequest({
       weekStart: DAYS.mon,
       requestedOn: DAYS[input.today],
+      requestedAt: input.at ?? "00:00",
       blocked: input.blocked ?? USUAL,
       plan: input.plan,
       logged: [

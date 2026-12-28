@@ -36,4 +36,6 @@ export type Review = {
   readonly repeats: readonly number[];
   /** The note calls for a lighter week, and no accepted proposal is one. */
   readonly lacksLighterWeek: boolean;
+  /** The places in the list of the accepted proposals that do not do what their idea says (D94). */
+  readonly misnamed: readonly number[];
 };
