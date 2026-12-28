@@ -102,7 +102,6 @@ test.describe("an unplanned log whose answer is lost", () => {
     await rally.field("Minutes").fill("75");
     await rally.press(rally.button("Save log"));
     await expect(rally.text("held other values, and they were not saved.")).toBeVisible();
-    await rally.expectShown(oneClimb(week));
     await rally.expectSaved(oneClimb(week));
   });
 

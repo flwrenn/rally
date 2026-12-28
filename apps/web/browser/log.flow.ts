@@ -10,6 +10,9 @@ test("a planned session is logged", async ({ rally, week }) => {
   await expect(rally.text("Session logged.")).toBeVisible();
 
   await rally.expectSaved(`${week.tue.name}: Easy run, 35 of 40 min, effort 3, Trail running`);
+  // A log of another day would name it here.
+  await rally.press(rally.session("Easy run"));
+  await expect(rally.ground(week.tue).getByRole("definition")).toHaveText(["35 min", "3 of 10"]);
 });
 
 test("another attempt takes the plan, and the first log stays", async ({ rally, week }) => {
