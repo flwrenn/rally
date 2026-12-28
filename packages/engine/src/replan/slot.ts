@@ -1,7 +1,7 @@
 import { check, type Issue, type Parsed } from "../record/parsed.ts";
 import { idProblem, parseSessionSport } from "../record/session.ts";
-import type { SessionSport } from "../record/sport.ts";
-import { type CalendarDate, isCalendarDate } from "../record/time.ts";
+import { isSameSport, type SessionSport } from "../record/sport.ts";
+import { type CalendarDate, isCalendarDate, type Minutes } from "../record/time.ts";
 
 export type SlotId = string & { readonly __brand: "SlotId" };
 
@@ -56,4 +56,19 @@ export function toSlot(input: SlotInput): Parsed<Slot> {
   if (issues.length > 0 || id === undefined || date === undefined) return { ok: false, issues };
   if (start === undefined || end === undefined) return { ok: false, issues };
   return { ok: true, value: { id, date, start, end, sports } };
+}
+
+/** Minutes from midnight. */
+export function minuteOfDay(time: TimeOfDay): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+}
+
+export function clashes(a: Slot, b: Slot): boolean {
+  return a.date === b.date && a.start < b.end && b.start < a.end;
+}
+
+/** Whether the slot lists the session's sport and is long enough for it (D60). */
+export function fits(session: SessionSport & { readonly minutes: Minutes }, slot: Slot): boolean {
+  const length = minuteOfDay(slot.end) - minuteOfDay(slot.start);
+  return length >= session.minutes && slot.sports.some((sport) => isSameSport(sport, session));
 }

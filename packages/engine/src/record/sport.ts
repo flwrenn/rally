@@ -45,3 +45,13 @@ export function isSportName(value: unknown): value is SportName {
 export function normalizeLabel(value: string): string {
   return value.trim().replace(/\s+/gu, " ");
 }
+
+/** A label as rally compares it: letter case and accents do not count (D65). */
+export function foldLabel(label: string): string {
+  return label.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+export function isSameSport(a: SessionSport, b: SessionSport): boolean {
+  if (a.sport !== "other" || b.sport !== "other") return a.sport === b.sport;
+  return foldLabel(a.sportName) === foldLabel(b.sportName);
+}
