@@ -1,0 +1,98 @@
+import type { PlannedSessionId } from "../record/ids.ts";
+import type { LoggedSession } from "../record/logged-session.ts";
+import { check, type Issue, type Parsed } from "../record/parsed.ts";
+import type { PlannedSession } from "../record/planned-session.ts";
+import { type CalendarDate, isCalendarDate } from "../record/time.ts";
+import type { Slot, SlotId } from "./slot.ts";
+
+/**
+ * A planned session of the week, with the three fields that D61 adds to the
+ * record at milestone 3. Only a fixed session can be marked "can't attend".
+ */
+export type WeekSession = PlannedSession & { readonly slotId: SlotId } & (
+    | { readonly fixed: false }
+    | { readonly fixed: true; readonly cantAttend: boolean }
+  );
+
+/** Everything the engine needs to judge a proposal for one week, from Monday to Sunday. */
+export type ReplanRequest = {
+  readonly weekStart: CalendarDate;
+  readonly requestedOn: CalendarDate;
+  /** The weekly template, laid out on the days of this week (D22). */
+  readonly slots: readonly Slot[];
+  readonly plan: readonly WeekSession[];
+  /** Every logged session, from this week and before. */
+  readonly logged: readonly LoggedSession[];
+  /** Planned sessions of earlier weeks. A logged session takes its tier from the one it carried out (D65). */
+  readonly earlierPlan: readonly PlannedSession[];
+  readonly note?: string;
+};
+
+export type ReplanRequestInput = Omit<ReplanRequest, "weekStart" | "requestedOn" | "note"> & {
+  readonly weekStart: string;
+  readonly requestedOn: string;
+  readonly note?: string | undefined;
+};
+
+const dayProblem = "must be a real day as YYYY-MM-DD";
+
+/** The number of days from one date to another. Negative when `to` comes first. */
+export function daysBetween(from: CalendarDate, to: CalendarDate): number {
+  return (Date.parse(to) - Date.parse(from)) / 86_400_000;
+}
+
+export function isInWeek(weekStart: CalendarDate, date: CalendarDate): boolean {
+  const day = daysBetween(weekStart, date);
+  return day >= 0 && day < 7;
+}
+
+function repeated(ids: readonly string[]): string[] {
+  return [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
+}
+
+/**
+ * Checks what the rules take for granted: each session of the week sits in one
+ * slot of that week, and nothing in the record is named twice.
+ */
+export function toReplanRequest(input: ReplanRequestInput): Parsed<ReplanRequest> {
+  const { slots, plan, logged, earlierPlan, note } = input;
+  const issues: Issue[] = [];
+  const weekStart = check(issues, "weekStart", input.weekStart, isCalendarDate, dayProblem);
+  const requestedOn = check(issues, "requestedOn", input.requestedOn, isCalendarDate, dayProblem);
+  if (weekStart === undefined || requestedOn === undefined) return { ok: false, issues };
+
+  if (new Date(weekStart).getUTCDay() !== 1) {
+    issues.push({ field: "weekStart", problem: "must be a Monday" });
+  }
+  if (!isInWeek(weekStart, requestedOn)) {
+    issues.push({ field: "requestedOn", problem: "must be a day of the week" });
+  }
+  for (const id of repeated(slots.map((slot) => slot.id))) {
+    issues.push({ field: "slots", problem: `must not repeat the ID ${id}` });
+  }
+  for (const slot of slots) {
+    if (!isInWeek(weekStart, slot.date)) {
+      issues.push({ field: "slots", problem: `must be in the week, and ${slot.id} is not` });
+    }
+  }
+  for (const id of repeated([...plan, ...earlierPlan].map((session) => session.id))) {
+    issues.push({ field: "plan", problem: `must not repeat the ID ${id}` });
+  }
+  for (const session of plan) {
+    if (slots.find((slot) => slot.id === session.slotId)?.date !== session.date) {
+      issues.push({ field: "plan", problem: `must give ${session.id} a slot on its own day` });
+    }
+  }
+  const carriedOut = logged.flatMap((session): PlannedSessionId[] =>
+    session.plannedSessionId === undefined ? [] : [session.plannedSessionId],
+  );
+  for (const id of repeated(carriedOut)) {
+    issues.push({ field: "logged", problem: `must carry out ${id} at most once` });
+  }
+  if (logged.some((session) => session.date > requestedOn)) {
+    issues.push({ field: "logged", problem: "must not be after the day of the request" });
+  }
+  if (issues.length > 0) return { ok: false, issues };
+  const value = { weekStart, requestedOn, slots, plan, logged, earlierPlan };
+  return { ok: true, value: note === undefined ? value : { ...value, note } };
+}

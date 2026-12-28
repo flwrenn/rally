@@ -54,7 +54,10 @@ export function parseSessionFields(
   return { userId, date, sessionType, ...sport };
 }
 
-function parseSessionSport(issues: Issue[], input: SessionInput): SessionSport | undefined {
+export function parseSessionSport(
+  issues: Issue[],
+  input: Pick<SessionInput, "sport" | "sportName">,
+): SessionSport | undefined {
   const { sport, sportName } = input;
   if (!isSport(sport)) {
     issues.push({ field: "sport", problem: `must be one of ${SPORTS.join(", ")}` });
