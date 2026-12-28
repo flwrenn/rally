@@ -282,6 +282,7 @@ function drawWindows({ upTo, pick, chance }: Random, theme: Theme): Window[][] {
     if (isWide || chance(0.15)) return [{ from: 360, to: 1320 }];
     if (chance(0.08)) return [];
     if (chance(0.05)) return [{ from: 0, to: 1440 }];
+    if (chance(0.08)) return [{ from: 1440 - pick([60, 120, 240]), to: 1440 }];
     const from = pick([360, 420, 480, 540]) + (chance(0.1) ? 1 : 0);
     const first = { from, to: from + pick([30, 60, 90, 120, 121, 150, 180, 240]) };
     if (chance(0.5)) return [first];

@@ -72,12 +72,14 @@ test("random weeks in a very small world", () => {
     const sports = () => (chance(50) ? [] : [pick([gym, run, climb])]);
     const outside = days.flatMap((each): BlockedTime[] => [
       blocked(`${each} 00:00-08:00`),
-      blocked(`${each} ${pick(["10:00", "11:00", "13:00", "14:00"])}-24:00`),
+      ...(chance(12)
+        ? []
+        : [blocked(`${each} ${pick(["10:00", "11:00", "13:00", "14:00"])}-24:00`)]),
     ]);
     const plan = names.slice(0, 1 + upTo(3)).map((name): WeekSession => {
       const mark = pick([undefined, undefined, undefined, "fixed", "can't attend"] as const);
       const sport = pick([gym, run, run, climb]);
-      const minutes = chance(4) ? pick([600, 1_500]) : pick([30, 60, 60, 90, 120]);
+      const minutes = chance(6) ? pick([600, 900, 1_500]) : pick([30, 60, 60, 90, 120]);
       const planned = session(name, sport, at(), minutes, pick(TIERS), mark);
       return chance(35) ? inBlockedTime(planned) : planned;
     });

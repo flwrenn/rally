@@ -303,6 +303,35 @@ export const LIMIT_SCENARIOS: readonly Scenario[] = [
     ],
   },
   {
+    id: "race-on-a-day-open-until-midnight",
+    title: "Saturday is open from 20:00 to midnight, and a ten-hour race has no start time",
+    request: week({
+      today: "thu",
+      blocked: [...NIGHTS.filter(({ date }) => date !== "2026-03-07"), blocked("sat 00:00-20:00")],
+      plan: [
+        inBlockedTime(session("night-race", run, "sat", 600, "key")),
+        session("boulder", climb, "fri", 240, "supporting"),
+        session("mobility", gym, "fri", 239, "optional"),
+      ],
+      note: "Climbing late on Saturday",
+    }),
+    expectations: ["The race starts in the evening.", "Nothing else fills that evening."],
+    cases: [
+      propose("the race alone starts before midnight", accepted()),
+      propose("four hours before it leave it no start", rejected("L3 boulder", "L3 night-race"), {
+        edits: [move("boulder", "sat")],
+      }),
+      propose("a minute is enough to start", accepted(), { edits: [move("mobility", "sat")] }),
+      propose(
+        "a climb at a set time keeps it, and the race has no start",
+        rejected("L3 night-race"),
+        {
+          assume: [add("climbing", climb, "sat 20:00", 240)],
+        },
+      ),
+    ],
+  },
+  {
     id: "asked-in-the-evening",
     title: "It is Saturday, 20:00, and two hours of the day are left",
     request: week({
