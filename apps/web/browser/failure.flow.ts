@@ -79,7 +79,9 @@ test.describe("a log whose answer is lost", () => {
 
     await rally.press(rally.button("Save log"));
     await expect(rally.text("This planned session already has a logged session.")).toBeVisible();
-    await rally.expectSaved(...oneLog(week));
+    // The screen does not show that log until the week is read again.
+    await rally.refresh();
+    await rally.expectShown(...oneLog(week));
   });
 
   test("shows as saved at once, for another attempt", async ({ rally, week }) => {
