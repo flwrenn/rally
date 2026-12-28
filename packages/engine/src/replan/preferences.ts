@@ -91,7 +91,7 @@ export function breaksOfP3({ entries, before, closed, daysLeft, proposal }: Repl
     if (edit.kind !== "move" || entry?.state !== "missed" || entry.session.tier === "key")
       return [];
     const hasRoom = daysLeft.some((date) => {
-      const visit = { session: entry.session, place: { date }, isFromNote: false };
+      const visit = { session: entry.session, place: { date }, placedBy: "edit" as const };
       return !misfits([...before, visit], closed).includes(visit);
     });
     return hasRoom ? [] : [{ rule: "P3", sessionIds: [edit.sessionId] }];

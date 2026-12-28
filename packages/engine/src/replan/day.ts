@@ -5,19 +5,32 @@ import { minuteOfDay, type Place } from "./blocked-time.ts";
 /** A stretch of one day, in minutes from midnight. The last minute is not part of it. */
 export type Hours = { readonly from: number; readonly to: number };
 
+/** Who gave a session its day and time. It decides which hours are closed to the session (D92, D93). */
+export type PlacedBy =
+  | "edit"
+  | "note"
+  | "plan"
+  /** The user planned it in hours that were blocked then. */
+  | "plan in blocked time"
+  /** The user planned it for earlier today, and may have done it. */
+  | "plan that has started";
+
 /** A session on a day, as far as the room there goes. */
 export type Visit = {
   readonly session: SessionSport & { readonly minutes: Minutes };
   readonly place: Place;
-  /** The note adds it or puts it there, so its hours open when no other way is left (D87). */
-  readonly isFromNote: boolean;
+  readonly placedBy: PlacedBy;
 };
 
 /** The hours of a week that a session cannot have. */
 export type ClosedHours = {
+  /** What the template and the note block for a sport, less what the note opens. */
   readonly blocked: (sport: SessionSport, date: CalendarDate) => readonly Hours[];
-  /** The hours of done and skipped sessions, which are closed to every sport. */
-  readonly past: (date: CalendarDate) => readonly Hours[];
+  readonly blockedByNote: (sport: SessionSport, date: CalendarDate) => readonly Hours[];
+  /** The hours of today before the time of the request. */
+  readonly passed: (date: CalendarDate) => readonly Hours[];
+  /** The hours of done sessions, which are closed to every session. */
+  readonly done: (date: CalendarDate) => readonly Hours[];
 };
 
 const WHOLE_DAY = 1_440;
@@ -47,53 +60,74 @@ function misfitsOn<T extends Visit>(
   visits: readonly T[],
   closed: ClosedHours,
 ): T[] {
-  const past = closed.past(date);
-  const known = visits.map((visit) => {
-    const hours = hoursOf(visit.place.start, visit.session.minutes);
-    return { visit, hours, blocked: blockedFor(visit, closed.blocked(visit.session, date)) };
-  });
+  const done = closed.done(date);
+  const known = visits.map((visit) => ({
+    visit,
+    hours: hoursOf(visit.place.start, visit.session.minutes),
+    minutes: visit.session.minutes,
+    closed: [...closedFor(visit, closed), ...done],
+    mayRunOver: visit.placedBy !== "edit",
+  }));
   const timed = known.flatMap(({ hours, ...each }) => (hours ? [{ ...each, hours }] : []));
-  const clashing = timed.filter(({ visit, hours, blocked }) => {
+  const clashing = timed.filter(({ visit, hours, closed: own, mayRunOver }) => {
+    if (visit.placedBy === "plan that has started") return false;
+    if (!mayRunOver && hours.to > WHOLE_DAY) return true;
     const others = timed.flatMap((other) => (other.visit === visit ? [] : [other.hours]));
-    const inTheWay = [...blocked, ...past, ...others].some((each) => overlaps(each, hours));
-    return hours.to > WHOLE_DAY || inTheWay;
+    return [...own, ...others].some((each) => overlaps(each, hours));
   });
 
-  const taken = [...past, ...timed.map(({ hours }) => hours)];
+  const taken = timed.map(({ hours }) => hours);
   const flexible = known
     .filter(({ hours }) => hours === undefined)
-    .map(({ visit, blocked }) => ({
-      visit,
-      minutes: visit.session.minutes,
-      closed: [...blocked, ...taken],
-    }));
-  const [able, unable] = [
-    flexible.filter((each) => endAfter(0, each) !== undefined),
-    flexible.filter((each) => endAfter(0, each) === undefined),
-  ];
+    .map((each) => ({ ...each, closed: [...each.closed, ...taken] }));
+  const able = flexible.filter((each) => endAfter(0, each) !== undefined);
+  const unable = flexible.filter((each) => !able.includes(each));
   const crowded = canFollowEachOther(able) ? [] : able;
   return [...clashing, ...unable, ...crowded].map(({ visit }) => visit);
 }
 
-/** The user's own word opens the hours of a session, when nothing else does (D87). */
-function blockedFor(
-  { session, place, isFromNote }: Visit,
-  blocked: readonly Hours[],
-): readonly Hours[] {
-  if (!isFromNote) return blocked;
-  const hasRoom = endAfter(0, { minutes: session.minutes, closed: blocked }) !== undefined;
-  return place.start === undefined && hasRoom ? blocked : [];
+/** The hours that are closed to a session, whatever else is on its day. */
+function closedFor(visit: Visit, closed: ClosedHours): readonly Hours[] {
+  const { session, place, placedBy } = visit;
+  const blocked = closed.blocked(session, place.date);
+  const passed = closed.passed(place.date);
+  /** The user's own word opens blocked hours when no other way is left (D87, D92). */
+  const unlessNeeded = (usual: readonly Hours[], needed: readonly Hours[]) => {
+    const { minutes } = session;
+    const hasRoom = endAfter(0, { minutes, closed: usual, mayRunOver: true }) !== undefined;
+    return place.start === undefined && hasRoom ? usual : needed;
+  };
+  switch (placedBy) {
+    case "edit":
+      return [...blocked, ...passed];
+    case "note":
+      return unlessNeeded([...blocked, ...passed], passed);
+    case "plan in blocked time":
+      return unlessNeeded(blocked, closed.blockedByNote(session, place.date));
+    case "plan":
+    case "plan that has started":
+      return blocked;
+    default:
+      return placedBy satisfies never;
+  }
 }
 
-type Flexible = { readonly minutes: number; readonly closed: readonly Hours[] };
+type Flexible = {
+  readonly minutes: number;
+  readonly closed: readonly Hours[];
+  /** Whether it may end after midnight, once it has started before. */
+  readonly mayRunOver: boolean;
+};
 
 /** When a session ends that starts as early as it can from a minute on, or nothing when it can't. */
-function endAfter(minute: number, { minutes, closed }: Flexible): number | undefined {
+function endAfter(minute: number, { minutes, closed, mayRunOver }: Flexible): number | undefined {
   let from = minute;
   for (;;) {
     const hours = { from, to: from + minutes };
     const inTheWay = closed.filter((each) => overlaps(each, hours));
-    if (inTheWay.length === 0) return hours.to <= WHOLE_DAY ? hours.to : undefined;
+    if (inTheWay.length === 0) {
+      return from < WHOLE_DAY && (mayRunOver || hours.to <= WHOLE_DAY) ? hours.to : undefined;
+    }
     from = Math.max(...inTheWay.map(({ to }) => to));
   }
 }

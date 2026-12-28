@@ -21,6 +21,7 @@ import {
   first,
   giveUp,
   gym,
+  inBlockedTime,
   move,
   open,
   put,
@@ -49,7 +50,8 @@ function drawsFrom(seed: number) {
 
 test("random weeks in a very small world", () => {
   const names = ["one", "two", "three"] as const;
-  const hours = ["08:00", "08:30", "09:00", "10:00", "11:00", "12:00", "12:30"] as const;
+  const hours = ["08:00", "08:30", "09:00", "10:00", "11:00", "12:00", "12:30", "23:30"] as const;
+  const times = ["00:00", "00:00", "08:00", "08:30", "09:00", "10:00", "11:01", "13:30"] as const;
   const rating = [{ legs: 7 }, { legs: 7 }, { legs: 7 }];
   const past = names.map((type) => ({ type, sport: run, tier: "key", ratings: rating }) as const);
   for (let seed = 1; seed <= WORLDS; seed += 1) {
@@ -75,13 +77,16 @@ test("random weeks in a very small world", () => {
     const plan = names.slice(0, 1 + upTo(3)).map((name): WeekSession => {
       const mark = pick([undefined, undefined, undefined, "fixed", "can't attend"] as const);
       const sport = pick([gym, run, run, climb]);
-      return session(name, sport, at(), pick([30, 60, 60, 90, 120]), pick(TIERS), mark);
+      const minutes = chance(4) ? pick([600, 1_500]) : pick([30, 60, 60, 90, 120]);
+      const planned = session(name, sport, at(), minutes, pick(TIERS), mark);
+      return chance(35) ? inBlockedTime(planned) : planned;
     });
     const name = () => (chance(3) ? "nobody" : pick(plan).id);
     const isOver = ({ date }: WeekSession) =>
       date <= (today === "fri" ? "2026-03-06" : "2026-03-07");
     const request = week({
       today,
+      at: pick(times),
       blocked: [...outside, ...(chance(30) ? [blocked(span(), ...sports())] : [])],
       plan,
       logged: plan.flatMap((each) =>

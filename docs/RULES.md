@@ -91,7 +91,7 @@ The engine also judges the proposals of one replan together (D85). It gives each
 
 It also says which accepted proposals have a name that is not true (D94):
 
-- **Keep everything** is not true when a planned session is missing from the week after and still fits there. That is a session that is not fixed and is ahead or missed. It still fits when some day from the day of the request to Sunday has room for it beside the sessions of the week after, without a start time.
+- **Keep everything** is not true when a planned session is missing from the week after and still fits there. That is a session that is not fixed and is ahead or missed. It still fits when some day from the day of the request to Sunday has room for it beside the sessions of the week after, as for a session that an edit places without a start time.
 - **Easier days** is not true when some day has a session of the week after and more than two sessions in all. The sessions logged on that day count too.
 - **Smallest change** is not true when another accepted proposal changes fewer sessions. A proposal changes a session when only one of the week before the edits and the week after has it, or when they have it on another day or with another start time.
 - **The lighter week** needs no such check, because L5 judges it.
@@ -140,7 +140,7 @@ A session *fits* on a day beside a set of other sessions there. The engine decid
 | The note | The hours of today that have passed. The blocked times for its sport too, unless no other way is left. | Yes |
 | The user's plan | The blocked times for its sport, unless the user planned it in blocked time and no other way is left. Then only the times that the note blocks. | Yes |
 
-*No other way is left* for a session when it has a start time, or when it has none and its day has no open hours that are long enough for it. That looks at the blocked times and, for the note's sessions, at the hours that have passed. It does not look at other sessions.
+*No other way is left* for a session when it has a start time, or when it has none and its day has no open hours that are long enough for it. Open hours that reach 24:00 are long enough, because such a session may run past it. That looks at the blocked times and, for the note's sessions, at the hours that have passed. It does not look at other sessions.
 
 The hours that a done session holds are closed to every session. Then:
 

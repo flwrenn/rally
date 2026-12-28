@@ -43,7 +43,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "place: { date }, isFromNote",
       "replace": "place: { ...entry.place, date }, isFromNote",
-      "change": "P3 looks for room only at the start time that the plan gave the missed session, so the week looks full when that hour is taken on every day left and another hour is open."
+      "change": "P3 looks for room only at the start time that the plan gave the missed session, so the week looks full when that hour is taken on every day left and another hour is open.",
+      "ported": {
+        "find": "place: { date }, placedBy",
+        "replace": "place: { ...entry.place, date }, placedBy"
+      }
     },
     {
       "id": "r47-07",
@@ -99,21 +103,33 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "idea === \"lighter-week\" && verdicts[index]?.kind === \"accepted\",",
       "replace": "idea === \"lighter-week\" &&\n      verdicts[index]?.kind === \"accepted\" &&\n      !weeks.slice(0, index).includes(weeks[index] ?? \"\"),",
-      "change": "An accepted lighter week that leads to the same week as an earlier proposal does not count, so the engine says that the lighter week is missing."
+      "change": "An accepted lighter week that leads to the same week as an earlier proposal does not count, so the engine says that the lighter week is missing.",
+      "ported": {
+        "find": "({ idea }, index) => idea === \"lighter-week\" && isAccepted(index)",
+        "replace": "({ idea }, index) =>\n      idea === \"lighter-week\" &&\n      isAccepted(index) &&\n      !weeks.slice(0, index).includes(weeks[index] ?? \"\")"
+      }
     },
     {
       "id": "r47-15",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "proposals.some(\n    ({ idea }, index) => idea === \"lighter-week\" && verdicts[index]?.kind === \"accepted\",\n  );",
       "replace": "verdicts[proposals.findIndex(({ idea }) => idea === \"lighter-week\")]?.kind === \"accepted\";",
-      "change": "Only the first lighter week of the list is looked at, so the engine says that it is missing when that one is rejected and a second one is accepted."
+      "change": "Only the first lighter week of the list is looked at, so the engine says that it is missing when that one is rejected and a second one is accepted.",
+      "ported": {
+        "find": "const hasLighterWeek = proposals.some(\n    ({ idea }, index) => idea === \"lighter-week\" && isAccepted(index),\n  );",
+        "replace": "const hasLighterWeek = isAccepted(proposals.findIndex(({ idea }) => idea === \"lighter-week\"));"
+      }
     },
     {
       "id": "r47-16",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": ".after.map(({ session, place }) => {",
       "replace": ".after.filter(({ isFromNote }) => !isFromNote).map(({ session, place }) => {",
-      "change": "The sessions that the note adds or puts on a day are left out when two weeks are compared, as if every proposal read the note the same way, so two proposals that differ only there count as repeats."
+      "change": "The sessions that the note adds or puts on a day are left out when two weeks are compared, as if every proposal read the note the same way, so two proposals that differ only there count as repeats.",
+      "ported": {
+        "find": "const sessions = after.map(({ session, place }) => {",
+        "replace": "const own = after.filter(({ placedBy }) => placedBy !== \"note\");\n  const sessions = own.map(({ session, place }) => {"
+      }
     },
     {
       "id": "r47-17",

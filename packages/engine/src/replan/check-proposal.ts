@@ -1,10 +1,11 @@
 import { foldLabel } from "../record/sport.ts";
 import { mentionIn } from "./health-words.ts";
+import { doesWhatItSays } from "./ideas.ts";
 import type { Proposal } from "./proposal.ts";
 import type { ReplanRequest } from "./request.ts";
 import { GROUPS, RULES } from "./rules.ts";
 import { type Break, NOTE_MENTIONS, type Review, type Verdict } from "./verdict.ts";
-import { toReplanWeek } from "./week.ts";
+import { type ReplanWeek, toReplanWeek } from "./week.ts";
 
 /** Judges a proposal by every rule. "How the engine reads the rules" in docs/RULES.md says how. */
 export function checkProposal(request: ReplanRequest, proposal: Proposal): Verdict {
@@ -32,9 +33,12 @@ export function checkProposal(request: ReplanRequest, proposal: Proposal): Verdi
 /** Judges the proposals of one replan together (D85). */
 export function checkProposals(request: ReplanRequest, proposals: readonly Proposal[]): Review {
   const verdicts = proposals.map((proposal) => checkProposal(request, proposal));
-  const weeks = proposals.map((proposal) => weekAfter(request, proposal));
+  const judged = proposals.map((proposal) => toReplanWeek(request, proposal));
+  const weeks = judged.map(weekAfter);
+  const isAccepted = (index: number) => verdicts[index]?.kind === "accepted";
+  const accepted = judged.filter((_, index) => isAccepted(index));
   const hasLighterWeek = proposals.some(
-    ({ idea }, index) => idea === "lighter-week" && verdicts[index]?.kind === "accepted",
+    ({ idea }, index) => idea === "lighter-week" && isAccepted(index),
   );
   const mentionsHealth = verdicts.some(({ noteMentions }) => noteMentions !== "nothing");
   const isWithheld = verdicts.some(({ kind }) => kind === "withheld");
@@ -42,12 +46,15 @@ export function checkProposals(request: ReplanRequest, proposals: readonly Propo
     verdicts,
     repeats: weeks.flatMap((week, index) => (weeks.indexOf(week) < index ? [index] : [])),
     lacksLighterWeek: mentionsHealth && !isWithheld && !hasLighterWeek,
+    misnamed: judged.flatMap((week, index) =>
+      isAccepted(index) && !doesWhatItSays(week, accepted) ? [index] : [],
+    ),
   };
 }
 
 /** The sessions of the week after with their days and times, as one text to compare. */
-function weekAfter(request: ReplanRequest, proposal: Proposal): string {
-  const sessions = toReplanWeek(request, proposal).after.map(({ session, place }) => {
+function weekAfter({ after }: ReplanWeek): string {
+  const sessions = after.map(({ session, place }) => {
     const { id, sport, sportName, sessionType, tier, minutes } = session;
     const sportText = sportName === undefined ? sport : foldLabel(sportName);
     return JSON.stringify([

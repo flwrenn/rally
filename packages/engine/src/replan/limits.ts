@@ -35,7 +35,9 @@ export function breaksOfL1(week: ReplanWeek): Break[] {
 }
 
 function mayBeEdited(edit: Edit, entry: Entry | undefined): boolean {
-  if (entry === undefined || entry.state === "done" || entry.isFromNote) return false;
+  if (entry === undefined || entry.state === "done") return false;
+  const isSettled = entry.placedBy === "note" || entry.placedBy === "plan that has started";
+  if (entry.state === "ahead" && isSettled) return false;
   return entry.state !== "given up" || edit.kind === "drop";
 }
 

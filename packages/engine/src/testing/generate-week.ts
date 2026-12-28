@@ -410,7 +410,12 @@ function drawPlan(setting: Setting): WeekSession[] {
     const date = addDays(monday, day) as CalendarDate;
     const start = room && chance(odds.timed) ? { start: time(room.from) as TimeOfDay } : {};
     const place = room ? { date, ...start } : drawPlace(setting, day, minutes);
-    const planned = { ...drawPlanned(setting, `${prefix}-${index}`, date, minutes), ...place };
+    const planned = {
+      ...drawPlanned(setting, `${prefix}-${index}`, date, minutes),
+      ...place,
+      // Often one that does not fit, because the mark matters only there.
+      inBlockedTime: chance(isTidy ? 0.1 : 0.5),
+    };
     return [
       chance(odds.fixed)
         ? { ...planned, fixed: true, cantAttend: chance(0.4) }
@@ -418,6 +423,17 @@ function drawPlan(setting: Setting): WeekSession[] {
     ];
   });
   return shuffled(plan.flat());
+}
+
+/** The time of the request: midnight, or some time that cuts into the open hours of the day. */
+function drawTime({ random, monday, today, windows }: Setting): string {
+  const { upTo, pick } = random;
+  const [window = { from: 480, to: 600 }] =
+    windows[(Date.parse(today) - Date.parse(monday)) / DAY] ?? [];
+  const middle = window.from + 30 * upTo(Math.ceil((window.to - window.from) / 30));
+  return time(
+    Math.min(1439, pick([0, 0, window.from, window.from + 1, middle, middle, 30 * upTo(48)])),
+  );
 }
 
 function drawNextPlan(setting: Setting): PlannedSession[] {
@@ -791,6 +807,7 @@ function drawRequest(setting: Setting): ReplanRequest {
     toReplanRequest({
       weekStart: setting.monday,
       requestedOn: setting.today,
+      requestedAt: drawTime(setting),
       blocked: drawBlocked(setting),
       plan,
       logged,

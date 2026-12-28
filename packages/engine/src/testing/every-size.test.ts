@@ -52,11 +52,18 @@ test("a session of any length fits open hours of that length and not a minute le
       const hours = openSaturday(from, from + length);
       const places: At[] = ["sat", ...(from < WHOLE_DAY ? [`sat ${clock(from)}` as const] : [])];
       for (const at of places) {
-        const fitting = (minutes: number) =>
-          week({ today: "wed", blocked: hours, plan: [session("jog", run, at, minutes, "key")] });
+        const request = (minutes: number, on: At) =>
+          week({ today: "wed", blocked: hours, plan: [session("jog", run, on, minutes, "key")] });
         const title = `${length} minutes from ${clock(from)}`;
-        check(fitting(length), propose(title, accepted()));
-        check(fitting(length + 1), propose(`${title}, one more`, rejected("L3 jog")));
+        const edits = [move("jog", at)];
+        check(request(length, at), propose(title, accepted()));
+        check(request(length, "sun"), propose(`${title}, moved`, accepted(), { edits }));
+        const tooLong = propose(`${title}, one more, moved`, rejected("L3 jog"), { edits });
+        check(request(length + 1, "sun"), tooLong);
+        // The user's own plan may run past midnight (D92).
+        const mayStay = from + length === WHOLE_DAY;
+        const own = mayStay ? accepted() : rejected("L3 jog");
+        check(request(length + 1, at), propose(`${title}, one more`, own));
       }
     }
   }
@@ -273,6 +280,74 @@ test("any list can be long, wherever the part that matters stands in it", () => 
       const asked = { ...request, logged: [...request.logged, ...logged] };
       check(asked, propose(`${count} logged sessions`, rejected("P2 tempo")));
     }
+  }
+});
+
+test("the time of the request closes every minute before it, and none after it", () => {
+  const plan = [
+    session("boulder", climb, "fri", 30, "supporting"),
+    session("jog", run, "sat 12:00", 60, "key"),
+    session("mobility", gym, "sat", 1, "optional"),
+  ];
+  for (let minute = 0; minute < WHOLE_DAY; minute += 1) {
+    const at = clock(minute);
+    const request = week({ today: "sat", at, blocked: [], plan, note: "Today" });
+    const place = (start: number) => `sat ${clock(start)}` as const;
+    const boulder = (start: number) => ({ edits: [move("boulder", place(start))] });
+    // The jog holds its hours whether it has started or not.
+    const isFree = (from: number) => (from + 30 <= 720 || from >= 780) && from + 30 <= WHOLE_DAY;
+    const wrong = (from: number) =>
+      from + 30 > 720 && from < 780 && minute <= 720
+        ? rejected("L3 boulder", "L3 jog")
+        : rejected("L3 boulder");
+    check(
+      request,
+      propose(`${at}, now`, isFree(minute) ? accepted() : wrong(minute), boulder(minute)),
+    );
+    if (minute > 0) {
+      check(request, propose(`${at}, a minute ago`, wrong(minute - 1), boulder(minute - 1)));
+    }
+    const hasStarted = minute > 720;
+    const edits = [move("jog", "sun")];
+    check(
+      request,
+      propose(`${at}, the jog`, hasStarted ? rejected("L1 jog") : accepted(), { edits }),
+    );
+    check(request, propose(`${at}, nothing changes`, accepted()));
+  }
+});
+
+test("only the user's own plan and note may run past midnight", () => {
+  for (const [start, minutes] of [
+    [1_380, 60],
+    [1_380, 61],
+    [1_439, 1],
+    [1_439, 600],
+    [0, 1_440],
+    [0, 1_441],
+  ] as const) {
+    const at = `sat ${clock(start)}` as const;
+    const title = `${minutes} minutes from ${clock(start)}`;
+    const own = week({
+      today: "wed",
+      blocked: [],
+      plan: [session("race", run, at, minutes, "key")],
+    });
+    check(own, propose(`${title}, as planned`, accepted()));
+    const other = week({
+      today: "wed",
+      blocked: [],
+      plan: [session("race", run, "fri", minutes, "key")],
+      note: "Race on Saturday",
+    });
+    const fits = start + minutes <= WHOLE_DAY;
+    check(
+      other,
+      propose(`${title}, by an edit`, fits ? accepted() : rejected("L3 race"), {
+        edits: [move("race", at)],
+      }),
+      propose(`${title}, by the note`, accepted(), { assume: [put("race", at)] }),
+    );
   }
 });
 

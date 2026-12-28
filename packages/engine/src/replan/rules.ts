@@ -38,7 +38,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
   },
   L3: {
     kind: "limit",
-    text: "A session goes only on a day that is still ahead, in hours that are not blocked for its sport and that no other session needs.",
+    text: "A session goes only in hours that are still ahead, that are not blocked for its sport, and that no other session needs. A session that the user planned in blocked hours may stay there.",
     grade: "Convention",
     citation: "None",
     group: "week",

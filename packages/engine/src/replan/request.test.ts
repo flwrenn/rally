@@ -35,6 +35,17 @@ test("a week starts on a Monday and holds the day of the request", () => {
   }
 });
 
+test("a request has a time of day", () => {
+  for (const requestedAt of ["00:00", "07:59", "23:59"]) {
+    expect(problemsOf({ requestedAt }), requestedAt).toEqual([]);
+  }
+  for (const requestedAt of ["24:00", "7:59", "", "2026-03-04T10:00"]) {
+    expect(problemsOf({ requestedAt }), requestedAt).toEqual([
+      "requestedAt must be from 00:00 to 23:59",
+    ]);
+  }
+});
+
 test("a blocked time and a planned session are in the week, and next week's plan is not", () => {
   for (const day of ["last-sun", "next-mon"] as const) {
     expect(problemsOf({ blocked: [blocked(day)] })).toEqual(["blocked must be in the week"]);
