@@ -11,6 +11,9 @@ if (!THROWAWAY.test(process.env.DATABASE_URL ?? "")) {
 // second time, and Playwright then quits before it stops the app.
 const NEXT = "node_modules/.bin/next";
 
+// Playwright stops the app on Ctrl-C, but not on SIGTERM, which is how a timeout ends a command.
+process.once("SIGTERM", () => process.kill(process.pid, "SIGINT"));
+
 export default defineConfig({
   testDir: "browser",
   // Not *.test.ts or *.spec.ts, which Vitest would run inside `pnpm check`.
