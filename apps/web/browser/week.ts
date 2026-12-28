@@ -208,13 +208,18 @@ export class Rally {
   }
 
   /**
-   * Refreshes, and expects the week to hold these sessions and no others, as in
+   * Expects the week to show these sessions and no others, as in
    * "Tue 5: Easy run, 40 min planned, Trail running". A log that is lost or doubled shows here.
    */
-  async expectSaved(...sessions: string[]) {
-    await this.#page.reload();
+  async expectShown(...sessions: string[]) {
     await expect(this.week).toBeVisible();
     await expect.poll(() => this.#sessions()).toEqual(sessions);
+  }
+
+  /** Refreshes, and expects the record to hold these sessions and no others. */
+  async expectSaved(...sessions: string[]) {
+    await this.#page.reload();
+    await this.expectShown(...sessions);
   }
 
   async #sessions() {
