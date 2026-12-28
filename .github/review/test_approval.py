@@ -68,9 +68,11 @@ def notice(minutes=20, commit=HEAD, top=""):
                 f"Commit: `{commit[:12]}`.\n<!-- approval_notice_end -->", minutes)
 
 
-def rated(level, minutes=20, text="**Merge Risk:** **🟡 {}** · up to `bbbbb`"):
-    """CodeRabbit's summary, which shows its last rating. After a push it says `previous review` in place of `up to`."""
-    return says(f"<!-- final_review_risk_label\n{text.format(level)}\n-->", minutes)
+def rated(level, minutes=20, title="Add an endpoint"):
+    """CodeRabbit's summary, which keeps its last rating after a push."""
+    return says(f"<strong>Merge Risk:</strong> <strong>{level}</strong> · previous review\n\n"
+                f"<!-- final_review_risk_label\n**Merge Risk:** **🟡 {level}** · up to `bbbbb`\n-->\n\n"
+                f"| Title check | Passed | The title '{title}' names the change. |", minutes)
 
 
 LOW = rated("Low", 90)
@@ -395,20 +397,18 @@ class ApprovalTest(unittest.TestCase):
         self.assertEqual(self.ask([], [panel()], [push(60), pending(9)], author=OWNER)[0], "WAITING")
 
     def test_a_risk_on_the_owners_pr_is_the_owners_decision(self):
-        # Each text is copied from a real summary, the second one from after a push.
-        texts = ("**Merge Risk:** **🟡 {}** · up to `bbbbb`",
-                 '**Merge Risk:** **<picture><img src="risk.svg" alt=""></picture> {}** · previous review `aaaaa`',
-                 "<strong>Merge Risk:</strong> <strong><picture></picture> {}</strong> · up to <code>bbbbb</code>")
         for level, expected in (("Minimal", "PANEL_COUNTS"), ("Low", "PANEL_COUNTS"), ("Moderate", "OWNER_DECIDES"),
                                 ("High", "OWNER_DECIDES"), ("Severe", "OWNER_DECIDES")):
-            for text in texts:
-                with self.subTest(level, text=text):
-                    summary = rated(level, 20, text)
-                    self.assertEqual(self.ask([], [summary, panel()], [push(10)], author=OWNER)[0], expected)
+            with self.subTest(level):
+                summary = rated(level, title="Cover Merge Risk: Low, **Merge Risk:** **Low**")
+                self.assertEqual(self.ask([], [summary, panel()], [push(10)], author=OWNER)[0], expected)
+        unmarked = says("**Merge Risk:** **🔵 Low** · up to `bbbbb`", 20)
+        self.assertEqual(self.ask([], [unmarked, panel()], REVIEWED, author=OWNER)[0], "OWNER_DECIDES")
         risky = rated("Moderate")
         self.each("OWNER_DECIDES", {
             "after its findings were answered": ([], [risky, review(), panel(answers=[20])], REVIEWED),
             "rated low before": ([], [LOW, risky, panel()], REVIEWED),
+            "two ratings at once": ([], [rated("High", 20), rated("Low", 20), panel()], REVIEWED),
             "reviewed, and no rating to be found": ([], [panel()], REVIEWED),
             "only a review shows that it was reviewed": ([], [review(commit=OLD), panel()], []),
             "an approval that newer findings overruled": (
