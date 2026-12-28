@@ -40,6 +40,9 @@ QUERY = """query($owner: String!, $name: String!, $number: Int!) { repository(ow
 # Each of these can change the diff after a review.
 RESETS = {"base_ref_changed", "automatic_base_change_succeeded", "base_ref_force_pushed", "head_ref_force_pushed"}
 NOTICE = re.compile(r"<!-- approval_notice_start -->(.*?)<!-- approval_notice_end -->", re.DOTALL)
+# The summary quotes the PR's title and files, so only this block counts.
+RISK = re.compile(r"^<!-- final_review_risk_label\n\*\*Merge Risk:\*\* \*\*\W*(\w+)", re.MULTILINE)
+LOW_RISK = ("Low", "Minimal")
 LEFT_OUT = re.compile(r'^[> ]*\* `[^`\n]+` is excluded by `|Files skipped from |"pathFiltersExcludedFiles":true'
                       r'|Review completed with incomplete coverage|Review coverage is incomplete'
                       r'|Path filters excluded ', re.MULTILINE)
@@ -143,10 +146,9 @@ def withheld(comments, head):
 
 def merge_risk(comments):
     """CodeRabbit's last rating of this PR, if any. Its summary keeps it after a push, until it reviews again."""
-    rated = [(comment["updated_at"], re.sub(r"<[^>]+>|\*", "", line)) for comment in comments
-             for line in bot_body(comment).splitlines() if "Merge Risk:" in line]
-    level = re.search(r"Merge Risk:\W*(\w+)", max(rated)[1]) if rated else None
-    return level[1] if level else ""
+    rated = [(comment["updated_at"], level not in LOW_RISK, level)
+             for comment in comments for level in RISK.findall(bot_body(comment))]
+    return max(rated)[2] if rated else ""
 
 
 def decide(pull, reset, reviews, comments, runs, earlier, now):
@@ -221,7 +223,7 @@ def decide(pull, reset, reviews, comments, runs, earlier, now):
     reviewed = [r for r in reviews if by_bot(r) and r["body"]] or [r for r in [*earlier, *runs]
                                                                    if r["conclusion"] == "success"]
     risk = merge_risk(comments) or ("unknown" if reviewed else "Low")
-    if refused or not valid and (refused_at or risk not in ("Low", "Minimal")):
+    if refused or not valid and (refused_at or risk not in LOW_RISK):
         return Answer.OWNER_DECIDES, f"CodeRabbit's last merge risk is {risk}. {why}".strip()
     return Answer.PANEL_COUNTS, f"Panel review {panel['html_url']} covers this head."
 
