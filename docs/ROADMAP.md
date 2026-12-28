@@ -69,9 +69,9 @@ The deterministic engine, the "propose edits" function, and about 30 eval scenar
 
 *Started early:* the engine, on 2026-12-22, while milestone 2 is open (D75). The model call, the database fields, and the interface wait.
 
-*Settle first:* O4 before the model call. O39 to O42 before a user relies on a verdict.
+*Settle first:* O4 before the model call. O43 before a user relies on a verdict.
 
-*Settled:* O2, O3, O5, O6, and O10, on 2026-12-21 (D64 to D68). O13 on 2026-12-22 (D76). O14 to O38, on 2026-12-25 (D83 to D89).
+*Settled:* O2, O3, O5, O6, and O10, on 2026-12-21 (D64 to D68). O13 on 2026-12-22 (D76). O14 to O38, on 2026-12-25 (D83 to D89). O39 to O42, on 2026-12-29 (D92 to D94).
 
 *After this milestone:* the second part of the coach review (D27) becomes possible. It has no date.
 

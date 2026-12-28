@@ -56,10 +56,10 @@ A planned session that cannot move, such as group training. Its content may be u
 _Avoid_: locked session, group session as a synonym
 
 **Missed session**:
-A planned session dated before the day of the replan request that no logged session carries out (D62). A session planned for the day of the request with no log is still ahead, unless the note says that the user skipped it.
+A planned session dated before the day of the replan request that no logged session carries out (D62). A session planned for the day of the request with no log is still ahead, unless the note says that the user skipped it. That also holds when its start time has passed (D93).
 
 **Blocked time**:
-A time when the user can't or doesn't want to train: a day, a start time, and an end time. It counts for every sport, or only for the sports it names. Every other hour is open (D83).
+A time when the user can't or doesn't want to train: a day, a start time, and an end time. It counts for every sport, or only for the sports it names. Every other hour is open (D83). A session that the user planned in a blocked time stays there (D92).
 _Avoid_: slot, availability
 
 **Week**:
@@ -100,7 +100,7 @@ A rule a proposal may break if it says why.
 _Avoid_: soft rule, guideline
 
 **Idea**:
-What one proposal tries to do, so that the proposals of a replan differ: keep everything, easier days, smallest change, or the lighter week (D85).
+What one proposal tries to do, so that the proposals of a replan differ: keep everything, easier days, smallest change, or the lighter week (D85). The app drops a name that is not true (D94).
 _Avoid_: strategy, plan
 
 **Verdict**:

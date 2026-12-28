@@ -31,7 +31,7 @@ The citations point into `docs/EVIDENCE.md`. The letter after a reference number
 |---|---|---|---|---|
 | L1 | The replanner never adds a session on its own. Every session in the week after is one of the week's planned sessions, the alternative that L2 allows, or a session that the note asks to add. The replanner may drop, move, or substitute. | Convention | Design choice | None |
 | L2 | A fixed session does not move, and it is dropped only when it can't stay. When the user can't attend it, it leaves the week, and the replanner may propose one alternative: the same session done alone, at another time. The proposal labels it as the alternative. | Convention | Design choice | None |
-| L3 | A session goes only on a day that is still ahead, in hours that are not blocked for its sport and that no other session needs. | Convention | Design choice | None |
+| L3 | A session goes only in hours that are still ahead, that are not blocked for its sport, and that no other session needs. A session that the user planned in blocked hours may stay there. | Convention | Design choice | None |
 | L4 | No optional session is left to do while a key session of the same sport that can still take place is dropped. | Convention | Coaching convention | None |
 | L5 | When the note mentions pain, injury, illness, or an emergency sign, the replanner offers a lighter week beside the other proposals, and the app points to a professional. The lighter week starts from the planned week as the note's assumptions describe it, without a session that the note asks to add. It only drops sessions or moves them to a later day, and it holds no alternative from L2. For an emergency sign, the app points to medical help first, and shows the proposals only if the user continues. | Convention | Product boundary | None |
 
@@ -42,7 +42,7 @@ Notes on the limits:
 - **The note adds a session only when it asks for one.** It says that the user will do a sport on a day. When the week already has a session of that sport on that day that is done or can still take place, the note means that one, unless it asks for an extra session (D87). A done session counts on the day it was logged, and an unplanned one does not count. A note such as "no gym on Thursday" blocks time instead (D63, D83). The added session joins the week as an assumption, with the optional tier. A type that the note leaves out comes from the user's logged sessions of that sport, and a length is their average plus 10%, rounded up to 5 minutes (D59, D87).
 - **What the note asks for holds in every proposal.** No edit touches a session that the note adds or puts on a day (D87).
 - **The alternative in L2 is the only substitute.** It has the sport, session type, tier, and minutes of the fixed session (D58). The user marks the session "can't attend", or the note says so (D88). The mark no longer counts once a logged session carries the session out (D58, D62).
-- **L3 reads the blocked times.** Every hour is open unless the user blocks it, for every sport or for some (D83). Nights are blocked at first (D84). The note can block or open hours, and the engine judges the week that results (D63).
+- **L3 reads the blocked times.** Every hour is open unless the user blocks it, for every sport or for some (D83). Nights are blocked at first (D84). The note can block or open hours, and the engine judges the week that results (D63). Planning a session in blocked hours opens them for that session (D92). The hours of today that have passed are closed (D93).
 - **Sessions share a day as long as their hours fit.** There is no maximum number (D83). A session without a start time only needs enough open time on its day.
 - **L4 leaves alone a key session that is already lost.** A key session that is missed, marked "can't attend", given up in the note, or longer than the open time of every day still ahead does not cost the user an optional session of the same sport. For a fixed session, only its own day and time count (D62, D83).
 - **L5 has two detectors, and either one is enough.** The engine holds two word lists in English and French, one for pain, injury, and illness and one for emergency signs. The model reports which of these the note mentions. When either finds an emergency sign, medical help comes first (D64).
@@ -69,7 +69,7 @@ Notes on the preferences:
 
 ## How the engine reads the rules
 
-The rules above leave cases open. This section states how the engine decides each one. Where a rule can be read two ways, the engine takes the stricter reading of a limit and the more flexible reading of a preference (D78). The questions from O39 on in `docs/DECISIONS.md` ask the owner about readings that are still open.
+The rules above leave cases open. This section states how the engine decides each one. Where a rule can be read two ways, the engine takes the stricter reading of a limit and the more flexible reading of a preference (D78). O43 in `docs/DECISIONS.md` asks the owner about a reading that is still open.
 
 ### The verdict
 
@@ -89,13 +89,20 @@ A withheld proposal is not judged further. Otherwise the engine judges in three 
 
 The engine also judges the proposals of one replan together (D85). It gives each its own verdict. It says which ones repeat an earlier one, because they lead to the same week after. That means the same sessions, by ID, sport, type, tier, and length, each on the same day and with the same start time or none. Refused proposals count too. It says that the lighter week is missing when a verdict mentions health or an emergency sign, no proposal is withheld, and no accepted proposal is a lighter week.
 
+It also says which accepted proposals have a name that is not true (D94):
+
+- **Keep everything** is not true when a planned session is missing from the week after and still fits there. That is a session that is not fixed and is ahead or missed. It still fits when some day from the day of the request to Sunday has room for it beside the sessions of the week after, without a start time.
+- **Easier days** is not true when some day has a session of the week after and more than two sessions in all. The sessions logged on that day count too.
+- **Smallest change** is not true when another accepted proposal changes fewer sessions. A proposal changes a session when only one of the week before the edits and the week after has it, or when they have it on another day or with another start time.
+- **The lighter week** needs no such check, because L5 judges it.
+
 ### Hours
 
 - **The week** runs from Monday to Sunday. A day runs from 00:00 to 24:00.
+- **The time of the request** comes with the day of the request. The hours of that day before it have passed.
 - **A session takes the minutes from its start time on.** Without a start time, its hours are unknown. Two sessions, or a session and a blocked time, overlap when they share a minute. One that starts when the other ends does not overlap it.
 - **Every hour is open unless it is blocked.** The blocked times of the request come first. Then the note blocks and opens times, in the order of its assumptions, and the later one wins where two of them overlap. A blocked time or an opened one that names sports counts only for those.
-- **A done session holds its hours** when it carries out a planned session with a start time and was logged on the day of that planned session. It holds its logged minutes from that start time on. Any other done session holds none (O41).
-- **A session of today that the user skipped holds its hours** when it has a start time, because they have passed (D66). It holds its planned minutes.
+- **A done session holds its hours** when it carries out a planned session with a start time and was logged on the day of that planned session. It holds its logged minutes from that start time on. Any other done session holds none (D93).
 
 ### The note's assumptions
 
@@ -119,26 +126,36 @@ A planned session of the week is in one state:
 - *Ahead* on the day that the note puts it, when that is the last assumption. It then has the start time that the note gives, or none. This also holds for a session that was missed or that the user marked "can't attend".
 - With no assumption about it, *away* when it is fixed and marked "can't attend", whatever its day. Otherwise *missed* when its day is before the day of the request. Otherwise *ahead* on its own day and at its own time (D62).
 
-The mark counts only on a fixed session (D61). **The note's sessions** are the added ones and the ones that the note puts on a day.
+The mark counts only on a fixed session (D61). **The note's sessions** are the added ones and the ones that the note puts on a day. A session has *started* when it is ahead on the day of the request, the note does not put it there, and its start time is before the time of the request (D93).
 
 **The week before the edits** holds every session that is ahead and every added session. **The week after** holds the same sessions, without the planned ones that an edit names. It also holds each session that a move or a substitute names, on the day and at the time of the edit. A session keeps no start time that the edit does not give.
 
 ### Room on a day
 
-A session *fits* on a day beside a set of other sessions there. The engine decides that for all of them at once:
+A session *fits* on a day beside a set of other sessions there. The engine decides that for all of them at once. Some hours are *closed* to a session, and who gave the session its place decides which ones (D92, D93):
 
-- **A session with a start time** fits when it ends by 24:00, overlaps no time that is blocked for its sport, no hours that a done or a skipped session holds that day, and no other session of the set with a start time.
-- **A session without a start time** fits when some start time would meet the same conditions. When several of them each fit by themselves, they also have to fit together: one after another in some order, with no overlap. When they do not, none of them fits.
-- **For one of the note's sessions,** the blocked times do not count when no other way is left: when it has a start time, or when it has none and its day has no open hours that are long enough for it (D87).
+| Who gave the place | Closed hours | May it run past 24:00? |
+|---|---|---|
+| An edit | The blocked times for its sport, and the hours of today that have passed | No |
+| The note | The hours of today that have passed. The blocked times for its sport too, unless no other way is left. | Yes |
+| The user's plan | The blocked times for its sport, unless the user planned it in blocked time and no other way is left. Then only the times that the note blocks. | Yes |
 
-"Open hours that are long enough" looks at blocked times only, and not at other sessions.
+*No other way is left* for a session when it has a start time, or when it has none and its day has no open hours that are long enough for it. That looks at the blocked times and, for the note's sessions, at the hours that have passed. It does not look at other sessions.
+
+The hours that a done session holds are closed to every session. Then:
+
+- **A session with a start time** fits when its hours overlap no closed hours and no other session of the set with a start time.
+- **A session without a start time** fits when some start time before 24:00 would meet the same conditions. When several of them each fit by themselves, they also have to fit together: one after another in some order, with no overlap. When they do not, none of them fits.
+- **A session that has started** always fits. It still takes its hours from the others.
+
+The hours after 24:00 count for no day (O43).
 
 ### The limits
 
-- **L1** is broken by an edit that names no planned session of the week, a session that is done, a session that the note puts on a day, or a session that another edit also names. It is broken by a move or a substitute of a session that the note gave up. Dropping a given-up session changes nothing and is allowed. L1 is also broken by an added session, when its ID is already the ID of a planned session, of this week, an earlier one, or the next one, or of another added session. It is broken for an added session when the proposal says that the type comes from the logged sessions, and no logged session of the sport has it. It is broken for one when the proposal says that the length comes from the logged sessions, and it is not the average of their minutes plus 10%, rounded up to 5 minutes, or there is none. It is broken for an added session that the note does not call extra, when its day already has a session of the same sport (D87). That is a session of the week before the edits that can still take place, as L4 says below, whatever the proposal does with it. It is also a session logged on that day that carries out a planned one, of this week or an earlier one, and another added session on that day that is not extra. A logged session that carries out no planned one does not count. Each session ID is one break.
+- **L1** is broken by an edit that names no planned session of the week, a session that is done, a session that has started, a session that the note puts on a day, or a session that another edit also names. It is broken by a move or a substitute of a session that the note gave up. Dropping a given-up session changes nothing and is allowed. L1 is also broken by an added session, when its ID is already the ID of a planned session, of this week, an earlier one, or the next one, or of another added session. It is broken for an added session when the proposal says that the type comes from the logged sessions, and no logged session of the sport has it. It is broken for one when the proposal says that the length comes from the logged sessions, and it is not the average of their minutes plus 10%, rounded up to 5 minutes, or there is none. It is broken for an added session that the note does not call extra, when its day already has a session of the same sport (D87). That is a session of the week before the edits that can still take place, as L4 says below, whatever the proposal does with it. It is also a session logged on that day that carries out a planned one, of this week or an earlier one, and another added session on that day that is not extra. A logged session that carries out no planned one does not count. Each session ID is one break.
 - **L2** is broken by a move of a fixed session. It is broken by a drop of a fixed session that can stay, except in the lighter week. A fixed session can stay when it is ahead and fits its own day and time beside the note's sessions and the other fixed sessions that are ahead that day (D88). L2 is broken by a substitute for a session that is not away. It is broken by a substitute on the day that the plan gave the session, unless both have a start time and do not overlap. A substitute that names no planned session breaks L2 as well as L1. Each session ID is one break.
-- **L3** judges every session of the week after, whether or not an edit placed it (O39). It is broken for a session on a day before the day of the request or outside the week. It is broken for a session that does not fit its day beside the other sessions of the week after on that day. Each session is one break.
-- **L4** is broken for a key session that the proposal drops while it can still take place, when the week after holds an optional session of the same sport. A session can still take place when it is ahead and, for a fixed one, when it can stay, as L2 says. For any other one, some day from the day of the request to Sunday has room for it by itself, without a start time. An added session is optional. Each such key session is one break.
+- **L3** judges every session of the week after, whether or not an edit placed it. It is broken for a session on a day before the day of the request or outside the week. It is broken for a session that does not fit its day beside the other sessions of the week after on that day. Each session is one break.
+- **L4** is broken for a key session that the proposal drops while it can still take place, when the week after holds an optional session of the same sport. A session can still take place when it is ahead and, for a fixed one, when it can stay, as L2 says. Any other one can when it fits its own day and time by itself, on a day from the day of the request on. It also can when some day from then to Sunday has room for it by itself, without a start time, as for a session that an edit places. An added session is optional. Each such key session is one break.
 - **L5** takes what the note mentions from two signals, the word lists below and the model's own reading, and the more serious of the two counts. An emergency sign outranks health, and health outranks nothing. The model's reading counts even when there is no note. L5 then judges only a proposal that says it is the lighter week, whatever the note mentions. It is broken by an added session, by a substitute, and by a move of a planned session to a day that is not later than the day the plan gave it. Each session ID is one break.
 
 Sports are the same when they are the same sport of rally's list, or have the same name when they are outside it, ignoring letter case and accents. Session types compare the same way (D65).
@@ -149,7 +166,7 @@ A preference judges pairs or sessions in the week after, also those that no edit
 
 - **P1** pairs a gym session and a trail-running session on the same day, when both have a start time. It is broken when fewer than 180 minutes lie between the end of the earlier session and the start of the later one. It is broken when the session in the lower tier starts first. When the note asks for an order on that day, the order counts and the tiers do not, and two orders that contradict each other cannot both be met. Two sessions that start at the same time are too close, whatever their order. A session in the week after lasts its planned minutes. A done session counts with the hours it holds, and one that holds none is not judged.
 - **P2** pairs two sessions on consecutive days, among the sessions of the week after, the logged sessions, and the planned sessions of next week. It is broken when both rate high on the same body area. A session in the week after or of next week rates what it is expected to rate. A logged session rates what it was rated, and what it is expected to rate for an area with no rating. The expected rating of an area is the average over the logged sessions of the same sport and session type that have a rating for it, when there are at least three. Otherwise it is the average over the logged sessions of the same sport and tier that have a rating for it, when there are at least three. Otherwise there is none, and the area is not high. High is an average of 7 or more, with no rounding (D65, D66). A logged session has the tier of the planned session it carries out, of this week or an earlier one.
-- **P3** judges each missed supporting or optional session that a move places. It is broken when no day from the day of the request to Sunday has room for it: when the session, without a start time, fits on none of those days beside the sessions of the week before the edits.
+- **P3** judges each missed supporting or optional session that a move places. It is broken when no day from the day of the request to Sunday has room for it: when the session, placed by an edit without a start time, fits on none of those days beside the sessions of the week before the edits.
 
 ### Words for L5
 
