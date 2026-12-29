@@ -10,6 +10,8 @@ fi
 
 work=$(mktemp -d /tmp/rally-demo.XXXXXXXX)
 cleanup() {
+	# A second Ctrl-C would end the script before the folder is gone.
+	trap '' HUP INT TERM
 	if [[ -e $work/db/postmaster.pid ]]; then
 		pg_ctl -D "$work/db" -m fast -w stop >/dev/null || return 1
 	fi

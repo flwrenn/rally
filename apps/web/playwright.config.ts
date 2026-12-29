@@ -11,8 +11,15 @@ if (!THROWAWAY.test(process.env.DATABASE_URL ?? "")) {
 // second time, and Playwright then quits before it stops the app.
 const NEXT = "node_modules/.bin/next";
 
-// Playwright stops the app on Ctrl-C, but not on SIGTERM, which is how a timeout ends a command.
-process.once("SIGTERM", () => process.kill(process.pid, "SIGINT"));
+// Playwright stops the app on Ctrl-C, but not when a timeout or a closed terminal ends the command.
+let ending = false;
+for (const signal of ["SIGTERM", "SIGHUP"] as const) {
+  process.on(signal, () => {
+    // A second SIGINT would make Playwright quit before it stops the app.
+    if (!ending) process.kill(process.pid, "SIGINT");
+    ending = true;
+  });
+}
 
 export default defineConfig({
   testDir: "browser",
@@ -32,6 +39,8 @@ export default defineConfig({
     // Port 0 lets the system pick a free port. week.ts reads the one that Next.js reports.
     command: `${NEXT} build && ${NEXT} start --hostname 127.0.0.1 --port 0`,
     wait: { stdout: /http:\/\/127\.0\.0\.1:(?<rally_port>\d+)/ },
+    // Shows why a build failed.
+    stdout: "pipe",
     env: { NEXT_TELEMETRY_DISABLED: "1" },
     timeout: 180_000,
   },
