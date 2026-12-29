@@ -2,24 +2,16 @@ import { defineConfig, devices } from "@playwright/test";
 
 // The tests write to the database, so they start only on the one that scripts/demo.sh makes and
 // deletes. The same laptop holds the owner's real record.
-const THROWAWAY = /^postgres:\/\/demo@localhost\/postgres\?host=\/tmp\/rally-demo\.\w+$/;
-if (!THROWAWAY.test(process.env.DATABASE_URL ?? "")) {
+const THROWAWAY = /^postgres:\/\/demo@localhost\/postgres\?host=(\/tmp\/rally-demo\.\w+)$/;
+const folder = THROWAWAY.exec(process.env.DATABASE_URL ?? "")?.[1];
+if (folder === undefined) {
   throw new Error("Run the browser tests with `pnpm test:browser`, which makes their database.");
 }
 
-// Neither Next.js nor Playwright runs through `pnpm exec`. It would hand Ctrl-C to Playwright a
-// second time, and Playwright then quits before it stops the app.
+// Playwright stops the app, unless a signal ends Playwright first. So the app has company in its
+// process group, which ends the whole group once scripts/demo.sh has removed the database.
+const endWithDatabase = `(trap '' HUP INT TERM; while [ -e ${folder} ]; do sleep 0.2; done; kill -KILL 0) </dev/null >/dev/null 2>&1 &`;
 const NEXT = "node_modules/.bin/next";
-
-// Playwright stops the app on Ctrl-C, but not when a timeout or a closed terminal ends the command.
-let ending = false;
-for (const signal of ["SIGTERM", "SIGHUP"] as const) {
-  process.on(signal, () => {
-    // A second SIGINT would make Playwright quit before it stops the app.
-    if (!ending) process.kill(process.pid, "SIGINT");
-    ending = true;
-  });
-}
 
 export default defineConfig({
   testDir: "browser",
@@ -37,7 +29,7 @@ export default defineConfig({
   ],
   webServer: {
     // Port 0 lets the system pick a free port. week.ts reads the one that Next.js reports.
-    command: `${NEXT} build && ${NEXT} start --hostname 127.0.0.1 --port 0`,
+    command: `${endWithDatabase} ${NEXT} build && ${NEXT} start --hostname 127.0.0.1 --port 0`,
     wait: { stdout: /http:\/\/127\.0\.0\.1:(?<rally_port>\d+)/ },
     // Shows why a build failed.
     stdout: "pipe",
