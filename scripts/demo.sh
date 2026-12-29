@@ -10,8 +10,6 @@ fi
 
 work=$(mktemp -d /tmp/rally-demo.XXXXXXXX)
 cleanup() {
-	# A second Ctrl-C would end the script before the folder is gone.
-	trap '' HUP INT TERM
 	if [[ -e $work/db/postmaster.pid ]]; then
 		pg_ctl -D "$work/db" -m fast -w stop >/dev/null || return 1
 	fi
@@ -20,6 +18,15 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# A second signal, or one that no trap can catch, ends this script before its cleanup is done. This
+# job ignores them, has a process group of its own, and removes what is left once the script is gone.
+set -m
+(
+	trap '' HUP INT TERM
+	while kill -0 $$; do sleep 0.2; done
+	cleanup
+) </dev/null >/dev/null 2>&1 &
+set +m
 
 export PGPORT=5432 PGSSLMODE=disable
 export DATABASE_URL="postgres://demo@localhost/postgres?host=$work"
