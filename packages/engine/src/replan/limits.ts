@@ -5,7 +5,14 @@ import type { Place } from "./blocked-time.ts";
 import { hoursOf, misfits, overlaps } from "./day.ts";
 import type { AddedSession, Edit } from "./proposal.ts";
 import type { Break, LimitId } from "./verdict.ts";
-import { canStay, canTakePlace, type Entry, type Member, type ReplanWeek } from "./week.ts";
+import {
+  canStay,
+  canTakePlace,
+  type Entry,
+  isSettled,
+  type Member,
+  type ReplanWeek,
+} from "./week.ts";
 
 /** One break for each session, however many times it is named. */
 function breaksOf(rule: LimitId, sessionIds: readonly Member["id"][]): Break[] {
@@ -36,8 +43,7 @@ export function breaksOfL1(week: ReplanWeek): Break[] {
 
 function mayBeEdited(edit: Edit, entry: Entry | undefined): boolean {
   if (entry === undefined || entry.state === "done") return false;
-  const isSettled = entry.placedBy === "note" || entry.placedBy === "plan that has started";
-  if (entry.state === "ahead" && isSettled) return false;
+  if (entry.state === "ahead" && isSettled(entry)) return false;
   return entry.state !== "given up" || edit.kind === "drop";
 }
 

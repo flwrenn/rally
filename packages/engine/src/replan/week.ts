@@ -1,10 +1,10 @@
-import type { PlannedSessionId } from "../record/ids.ts";
 import type { LoggedSession } from "../record/logged-session.ts";
 import type { PlannedSession } from "../record/planned-session.ts";
 import { isSameSport, type SessionSport } from "../record/sport.ts";
 import type { CalendarDate } from "../record/time.ts";
 import { minuteOfDay, type Place, type TimeSpan } from "./blocked-time.ts";
 import {
+  BY_EDIT,
   type ClosedHours,
   type Hours,
   hoursOf,
@@ -26,6 +26,7 @@ export type Entry = {
   /** The day and time of the plan, or the ones that the note gives. */
   readonly place: Place;
   readonly placedBy: Exclude<PlacedBy, "edit">;
+  readonly stays: boolean;
   /** The logged session that carried it out, when it is done. */
   readonly log: LoggedSession | undefined;
 };
@@ -59,6 +60,7 @@ export function toReplanWeek(request: ReplanRequest, proposal: Proposal): Replan
       session: { ...each, tier: "optional" },
       place: placeOf(each),
       placedBy: "note",
+      stays: true,
     }),
   );
   const ahead = entries.filter(({ state }) => state === "ahead");
@@ -66,7 +68,7 @@ export function toReplanWeek(request: ReplanRequest, proposal: Proposal): Replan
   const placed = proposal.edits.flatMap((edit): Placement[] => {
     const session = request.plan.find(({ id }) => id === edit.sessionId);
     if (session === undefined || edit.kind === "drop") return [];
-    return [{ session, place: placeOf(edit), placedBy: "edit" }];
+    return [{ session, place: placeOf(edit), ...BY_EDIT }];
   });
   return {
     request,
@@ -95,7 +97,8 @@ function toEntry(
   const { logged, requestedOn } = request;
   const log = logged.find((each) => each.plannedSessionId === session.id);
   const placedBy = placedByPlan(session, request);
-  const planned = { session, place: placeOf(session), placedBy, log };
+  const stays = session.fixed || isSettled({ placedBy });
+  const planned = { session, place: placeOf(session), placedBy, stays, log };
   if (log !== undefined) return { ...planned, state: "done" };
   // The later of two assumptions about one session counts (D86).
   const last = assumptions.filter((each) => isAbout(each, session, requestedOn)).at(-1);
@@ -107,7 +110,7 @@ function toEntry(
     case "cannot-attend":
       return { ...planned, state: "away" };
     case "put":
-      return { ...planned, place: placeOf(last), placedBy: "note", state: "ahead" };
+      return { ...planned, place: placeOf(last), placedBy: "note", stays: true, state: "ahead" };
     default: {
       if (session.fixed && session.cantAttend) return { ...planned, state: "away" };
       return { ...planned, state: session.date < requestedOn ? "missed" : "ahead" };
@@ -190,26 +193,33 @@ export function doneHours({ session, log }: Entry): Hours | undefined {
   return log?.date === session.date ? hoursOf(session.start, log.minutes) : undefined;
 }
 
-/** Whether a fixed session fits its own day and time beside what can't move either (D88). */
-export function canStay(entry: Entry, { entries, before, closed }: ReplanWeek): boolean {
-  if (entry.state !== "ahead") return false;
-  const fixed = new Set<PlannedSessionId>(
-    entries.flatMap(({ session }) => (session.fixed ? [session.id] : [])),
-  );
-  const own = before.filter((each) => each === entry);
-  const others = before.filter(
-    (each) => each !== entry && (each.placedBy === "note" || fixed.has(each.session.id)),
-  );
-  return misfits([...own, ...others], closed).every((each) => each !== entry);
+/** Whether no edit may touch a session that is ahead, because of the note or the time of the request. */
+export function isSettled({ placedBy }: Pick<Entry, "placedBy">): boolean {
+  return placedBy === "note" || placedBy === "plan that has started";
+}
+
+/** Whether a session fits beside others and takes no room that one of them needs. */
+function fitsBeside(visit: Placement, others: readonly Placement[], closed: ClosedHours): boolean {
+  const misfitsAnyway = misfits(others, closed);
+  return misfits([visit, ...others], closed).every((each) => misfitsAnyway.includes(each));
+}
+
+/** Whether a fixed session can keep its place beside the others that no proposal may move (D88). */
+export function canStay(entry: Entry, { before, closed }: ReplanWeek): boolean {
+  const others = before.filter((each) => each !== entry && each.stays);
+  return entry.state === "ahead" && fitsBeside(entry, others, closed);
 }
 
 /** Whether the user can still do a planned session this week (D62, D83). */
 export function canTakePlace(entry: Entry, week: ReplanWeek): boolean {
   if (entry.state !== "ahead" || entry.session.fixed) return canStay(entry, week);
-  const { daysLeft, closed, request } = week;
+  const { entries, before, closed, daysLeft, request } = week;
+  const mayBeDropped = (each: Placement) =>
+    entries.some((other) => other === each && !isSettled(other) && !canStay(other, week));
+  const others = before.filter((each) => each !== entry && each.stays && !mayBeDropped(each));
   const { session, place } = entry;
-  const elsewhere = daysLeft.map((date): Visit => ({ session, place: { date }, placedBy: "edit" }));
-  return [...(place.date >= request.requestedOn ? [entry] : []), ...elsewhere].some(
-    (visit) => misfits([visit], closed).length === 0,
+  const elsewhere = daysLeft.map((date) => ({ session, place: { date }, ...BY_EDIT }));
+  return [...(place.date >= request.requestedOn ? [entry] : []), ...elsewhere].some((visit) =>
+    fitsBeside(visit, others, closed),
   );
 }

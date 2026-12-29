@@ -20,6 +20,8 @@ export type Visit = {
   readonly session: SessionSport & { readonly minutes: Minutes };
   readonly place: Place;
   readonly placedBy: PlacedBy;
+  /** Whether no proposal may move it: it is fixed, it has started, or it is one of the note's. */
+  readonly stays: boolean;
 };
 
 /** The hours of a week that a session cannot have. */
@@ -32,6 +34,9 @@ export type ClosedHours = {
   /** The hours of done sessions, which are closed to every session. */
   readonly done: (date: CalendarDate) => readonly Hours[];
 };
+
+/** What an edit gives a session. */
+export const BY_EDIT = { placedBy: "edit", stays: false } as const;
 
 const WHOLE_DAY = 1_440;
 
@@ -51,7 +56,12 @@ export function misfits<T extends Visit>(visits: readonly T[], closed: ClosedHou
   const dates = [...new Set(visits.map(({ place }) => place.date))];
   return dates.flatMap((date) => {
     const onDay = visits.filter(({ place }) => place.date === date);
-    return misfitsOn(date, onDay, closed);
+    const staying = onDay.filter(({ stays }) => stays);
+    // The user's own word opens blocked hours when the day has no other room (D87).
+    const noteNeedsMore = misfitsOn(date, staying, closed, false).some(
+      ({ placedBy, place }) => placedBy === "note" && place.start === undefined,
+    );
+    return misfitsOn(date, onDay, closed, noteNeedsMore);
   });
 }
 
@@ -59,13 +69,14 @@ function misfitsOn<T extends Visit>(
   date: CalendarDate,
   visits: readonly T[],
   closed: ClosedHours,
+  noteNeedsMore: boolean,
 ): T[] {
   const done = closed.done(date);
   const known = visits.map((visit) => ({
     visit,
     hours: hoursOf(visit.place.start, visit.session.minutes),
     minutes: visit.session.minutes,
-    closed: [...closedFor(visit, closed), ...done],
+    closed: [...closedFor(visit, closed, noteNeedsMore), ...done],
     mayRunOver: visit.placedBy !== "edit",
   }));
   const timed = known.flatMap(({ hours, ...each }) => (hours ? [{ ...each, hours }] : []));
@@ -87,23 +98,20 @@ function misfitsOn<T extends Visit>(
 }
 
 /** The hours that are closed to a session, whatever else is on its day. */
-function closedFor(visit: Visit, closed: ClosedHours): readonly Hours[] {
-  const { session, place, placedBy } = visit;
+function closedFor(
+  { session, place, placedBy }: Visit,
+  closed: ClosedHours,
+  noteNeedsMore: boolean,
+): readonly Hours[] {
   const blocked = closed.blocked(session, place.date);
   const passed = closed.passed(place.date);
-  /** The user's own word opens blocked hours when no other way is left (D87, D92). */
-  const unlessNeeded = (usual: readonly Hours[], needed: readonly Hours[]) => {
-    const { minutes } = session;
-    const hasRoom = endAfter(0, { minutes, closed: usual, mayRunOver: true }) !== undefined;
-    return place.start === undefined && hasRoom ? usual : needed;
-  };
   switch (placedBy) {
     case "edit":
       return [...blocked, ...passed];
     case "note":
-      return unlessNeeded([...blocked, ...passed], passed);
+      return place.start !== undefined || noteNeedsMore ? passed : [...blocked, ...passed];
     case "plan in blocked time":
-      return unlessNeeded(blocked, closed.blockedByNote(session, place.date));
+      return closed.blockedByNote(session, place.date);
     case "plan":
     case "plan that has started":
       return blocked;
@@ -135,18 +143,31 @@ function endAfter(minute: number, { minutes, closed, mayRunOver }: Flexible): nu
 /**
  * Whether the sessions can take place one after another in some order. For each
  * group of them, it keeps the earliest minute at which the whole group can be
- * over. That minute is all that the next session depends on.
+ * over. That minute is all that the next session depends on. Sessions that are
+ * alike count as one kind, so that a crowd of them stays quick to judge.
  */
 function canFollowEachOther(sessions: readonly Flexible[]): boolean {
-  const ends: (number | undefined)[] = [0];
-  // The bits of a number say which sessions the group holds.
-  for (let group = 1; group < 2 ** sessions.length; group += 1) {
-    const possible = sessions.flatMap((last, index) => {
-      if ((group & (1 << index)) === 0) return [];
-      const before = ends[group ^ (1 << index)];
-      return before === undefined ? [] : (endAfter(before, last) ?? []);
-    });
-    ends.push(possible.length === 0 ? undefined : Math.min(...possible));
+  const kinds = new Map<string, Flexible[]>();
+  for (const { minutes, closed, mayRunOver } of sessions) {
+    const kind = JSON.stringify([minutes, mayRunOver, closed]);
+    kinds.set(kind, [...(kinds.get(kind) ?? []), { minutes, closed, mayRunOver }]);
   }
-  return ends.at(-1) !== undefined;
+  const alike = [...kinds.values()];
+  // How many sessions of each kind a group holds, and when that group is over.
+  let groups = new Map([[JSON.stringify(alike.map(() => 0)), 0]]);
+  for (const _ of sessions) {
+    const larger = new Map<string, number>();
+    for (const [group, end] of groups) {
+      const held: number[] = JSON.parse(group);
+      alike.forEach((kind, index) => {
+        const next = kind[held[index] ?? 0];
+        const over = next && endAfter(end, next);
+        if (over === undefined) return;
+        const key = JSON.stringify(held.map((count, each) => (each === index ? count + 1 : count)));
+        larger.set(key, Math.min(over, larger.get(key) ?? over));
+      });
+    }
+    groups = larger;
+  }
+  return groups.size > 0;
 }

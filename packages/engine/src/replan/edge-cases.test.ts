@@ -141,3 +141,22 @@ test("a done session of today keeps its place in the lists of the rules", () => 
     propose("a minute less", rejected("P1 jog"), { edits: [move("jog", "sat 12:59")] }),
   );
 });
+
+test("a crowd of sessions on one day is judged as fast as a few", () => {
+  // Saturday is open from 06:00 to 22:00, which is 96 times ten minutes.
+  const jogs = (count: number, minutes: number) =>
+    Array.from({ length: count }, (_, index) =>
+      session(`jog-${index}`, run, "sat", minutes, "key"),
+    );
+  const lift = session("lift", gym, "sat", 200, "key");
+  const all = [lift, ...jogs(77, 10)].map(({ id }) => `L3 ${id}` as const);
+  check(week({ today: "mon", plan: jogs(96, 10) }), propose("a full day", accepted()));
+  check(
+    week({ today: "mon", plan: [lift, ...jogs(76, 10)] }),
+    propose("a full day of two kinds", accepted()),
+  );
+  check(
+    week({ today: "mon", plan: [lift, ...jogs(77, 10)] }),
+    propose("ten minutes too many", rejected(...all)),
+  );
+});

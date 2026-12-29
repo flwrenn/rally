@@ -1,5 +1,5 @@
 import type { PlannedSessionId } from "../record/ids.ts";
-import { misfits } from "./day.ts";
+import { BY_EDIT, misfits } from "./day.ts";
 import type { Placement, ReplanWeek } from "./week.ts";
 
 const MOST_ON_AN_EASY_DAY = 2;
@@ -29,7 +29,7 @@ function losesNothing({ entries, after, closed, daysLeft }: ReplanWeek): boolean
     const isLost = (state === "ahead" || state === "missed") && !kept.has(session.id);
     if (!isLost || session.fixed) return true;
     return daysLeft.every((date) => {
-      const visit = { session, place: { date }, placedBy: "edit" as const };
+      const visit = { session, place: { date }, ...BY_EDIT };
       return misfits([...after, visit], closed).includes(visit);
     });
   });

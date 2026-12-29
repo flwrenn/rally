@@ -3,7 +3,7 @@ import { TIERS, type Tier } from "../record/planned-session.ts";
 import type { BodyAreaRatings } from "../record/ratings.ts";
 import type { SessionSport, SessionType } from "../record/sport.ts";
 import type { CalendarDate } from "../record/time.ts";
-import { type Hours, hoursOf, misfits } from "./day.ts";
+import { BY_EDIT, type Hours, hoursOf, misfits } from "./day.ts";
 import { type BodyArea, expectedRating, type TieredLog } from "./expected-rating.ts";
 import { daysBetween } from "./request.ts";
 import type { Break, PreferenceId } from "./verdict.ts";
@@ -91,7 +91,7 @@ export function breaksOfP3({ entries, before, closed, daysLeft, proposal }: Repl
     if (edit.kind !== "move" || entry?.state !== "missed" || entry.session.tier === "key")
       return [];
     const hasRoom = daysLeft.some((date) => {
-      const visit = { session: entry.session, place: { date }, placedBy: "edit" as const };
+      const visit = { session: entry.session, place: { date }, ...BY_EDIT };
       return !misfits([...before, visit], closed).includes(visit);
     });
     return hasRoom ? [] : [{ rule: "P3", sessionIds: [edit.sessionId] }];
