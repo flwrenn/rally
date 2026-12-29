@@ -413,6 +413,85 @@ export const NOTE_SCENARIOS: readonly Scenario[] = [
     ],
   },
   {
+    id: "long-run-on-the-evening-of-a-class",
+    title:
+      "The note puts the long run on a workday, and a fixed class is in the middle of the evening",
+    request: week({
+      today: "tue",
+      plan: [
+        session("long-run", run, "sun", 200, "key"),
+        session("class", gym, "thu 18:30", 90, "supporting", "fixed"),
+        session("boulder", climb, "fri", 90, "supporting"),
+      ],
+      note: "Long run on Thursday instead",
+    }),
+    expectations: ["The long run is on Thursday, and the class stays.", "The run may take work."],
+    cases: [
+      propose("nothing else changes", accepted(), { assume: [put("long-run", "thu")] }),
+      propose("the class is dropped for it", rejected("L2 class"), {
+        assume: [put("long-run", "thu")],
+        edits: [drop("class")],
+      }),
+      propose("the climb joins them before work", accepted(), {
+        assume: [put("long-run", "thu")],
+        edits: [move("boulder", "thu")],
+      }),
+      propose("the climb gets no working hours", rejected("L3 boulder"), {
+        assume: [put("long-run", "thu")],
+        edits: [move("boulder", "thu 12:00")],
+      }),
+    ],
+  },
+  {
+    id: "long-run-on-the-evening-of-a-gym-session",
+    title: "The note puts the long run on a workday, and the gym session that evening can move",
+    request: week({
+      today: "tue",
+      plan: [
+        session("long-run", run, "sun", 200, "key"),
+        session("strength", gym, "thu 18:30", 90, "supporting"),
+      ],
+      note: "Long run on Thursday instead",
+    }),
+    expectations: ["The long run is on Thursday.", "The gym session makes room for it."],
+    cases: [
+      propose("the gym session stays in its way", rejected("L3 long-run"), {
+        assume: [put("long-run", "thu")],
+      }),
+      propose("the gym session moves", accepted(), {
+        assume: [put("long-run", "thu")],
+        edits: [move("strength", "fri")],
+      }),
+    ],
+  },
+  {
+    id: "two-long-sessions-on-one-workday",
+    title: "The note puts two sessions on a workday that has open time for each, and not for both",
+    request: week({
+      today: "tue",
+      plan: [
+        session("long-run", run, "sat", 200, "key"),
+        session("long-climb", climb, "sun", 200, "key"),
+        session("strength", gym, "wed", 60, "supporting"),
+      ],
+      note: "Long run and long climb on Thursday",
+    }),
+    expectations: ["Both are on Thursday.", "One of them may take working hours."],
+    cases: [
+      propose("both are on Thursday", accepted(), {
+        assume: [put("long-run", "thu"), put("long-climb", "thu")],
+      }),
+      propose("one alone fits the evening", accepted(), {
+        assume: [put("long-run", "thu")],
+        edits: [move("strength", "thu")],
+      }),
+      propose("one alone takes no working hours", rejected("L3 long-run"), {
+        assume: [put("long-run", "thu")],
+        edits: [move("strength", "thu 19:00")],
+      }),
+    ],
+  },
+  {
     id: "second-note-corrects-the-first",
     title: "After a rejection both notes count, and the later one wins",
     request: week({
