@@ -15,6 +15,8 @@ Each reference carries the level the research agent reported:
 | M | The agent checked that the citation exists. The content comes from the agent's recall, not from reading. |
 | U | The agent could not verify the source. |
 
+References 69 to 80 were added on 2026-12-30. An agent read each abstract on PubMed that day, and no full paper. They belong to [section 9](#9-organising-training-over-months).
+
 Do not raise a level unless you read the source. When you do, change the level here, say what you read, and date it.
 
 `scripts/check-doi-links.sh` checks that each DOI below is registered at doi.org. A registered DOI proves the identifier exists. It does not prove the paper says what this review claims. The result of the last run is in [DOI check](#doi-check).
@@ -89,6 +91,7 @@ The recording layer can use published units. The decision layer cannot claim tri
 - **Sex.** Lower-body interference appeared in males only [44 A].
 - **Order.** Strength first helps lower-body dynamic strength, with no cost to VO2max [45 A, 46 A]. Both reviews compare the two orders within one session.
 - **Spacing.** One trial (n = 58) found under 6 hours suboptimal and 24 hours best [47 A].
+  - In a second trial (n = 16), men did fewer leg press repetitions 4 and 8 hours after endurance work, and as many as usual after 24 hours. The loss stayed in the muscles that the endurance work used [74 A].
 - **Supported.** Separate sessions by at least 3 to 6 hours when strength or power is the priority, and lift first if they are combined.
 - **Unsupported.** Generic rules such as "48 hours between hard sessions".
 - **Climbing with running or lifting.** The agent found no studies. The meta-analyses are overwhelmingly lower-body.
@@ -134,6 +137,24 @@ Convention:
 - A, B, and C race priority, from Friel's books.
 - TSS, CTL, ATL, and TSB.
 - Climbing session names.
+
+## 9. Organising training over months
+
+An agent wrote this section on 2026-12-30, after the owner asked rally to take one coaching video into account: [The New Rules of Climbing Training for 2027](https://www.youtube.com/watch?v=DmKWuaCjgyY) by Paradigm Climbing. The agent read the automatic captions of the whole video and the abstract of each study below. The searches on PubMed were short and not systematic, so "no trial found" does not mean that none exists.
+
+The video is one coach's practice, told with quotes from clients. By itself it supports the grade convention. Its count of over 80 messages about good days after a deload comes from messages that the coach chose to keep, so it is not a result.
+
+| What the video says | What the studies found | What rally does |
+|---|---|---|
+| Train in phases, each with one main focus: capacity, strength, power, power endurance, and performance. | Periodized lifting raised maximal strength more than non-periodized lifting, with an effect size of 0.43 [69 A], and 0.31 at equal volume [70 A]. In trained lifters, varying the work within days or weeks did better than a linear plan [70 A]. No trial of the video's order in climbers was found. | Keeps the training blocks that the user writes (D96). Never writes them (D1). |
+| Keep strength and power sessions away from fatigue. | Leg strength work was reduced 4 and 8 hours after endurance work, and normal after 24 hours [74 A]. | P1 covers one day. P4 covers the day before a key session, as a convention (D98). |
+| One athlete improved after a change to one day on, one day off. | Lifting on three days in a row or on three separate days gave the same strength, in 30 men [75 A] and in 21 men [76 A]. | Has no rule for it. |
+| A deload often comes before progress. | A week off in the middle of nine weeks gave less strength and the same muscle size, in 39 trained lifters [71 A]. Two weeks with fewer sets and sessions made no difference in 19 untrained men [72 A]. Strength coaches agreed on a definition [73 A]. | Says when a deload was planned (D96). Never recommends one. |
+| Test the same thing before and after a phase. | Finger strength tests on an edge of 20 to 23 mm are reliable, in a review of 15 studies [77 A]. Five weeks of finger training did not improve bouldering more than bouldering alone, in 31 climbers [78 A]. | Offers an optional benchmark next to the other metrics (D97). |
+| Muscles adapt faster than tendons. | A narrative review says that the two adapt at different speeds. Much of it is about adolescent athletes [79 A]. | Shows no warning (D16). |
+| Two or three sessions a week can be enough. | In well-trained lifters, the number of sessions a week made no clear difference to strength over 6 to 12 weeks [80 A]. | Makes no comment on the number of sessions. |
+
+The video also asks three questions: what to improve, how much stress to apply, and whether it works. Value, load, and progress already answer them (D12).
 
 ## References
 
@@ -207,9 +228,21 @@ Each line ends with the DOI when one was reported, so that `scripts/check-doi-li
 66. [M] Seiler S (2010). What is best practice for training intensity and duration distribution in endurance athletes? Int J Sports Physiol Perform 5(3):276–291. doi:10.1123/ijspp.5.3.276
 67. [M] Jamnick NA, Pettitt RW, Granata C, et al. (2020). An examination and critique of current methods to determine exercise intensity. Sports Med 50(10):1729–1756. doi:10.1007/s40279-020-01322-8
 68. [A] Rosenblat MA, Watt JA, Arnold JI, et al. (2025). Which training intensity distribution intervention will produce the greatest improvements in maximal oxygen uptake and time-trial performance in endurance athletes? Sports Med 55(3):655–673. doi:10.1007/s40279-024-02149-3
+69. [A] Williams TD, Tolusso DV, Fedewa MV, Esco MR (2017). Comparison of periodized and non-periodized resistance training on maximal strength: a meta-analysis. Sports Med 47(10):2083–2100. doi:10.1007/s40279-017-0734-y
+70. [A] Moesgaard L, Beck MM, Christiansen L, et al. (2022). Effects of periodization on strength and muscle hypertrophy in volume-equated resistance training programs: a systematic review and meta-analysis. Sports Med 52(7):1647–1666. doi:10.1007/s40279-021-01636-1
+71. [A] Coleman M, Burke R, Augustin F, et al. (2024). Gaining more from doing less? The effects of a one-week deload period during supervised resistance training on muscular adaptations. PeerJ 12:e16777. doi:10.7717/peerj.16777
+72. [A] Pancar Z, Ilhan MT, Darendeli MK, et al. (2026). Effects of deload periods in resistance training on muscle hypertrophy and strength endurance in untrained young men using a randomized within subject design. Sci Rep 16(1):10299. doi:10.1038/s41598-026-40612-5
+73. [A] Bell L, Strafford BW, Coleman M, et al. (2023). Integrating deloading into strength and physique sports training programmes: an international Delphi consensus approach. Sports Med Open 9(1):87. doi:10.1186/s40798-023-00633-0
+74. [A] Sporer BC, Wenger HA (2003). Effects of aerobic exercise on strength performance following various periods of recovery. J Strength Cond Res 17(4):638–644. doi:10.1519/1533-4287(2003)017<0638:eoaeos>2.0.co;2
+75. [A] Yang Y, Bay PB, Wang YR, et al. (2018). Effects of consecutive versus non-consecutive days of resistance training on strength, body composition, and red blood cells. Front Physiol 9:725. doi:10.3389/fphys.2018.00725
+76. [A] da Silva Carvalho AD, Rodrigues Santos JA (2018). Nonconsecutive versus consecutive-day resistance training in recreationally trained subjects. J Sports Med Phys Fitness 58(3):233–240. doi:10.23736/S0022-4707.16.06660-3
+77. [A] Pérez-Cordero J, Jerez-Mayorga D, Rodríguez-Perea Á, et al. (2025). Reliability of finger strength assessment methods in climbing: a systematic review. Front Sports Act Living 7:1650198. doi:10.3389/fspor.2025.1650198
+78. [A] Saeterbakken AH, Bratland E, Andersen V, Stien N (2024). Five weeks of dynamic finger flexor strength training on bouldering performance and climbing-specific strength tests. A randomized controlled trial. Front Physiol 15:1461820. doi:10.3389/fphys.2024.1461820
+79. [A] Mersmann F, Bohm S, Arampatzis A (2017). Imbalances in the development of muscle and tendon as risk factor for tendinopathies in youth athletes: a review of current evidence and concepts of prevention. Front Physiol 8:987. doi:10.3389/fphys.2017.00987
+80. [A] Cuthbert M, Haff GG, Arent SM, et al. (2021). Effects of variations in resistance training frequency on strength development in well-trained populations and implications for in-season athlete training: a systematic review and meta-analysis. Sports Med 51(9):1967–1982. doi:10.1007/s40279-021-01460-7
 
 ## DOI check
 
-Last run on 2026-12-05: all 62 DOIs are registered at doi.org. References 1, 7, 9, 13, 20, and 33 carry no DOI and were not checked. Run `scripts/check-doi-links.sh` to repeat the check. It needs the network, so `pnpm check` does not run it.
+Last run on 2026-12-30: all 74 DOIs are registered at doi.org. References 1, 7, 9, 13, 20, and 33 carry no DOI and were not checked. Run `scripts/check-doi-links.sh` to repeat the check. It needs the network, so `pnpm check` does not run it.
 
 The check also guards against copying errors, because this file was transcribed from the research agent's report.
