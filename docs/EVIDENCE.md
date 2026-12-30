@@ -15,7 +15,7 @@ Each reference carries the level the research agent reported:
 | M | The agent checked that the citation exists. The content comes from the agent's recall, not from reading. |
 | U | The agent could not verify the source. |
 
-References 69 to 80 were added on 2026-12-30. An agent read each abstract on PubMed that day, and no full paper. They belong to [section 9](#9-organising-training-over-months).
+References 69 to 80 were added on 2026-12-30. An agent read each abstract on PubMed that day, and no full paper. They belong to [section 9](#9-organising-training-over-months), and section 5 also cites reference 74.
 
 Do not raise a level unless you read the source. When you do, change the level here, say what you read, and date it.
 
@@ -91,7 +91,7 @@ The recording layer can use published units. The decision layer cannot claim tri
 - **Sex.** Lower-body interference appeared in males only [44 A].
 - **Order.** Strength first helps lower-body dynamic strength, with no cost to VO2max [45 A, 46 A]. Both reviews compare the two orders within one session.
 - **Spacing.** One trial (n = 58) found under 6 hours suboptimal and 24 hours best [47 A].
-  - In a second trial (n = 16), men did fewer leg press repetitions 4 and 8 hours after endurance work, and as many as usual after 24 hours. The loss stayed in the muscles that the endurance work used [74 A].
+  - In a second trial (n = 16), men did fewer leg press repetitions 4 and 8 hours after endurance work. No difference was found after 24 hours. The loss stayed in the muscles that the endurance work used [74 A].
 - **Supported.** Separate sessions by at least 3 to 6 hours when strength or power is the priority, and lift first if they are combined.
 - **Unsupported.** Generic rules such as "48 hours between hard sessions".
 - **Climbing with running or lifting.** The agent found no studies. The meta-analyses are overwhelmingly lower-body.
@@ -144,17 +144,17 @@ An agent wrote this section on 2026-12-30, after the owner asked rally to take o
 
 The video is one coach's practice, told with quotes from clients. By itself it supports the grade convention. Its count of over 80 messages about good days after a deload comes from messages that the coach chose to keep, so it is not a result.
 
-| What the video says | What the studies found | What rally does |
+| What the video says | What the studies found | What rally does or plans |
 |---|---|---|
-| Train in phases, each with one main focus: capacity, strength, power, power endurance, and performance. | Periodized lifting raised maximal strength more than non-periodized lifting, with an effect size of 0.43 [69 A], and 0.31 at equal volume [70 A]. In trained lifters, varying the work within days or weeks did better than a linear plan [70 A]. No trial of the video's order in climbers was found. | Keeps the training blocks that the user writes (D96). Never writes them (D1). |
-| Keep strength and power sessions away from fatigue. | Leg strength work was reduced 4 and 8 hours after endurance work, and normal after 24 hours [74 A]. | P1 covers one day. P4 covers the day before a key session, as a convention (D98). |
-| One athlete improved after a change to one day on, one day off. | Lifting on three days in a row or on three separate days gave the same strength, in 30 men [75 A] and in 21 men [76 A]. | Has no rule for it. |
-| A deload often comes before progress. | A week off in the middle of nine weeks gave less strength and the same muscle size, in 39 trained lifters [71 A]. Two weeks with fewer sets and sessions made no difference in 19 untrained men [72 A]. Strength coaches agreed on a definition [73 A]. | Says when a deload was planned (D96). Never recommends one. |
-| Test the same thing before and after a phase. | Finger strength tests on an edge of 20 to 23 mm are reliable, in a review of 15 studies [77 A]. Five weeks of finger training did not improve bouldering more than bouldering alone, in 31 climbers [78 A]. | Offers an optional benchmark next to the other metrics (D97). |
+| Train in phases, each with one main focus: capacity, strength, power, power endurance, and performance. | Periodized lifting raised maximal strength more than non-periodized lifting, with an effect size of 0.43 [69 A], and 0.31 at equal volume [70 A]. In trained lifters, changing volume and intensity from day to day or week to week did better than a linear plan [70 A]. No trial of the video's order in climbers was found. | Planned for milestone 4: the user can write training blocks (D96). Rally never writes them (D1). |
+| Keep strength and power sessions away from fatigue. | Leg strength work was reduced 4 and 8 hours after endurance work, and no loss was found after 24 hours [74 A]. | P1 covers a gym session and a run on the same day, and says nothing about climbing. Decided and not built: P4 covers the day before a key session, as a convention (D98). |
+| One athlete improved after a change to one day on, one day off. | No difference in strength was found between lifting on three days in a row and on three separate days, in 30 men [75 A] and in 21 men [76 A]. | Has no rule for it. |
+| A deload often comes before progress. | In 39 trained lifters, a week off in the middle of nine weeks led to a smaller gain in leg strength, and to no clear difference in leg muscle size [71 A]. In 19 untrained men, fewer sets and sessions in weeks 4 and 8 of eight made no difference that the trial could detect, in muscle thickness or strength endurance [72 A]. Strength coaches agreed on a definition [73 A]. | Planned for milestone 5: the load view says when a deload was planned (D96). Rally never recommends one. |
+| Test the same thing before and after a phase. | Tests of maximum isometric finger strength on an edge of about 20 to 23 mm are reliable, in a review of 15 studies [77 A]. In 31 climbers, no gain in bouldering was found after five weeks, with or without added finger training [78 A]. | Proposed for milestone 5: an optional benchmark next to the other metrics (D97). |
 | Muscles adapt faster than tendons. | A narrative review says that the two adapt at different speeds. Much of it is about adolescent athletes [79 A]. | Shows no warning (D16). |
-| Two or three sessions a week can be enough. | In well-trained lifters, the number of sessions a week made no clear difference to strength over 6 to 12 weeks [80 A]. | Makes no comment on the number of sessions. |
+| Two or three sessions a week can be enough. | In well-trained lifters, the number of sessions a week made no clear difference to strength over 6 to 12 weeks [80 A]. | Has no rule about it. |
 
-The video also asks three questions: what to improve, how much stress to apply, and whether it works. Value, load, and progress already answer them (D12).
+The description of the video also asks three questions: "What am I trying to improve? How much stress am I applying? Am I actually getting better?" Rally keeps the same three things apart as value, load, and progress (D12). The load and progress views are planned for milestone 5.
 
 ## References
 

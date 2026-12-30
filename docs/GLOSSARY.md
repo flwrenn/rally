@@ -17,7 +17,7 @@ What has improved over time, shown as a few metrics per sport. Separate from loa
 _Avoid_: score, fitness, form
 
 **Benchmark**:
-A test that the user defines once and repeats when they want, such as a 5 km time or a max hang. Feeds progress only (D97).
+A test that the user defines once and repeats when they want, such as a 5 km time or a max hang. Feeds progress only (D97, proposed).
 _Avoid_: assessment, goal
 
 **Effort**:
