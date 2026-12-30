@@ -16,6 +16,10 @@ _Avoid_: priority, importance, weight
 What has improved over time, shown as a few metrics per sport. Separate from load and value. The metrics are the user's to choose.
 _Avoid_: score, fitness, form
 
+**Benchmark**:
+A test that the user defines once and repeats when they want, such as a 5 km time or a max hang. Feeds progress only (D97).
+_Avoid_: assessment, goal
+
 **Effort**:
 The overall rating of how hard a session was, a whole number from 0 to 10. Required for every logged session.
 _Avoid_: RPE in interface copy, intensity
@@ -36,6 +40,14 @@ The training plan the user brings. The app never generates one. In the record, t
 **Plan import**:
 Getting the user's plan into the app by paste or photo. The AI parses it and the user confirms it once.
 _Avoid_: plan intake, intake (the user read "intake" as nutrition intake)
+
+**Training block**:
+A part of the plan with a name, a first day, a last day, and one focus. The user writes it (D96).
+_Avoid_: block on its own, phase, cycle
+
+**Deload**:
+A training block for which the user planned less training (D96).
+_Avoid_: lighter week, which is a proposal
 
 **Session**:
 One bout of training. A planned session is in the plan and always has a duration in minutes. A logged session happened. At most one logged session carries out a planned session. When a planned session is stopped and done again, each logged session is an attempt at it.

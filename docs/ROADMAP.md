@@ -81,11 +81,15 @@ Paste or photograph a training plan. The AI parses it into a recurring weekly te
 
 *Notes:* the details for photos and pasted text were left open on purpose (Q66 in the design thread).
 
+*Also here:* the user can write training blocks and mark one as a deload (D96). *Settle first:* O45.
+
 ## Milestone 5. Progress views
 
 *Done when:* the user sees the progress metrics for each of the three sports, and the load view with weekly totals, changes, and plain notices (D16).
 
 *Ask the user first:* U3 (progress metrics per sport). *Settle first:* O1.
+
+*Notes:* progress asks for nothing new after a session (D97). It can compare the start of a training block with its end, and the load view says when a deload was planned (D96).
 
 ## Milestone 6. Ready for a second user
 
