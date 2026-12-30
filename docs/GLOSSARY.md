@@ -16,10 +16,6 @@ _Avoid_: priority, importance, weight
 What has improved over time, shown as a few metrics per sport. Separate from load and value. The metrics are the user's to choose.
 _Avoid_: score, fitness, form
 
-**Benchmark**:
-A test that the user defines once and repeats when they want, such as a 5 km time or a max hang. Feeds progress only (D97, proposed).
-_Avoid_: assessment, goal
-
 **Effort**:
 The overall rating of how hard a session was, a whole number from 0 to 10. Required for every logged session.
 _Avoid_: RPE in interface copy, intensity
@@ -42,7 +38,7 @@ Getting the user's plan into the app by paste or photo. The AI parses it and the
 _Avoid_: plan intake, intake (the user read "intake" as nutrition intake)
 
 **Training block**:
-A part of the plan with a name, a first day, a last day, and one focus. The user writes it (D96).
+A part of the plan with a name, a first day, a last day, and one focus, for one sport or for every sport. The user writes it (D96).
 _Avoid_: block on its own, phase, cycle
 
 **Deload**:
