@@ -112,6 +112,9 @@ option { color: var(--ink); background: var(--canvas); }
   content: "";
   background: var(--planned);
 }
+.key .swatch-key::before { content: none; }
+.swatch-key .star { width: 1.25rem; fill: currentcolor; }
+.key .swatch-key + dd { color: inherit; font: var(--small); }
 .key .swatch-logged::before { border-color: var(--ink); background: var(--primary); }
 .key .swatch-effort::before {
   border-color: var(--on-dark-muted);
@@ -165,7 +168,7 @@ option { color: var(--ink); background: var(--canvas); }
 /* The skip link is wider than its day, so the next days would cover it. */
 .days > li:is(:focus-within, :active) { z-index: 1; }
 .days button { min-height: 0; padding: 0; border: 0; border-radius: 0; text-align: left; }
-.upright, .time > *, .none, .words > * { transform: skewX(var(--lean)); }
+.upright, .time > *, .none, .words :is(b, .sport-icon, .full, .short) { transform: skewX(var(--lean)); }
 
 .days .date {
   position: relative;
@@ -234,6 +237,9 @@ option { color: var(--ink); background: var(--canvas); }
   border: var(--edge) solid var(--ink);
 }
 .box-planned, .box-logged { container: box / size; }
+.box-planned { --behind: var(--planned); }
+.box-logged { --behind: var(--primary); }
+.preview > * { --behind: var(--canvas); }
 .box-planned {
   left: 0;
   width: calc(100% - var(--reach));
@@ -262,11 +268,24 @@ option { color: var(--ink); background: var(--canvas); }
   background: repeating-linear-gradient(135deg, var(--berry) 0 4px, var(--unsaved) 4px 7px);
 }
 
+/* The sport of a session. The star of a Key session keeps clear of it with the color behind both. */
+.sport-icon { position: relative; flex: none; width: 1.25rem; fill: currentcolor; }
+.sport-icon, .sport-icon svg { display: block; }
+.star { overflow: visible; }
+.sport-icon .star {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.72rem;
+  width: 0.95rem;
+  stroke: var(--behind, var(--ink));
+  stroke-width: 5;
+  paint-order: stroke;
+}
+
 /*
  * The words sit in the log's box, or in the plan's when there is no log, and say as much as that
  * box has room for. The link of the layer always says everything.
  */
-.words { display: none; }
 @media (width >= 64em) {
   .words {
     position: absolute;
@@ -281,7 +300,7 @@ option { color: var(--ink); background: var(--canvas); }
     line-height: 1.22;
   }
   .box-logged .words { padding-inline: 0.3rem 0.2rem; }
-  .words > * {
+  .words :is(b, .full, .short) {
     display: -webkit-box;
     overflow: hidden;
     overflow-wrap: anywhere;
@@ -290,7 +309,25 @@ option { color: var(--ink); background: var(--canvas); }
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 1;
   }
-  .words b { font-weight: 700; letter-spacing: -0.02em; }
+  .words b { min-width: 0; font-weight: 700; letter-spacing: -0.02em; }
+  /* The icon is second, so without the room for both it wraps to a line that is cut off. */
+  .words .name {
+    display: flex;
+    flex: 1;
+    flex-flow: row-reverse wrap;
+    justify-content: flex-end;
+    align-items: center;
+    align-content: flex-start;
+    gap: 2rem 0.35rem;
+    min-width: 0;
+    height: 1.125rem;
+    line-height: 1.125rem;
+    clip-path: inset(-0.5rem -0.75rem -0.125rem 0);
+  }
+  .words .sport-icon { width: 1.125rem; }
+  .words .sport-icon:has(.star) { margin-right: 0.45rem; }
+  .words .star { top: -0.2rem; right: -0.6rem; width: 0.8rem; }
+  @container box (height < 1.25rem) { .words .sport-icon { display: none; } }
   .words .short { flex: none; }
   .words .full, .words .note { display: none; }
 
@@ -298,27 +335,85 @@ option { color: var(--ink); background: var(--canvas); }
   @container box (height < 0.9375rem) { .words { display: none; } }
   @container layer (height >= 2.5rem) {
     @container box (height < 0.9375rem) {
-      .box-planned ~ .box-logged .words { bottom: calc(100% + 0.2rem); display: flex; height: auto; }
+      .box-planned ~ .box-logged .words { --behind: var(--planned); bottom: calc(100% + 0.2rem); display: flex; height: auto; }
+      .box-planned ~ .box-logged .sport-icon { display: block; }
     }
   }
   /* A name with its minutes below. In a narrow box the minutes can take two lines. */
   @container box ((width >= 6.625rem) and (height >= 2.1875rem)) or (height >= 2.75rem) {
     .words { display: block; height: auto; padding-bottom: 0.25rem; line-height: 1.12; }
+    /* The icon stands beside the minutes, which are short and can take two lines. */
+    .words .name { display: contents; }
+    .words b { line-height: inherit; }
+    .words .sport-icon { position: absolute; right: 0.35rem; bottom: 0.15rem; width: 1rem; }
+    .words .star { top: 0; }
+    .words .full { padding-right: 1.25rem; }
+    .words .name:has(.star) + .full { padding-right: 1.65rem; }
     .words .short { display: none; }
     .words .full { display: -webkit-box; font-size: 0.75rem; -webkit-line-clamp: 2; }
   }
   @container box ((width >= 6.625rem) and (height >= 2.9375rem)) or (height >= 3.5rem) {
     .words { padding-bottom: 0.4rem; line-height: 1.22; }
+    .words .sport-icon { bottom: 0.35rem; width: 1.125rem; }
     .words b { font-size: 0.875rem; }
     .words .full { font-size: 0.8125rem; }
   }
   /* A cut note could mislead, so it waits for the room its longest wording needs. */
-  @container box (width >= 7rem) and (height >= 3.4375rem) { .words .note { display: inline; } }
+  @container box (width >= 7rem) and (height >= 3.4375rem) {
+    .words .note { display: inline; }
+    /* A note needs the whole line, so the icon goes beside the name. */
+    .words:has(.note) .name { display: flex; flex-direction: row; justify-content: space-between; }
+    .words:has(.note) .sport-icon { position: relative; right: auto; bottom: auto; }
+    .words .name:has(+ .full .note) + .full { padding-right: 0; }
+  }
   @container box (height >= 5.5625rem) {
     .words .full { -webkit-line-clamp: 4; }
     .words .note { display: inline; }
   }
+  /* The icon goes above the name. When the words need its room, it wraps to a column that is cut off. */
+  @container box (height >= 5.25rem) {
+    .words {
+      display: flex;
+      flex-flow: column-reverse wrap;
+      justify-content: flex-start;
+      align-items: flex-start;
+      align-content: flex-start;
+      gap: 0 2rem;
+      height: 100%;
+      clip-path: inset(-0.5rem 0 0 0);
+    }
+    .words .name, .words:has(.note) .name { display: contents; }
+    .words .name + .full, .words .name:has(.star) + .full { width: 100%; padding-right: 0; }
+    .words b { order: 1; width: 100%; }
+    .words .sport-icon { position: relative; right: auto; bottom: auto; order: 2; width: 1.25rem; margin-bottom: 0.3rem; }
+    .words .star { top: -0.5rem; right: -0.72rem; width: 0.95rem; }
+  }
   @container box (height >= 6.5625rem) { .words b { -webkit-line-clamp: 2; } }
+}
+
+/* A layer of a phone has no room for words, so it shows the icon alone. */
+@media (width < 64em) {
+  .words {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    justify-content: center;
+    padding-bottom: 0.125rem;
+  }
+  .words :is(b, .full, .short) { display: none; }
+  /* The narrowest phones have less than 1rem between the outlines, and the open session has thick ones. */
+  .words .sport-icon { width: min(1rem, 100cqi); }
+  /* The star stays between the outlines too, above the corner of the sport. */
+  .words .star { top: -50%; right: 0; width: 68%; stroke-width: 4; }
+  .layer button[aria-current] .words { padding-bottom: calc(var(--open-edge) + 0.0625rem); }
+  .layer button[aria-current] .sport-icon { width: min(1rem, 100cqi - 1.5 * var(--open-edge)); }
+  /* A short layer has less room above the sport, so the two are smaller and side by side. */
+  @container box (height < 1.7rem) {
+    .layer .words .sport-icon:has(.star) { width: min(0.75rem, 65cqi); margin-right: 0.3rem; }
+    .layer button[aria-current] .words .sport-icon:has(.star) { width: min(0.625rem, 55cqi); }
+    .words .sport-icon .star { top: -30%; right: -48%; width: 75%; }
+  }
+  @container box (height < 1.15rem) { .words { display: none; } }
 }
 
 /* The ground: the plum band below the week, which holds whatever is open. */
@@ -362,7 +457,9 @@ main { display: flex; flex: 1; flex-direction: column; }
 .what { grid-area: what; display: flex; align-items: flex-start; gap: 0.75rem; }
 .what p { min-width: 0; margin-right: auto; }
 .what p span { display: block; }
-.sport { flex: none; width: 1.625rem; margin-top: 0.375rem; fill: currentcolor; }
+.what .sport-icon { width: 1.625rem; margin-top: 0.375rem; }
+.what .sport-icon:has(.star) { margin-right: 0.35rem; }
+.what .star { top: -0.3rem; right: -0.65rem; width: 1.05rem; fill: var(--primary); }
 .what select { flex-shrink: 0; max-width: 9rem; font: var(--label); }
 .said { grid-area: said; min-height: 1.35em; margin-top: 0.5rem; }
 [role="status"] { font: var(--label); }
@@ -464,7 +561,7 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
 @container work (width >= 50rem) {
   .new-session > fieldset { grid-template: "sport minutes tier" auto "name date save" auto "type date save" auto / minmax(0, 1fr) 9.5rem minmax(0, 17rem); }
 }
-.new-session .sport { grid-area: sport; width: auto; margin: 0; }
+.new-session .sport { grid-area: sport; }
 .new-session .tier { grid-area: tier; }
 .new-session .minutes { grid-area: minutes; }
 .new-session .when { grid-area: date; }
@@ -560,11 +657,15 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
   .masthead h1 { max-width: calc(100% + var(--inset) - 1.1 * min(6.625rem, 27.2vw)); text-wrap: balance; }
   .mountain::before { top: 4.1%; left: 30.4%; width: 26.9%; }
   .mountain::after { background-image: url("./artwork/mountain-phone.svg"); }
-  .key { justify-content: space-between; gap: 0.25rem 0.75rem; padding: 0.7rem var(--inset) 0; color: var(--muted); font: var(--small); background: var(--canvas); }
+  .key { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 0.25rem 0.75rem; padding: 0.7rem var(--inset) 0; color: var(--muted); font: var(--small); background: var(--canvas); }
   .key dt, .key div { gap: 0.3rem; }
   .key dd { color: var(--ink); }
   .key dt::before { width: 1rem; height: 0.75rem; }
   .key .swatch-effort::before { width: 1.5rem; border-color: var(--ink); }
+  .swatch-key .star { width: 1rem; }
+  /* The star lies in the gap before the words, which need the whole row. */
+  .what .sport-icon:has(.star) { margin-right: 0; }
+  .what .star { right: -0.5rem; width: 0.9rem; }
 
   .week {
     --plot: 12.875rem;
@@ -655,6 +756,7 @@ button[type="submit"] small { font: var(--label); font-weight: 500; white-space:
 
 /* A phone with text near twice its size. Two fields no longer fit side by side. */
 @media (width < 20em) {
+  .key { display: flex; }
   .masthead button { min-width: 0; padding-inline: 0.4rem; }
   .ground, .ground.showing-week { grid-template: ". add close" auto "head head head" auto "title title title" auto "what what what" auto "said said said" auto "far far far" auto "work work work" auto "below below below" auto "food food food" auto / minmax(0, 1fr) auto auto; }
   .head { padding-top: 0.5rem; }

@@ -1,3 +1,4 @@
+import { isSport } from "@rally/engine";
 import type { CSSProperties, ReactNode } from "react";
 import type { Landing } from "../lib/editing";
 import {
@@ -8,7 +9,7 @@ import {
   type Unsaved,
   viewOf,
 } from "../lib/ground";
-import type { ListedPlan, WeekEntry } from "../lib/week-record";
+import { isKey, type ListedPlan, type WeekEntry } from "../lib/week-record";
 import {
   duration,
   hourLines,
@@ -18,6 +19,7 @@ import {
   totalsOf,
 } from "../lib/week-stack";
 import { TITLE } from "./ground";
+import { SportIcon } from "./icons";
 import { sportOf } from "./labels";
 
 const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
@@ -188,7 +190,8 @@ type LayerProps = {
 
 function Layer({ entry, past, open, skip, unsaved, onOpen }: LayerProps) {
   const { planned, logged, effort } = measuresOf(entry);
-  const { sessionType } = entry.kind === "plan" ? entry.plan : entry.log;
+  const session = entry.kind === "plan" ? entry.plan : entry.log;
+  const { sessionType, sport } = session;
   const { short, minutes, note } = layerWords(entry, past);
   const full = note === undefined ? minutes : `${minutes}, ${note}`;
   // Behind a shorter log and in front of a longer one, so that the log never hides it.
@@ -204,7 +207,8 @@ function Layer({ entry, past, open, skip, unsaved, onOpen }: LayerProps) {
       )}
     </>
   );
-  const words = <Words name={sessionType} short={short} minutes={minutes} note={note} />;
+  const icon = <SportIcon sport={sport} isKey={isKey(entry)} />;
+  const words = <Words name={sessionType} {...{ icon, short, minutes, note }} />;
   return (
     <li
       className="layer"
@@ -221,7 +225,8 @@ function Layer({ entry, past, open, skip, unsaved, onOpen }: LayerProps) {
           sessionType,
           entry.log === undefined && !past ? `${full} planned` : full,
           ...(entry.log === undefined ? [] : [`effort ${effort}`]),
-          sportOf(entry.kind === "plan" ? entry.plan : entry.log),
+          sportOf(session),
+          ...(isKey(entry) ? ["key session"] : []),
           ...(unsaved ? [unsavedWords(entry, unsaved)] : []),
         ].join(", ")}
       >
@@ -263,12 +268,22 @@ function Box({ className, minutes, effort = 0, children }: BoxProps) {
   );
 }
 
-type WordsProps = { name: string; short: string; minutes: string; note?: string | undefined };
+type WordsProps = {
+  name: string;
+  /** Shows when the box has room for it beside the words. A phone shows it alone. */
+  icon: ReactNode;
+  short: string;
+  minutes: string;
+  note?: string | undefined;
+};
 
-function Words({ name, short, minutes, note }: WordsProps) {
+function Words({ name, icon, short, minutes, note }: WordsProps) {
   return (
     <span className="words">
-      <b>{name}</b>
+      <span className="name">
+        <b>{name}</b>
+        {icon}
+      </span>
       <span className="full">
         {minutes}
         {note && <span className="note">, {note}</span>}
@@ -285,6 +300,7 @@ function Preview({ draft, height, note = "unplanned" }: PreviewProps) {
   const minutes = `${Number(draft.minutes)}`;
   const logged = draft.kind === "log";
   const effort = logged ? Number(draft.effort) : 0;
+  const isKeyDraft = !logged && draft.tier === "key";
   return (
     <li
       className="layer preview"
@@ -298,6 +314,7 @@ function Preview({ draft, height, note = "unplanned" }: PreviewProps) {
       <span className={logged ? "box-logged" : "box-planned"}>
         <Words
           name={draft.sessionType.trim() || "New session"}
+          icon={isSport(draft.sport) && <SportIcon sport={draft.sport} isKey={isKeyDraft} />}
           short={minutes}
           minutes={`${minutes} min`}
           note={logged ? note : undefined}

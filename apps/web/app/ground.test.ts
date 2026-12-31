@@ -82,6 +82,14 @@ test("each of two similar plans shows its own outcome", () => {
   );
 });
 
+test("the sport of an open Key session has a star", () => {
+  const stars = (tier: string) => {
+    const body = { planned: [{ ...plan, tier }], logged: [] };
+    return render(body, { day: DAY, session: plan.id }).split('class="star"').length - 1;
+  };
+  expect(["key", "supporting", "optional"].map(stars)).toEqual([1, 0, 0]);
+});
+
 test("an unplanned log is marked as unplanned, and states an effort of zero", () => {
   const padel = { ...log, sport: "other", sportName: "Padel", sessionType: "Match", effort: 0 };
   expect(words(render({ planned: [], logged: [padel] }, { day: DAY, session: log.id }))).toBe(

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { duration } from "../lib/week-stack";
+import { Star } from "./icons";
 
 type MastheadProps = {
   /** The minutes of the week. Left out until the week is read. */
@@ -32,6 +33,13 @@ export function Masthead({ totals, children }: MastheadProps) {
           <div>
             <dt className="swatch-effort">Effort</dt>
             <dd className="wide">wider when harder</dd>
+          </div>
+          <div>
+            <dt className="swatch-key">
+              <Star />
+              Key
+            </dt>
+            <dd className="wide">session</dd>
           </div>
         </dl>
       )}

@@ -91,6 +91,11 @@ export type WeekEntry =
    */
   | { kind: "plan-not-listed"; log: ListedLog };
 
+/** Whether a session is Key. An unplanned log has no tier. */
+export function isKey(entry: WeekEntry): boolean {
+  return entry.kind === "plan" && entry.plan.tier === "key";
+}
+
 /**
  * Pairs each logged session with the planned session it names, by id and never
  * by sport and type, so two Easy runs in one week stay apart. A pair sits on the

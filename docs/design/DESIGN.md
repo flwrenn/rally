@@ -125,7 +125,7 @@ In rock, a fault is where a layer breaks and one side slides past the other. The
 
 The week is called **Strata**. Each session is a layer, as tall as it is long, stacked on its day. Every mark has one meaning. If a mark means nothing, remove it.
 
-**Design status, 22 December 2026.** The two images are the reference, with invented records. The app has all of it except the moving sky. Build a part only when an issue asks for it. Product behavior comes from Rally's project docs and application code.
+**Design status, 31 December 2026.** The two images are the reference, with invented records. The app has all of it except the moving sky. Build a part only when an issue asks for it. Product behavior comes from Rally's project docs and application code.
 
 ![Seven days of stacked sessions above a plum band that holds the open session](desktop.png)
 
@@ -137,6 +137,7 @@ The week is called **Strata**. Each session is a layer, as tall as it is long, s
 | [App icon](app-icon.svg) | The R, with the two colors swapped at the fault |
 | [Mountain](mountain.svg), [phone version](mountain-phone.svg) | The ridge alone. The sky goes behind it |
 | [Sport icons](icons) | [Trail running](icons/trail-running.svg), [gym](icons/gym.svg), [bouldering](icons/bouldering.svg), [other](icons/other.svg) |
+| [Star](icons/star.svg) | The mark of a Key session |
 
 ## The mark
 
@@ -150,7 +151,7 @@ The **app icon** is the R alone. Ridge pink and Plum swap at the fault, so the b
 
 ## Sport icons
 
-Each icon is a solid shape on a 24-unit grid. A cut through a shape is 2 units wide, and a gap between two parts is about 1.6 or wider. Keep the icons at 18px or larger, in one color, with the sport's name beside them.
+Each icon is a solid shape on a 24-unit grid. A cut through a shape is 2 units wide, and a gap between two parts is about 1.6 or wider. Keep the icons at 18px or larger, in one color, with the sport's name beside them. The layers of the week are the exception. They have no room for the name of the sport, so the text equivalent of the layer says it, and on a phone or a short layer the icon goes down to 16px.
 
 | Sport | Drawing |
 |---|---|
@@ -210,6 +211,8 @@ Color never says good or bad. Effort grows wider, and no color marks a session a
 | Thick plum outline | The open session |
 | Dashed outline and striped ledge | Entered or changed, not saved yet |
 | Bar under a date | Today |
+| Sport icon | The sport |
+| Star on the sport icon | A Key session. No other tier has a mark |
 
 The pale box follows the planned minutes and the pink follows the logged minutes, on the same scale. The ledge is as tall as the pink.
 
@@ -220,6 +223,10 @@ A log joins its plan by ID, so two Easy runs on one day stay apart. When both da
 Write the numbers too: **35 of 40 min**, **30 min, no log this week**, **55 min, unplanned**. Shape alone never carries a fact. Keep **this week** in the middle one, because the log may be in another week.
 
 A short layer puts its name and numbers on one line and drops the words, such as **Mobility 12/15**. With no log, a layer for today or later shows only its planned minutes. When a log is too short for its words, they sit on the plan above it. The text equivalent of a layer always has the full wording.
+
+The sport icon stands above the name on a tall layer, beside the minutes on a lower one, and before the name on one line. With a note, such as **no log this week**, it stands beside the name. The words come first: when they need the room, the icon is left out, with its star. On a phone, a layer shows the icon alone, from about 15 minutes in a week with a 2.5-hour session.
+
+The **star** is pinned to the top right corner of the sport icon, with a thin line of the color behind it between the two. It shows wherever that icon does, also on the ground, so a short Key session keeps it. An unplanned log has no tier and no star. A new tier moves the star once it is saved. The key in the header explains it.
 
 A 5-hour session makes the others short. Keep the scale true. When a layer is too short for its name, leave the name out and keep the session reachable from its day.
 
