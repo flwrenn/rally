@@ -140,7 +140,7 @@ function Plan() {
   const tried = useRef<NewSession>(undefined);
   const kept = useRef<NewSession>(undefined);
   // What a read of the week said during a save, whose own words would replace it.
-  const meanwhile = useRef<string[]>([]);
+  const meanwhile = useRef(new Map<string, string>());
   // What was said about a lost log that was found. The next form repeats it, or it could be entered
   // again by someone who did not see it.
   const foundWords = useRef<{ id: string; words: string }>(undefined);
@@ -220,10 +220,10 @@ function Plan() {
       try {
         const result = weekResponse.parse(await readList("sessions", week, controller.signal));
         if (isOld()) return;
-        const found = [...takeWeek(result).values()];
-        meanwhile.current.push(...found);
-        if (found.length > 0) {
-          setNotice((said) => [said, ...found].filter(Boolean).join(" "));
+        const found = takeWeek(result);
+        for (const [id, words] of found) meanwhile.current.set(id, words);
+        if (found.size > 0) {
+          setNotice((said) => [said, ...found.values()].filter(Boolean).join(" "));
         }
       } catch {
         if (isOld()) return;
@@ -317,12 +317,12 @@ function Plan() {
     return async (...args: Args) => {
       setSaving(true);
       setFormSettled(false);
-      meanwhile.current = [];
+      meanwhile.current.clear();
       try {
         return await save(...args);
       } finally {
         setSaving(false);
-        const words = meanwhile.current;
+        const words = [...meanwhile.current.values()];
         setNotice((said) =>
           [said, ...words.filter((one) => !said?.includes(one))].filter(Boolean).join(" "),
         );
@@ -416,7 +416,7 @@ function Plan() {
   /** Gives the form another id, once the log that had it was deleted. The entries stay. */
   function renewForm(draft: NewSession) {
     tried.current = undefined;
-    forgetFound(draft.id);
+    setNotice(undefined);
     setAdding({ ...draft, id: newLogId() });
   }
 
@@ -424,9 +424,16 @@ function Plan() {
   async function look(id: string): Promise<FoundLog> {
     const before = listed.current.get(id);
     const found = await findLog(id);
+    // Whoever looks says what came of it, and not the week that was read meanwhile.
+    meanwhile.current.delete(id);
+    if (found === "deleted") {
+      forgetFound(id);
+      listed.current.delete(id);
+    }
+    if (typeof found === "object" || found === "deleted") return found;
     const seen = listed.current.get(id);
     // An earlier listing proves nothing now, because another client can have deleted the log since.
-    return found === "unknown" && seen !== undefined && seen !== before ? seen : found;
+    return seen !== undefined && seen !== before ? seen : found;
   }
 
   /**
@@ -591,7 +598,8 @@ function Plan() {
       log = found;
     }
     keepDraft(plan, undefined);
-    const words = [holds(log, form) ? "Session logged." : savedWords(log, true)];
+    const now = after?.logged.find(({ id }) => id === log.id) ?? log;
+    const words = [holds(now, form) ? "Session logged." : savedWords(now, true)];
     if (log.date < week.from || log.date > week.to) {
       // That week says by itself whether the log is on a plan.
       openWeek(log.date, { day: log.date, session: log.id });
@@ -731,7 +739,7 @@ function Plan() {
       case "refused":
         return result.text;
       case "unconfirmed":
-        setEditing({ ...form, stale: true });
+        setEditing({ ...form, half: { ...form.half, unsure: true }, stale: true });
         return result.text;
       case "gone":
         setEditing({ ...form, stale: true });
@@ -754,16 +762,13 @@ function Plan() {
    * other half holds changes that are not saved, the form stays on it, beside the `saved` one.
    */
   async function leaveEdited(other: Half | undefined, words: string, next: Open, saved?: Half) {
-    // After a lost answer, an entry that holds the old value can still differ from the record.
-    const isUnsure = editing?.stale === true && other !== undefined && other.entered.size > 0;
-    if (isShown(next.day) || isUnsure || (other !== undefined && isChanged(other))) {
+    if (isShown(next.day) || (other !== undefined && isChanged(other))) {
       const { after, found } = await readBack();
       // The change can have reached the other half, and another client can have changed either.
       const follow = (half: Half | undefined) =>
         half && after ? followed(half, [...after.planned, ...after.logged]) : half;
       const rest = follow(other);
-      // A week that does not list the other half leaves it as it was, and settles nothing.
-      const stays = rest !== undefined && (isChanged(rest) || (isUnsure && rest === other));
+      const stays = rest !== undefined && isChanged(rest);
       if (stays || isShown(next.day)) {
         const left = stays && { half: rest, other: follow(saved), asking: false, stale: true };
         setEditing(left || undefined);
@@ -781,7 +786,7 @@ function Plan() {
   }
 
   const days = typeof record === "object" ? compareWeek(record) : undefined;
-  const planned = typeof record === "object" ? record.planned : [];
+  const shown = typeof record === "object" ? record : { planned: [], logged: [] };
   const isThisWeek = week.from <= week.today && week.today <= week.to;
 
   const form: GroundForm | undefined = editing
@@ -885,7 +890,7 @@ function Plan() {
             entries={days}
             open={open}
             adding={adding}
-            editing={editing && landingOf(editing, { days: week.days, planned })}
+            editing={editing && landingOf(editing, { days: week.days, ...shown })}
             unsavedOf={(plan) => {
               const card = drafts[plan.id];
               return unsavedIn(card?.fields, plan, card?.first !== undefined);

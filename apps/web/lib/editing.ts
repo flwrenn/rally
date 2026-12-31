@@ -19,6 +19,8 @@ export type Half = {
   draft: NewSession;
   /** The fields that were entered, also when they hold the stored value again. */
   entered: ReadonlySet<SessionField>;
+  /** Whether an answer was lost, so that the record can hold an earlier entry in place of `was`. */
+  unsure: boolean;
 } & ({ kind: "plan"; was: ListedPlan } | { kind: "log"; was: ListedLog });
 
 /** The Edit form. A planned session with a log has two halves, and the switch picks one. */
@@ -73,9 +75,10 @@ export function filledLog({ id, date, minutes, effort, ratings, ...name }: Liste
 /** A half as it is stored, with nothing entered. */
 export function storedHalf(session: ListedPlan | ListedLog): Half {
   const entered = new Set<SessionField>();
+  const rest = { entered, unsure: false };
   return "tier" in session
-    ? { kind: "plan", was: session, draft: filledPlan(session), entered }
-    : { kind: "log", was: session, draft: filledLog(session), entered };
+    ? { kind: "plan", was: session, draft: filledPlan(session), ...rest }
+    : { kind: "log", was: session, draft: filledLog(session), ...rest };
 }
 
 /** Opens a session on the form. A mistake is mostly in what was logged, so the log comes first. */
@@ -97,7 +100,9 @@ function meantBy({ sport, sportName, sessionType, ...rest }: NewSession) {
   };
 }
 
-export function isChanged({ was, draft }: Half): boolean {
+/** Whether a half holds something to save. An unsure one does with any entry, the old value too. */
+export function isChanged({ was, draft, entered, unsure }: Half): boolean {
+  if (unsure && entered.size > 0) return true;
   const start = Object.entries(meantBy(storedHalf(was).draft));
   const now = new Map<string, unknown>(Object.entries(meantBy(draft)));
   return start.some(([field, value]) => now.get(field) !== value);
@@ -168,27 +173,24 @@ export type Landing = {
   preview?: { draft: NewSession; note?: string };
 };
 
-/** The week on the screen, which can be another one than that of the session. */
-type Shown = { days: readonly string[]; planned: readonly ListedPlan[] };
+/** The week on the screen. It can be another one than that of the session, and read later. */
+type Shown = WeekRecord & { days: readonly string[] };
 
-export function landingOf({ half, other }: Editing, { days, planned }: Shown): Landing {
+export function landingOf({ half, other }: Editing, { days, planned, logged }: Shown): Landing {
   const drawn = [half, other].find((one) => one !== undefined && isChanged(one));
   const { kind, draft, was } = drawn ?? half;
-  // Another client can have taken the log off the plan of the form, or put it on another one.
-  const isOwn = ({ id }: ListedPlan) => kind === "log" && id === was.plannedSessionId;
-  const own = [half, other].find((one) => one?.kind === "plan" && isOwn(one.was))?.was;
-  const plan = own ?? (days.includes(draft.date) ? planned.find(isOwn) : undefined);
-  const entry = plan ?? was;
-  const at = { day: half.draft.date, session: entry.id };
+  const listed = storedOf(drawn ?? half, [...planned, ...logged]);
+  const now = listed ?? was;
+  const planId = "tier" in now ? undefined : now.plannedSessionId;
+  const plan = planned.find(({ id }) => id === planId);
+  // The week draws a log on its plan, whatever its date, once it lists both.
+  const isOnPlan = plan !== undefined && (listed !== undefined || days.includes(draft.date));
+  const at = { day: half.draft.date, session: isOnPlan ? plan.id : was.id };
   if (drawn === undefined) return at;
-  // A log on a planned session of the week stays with it, whatever its date.
-  if (draft.date === entry.date || (kind === "log" && plan !== undefined)) {
+  if (isOnPlan || draft.date === now.date) {
     const minutes = drawnMinutes(draft.minutes, was.minutes);
     return { ...at, unsaved: { minutes, effort: Number(draft.effort), of: kind } };
   }
-  const elsewhere = kind === "log" && was.plannedSessionId !== undefined;
-  return {
-    ...at,
-    preview: { draft, ...(elsewhere && { note: "plan not shown this week" }) },
-  };
+  const note = planId === undefined ? {} : { note: "plan not shown this week" };
+  return { ...at, preview: { draft, ...note } };
 }

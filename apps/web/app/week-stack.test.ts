@@ -193,7 +193,7 @@ function renderChanged(change: Partial<NewSession>, half: "plan" | "log" = "log"
   }
   return render(record.planned, record.logged, {
     open: { day: past.date, session: past.id },
-    editing: landingOf(editing, { days: weekOf(past.date).days, planned: record.planned }),
+    editing: landingOf(editing, { days: weekOf(past.date).days, ...record }),
   });
 }
 
