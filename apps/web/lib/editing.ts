@@ -161,6 +161,16 @@ export function refreshed(editing: Editing, { planned, logged }: WeekRecord): Ed
   return { ...editing, half, other: isSame ? other : partner && storedHalf(partner) };
 }
 
+/** The form once a week was read. A half that the week lists as it was has nothing unsure left. */
+export function confirmed(editing: Editing, { planned, logged }: WeekRecord): Editing {
+  const known = (half: Half): Half => {
+    const now = storedOf(half, [...planned, ...logged]);
+    return now?.revision === half.was.revision ? { ...half, unsure: false } : half;
+  };
+  const { half, other } = editing;
+  return { ...editing, half: known(half), other: other && known(other) };
+}
+
 /** Where the week draws a change that is not saved. */
 export type Landing = {
   /** The day that the form names, which joins the ground. */
@@ -183,14 +193,16 @@ export function landingOf({ half, other }: Editing, { days, planned, logged }: S
   const now = listed ?? was;
   const planId = "tier" in now ? undefined : now.plannedSessionId;
   const plan = planned.find(({ id }) => id === planId);
-  // The week draws a log on its plan, whatever its date, once it lists both.
-  const isOnPlan = plan !== undefined && (listed !== undefined || days.includes(draft.date));
-  const at = { day: half.draft.date, session: isOnPlan ? plan.id : was.id };
+  // The week draws a log on its plan, whatever its date, unless another log is there.
+  const held = plan && logOn(plan.id, logged);
+  const isOnPlan = held ? held.id === was.id : plan !== undefined && days.includes(draft.date);
+  const at = { day: half.draft.date, session: plan && isOnPlan ? plan.id : was.id };
   if (drawn === undefined) return at;
-  if (isOnPlan || draft.date === now.date) {
+  if (isOnPlan || (listed !== undefined && draft.date === now.date)) {
     const minutes = drawnMinutes(draft.minutes, was.minutes);
     return { ...at, unsaved: { minutes, effort: Number(draft.effort), of: kind } };
   }
-  const note = planId === undefined ? {} : { note: "plan not shown this week" };
+  const isElsewhere = planId !== undefined && plan === undefined;
+  const note = isElsewhere ? { note: "plan not shown this week" } : {};
   return { ...at, preview: { draft, ...note } };
 }

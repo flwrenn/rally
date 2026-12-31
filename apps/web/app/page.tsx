@@ -3,6 +3,7 @@
 import { isCalendarDate } from "@rally/engine";
 import { useEffect, useRef, useState } from "react";
 import {
+  confirmed,
   type Editing,
   editingOf,
   enterField,
@@ -184,6 +185,7 @@ function Plan() {
     setRecord(result);
     setDrafts(left);
     setOpen((current) => placeOf(current, result));
+    setEditing((form) => form && confirmed(form, result));
     const words = new Map(saved.map(({ log, changed }) => [log.id, savedWords(log, changed)]));
     for (const log of result.logged) listed.current.set(log.id, log);
     const form = formNow.current?.kind === "log" ? formNow.current : undefined;
@@ -416,7 +418,10 @@ function Plan() {
   /** Gives the form another id, once the log that had it was deleted. The entries stay. */
   function renewForm(draft: NewSession) {
     tried.current = undefined;
+    forgetFound(draft.id);
     setNotice(undefined);
+    // A week that was read meanwhile can have settled the form by the log that is gone now.
+    setFormSettled(false);
     setAdding({ ...draft, id: newLogId() });
   }
 
@@ -429,6 +434,11 @@ function Plan() {
     if (found === "deleted") {
       forgetFound(id);
       listed.current.delete(id);
+      setRecord((week) =>
+        typeof week === "string"
+          ? week
+          : { ...week, logged: week.logged.filter((log) => log.id !== id) },
+      );
     }
     if (typeof found === "object" || found === "deleted") return found;
     const seen = listed.current.get(id);

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  confirmed,
   editingOf,
   enterField,
   followed,
@@ -304,6 +305,22 @@ test("after a lost answer, an entry of the old value counts until the record is 
       weekResponse.parse({ planned: [plan], logged: [{ ...linked, effort, revision: 2 }] }),
     ).other;
   expect([known(8), known(3)].map((half) => half && isChanged(half))).toEqual([false, true]);
+
+  // A week that lists the log as it was settles it too. One with another revision does not.
+  const read = (revision: number) =>
+    confirmed(hidden, weekResponse.parse({ planned: [plan], logged: [{ ...linked, revision }] }));
+  expect([read(1), read(2)].map(({ other }) => other?.unsure)).toEqual([false, true]);
+  expect(confirmed(hidden, without).other?.unsure).toBe(true);
+});
+
+test("a changed log that left the week does not mark the one that took its place", () => {
+  const entered = enter(open([plan], [linked]), { effort: "3" });
+  const other = { ...linked, id: "a6fbfd17-028b-490e-818a-e15e1295df16", minutes: 25 };
+  expect(landing(entered, [plan], [other])).toEqual({
+    day: MON,
+    session: LOG,
+    preview: { draft: entered.half.draft },
+  });
 });
 
 test("a half follows its own kind when a log has the id of its plan", () => {
