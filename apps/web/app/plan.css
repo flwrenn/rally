@@ -166,7 +166,7 @@ option { color: var(--ink); background: var(--canvas); }
 /* The skip link is wider than its day, so the next days would cover it. */
 .days > li:is(:focus-within, :active) { z-index: 1; }
 .days button { min-height: 0; padding: 0; border: 0; border-radius: 0; text-align: left; }
-.upright, .time > *, .none, .words :is(b, .sport-icon, .full, .short) { transform: skewX(var(--lean)); }
+.upright, .time > *, .none, .words > *, .layer .sport-icon { transform: skewX(var(--lean)); }
 
 .days .date {
   position: relative;
@@ -235,9 +235,6 @@ option { color: var(--ink); background: var(--canvas); }
   border: var(--edge) solid var(--ink);
 }
 .box-planned, .box-logged { container: box / size; }
-/* How far the thick outline of the open session reaches into its box. */
-.words { --covered: 0px; }
-.layer button[aria-current] .words { --covered: calc(var(--open-edge) - var(--edge)); }
 .box-planned {
   left: 0;
   width: calc(100% - var(--reach));
@@ -249,13 +246,6 @@ option { color: var(--ink); background: var(--canvas); }
   left: var(--log-inset);
   width: calc(100% - var(--reach) - var(--log-inset));
   background: var(--primary);
-}
-/* As high as the part of the plan that the log leaves. A log that is too small for the icon has it there. */
-.rest {
-  position: absolute;
-  inset: auto 0 0;
-  height: calc((var(--planned-minutes) - var(--logged-minutes)) * var(--minute));
-  container: rest / size;
 }
 /* Entered and not saved: a dashed outline and a striped ledge. */
 .box-unsaved { left: var(--log-inset); width: calc(100% - var(--reach) - var(--log-inset)); border-style: dashed; }
@@ -273,24 +263,24 @@ option { color: var(--ink); background: var(--canvas); }
   background: repeating-linear-gradient(135deg, var(--berry) 0 4px, var(--unsaved) 4px 7px);
 }
 
-/*
- * The sport of a session. The star of a Key session stands at its corner, clear of the drawing. It takes
- * no taps, because it can reach over the edge of its layer.
- */
-.sport-icon { position: relative; flex: none; width: 1.25rem; fill: currentcolor; pointer-events: none; }
+/* The sport of a session. The star of a Key session stands at its corner, clear of the drawing. */
+.sport-icon { position: relative; flex: none; width: 1.25rem; fill: currentcolor; }
 .sport-icon, .sport-icon svg { display: block; }
-.star { overflow: visible; }
-.sport-icon .star {
-  position: absolute;
-  top: -0.5rem;
-  right: -0.72rem;
-  width: 0.95rem;
-}
+.sport-icon .star { position: absolute; }
+/*
+ * In the week, use-icon-places.ts gives the icon the room that the words leave, and shows it. The
+ * reach of the star is in lib/icon-place.ts too.
+ */
+.layer .sport-icon { position: absolute; display: none; pointer-events: none; }
+.layer .star { top: -48%; right: -56%; width: 72%; }
+.layer [data-star="beside"] .star { top: 3%; right: -74%; width: 70%; }
+@media (width < 64em) { .layer .star { top: -37.5%; right: -10.5%; width: 54%; } }
 
 /*
  * The words sit in the log's box, or in the plan's when there is no log, and say as much as that
  * box has room for. The link of the layer always says everything.
  */
+.words { display: none; }
 @media (width >= 64em) {
   .words {
     position: absolute;
@@ -305,7 +295,7 @@ option { color: var(--ink); background: var(--canvas); }
     line-height: 1.22;
   }
   .box-logged .words { padding-inline: 0.3rem 0.2rem; }
-  .words :where(b, .full, .short) {
+  .words > * {
     display: -webkit-box;
     overflow: hidden;
     overflow-wrap: anywhere;
@@ -314,28 +304,7 @@ option { color: var(--ink); background: var(--canvas); }
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 1;
   }
-  .words b { min-width: 0; font-weight: 700; letter-spacing: -0.02em; }
-  /*
-   * The words never make room for the icon. It comes after them in a line that wraps, so without the
-   * room for both it goes to a next line, which is cut off.
-   */
-  .words .name {
-    display: flex;
-    flex: 1;
-    flex-flow: row-reverse wrap;
-    justify-content: flex-end;
-    align-items: center;
-    align-content: flex-start;
-    gap: 2rem 0.35rem;
-    min-width: 0;
-    height: 1.125rem;
-    line-height: 1.125rem;
-    clip-path: inset(-0.5rem -0.75rem -0.125rem 0);
-  }
-  .words .sport-icon { width: min(1.125rem, 100cqb - 2 * var(--covered)); }
-  .words .sport-icon:has(.star) { margin-right: 0.75rem; }
-  .words .star { top: 0.05rem; right: auto; left: calc(100% + 0.04rem); width: 0.7rem; }
-  @container box (height < 1.25rem) { .words .sport-icon { display: none; } }
+  .words b { font-weight: 700; letter-spacing: -0.02em; }
   .words .short { flex: none; }
   .words .full, .words .note { display: none; }
 
@@ -343,163 +312,27 @@ option { color: var(--ink); background: var(--canvas); }
   @container box (height < 0.9375rem) { .words { display: none; } }
   @container layer (height >= 2.5rem) {
     @container box (height < 0.9375rem) {
-      .rest .words { bottom: calc(100% + 0.1rem); display: flex; height: auto; }
-      .rest .sport-icon { display: block; width: calc(1.125rem - var(--covered)); }
+      .box-planned ~ .box-logged .words { bottom: calc(100% + 0.2rem); display: flex; height: auto; }
     }
   }
-  /* A plan too low for the words has the icon alone. */
-  @container layer (height < 2.5rem) {
-    @container rest (height >= 1.6rem) {
-      @container box (height < 0.9375rem) {
-        .rest .words { bottom: calc(100% + 0.1rem); display: flex; height: auto; }
-        .rest :is(b, .short) { display: none; }
-        .rest .sport-icon { display: block; width: 1rem; }
-      }
-    }
-  }
-  /*
-   * A name with its minutes below. In a narrow box the minutes can take two lines. The icon stands at
-   * the end of their line. It has no height, so the line that it wraps to adds none.
-   */
+  /* A name with its minutes below. In a narrow box the minutes can take two lines. */
   @container box ((width >= 6.625rem) and (height >= 2.1875rem)) or (height >= 2.75rem) {
-    .words {
-      --below: 0.25rem;
-
-      flex-wrap: wrap;
-      align-items: flex-start;
-      gap: 0 0.2rem;
-      height: auto;
-      padding-bottom: var(--below);
-      line-height: 1.12;
-      clip-path: inset(-0.5rem -0.75rem var(--below) 0);
-    }
-    .words .name { display: contents; line-height: inherit; }
-    .words b { width: 100%; }
+    .words { display: block; height: auto; padding-bottom: 0.25rem; line-height: 1.12; }
     .words .short { display: none; }
-    .words .full { display: -webkit-box; order: 1; font-size: 0.75rem; -webkit-line-clamp: 2; }
-    .words .sport-icon { order: 2; width: 0.8125rem; height: 0; margin-left: auto; }
-    .words .sport-icon:has(.star) { margin-right: 0.62rem; }
-    .words .star { width: 0.6rem; }
+    .words .full { display: -webkit-box; font-size: 0.75rem; -webkit-line-clamp: 2; }
   }
   @container box ((width >= 6.625rem) and (height >= 2.9375rem)) or (height >= 3.5rem) {
-    .words { --below: 0.4rem; line-height: 1.22; }
+    .words { padding-bottom: 0.4rem; line-height: 1.22; }
     .words b { font-size: 0.875rem; }
     .words .full { font-size: 0.8125rem; }
   }
-  @container box (width >= 8.5rem) and (height >= 2.9375rem) {
-    .words .sport-icon { width: 1rem; }
-    .words .sport-icon:has(.star) { margin-right: 0.72rem; }
-    .words .star { width: 0.7rem; }
-  }
   /* A cut note could mislead, so it waits for the room its longest wording needs. */
-  @container box (width >= 7rem) and (height >= 3.4375rem) {
-    .words .note { display: inline; }
-    /* A note takes the whole line, so the icon goes to the end of the name. */
-    .words:has(.note) .name { display: flex; flex: 0 0 100%; flex-direction: row; justify-content: flex-start; height: calc(1.22 * 0.875rem); }
-    .words:has(.note) b { width: auto; }
-    .words:has(.note) .sport-icon { align-self: flex-end; width: calc(1rem - var(--covered)); height: auto; }
-  }
-  /* Beside a long name there is no room for it, so it wraps to a line above, when the note leaves one. */
-  @container box (4.65rem <= height < 5.25rem) or ((width >= 11.25rem) and (3.65rem <= height < 5.25rem)) {
-    .words:has(.note) .name { flex-wrap: wrap-reverse; gap: 0.15rem 0.35rem; height: auto; clip-path: none; }
-  }
-  @container box (width >= 7.75rem) and (3.65rem <= height < 5.25rem) {
-    .box-logged .words:has(.note) .name { flex-wrap: wrap-reverse; gap: 0.15rem 0.35rem; height: auto; clip-path: none; }
-  }
+  @container box (width >= 7rem) and (height >= 3.4375rem) { .words .note { display: inline; } }
   @container box (height >= 5.5625rem) {
     .words .full { -webkit-line-clamp: 4; }
     .words .note { display: inline; }
   }
-  /*
-   * The icon above the name, in the room that the words leave. Without enough, it wraps to a next
-   * column, which is cut off. The name is alone in the first one, so it always stays.
-   */
-  @container box (height >= 5.25rem) or ((width < 6.625rem) and (height >= 3.65rem)) {
-    .words { flex-flow: column; align-items: stretch; gap: 0; height: 100%; clip-path: none; }
-    .words .name, .words:has(.note) .name {
-      display: flex;
-      flex: 1;
-      flex-flow: column-reverse wrap;
-      justify-content: flex-start;
-      align-items: flex-start;
-      gap: 0 2rem;
-      min-height: 0;
-      line-height: inherit;
-      clip-path: inset(-100vh 0 0);
-    }
-    .words b, .words:has(.note) b { flex: none; width: 100%; }
-    .words .full { flex: none; }
-    .words .sport-icon, .words:has(.note) .sport-icon { align-self: auto; width: calc(1rem - var(--covered)); height: auto; margin: var(--covered) 0 0.15rem; }
-    .words .star { width: 0.7rem; }
-  }
-  /* The star goes to the corner of the icon once the height allows. */
-  @container box (height >= 5.25rem) {
-    .words .sport-icon, .words:has(.note) .sport-icon { width: 1rem; }
-    .words .sport-icon:has(.star) { margin-top: calc(var(--covered) + 0.45rem); }
-    .words .star { top: -0.45rem; right: -0.5rem; left: auto; width: 0.7rem; }
-  }
-  /* Every wording leaves the room for the full size from here. */
-  @container box (height >= 8.75rem) {
-    .words .sport-icon, .words:has(.note) .sport-icon { width: 1.25rem; margin-bottom: 0.3rem; }
-    .words .sport-icon:has(.star) { margin-top: calc(var(--covered) + 0.65rem); }
-    .words .star { top: -0.65rem; right: -0.8rem; width: 0.95rem; }
-  }
   @container box (height >= 6.5625rem) { .words b { -webkit-line-clamp: 2; } }
-  /*
-   * Words can fill a narrow or a low log. Its icon then stands on the plan above it, or above the
-   * words that are there already. The star goes to its corner when the height allows.
-   */
-  @container rest (height >= 1.6rem) {
-    @container box (0.9375rem <= height < 7rem) and ((width < 8.5rem) or (height < 2.1875rem)) {
-      .rest :is(.words, .name) { clip-path: none; }
-      .rest .words .sport-icon { position: absolute; bottom: calc(100cqb + var(--edge) + 0.2rem); left: 0.3rem; display: block; width: 1rem; height: auto; margin: 0; }
-      .rest .words .star { top: 0.05rem; right: auto; left: calc(100% + 0.04rem); width: 0.7rem; }
-    }
-  }
-  @container rest (height >= 2.7rem) {
-    @container box (height < 0.9375rem) {
-      .rest .name { clip-path: none; }
-      .rest .words .sport-icon { position: absolute; bottom: calc(100% + 0.2rem); left: 0.3rem; width: 1rem; margin: 0; }
-    }
-  }
-  @container rest (height >= 3.125rem) {
-    @container box (height < 7rem) and ((width < 8.5rem) or (height < 2.1875rem)) {
-      .rest .words .star { top: -0.45rem; right: -0.5rem; left: auto; }
-    }
-  }
-}
-
-/* A layer of a phone has no room for words, so it shows the icon alone. */
-@media (width < 64em) {
-  .words {
-    --room: 100cqb;
-
-    position: absolute;
-    inset: auto 0 0;
-    display: flex;
-    justify-content: center;
-    padding-bottom: calc(var(--covered) + 0.125rem);
-  }
-  .words :is(b, .full, .short) { display: none; }
-  /* The icon fits between the outlines, and the star above its corner does too. */
-  .words .sport-icon { width: min(1rem, 100cqi - 2 * var(--covered), var(--room) - 2 * var(--covered) - 0.125rem); }
-  .words .sport-icon:has(.star) {
-    width: min(1rem, (100cqi - 2 * var(--covered)) / 1.12, (var(--room) - 2 * var(--covered) - 0.1875rem) / 1.38);
-    margin-right: 0.1rem;
-  }
-  .words .star { top: -37.5%; right: -10.5%; width: 54%; }
-  @container box (height < 1.15rem) { .words { display: none; } }
-  /* Like the words of a wider screen, the icon goes to the plan above a log that is too short. */
-  @container rest (height >= 1.15rem) {
-    @container box (height < 1.15rem) {
-      .rest .words {
-        --room: calc((var(--planned-minutes) - var(--logged-minutes)) * var(--minute) - 0.0625rem);
-
-        bottom: 100%;
-        display: flex;
-      }
-    }
-  }
 }
 
 /* The ground: the plum band below the week, which holds whatever is open. */

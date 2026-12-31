@@ -1,5 +1,5 @@
 import { isSport } from "@rally/engine";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useRef } from "react";
 import type { Landing } from "../lib/editing";
 import {
   drawnMinutes,
@@ -21,6 +21,7 @@ import {
 import { TITLE } from "./ground";
 import { SportIcon } from "./icons";
 import { sportOf } from "./labels";
+import { useIconPlaces } from "./use-icon-places";
 
 const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
 const month = new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" });
@@ -47,6 +48,8 @@ type StackProps = {
 };
 
 export function WeekStack(props: StackProps) {
+  const week = useRef<HTMLElement>(null);
+  useIconPlaces(week);
   const { days, today, entries, open, adding, editing, unsavedOf, ...on } = props;
   const unsaved = (entry: WeekEntry) => {
     if (idOf(entry) === editing?.session) return editing.unsaved;
@@ -69,7 +72,12 @@ export function WeekStack(props: StackProps) {
   const openDay = adding?.date ?? editing?.day ?? open?.day;
   const form = adding ? "New session" : editing && "Edit session";
   return (
-    <section className="week" aria-label="Days" style={measure({ "--tallest": tallest })}>
+    <section
+      ref={week}
+      className="week"
+      aria-label="Days"
+      style={measure({ "--tallest": tallest })}
+    >
       <div className="hours" aria-hidden="true">
         {hourLines(tallest).map((hour) => (
           <span key={hour} style={measure({ "--hour": hour })}>
@@ -207,13 +215,7 @@ function Layer({ entry, past, open, skip, unsaved, onOpen }: LayerProps) {
       )}
     </>
   );
-  const icon = <SportIcon sport={sport} isKey={isKey(entry)} />;
-  const words = <Words name={sessionType} {...{ icon, short, minutes, note }} />;
-  const log = (
-    <Box className="box-logged" minutes={logged}>
-      {words}
-    </Box>
-  );
+  const words = <Words name={sessionType} short={short} minutes={minutes} note={note} />;
   return (
     <li
       className="layer"
@@ -239,19 +241,17 @@ function Layer({ entry, past, open, skip, unsaved, onOpen }: LayerProps) {
           <span className="box-planned">{entry.log === undefined && words}</span>
         )}
         {!inFront && draft}
-        {entry.log !== undefined &&
-          (entry.kind === "plan" ? (
-            <Box className="rest" minutes={logged}>
-              {log}
-            </Box>
-          ) : (
-            log
-          ))}
+        {entry.log !== undefined && (
+          <Box className="box-logged" minutes={logged}>
+            {words}
+          </Box>
+        )}
         {/* The ledge of a log that is changed would hide a lower one. */}
         {effort > 0 && unsaved?.of !== "log" && (
           <Box className="ledge" minutes={logged} effort={effort} />
         )}
         {inFront && draft}
+        <SportIcon sport={sport} isKey={isKey(entry)} />
       </button>
       {open && skip && <Skip to={sessionType} />}
     </li>
@@ -276,22 +276,12 @@ function Box({ className, minutes, effort = 0, children }: BoxProps) {
   );
 }
 
-type WordsProps = {
-  name: string;
-  /** Shows when the box has room for it beside the words. A phone shows it alone. */
-  icon: ReactNode;
-  short: string;
-  minutes: string;
-  note?: string | undefined;
-};
+type WordsProps = { name: string; short: string; minutes: string; note?: string | undefined };
 
-function Words({ name, icon, short, minutes, note }: WordsProps) {
+function Words({ name, short, minutes, note }: WordsProps) {
   return (
     <span className="words">
-      <span className="name">
-        <b>{name}</b>
-        {icon}
-      </span>
+      <b>{name}</b>
       <span className="full">
         {minutes}
         {note && <span className="note">, {note}</span>}
@@ -322,13 +312,13 @@ function Preview({ draft, height, note = "unplanned" }: PreviewProps) {
       <span className={logged ? "box-logged" : "box-planned"}>
         <Words
           name={draft.sessionType.trim() || "New session"}
-          icon={isSport(draft.sport) && <SportIcon sport={draft.sport} isKey={isKeyDraft} />}
           short={minutes}
           minutes={`${minutes} min`}
           note={logged ? note : undefined}
         />
       </span>
       {effort > 0 && <span className="ledge unsaved" />}
+      {isSport(draft.sport) && <SportIcon sport={draft.sport} isKey={isKeyDraft} />}
     </li>
   );
 }
