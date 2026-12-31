@@ -2,6 +2,7 @@ import { openTestDatabase, type TestDatabase } from "@rally/db/testing";
 import { isUserId } from "@rally/engine";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { listSessions } from "../app/api/sessions/list";
+import { readLoggedSession } from "../app/api/sessions/logged/read";
 import { writeLoggedSession } from "../app/api/sessions/logged/write";
 import type { CurrentUser } from "./current-user";
 import { emptySession } from "./ground";
@@ -51,7 +52,7 @@ function athlete() {
     const request = new Request(new URL(String(url), "http://rally.test"), init);
     const lost = losses.shift();
     const handle = () =>
-      (request.method === "GET" ? listSessions : writeLoggedSession)(
+      (request.method === "GET" ? readLoggedSession : writeLoggedSession)(
         request,
         database.db,
         currentUser,
@@ -155,20 +156,27 @@ test("an answer that cannot be read settles nothing", async () => {
   expect(await logged()).toHaveLength(1);
 });
 
-test("a log is found by its id on the days it was sent for", async () => {
+test("a log is found by its id on any day, and a deleted one is not called unsaved", async () => {
   const { id, send, lose } = athlete();
-  const days = ["2026-12-18", TUE];
-  expect(await findLog(id, days, send)).toBeUndefined();
-  await saveUnplanned(newLogId(), form(), send);
-  await saveUnplanned(id, form(), send);
-  expect(await findLog(id, days, send)).toMatchObject({ id, date: TUE });
-  expect(await findLog(id, ["2026-12-18"], send)).toBeUndefined();
+  expect(await findLog(id, send)).toBe("not-saved");
+  const outcome = await saveUnplanned(id, form(), send);
+  if (outcome.kind !== "saved") throw new Error(outcome.text);
+  expect(await findLog(id, send)).toEqual(outcome.log);
 
-  // The day that has the log is enough. Another day that cannot be read leaves it unknown.
-  lose("request");
-  expect(await findLog(id, days, send)).toMatchObject({ id });
-  lose("answer");
-  expect(await findLog(newLogId(), days, send)).toBe("unknown");
+  // Another client moves it far from the day it was sent for.
+  const { log } = outcome;
+  const url = "/api/sessions/logged";
+  const headers = { "content-type": "application/json" };
+  const body = JSON.stringify({ ...log, date: "2027-03-01" });
+  await send(url, { method: "PUT", headers, body });
+  expect(await findLog(id, send)).toEqual({ ...log, date: "2027-03-01", revision: 2 });
+
+  for (const lost of ["request", "answer", "body"] as const) {
+    lose(lost);
+    expect(await findLog(id, send)).toBe("unknown");
+  }
+  await send(`${url}?id=${id}&revision=2`, { method: "DELETE" });
+  expect(await findLog(id, send)).toBe("deleted");
 });
 
 test("a saved log holds the form only when every field is the same", async () => {

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { editingOf, enterField, type Landing, landingOf } from "../lib/editing";
 import { emptySession, type NewSession, type Open, type Unsaved } from "../lib/ground";
+import { weekOf } from "../lib/week";
 import { compareWeek, weekResponse } from "../lib/week-record";
 import { WeekStack } from "./week-stack";
 
@@ -192,7 +193,7 @@ function renderChanged(change: Partial<NewSession>, half: "plan" | "log" = "log"
   }
   return render(record.planned, record.logged, {
     open: { day: past.date, session: past.id },
-    editing: landingOf(editing),
+    editing: landingOf(editing, { days: weekOf(past.date).days, planned: record.planned }),
   });
 }
 
@@ -204,32 +205,6 @@ test("a changed effort takes the place of the saved ledge, so a lower one shows"
     "Easy run, 35 of 40 min, effort 3, Trail running, changed, not saved",
   ]);
   expect(count(renderChanged({}), "ledge")).toBe(1);
-});
-
-test("a changed log is drawn where the week has it now, not on the plan it left", () => {
-  const [other, second] = [
-    { ...log, id: "a6fbfd17-028b-490e-818a-e15e1295df16", minutes: 30 },
-    { ...past, id: "c3d9e2a4-1f7b-4e8a-b5c6-7d8e9f0a1b22", sessionType: "Recovery" },
-  ];
-  const changed = (plannedSessionId?: string) =>
-    names(
-      render(
-        [past, second],
-        [
-          { ...other, plannedSessionId: past.id },
-          { ...log, plannedSessionId },
-        ],
-        {
-          editing: {
-            day: past.date,
-            session: log.id,
-            unsaved: { minutes: 35, effort: 1, of: "log" },
-          },
-        },
-      ),
-    ).filter((name) => name?.includes("not saved"));
-  expect(changed()).toEqual([expect.stringMatching(/^Easy run, 35 min, unplanned/)]);
-  expect(changed(second.id)).toEqual([expect.stringMatching(/^Recovery, 35 of 40 min/)]);
 });
 
 test("a planned session that moves is drawn on both days until it is saved", () => {
