@@ -224,11 +224,11 @@ Write the numbers too: **35 of 40 min**, **30 min, no log this week**, **55 min,
 
 A short layer puts its name and numbers on one line and drops the words, such as **Mobility 12/15**. With no log, a layer for today or later shows only its planned minutes. When a log is too short for its words, they sit on the plan above it. The text equivalent of a layer always has the full wording.
 
-The words of a layer keep their size and their place, and the sport icon takes room that they leave. It stands above the name on a tall layer, and also on a lower one in a narrow window. Otherwise it stands at the end of the line with the minutes, or of the name when a note such as **no log this week** takes the next line. A layer with one line has it before the name, which moves over for it. When a low or narrow log leaves room on its plan, the icon stands on the plan above it. Without room for it, the icon is left out, with its star.
+The words of a layer keep their size and their place, and the sport icon takes room that they leave. It stands above the name on a tall layer, and also on a lower one in a narrow window. Otherwise it stands at the end of the line with the minutes, or of the name when a note such as **no log this week** takes the next line. A long name with a note has it above. A layer with one line has it before the name, which moves over for it. When a low or narrow log leaves room on its plan, the icon stands on the plan above it. Without room for it, the icon is left out, with its star.
 
 On a phone, a layer shows the icon alone. When a log is too short for it, the icon goes to the plan above, like the words. Where less than about 20px is left, there is none.
 
-The **star** is pinned to the top right corner of the sport icon, with a thin line of the color behind it between the two. In a line of words it stands beside the icon instead. It shows wherever that icon does, also on the ground, so a short Key session keeps it. An unplanned log has no tier and no star. A new tier moves the star once it is saved. The key in the header explains it.
+The **star** is pinned to the top right corner of the sport icon, clear of the drawing. In a line of words, or with little height, it stands beside the icon instead. It shows wherever that icon does, also on the ground, so a short Key session keeps it. An unplanned log has no tier and no star. A new tier moves the star once it is saved. The key in the header explains it.
 
 A 5-hour session makes the others short. Keep the scale true. When a layer is too short for its name, leave the name out and keep the session reachable from its day.
 
