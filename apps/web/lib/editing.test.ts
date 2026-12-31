@@ -31,10 +31,14 @@ function enter(editing: ReturnType<typeof open>, fields: Partial<Record<SessionF
     editing,
   );
 }
-/** Where the week of the session draws the form. `planned` is what that week lists. */
-function landing(editing: ReturnType<typeof open>, planned: unknown[] = []) {
-  const week = weekResponse.parse({ planned, logged: [] });
-  return landingOf(editing, { days: [MON, TUE, THU], planned: week.planned });
+/** Where a week draws the form. Without lists, it is the week that the form was opened in. */
+function landing(editing: ReturnType<typeof open>, planned?: unknown[], logged: unknown[] = []) {
+  const own = { planned: [] as unknown[], logged: [] as unknown[] };
+  for (const half of [editing.half, editing.other]) {
+    if (half) own[half.kind === "plan" ? "planned" : "logged"].push(half.was);
+  }
+  const week = weekResponse.parse(planned ? { planned, logged } : own);
+  return landingOf(editing, { days: [MON, TUE, THU], ...week });
 }
 
 test("a pair opens on its log, and the switch goes to the planned half and back", () => {
@@ -252,17 +256,54 @@ test("a changed log is drawn on the plan of the week that has it, unless it leav
   const planned = [{ ...plan, revision: 2 }, second];
   const entered = switchTo(enter(open([plan], [linked]), { date: THU }), "plan");
   const apart = refreshed(entered, weekResponse.parse({ planned, logged: [now] }));
-  expect(landing(apart, planned)).toEqual({
+  const onSecond = {
     day: MON,
     session: second.id,
     unsaved: { minutes: 35, effort: 8, of: "log" },
-  });
-  expect(landing(apart)).toMatchObject({
-    session: LOG,
-    preview: { note: "plan not shown this week" },
-  });
+  };
+  expect(landing(apart, planned, [now])).toEqual(onSecond);
+  // The form can be older than the week, which was read again on the way back to it.
+  expect(landing(entered, planned, [now])).toEqual(onSecond);
+  // The week lists the plan and not the log, whose new date is in it.
+  expect(landing(apart, planned)).toEqual(onSecond);
   const later = enter(switchTo(apart, "log"), { date: "2026-12-29" });
   expect(landing(later, planned)).toMatchObject({ session: LOG, preview: {} });
+});
+
+test("a log on a plan is drawn on its new day in a week without that plan", () => {
+  const moved = enter(open([plan], [linked]), { date: THU });
+  expect(landing(moved, [])).toEqual({
+    day: THU,
+    session: LOG,
+    preview: { draft: moved.half.draft, note: "plan not shown this week" },
+  });
+});
+
+test("an unplanned log that another client put on a plan is drawn there", () => {
+  const entered = enter(open([], [log]), { effort: "3" });
+  expect(landing(entered, [plan], [linked])).toMatchObject({
+    session: PLAN,
+    unsaved: { effort: 3, of: "log" },
+  });
+});
+
+test("after a lost answer, an entry of the old value counts until the record is known", () => {
+  const entered = enter(open([plan], [linked]), { effort: "8" });
+  expect(isChanged(entered.half)).toBe(false);
+  const unsure = { ...entered, half: { ...entered.half, unsure: true } };
+  expect(isChanged(unsure.half)).toBe(true);
+  expect(isChanged({ ...open([plan], [linked]).half, unsure: true })).toBe(false);
+
+  // Neither a week without the log nor a change of the plan drops it.
+  const hidden = switchTo(unsure, "plan");
+  const without = weekResponse.parse({ planned: [{ ...plan, revision: 2 }], logged: [] });
+  expect(refreshed(hidden, without).other).toMatchObject({ unsure: true, draft: { effort: "8" } });
+  const known = (effort: number) =>
+    refreshed(
+      hidden,
+      weekResponse.parse({ planned: [plan], logged: [{ ...linked, effort, revision: 2 }] }),
+    ).other;
+  expect([known(8), known(3)].map((half) => half && isChanged(half))).toEqual([false, true]);
 });
 
 test("a half follows its own kind when a log has the id of its plan", () => {
