@@ -15,10 +15,13 @@ export function useIconPlaces(week: RefObject<HTMLElement | null>) {
     const place = () => placeIcons(element);
     const resized = new ResizeObserver(place);
     resized.observe(element);
+    // The layers can change their width while the week keeps its own.
+    window.addEventListener("resize", place);
     // The words are wider or narrower once their font has loaded.
     document.fonts.addEventListener("loadingdone", place);
     return () => {
       resized.disconnect();
+      window.removeEventListener("resize", place);
       document.fonts.removeEventListener("loadingdone", place);
     };
   }, [week]);
@@ -66,8 +69,9 @@ function roomsOf(layer: HTMLElement, rem: number): Room[] {
   if (matchMedia("(width < 64em)").matches) {
     // By the whole height, so an icon does not go when its session opens and the outline thickens.
     const high = ({ top, bottom }: Edges) => bottom - top >= 1.25 * rem;
-    if (high(edges(box))) return [{ kind: "alone", ...inside(box) }];
-    return rest && high({ ...rest, top: edges(plan).top }) ? [{ kind: "alone", ...rest }] : [];
+    const rooms = high(edges(box)) ? [inside(box)] : [];
+    if (rest && high({ ...rest, top: edges(plan).top })) rooms.push(rest);
+    return rooms.map((room) => ({ kind: "alone", ...room }));
   }
   const start = log ? edges(log).left + 0.3 * rem : 0;
   const onPlan: Room[] = rest ? [{ kind: "stack", ...rest, left: start }] : [];
@@ -75,11 +79,11 @@ function roomsOf(layer: HTMLElement, rem: number): Room[] {
 
   const around = edges(words);
   const { paddingRight, columnGap } = getComputedStyle(words);
-  const right = around.right - Number.parseFloat(paddingRight);
   const first = edges(name);
   /** A log too low for its words has them on the plan above it. */
   const above = rest && around.bottom < edges(box).top + 1 ? rest : undefined;
   const host = above ?? inside(box);
+  const right = Math.min(around.right - Number.parseFloat(paddingRight), host.right - 0.2 * rem);
   const over: Room = { kind: "stack", left: first.left, right, top: host.top, bottom: first.top };
   if (short.getClientRects().length > 0) {
     const middle = (first.top + first.bottom) / 2;
