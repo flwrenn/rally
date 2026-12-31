@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { DELETE, PATCH, POST, PUT } from "./route";
+import { DELETE, GET, PATCH, POST, PUT } from "./route";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -9,6 +9,7 @@ afterEach(() => {
 const urls = [undefined, "mysql://demo:invented-password@db.rally.test/rally"];
 
 test.each([
+  ...urls.map((url) => ({ method: "GET", handler: GET, url })),
   ...urls.map((url) => ({ method: "POST", handler: POST, url })),
   ...urls.map((url) => ({ method: "PATCH", handler: PATCH, url })),
   ...urls.map((url) => ({ method: "PUT", handler: PUT, url })),

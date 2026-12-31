@@ -22,6 +22,8 @@ export {
 } from "./session-changes.ts";
 export {
   type DateRange,
+  type FindLoggedSessionResult,
+  findLoggedSession,
   listLoggedSessions,
   listPlannedSessions,
   type MovePlanLinkResult,
