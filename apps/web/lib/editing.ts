@@ -125,9 +125,14 @@ export function rebased({ draft, entered }: Half, stored: ListedPlan | ListedLog
   return { ...next, draft: { ...next.draft, ...kept }, entered };
 }
 
+/** The session of a half in `stored`. A log and a planned session can have the same id. */
+function storedOf({ kind, was }: Half, stored: readonly (ListedPlan | ListedLog)[]) {
+  return stored.find((one) => one.id === was.id && "tier" in one === (kind === "plan"));
+}
+
 /** Puts a half on its session in `stored`, if it is there. Another session leaves it as it is. */
 export function followed(half: Half, stored: readonly (ListedPlan | ListedLog)[]): Half {
-  const session = stored.find(({ id }) => id === half.was.id);
+  const session = storedOf(half, stored);
   return session === undefined ? half : rebased(half, session);
 }
 
@@ -140,7 +145,7 @@ export function refreshed(editing: Editing, { planned, logged }: WeekRecord): Ed
   const half = followed(editing.half, week);
   const other = editing.other && followed(editing.other, week);
   // Another week can be on the screen, which says nothing about this session.
-  const isListed = week.some(({ id }) => id === half.was.id);
+  const isListed = storedOf(half, week) !== undefined;
   if (!isListed || (other !== undefined && isChanged(other))) return { ...editing, half, other };
   const partner =
     half.kind === "plan"
@@ -155,7 +160,7 @@ export function refreshed(editing: Editing, { planned, logged }: WeekRecord): Ed
 export type Landing = {
   /** The day that the form names, which joins the ground. */
   day: string;
-  /** The id of the entry that is changed, or of its log when the form does not hold its plan. */
+  /** The id of the entry that is changed. */
   session: string;
   /** Drawn on the layer of the entry, when it stays on its day. */
   unsaved?: Unsaved;
@@ -163,14 +168,17 @@ export type Landing = {
   preview?: { draft: NewSession; note?: string };
 };
 
-export function landingOf({ half, other }: Editing): Landing {
+/** The week on the screen, which can be another one than that of the session. */
+type Shown = { days: readonly string[]; planned: readonly ListedPlan[] };
+
+export function landingOf({ half, other }: Editing, { days, planned }: Shown): Landing {
   const drawn = [half, other].find((one) => one !== undefined && isChanged(one));
   const { kind, draft, was } = drawn ?? half;
-  // Another client can have taken the log off the plan. Then the two are drawn apart.
-  const plan = [half, other].find(
-    (one) => one?.kind === "plan" && (kind === "plan" || one.was.id === was.plannedSessionId),
-  );
-  const entry = plan?.was ?? was;
+  // Another client can have taken the log off the plan of the form, or put it on another one.
+  const isOwn = ({ id }: ListedPlan) => kind === "log" && id === was.plannedSessionId;
+  const own = [half, other].find((one) => one?.kind === "plan" && isOwn(one.was))?.was;
+  const plan = own ?? (days.includes(draft.date) ? planned.find(isOwn) : undefined);
+  const entry = plan ?? was;
   const at = { day: half.draft.date, session: entry.id };
   if (drawn === undefined) return at;
   // A log on a planned session of the week stays with it, whatever its date.

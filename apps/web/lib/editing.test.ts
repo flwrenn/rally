@@ -31,6 +31,11 @@ function enter(editing: ReturnType<typeof open>, fields: Partial<Record<SessionF
     editing,
   );
 }
+/** Where the week of the session draws the form. `planned` is what that week lists. */
+function landing(editing: ReturnType<typeof open>, planned: unknown[] = []) {
+  const week = weekResponse.parse({ planned, logged: [] });
+  return landingOf(editing, { days: [MON, TUE, THU], planned: week.planned });
+}
 
 test("a pair opens on its log, and the switch goes to the planned half and back", () => {
   const pair = open([plan], [linked]);
@@ -183,13 +188,13 @@ test("the hidden half keeps an entry that the record took, until another log is 
 
 test("a change is drawn on its own layer while the session stays on its day", () => {
   const pair = open([plan], [linked]);
-  expect(landingOf(pair)).toEqual({ day: MON, session: PLAN });
-  expect(landingOf(enter(pair, { minutes: "50", effort: "3" }))).toEqual({
+  expect(landing(pair)).toEqual({ day: MON, session: PLAN });
+  expect(landing(enter(pair, { minutes: "50", effort: "3" }))).toEqual({
     day: MON,
     session: PLAN,
     unsaved: { minutes: 50, effort: 3, of: "log" },
   });
-  expect(landingOf(enter(switchTo(pair, "plan"), { minutes: "50" }))).toEqual({
+  expect(landing(enter(switchTo(pair, "plan"), { minutes: "50" }))).toEqual({
     day: MON,
     session: PLAN,
     unsaved: { minutes: 50, effort: 0, of: "plan" },
@@ -198,20 +203,20 @@ test("a change is drawn on its own layer while the session stays on its day", ()
 
 test("a session that moves is drawn on its new day, and a log on a plan stays with the plan", () => {
   const moved = enter(open([], [log]), { date: THU });
-  expect(landingOf(moved)).toEqual({
+  expect(landing(moved)).toEqual({
     day: THU,
     session: LOG,
     preview: { draft: moved.half.draft },
   });
   const planned = enter(switchTo(open([plan], [linked]), "plan"), { date: THU });
-  expect(landingOf(planned)).toMatchObject({ day: THU, preview: { draft: { kind: "plan" } } });
-  expect(landingOf(enter(open([plan], [linked]), { date: TUE }))).toEqual({
+  expect(landing(planned)).toMatchObject({ day: THU, preview: { draft: { kind: "plan" } } });
+  expect(landing(enter(open([plan], [linked]), { date: TUE }))).toEqual({
     day: TUE,
     session: PLAN,
     unsaved: { minutes: 35, effort: 8, of: "log" },
   });
   // Its plan is in another week, so it moves by itself and is not called unplanned.
-  expect(landingOf(enter(open([], [linked]), { date: THU })).preview?.note).toBe(
+  expect(landing(enter(open([], [linked]), { date: THU })).preview?.note).toBe(
     "plan not shown this week",
   );
 });
@@ -226,22 +231,53 @@ test("a changed log that left its plan is drawn on itself, and the plan on the p
   });
   const entered = switchTo(enter(open([plan], [linked]), { effort: "3" }), "plan");
   const apart = refreshed(entered, week);
-  expect(landingOf(apart)).toEqual({
+  expect(landing(apart)).toEqual({
     day: MON,
     session: LOG,
     unsaved: { minutes: 35, effort: 3, of: "log" },
   });
-  expect(landingOf(enter(apart, { minutes: "50" }))).toMatchObject({
+  expect(landing(enter(apart, { minutes: "50" }))).toMatchObject({
     session: PLAN,
     unsaved: { minutes: 50, of: "plan" },
   });
-  expect(landingOf(enter(switchTo(apart, "log"), { date: THU }))).toMatchObject({
+  expect(landing(enter(switchTo(apart, "log"), { date: THU }))).toMatchObject({
     session: LOG,
     preview: { draft: { date: THU } },
   });
 });
 
+test("a changed log is drawn on the plan of the week that has it, unless it leaves the week", () => {
+  const now = { ...log, plannedSessionId: "c3d9e2a4-1f7b-4e8a-b5c6-7d8e9f0a1b22", revision: 2 };
+  const second = { ...plan, id: now.plannedSessionId, date: TUE, sessionType: "Recovery" };
+  const planned = [{ ...plan, revision: 2 }, second];
+  const entered = switchTo(enter(open([plan], [linked]), { date: THU }), "plan");
+  const apart = refreshed(entered, weekResponse.parse({ planned, logged: [now] }));
+  expect(landing(apart, planned)).toEqual({
+    day: MON,
+    session: second.id,
+    unsaved: { minutes: 35, effort: 8, of: "log" },
+  });
+  expect(landing(apart)).toMatchObject({
+    session: LOG,
+    preview: { note: "plan not shown this week" },
+  });
+  const later = enter(switchTo(apart, "log"), { date: "2026-12-29" });
+  expect(landing(later, planned)).toMatchObject({ session: LOG, preview: {} });
+});
+
+test("a half follows its own kind when a log has the id of its plan", () => {
+  const twin = { ...linked, id: PLAN };
+  const week = weekResponse.parse({
+    planned: [{ ...plan, revision: 2 }],
+    logged: [{ ...twin, minutes: 33, revision: 2 }],
+  });
+  expect(refreshed(open([plan], [twin]), week)).toMatchObject({
+    half: { kind: "log", was: { minutes: 33 } },
+    other: { kind: "plan", was: { minutes: 40, revision: 2 } },
+  });
+});
+
 test("a change in the half that is hidden is still drawn", () => {
   const changed = switchTo(enter(open([plan], [linked]), { effort: "3" }), "plan");
-  expect(landingOf(changed).unsaved).toEqual({ minutes: 35, effort: 3, of: "log" });
+  expect(landing(changed).unsaved).toEqual({ minutes: 35, effort: 3, of: "log" });
 });

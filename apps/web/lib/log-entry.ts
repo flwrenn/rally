@@ -1,7 +1,7 @@
 import { isSport, normalizeLabel } from "@rally/engine";
 import { z } from "zod";
 import { invalidEntry } from "./planned-session";
-import { type ListedLog, type ListedPlan, listedLog, sameKind, weekResponse } from "./week-record";
+import { type ListedLog, type ListedPlan, listedLog, sameKind } from "./week-record";
 
 export const AREAS = ["breathing", "legs", "upperBody"] as const;
 
@@ -40,6 +40,8 @@ export function answer(fields: Fields, name: string): number | undefined {
   return typeof text !== "string" || text.trim() === "" ? undefined : Number(text);
 }
 
+export const LOG_DELETED = "This log was deleted.";
+
 export function refusal(status: number, body: unknown): string {
   switch (status) {
     case 409:
@@ -47,7 +49,7 @@ export function refusal(status: number, body: unknown): string {
     case 404:
       return "This planned session is no longer available.";
     case 410:
-      return "This log was deleted.";
+      return LOG_DELETED;
     case 400:
       break;
     default:
@@ -267,29 +269,21 @@ export async function saveUnplanned(
 
 export const UNCONFIRMED = "The log could not be confirmed.";
 
-/**
- * Looks for the log that was saved under `id`, on the days it was sent for. "unknown" when a day
- * could not be read, and undefined when every day was read and none has it.
- */
-export async function findLog(
-  id: string,
-  days: Iterable<string>,
-  send: typeof fetch = fetch,
-): Promise<ListedLog | "unknown" | undefined> {
-  const read = await Promise.all(Array.from(days, (day) => loggedOn(day, send)));
-  const log = read.flatMap((logged) => logged ?? []).find((listed) => listed.id === id);
-  return log ?? (read.includes(undefined) ? "unknown" : undefined);
-}
+/** What the record holds under the id of a log. "unknown" when it could not be asked. */
+export type FoundLog = ListedLog | "deleted" | "not-saved" | "unknown";
 
-async function loggedOn(day: string, send: typeof fetch): Promise<ListedLog[] | undefined> {
+/** Asks what became of the log with this id, whatever day it has now. */
+export async function findLog(id: string, send: typeof fetch = fetch): Promise<FoundLog> {
   try {
-    const response = await send(`/api/sessions?from=${day}&to=${day}`, {
+    const response = await send(`/api/sessions/logged?id=${id}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(ANSWER_MS),
     });
-    return response.ok ? weekResponse.parse(await response.json()).logged : undefined;
+    if (response.status === 404) return "not-saved";
+    if (response.status === 410) return "deleted";
+    return response.ok ? listedLog.parse(await response.json()) : "unknown";
   } catch {
-    return undefined;
+    return "unknown";
   }
 }
 
