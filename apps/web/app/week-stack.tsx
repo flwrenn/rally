@@ -209,6 +209,11 @@ function Layer({ entry, past, open, skip, unsaved, onOpen }: LayerProps) {
   );
   const icon = <SportIcon sport={sport} isKey={isKey(entry)} />;
   const words = <Words name={sessionType} {...{ icon, short, minutes, note }} />;
+  const log = (
+    <Box className="box-logged" minutes={logged}>
+      {words}
+    </Box>
+  );
   return (
     <li
       className="layer"
@@ -234,11 +239,14 @@ function Layer({ entry, past, open, skip, unsaved, onOpen }: LayerProps) {
           <span className="box-planned">{entry.log === undefined && words}</span>
         )}
         {!inFront && draft}
-        {entry.log !== undefined && (
-          <Box className="box-logged" minutes={logged}>
-            {words}
-          </Box>
-        )}
+        {entry.log !== undefined &&
+          (entry.kind === "plan" ? (
+            <Box className="rest" minutes={logged}>
+              {log}
+            </Box>
+          ) : (
+            log
+          ))}
         {/* The ledge of a log that is changed would hide a lower one. */}
         {effort > 0 && unsaved?.of !== "log" && (
           <Box className="ledge" minutes={logged} effort={effort} />

@@ -39,7 +39,7 @@ export function Masthead({ totals, children }: MastheadProps) {
               <Star />
               Key
             </dt>
-            <dd className="wide">session</dd>
+            <dd className="unseen">session</dd>
           </div>
         </dl>
       )}
