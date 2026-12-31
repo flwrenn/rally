@@ -47,7 +47,7 @@ type StackProps = {
 export function WeekStack(props: StackProps) {
   const { days, today, entries, open, adding, editing, unsavedOf, ...on } = props;
   const unsaved = (entry: WeekEntry) => {
-    if (idOf(entry) === editing?.session) return editing.unsaved;
+    if (editing && [idOf(entry), entry.log?.id].includes(editing.session)) return editing.unsaved;
     return entry.kind === "plan" ? unsavedOf(entry.plan) : undefined;
   };
   const drawn = adding ? { draft: adding } : editing?.preview;

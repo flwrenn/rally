@@ -216,6 +216,31 @@ test("a session that moves is drawn on its new day, and a log on a plan stays wi
   );
 });
 
+test("a changed log that left its plan is drawn on itself, and the plan on the plan", () => {
+  const week = weekResponse.parse({
+    planned: [{ ...plan, revision: 2 }],
+    logged: [
+      { ...log, revision: 2 },
+      { ...linked, id: "a6fbfd17-028b-490e-818a-e15e1295df16" },
+    ],
+  });
+  const entered = switchTo(enter(open([plan], [linked]), { effort: "3" }), "plan");
+  const apart = refreshed(entered, week);
+  expect(landingOf(apart)).toEqual({
+    day: MON,
+    session: LOG,
+    unsaved: { minutes: 35, effort: 3, of: "log" },
+  });
+  expect(landingOf(enter(apart, { minutes: "50" }))).toMatchObject({
+    session: PLAN,
+    unsaved: { minutes: 50, of: "plan" },
+  });
+  expect(landingOf(enter(switchTo(apart, "log"), { date: THU }))).toMatchObject({
+    session: LOG,
+    preview: { draft: { date: THU } },
+  });
+});
+
 test("a change in the half that is hidden is still drawn", () => {
   const changed = switchTo(enter(open([plan], [linked]), { effort: "3" }), "plan");
   expect(landingOf(changed).unsaved).toEqual({ minutes: 35, effort: 3, of: "log" });
