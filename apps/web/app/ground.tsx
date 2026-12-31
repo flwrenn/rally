@@ -13,7 +13,13 @@ import {
 } from "../lib/ground";
 import { type Attempt, newLogId } from "../lib/log-entry";
 import { localDay } from "../lib/week";
-import { type ListedLog, type ListedPlan, onOtherPlan, type WeekEntry } from "../lib/week-record";
+import {
+  isKey,
+  type ListedLog,
+  type ListedPlan,
+  onOtherPlan,
+  type WeekEntry,
+} from "../lib/week-record";
 import { duration, layerWords, totalsOf } from "../lib/week-stack";
 import { Attempts } from "./attempts";
 import { Icon, SportIcon } from "./icons";
@@ -198,7 +204,7 @@ function Session({
       </div>
       <Title>{session.sessionType}</Title>
       <div className="what">
-        <SportIcon sport={session.sport} />
+        <SportIcon sport={session.sport} isKey={isKey(entry)} />
         <p>
           <span>{sportOf(session)}</span>
           <span>{standing(entry)}</span>

@@ -15,7 +15,7 @@ const past = {
   id: "5b1c7f0e-6a51-4d3c-9d6e-0f2b8a7e4c11",
   date: "2026-12-21",
   minutes: 40,
-  tier: "key",
+  tier: "supporting",
   revision: 1,
 };
 const ahead = {
@@ -101,6 +101,28 @@ test("of two Easy runs on one day, only the open one is marked", () => {
   ]);
 });
 
+test("a planned session that is Key has a star on its sport, with a log and without", () => {
+  const key = { ...past, tier: "key" };
+  const linked = { ...log, plannedSessionId: past.id };
+  for (const logs of [[], [linked]]) {
+    const html = render([key], logs);
+    expect([count(html, "sport-icon"), count(html, "star")]).toEqual([1, 1]);
+    expect(names(html)[0]).toMatch(/, Trail running, key session$/);
+  }
+  for (const [plans, logs] of [
+    [[past], []],
+    [[past], [linked]],
+    [[{ ...past, tier: "optional" }], []],
+    [[], [log]],
+    // Its plan is in another week, which says whether it is Key.
+    [[], [linked]],
+  ]) {
+    const html = render(plans ?? [], logs ?? []);
+    expect([count(html, "sport-icon"), count(html, "star")]).toEqual([1, 0]);
+    expect(names(html)[0]).not.toContain("key session");
+  }
+});
+
 test("only the open day is expanded", () => {
   const expanded = (open?: Open) =>
     [
@@ -178,6 +200,12 @@ test("a new session is drawn as the kind it will be", () => {
 
   const planned = render([], [], { adding: { ...draft, kind: "plan" } });
   expect(marks(planned)).toEqual([1, 0, 0]);
+  expect([count(planned, "sport-icon"), count(planned, "star")]).toEqual([1, 0]);
+  const key = { ...draft, tier: "key" };
+  expect(count(render([], [], { adding: { ...key, kind: "plan" } }), "star")).toBe(1);
+  // A log has no tier, whatever was chosen before the switch. No sport is chosen at first.
+  expect(count(render([], [], { adding: key }), "star")).toBe(0);
+  expect(count(render([], [], { adding: { ...key, sport: "" } }), "sport-icon")).toBe(0);
   expect(planned).toContain("--planned-minutes:55;--logged-minutes:0;--effort:0");
 });
 

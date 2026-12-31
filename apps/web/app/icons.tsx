@@ -28,10 +28,25 @@ const drawings: Record<(typeof SPORTS)[number], string> = {
     "M8.4 5H10.98L10.79 14.77L16.1 17.86L17.1 16.14L12.81 13.63L12.98 5H15.8L21.6 10.2L21.2 17.6L15.4 22.8H8L2.4 17.6L2.8 10.2ZM8.6 0.8H15.8L15.6 3.4H8.4Z",
 };
 
-export function SportIcon({ sport }: { sport: keyof typeof drawings }) {
+type SportIconProps = { sport: keyof typeof drawings; isKey?: boolean };
+
+/** The sport of a session, with a star pinned to it when the session is Key. */
+export function SportIcon({ sport, isKey = false }: SportIconProps) {
   return (
-    <svg className="sport" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={drawings[sport]} />
+    <span className="sport-icon">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d={drawings[sport]} />
+      </svg>
+      {isKey && <Star />}
+    </span>
+  );
+}
+
+/** The mark of a Key session. */
+export function Star() {
+  return (
+    <svg className="star" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 1.3 15 8.77 23.03 9.32 16.85 14.48 18.82 22.28 12 18 5.18 22.28 7.15 14.48 0.97 9.32 9 8.77Z" />
     </svg>
   );
 }
