@@ -120,6 +120,8 @@ function settledWords(found: Awaited<ReturnType<typeof findLog>>, { draft }: Unc
 /** What to say when the week shows another log on the plan than the one that was put there. */
 const ANOTHER_LOG = "Another log is on the plan now.";
 const PLAN_GONE = "The planned session is not in the record any more.";
+/** A week does not say whether a planned session that left it was deleted or moved. */
+const PLAN_LEFT = "The planned session is not in this week any more.";
 
 export default function HomePage() {
   const [mounted, setMounted] = useState(false);
@@ -566,16 +568,18 @@ function Plan() {
    * read back has the last word.
    */
   function movedWords(plan: ListedPlan, to: ListedLog, from: ListedLog, after?: WeekRecord) {
-    if (after && !after.planned.some(({ id }) => id === plan.id)) return PLAN_GONE;
+    const hasLeft = after !== undefined && !after.planned.some(({ id }) => id === plan.id);
     const held = after && logOn(plan.id, after.logged);
     if (held !== undefined && held.id !== to.id) return ANOTHER_LOG;
     const latest = (log: ListedLog) => after?.logged.find(({ id }) => id === log.id) ?? log;
-    if (latest(to).plannedSessionId !== plan.id) return ANOTHER_LOG;
-    const moved = `${to.minutes} min on ${dayName(to.date)} is on the plan.`;
+    if (latest(to).plannedSessionId !== plan.id) return hasLeft ? PLAN_LEFT : ANOTHER_LOG;
+    const words = [`${to.minutes} min on ${dayName(to.date)} is on the plan.`];
     // Another client can have put it on another plan meanwhile.
-    return after && onOtherPlan(from, plan, after.logged)
-      ? moved
-      : `${moved} ${from.minutes} min on ${dayName(from.date)} is unplanned.`;
+    if (!after || !onOtherPlan(from, plan, after.logged)) {
+      words.push(`${from.minutes} min on ${dayName(from.date)} is unplanned.`);
+    }
+    if (hasLeft) words.push(PLAN_LEFT);
+    return words.join(" ");
   }
 
   async function logAttempt(plan: ListedPlan, attempt: Attempt, form: FormData) {

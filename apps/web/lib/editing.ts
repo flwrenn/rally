@@ -155,7 +155,7 @@ export function refreshed(editing: Editing, { planned, logged }: WeekRecord): Ed
 export type Landing = {
   /** The day that the form names, which joins the ground. */
   day: string;
-  /** The id of the entry that is changed. */
+  /** The id of the entry that is changed, or of its log when the form does not hold its plan. */
   session: string;
   /** Drawn on the layer of the entry, when it stays on its day. */
   unsaved?: Unsaved;
@@ -164,12 +164,15 @@ export type Landing = {
 };
 
 export function landingOf({ half, other }: Editing): Landing {
-  const plan = half.kind === "plan" ? half : other?.kind === "plan" ? other : undefined;
-  const entry = (plan ?? half).was;
-  const at = { day: half.draft.date, session: entry.id };
   const drawn = [half, other].find((one) => one !== undefined && isChanged(one));
+  const { kind, draft, was } = drawn ?? half;
+  // Another client can have taken the log off the plan. Then the two are drawn apart.
+  const plan = [half, other].find(
+    (one) => one?.kind === "plan" && (kind === "plan" || one.was.id === was.plannedSessionId),
+  );
+  const entry = plan?.was ?? was;
+  const at = { day: half.draft.date, session: entry.id };
   if (drawn === undefined) return at;
-  const { kind, draft, was } = drawn;
   // A log on a planned session of the week stays with it, whatever its date.
   if (draft.date === entry.date || (kind === "log" && plan !== undefined)) {
     const minutes = drawnMinutes(draft.minutes, was.minutes);
