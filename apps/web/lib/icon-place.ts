@@ -19,15 +19,15 @@ export type Place = {
   shift: number;
 };
 
-/** How far a star reaches past its icon, in widths of the icon. The sizes are in plan.css. */
-const STAR = {
+/** How far a star reaches past its icon, in widths of the icon. The rules in plan.css say the same. */
+export const STAR = {
   corner: { up: 0.48, out: 0.56 },
   beside: { up: 0, out: 0.74 },
   alone: { up: 0.375, out: 0.105 },
 };
 
 /** Icon widths in rem, the best first. The last is for a layer with no room for a better one. */
-const WIDTHS = { stack: [1.25, 1, 0.8125], line: [1, 0.8125], lead: [1.125, 1, 0.8125] };
+const WIDTHS = { stack: [1.25, 1, 0.8125], line: [0.8125], lead: [1.125, 1, 0.8125] };
 const LAST = 0.8125;
 
 /** Smaller than this, a drawing cannot be told from another. */

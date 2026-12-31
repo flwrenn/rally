@@ -17,8 +17,9 @@ export function useIconPlaces(week: RefObject<HTMLElement | null>) {
     resized.observe(element);
     // The layers can change their width while the week keeps its own.
     window.addEventListener("resize", place);
-    // The words are wider or narrower once their font has loaded.
+    // The words are wider or narrower once their font has loaded. Safari sends no "loadingdone".
     document.fonts.addEventListener("loadingdone", place);
+    document.fonts.ready.then(place);
     return () => {
       resized.disconnect();
       window.removeEventListener("resize", place);
@@ -135,7 +136,8 @@ function insideOf(layer: HTMLElement, edges: (box: HTMLElement) => Edges) {
     const { left, right, top, bottom } = edges(box);
     const border = Number.parseFloat(getComputedStyle(box).borderTopWidth);
     return {
-      left: left + Math.max(border, outline),
+      // The outline stands at the edge of the layer, and a log starts further in.
+      left: Math.max(left + border, outline),
       right: right - Math.max(border, outline),
       top: Math.max(top + border, outline),
       bottom: Math.min(bottom - border, height - outline),
@@ -143,7 +145,7 @@ function insideOf(layer: HTMLElement, edges: (box: HTMLElement) => Edges) {
   };
 }
 
-/** The lines of a text that show. One that ends in "…" has no room after it. */
+/** The lines of a text that show. */
 function linesOf(text: HTMLElement, { left, right }: Edges): Edges[] {
   const layer = text.closest(".layer");
   const range = document.createRange();
@@ -163,9 +165,11 @@ function linesOf(text: HTMLElement, { left, right }: Edges): Edges[] {
     });
   }
   const cut = text.scrollHeight > text.clientHeight + 1;
+  /** The "…" of a cut text is not in its lines, and is never wider than this. */
+  const dots = Number.parseFloat(getComputedStyle(text).fontSize);
   return [...lines.values()].map(({ from, to, top, bottom }, index, all) => ({
     left,
-    right: cut && index === all.length - 1 ? right : left + to - from,
+    right: Math.min(right, left + to - from + (cut && index === all.length - 1 ? dots : 0)),
     top: top - origin,
     bottom: bottom - origin,
   }));

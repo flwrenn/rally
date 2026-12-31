@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { placeOf, type Room } from "./icon-place";
+import { placeOf, type Room, STAR } from "./icon-place";
 
 const REM = 16;
 const room = (kind: Room["kind"], width: number, height: number, at: Partial<Room> = {}): Room => {
@@ -34,16 +35,16 @@ test("a log that its words fill leaves the icon to the plan above it", () => {
 });
 
 test("the icon takes the end of a line when there is no room above the name", () => {
-  const minutes = room("line", 40, 16, { left: 60, top: 30 });
+  const minutes = room("line", 40, 15, { left: 60, top: 30 });
   expect(placeOf([room("stack", 100, 8), minutes], false, REM)).toMatchObject({
-    left: 84,
-    top: 30,
+    left: 87,
+    top: 31,
   });
 });
 
 test("the smallest icon waits until no room holds a larger one", () => {
-  const rooms = [room("stack", 100, 18), room("line", 40, 16, { top: 30 })];
-  expect(placeOf(rooms, false, REM)).toMatchObject({ width: 16, top: 30 });
+  const rooms = [room("stack", 100, 18), room("stack", 100, 21, { top: 30 })];
+  expect(placeOf(rooms, false, REM)).toMatchObject({ width: 16 });
   expect(placeOf(rooms.slice(0, 1), false, REM)).toMatchObject({ width: 13 });
 });
 
@@ -83,4 +84,15 @@ test("twice the text size asks for twice the room", () => {
       const twice = placeOf([room(kind, 120, 2 * height)], true, 2 * REM);
       expect(twice?.width).toBe(once && 2 * once.width);
     }
+});
+
+test("the stylesheet draws the star where the icon leaves room for it", () => {
+  const css = readFileSync(new URL("../app/plan.css", import.meta.url), "utf8");
+  const reach = (rule: string) => {
+    const [, up, out] = css.split(rule)[1]?.match(/^ { top: (.+?)%; right: -(.+?)%;/) ?? [];
+    return { up: Math.max(0, -Number(up) / 100), out: Number(out) / 100 };
+  };
+  expect(reach("\n.layer .star")).toEqual(STAR.corner);
+  expect(reach('.layer [data-star="beside"] .star')).toEqual(STAR.beside);
+  expect(reach("@media (width < 64em) { .layer .star")).toEqual(STAR.alone);
 });
