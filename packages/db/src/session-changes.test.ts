@@ -19,6 +19,7 @@ import {
   changePlannedSession,
   deleteLoggedSession,
   deletePlannedSession,
+  findLoggedSession,
   listLoggedSessions,
   listPlannedSessions,
   movePlanLink,
@@ -427,15 +428,16 @@ describe("deleting a planned session", () => {
   });
 });
 
-/** Waits until a request is held up by the transaction `tx`. */
-async function untilHeldUp(tx: Transaction) {
-  const heldUp = sql`select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))`;
+/** Waits until `tx` holds up this many requests, the ones that wait behind another one included. */
+async function untilHeldUp(tx: Transaction, requests = 1) {
+  const heldUp = sql`select 1 from pg_stat_activity
+    where datname = current_database() and wait_event_type = 'Lock'`;
   const look = async () => {
     // A transaction keeps the first answer about the other connections until this clears it.
     await tx.execute(sql`select pg_stat_clear_snapshot()`);
     return tx.execute(heldUp);
   };
-  await expect.poll(look, { interval: 10 }).toMatchObject({ rowCount: 1 });
+  await expect.poll(look, { interval: 10 }).toMatchObject({ rowCount: requests });
 }
 
 // PGlite has one connection, so nothing can wait for a lock there.
@@ -486,6 +488,71 @@ onServer(
     expect((await record(userId)).logged).toStrictEqual([at(2, unplanned(log))]);
   },
 );
+
+onServer("a first log and another attempt with one id both get an answer", async () => {
+  const { db } = database;
+  const { userId, plan, log } = await runWithLog();
+  await deleteLoggedSession(db, userId, log.id, 1);
+  const next = loggedRun(userId, { plannedSessionId: plan.id, minutes: 41 });
+  const requests = await run(db, (driver) =>
+    driver.transaction(async (tx) => {
+      await tx.execute(sql`select id from planned_sessions where id = ${plan.id} for update`);
+      // The attempt was sent before its first log was deleted, and the card kept its id.
+      const attempt = saveAttempt(db, next, log.id);
+      await untilHeldUp(tx);
+      const first = saveLoggedSession(db, next);
+      await untilHeldUp(tx, 2);
+      return [attempt, first] as const;
+    }),
+  );
+
+  const [attempt, first] = await Promise.all(requests);
+  expect(attempt).toStrictEqual({ kind: "first-not-on-plan" });
+  expect(first).toStrictEqual({ kind: "saved" });
+  expect((await record(userId)).logged).toStrictEqual([at(1, next)]);
+});
+
+onServer("a deleted log stays deleted while its planned session is deleted too", async () => {
+  const { db } = database;
+  const { userId, plan, log } = await runWithLog();
+  await deleteLoggedSession(db, userId, log.id, 1);
+  const requests = await run(db, (driver) =>
+    driver.transaction(async (tx) => {
+      await tx.execute(sql`delete from planned_sessions where id = ${plan.id}`);
+      const late = saveLoggedSession(db, log);
+      await untilHeldUp(tx);
+      return [late] as const;
+    }),
+  );
+
+  expect(await requests[0]).toStrictEqual({ kind: "deleted" });
+  expect(await record(userId)).toStrictEqual({ planned: [], logged: [] });
+});
+
+describe("finding a log by its id", () => {
+  test("answers with it on any day, and says when it was deleted", async () => {
+    const { userId, log } = await runWithLog();
+    const far = loggedAs(log, { date: "2027-03-01" });
+    await changeLoggedSession(database.db, far, 1);
+
+    expect(await findLoggedSession(database.db, userId, log.id)).toStrictEqual({
+      kind: "found",
+      session: at(2, far),
+    });
+    await deleteLoggedSession(database.db, userId, log.id, 2);
+    expect(await findLoggedSession(database.db, userId, log.id)).toStrictEqual({ kind: "deleted" });
+  });
+
+  test("says nothing about an unknown log or another user's", async () => {
+    const [mine, theirs, gone] = [newUser(), await runWithLog(), await runWithLog()];
+    await deleteLoggedSession(database.db, gone.userId, gone.log.id, 1);
+    const unminted = loggedRun(mine, { id: "log-1" });
+
+    for (const { id } of [loggedRun(mine), unminted, theirs.log, gone.log]) {
+      expect(await findLoggedSession(database.db, mine, id)).toStrictEqual({ kind: "not-found" });
+    }
+  });
+});
 
 // PGlite runs one transaction at a time, so these only race on a server.
 const rounds = Array.from({ length: 10 }, (_, round) => round + 1);
