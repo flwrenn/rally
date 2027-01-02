@@ -23,6 +23,11 @@ import { loggedSessionToRow, plannedSessionToRow } from "./to-row.ts";
 /** Both ends are part of the range. */
 export type DateRange = { readonly from: CalendarDate; readonly to: CalendarDate };
 
+export type SavePlannedSessionResult =
+  | { readonly kind: "saved" }
+  /** An earlier request saved the planned session with this id. It is returned as it is stored. */
+  | { readonly kind: "already-saved"; readonly session: Stored<PlannedSession> };
+
 export type SaveLoggedSessionResult =
   | { readonly kind: "saved" }
   /** An earlier request saved the log with this id. It is returned as it is stored. */
@@ -67,6 +72,8 @@ export type MovePlanLinkResult =
 const ONE_LOG_PER_PLANNED_SESSION = "logged_sessions_planned_session_id_unique";
 const ONE_LOG_PER_ID = "logged_sessions_pkey";
 
+const UNIQUE_VIOLATION = "23505";
+
 // An unconfirmed row is never read (boundary 9). The usable states are listed,
 // not the unusable one, so a state added later is unusable until it is added here.
 const USABLE_CONFIRMATIONS = [
@@ -90,10 +97,31 @@ function mustBeMinted(id: string): void {
   }
 }
 
-export async function savePlannedSession(db: Database, session: PlannedSession): Promise<void> {
+export async function savePlannedSession(
+  db: Database,
+  session: PlannedSession,
+): Promise<SavePlannedSessionResult> {
   mustBeMinted(session.id);
   const row = plannedSessionToRow(session);
-  await run(db, (driver) => driver.insert(plannedSessions).values(row));
+  try {
+    await run(db, (driver) => driver.insert(plannedSessions).values(row));
+    return { kind: "saved" };
+  } catch (error) {
+    // The constraints decide, not a lookup, so two saves at once cannot both win. A repeat breaks
+    // two of them, and which one PostgreSQL names can change when a backup is restored.
+    if (!(error instanceof DatabaseError) || error.sqlState !== UNIQUE_VIOLATION) throw error;
+    const { id, userId } = session;
+    const rows = await run(db, (driver) =>
+      driver
+        .select(plannedSessionColumns)
+        .from(plannedSessions)
+        .where(and(eq(plannedSessions.id, id), usablePlannedSessionsOf(userId))),
+    );
+    const earlier = rows.map(plannedSessionFromRow)[0];
+    // The id of another user's session ends here, and the error says nothing about that session.
+    if (earlier === undefined) throw error;
+    return { kind: "already-saved", session: earlier };
+  }
 }
 
 export async function saveLoggedSession(

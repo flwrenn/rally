@@ -46,7 +46,14 @@ import {
   saveUnplanned,
   UNCONFIRMED,
 } from "../lib/log-entry";
-import { changeLog, changePlan, deleteLog, deletePlan, planRefusal } from "../lib/session-change";
+import {
+  changeLog,
+  changePlan,
+  deleteLog,
+  deletePlan,
+  holdsPlan,
+  planRefusal,
+} from "../lib/session-change";
 import { localDay, weekOf } from "../lib/week";
 import {
   compareWeek,
@@ -108,6 +115,11 @@ function savedWords({ sessionType, date }: ListedLog, changed: boolean) {
   return changed ? `${logged} The card held other values, and they were not saved.` : logged;
 }
 
+/** What to say about a planned session that an earlier try saved with other values. */
+function plannedWords({ sessionType, date }: ListedPlan) {
+  return `${sessionType} on ${dateName(date)} was planned. The form held other values, and they were not saved.`;
+}
+
 const LOOKING = "Looking for the log…";
 
 /** What to say about a log that was looked for, by what its form held. */
@@ -137,6 +149,9 @@ function Plan() {
   const [editing, setEditing] = useState<Editing>();
   // Kept by plan, so that looking at another day does not lose what was entered.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  // The id that the open form saves a planned session under, for all its tries. Its draft has
+  // another one for a log, because one form can have saved both.
+  const planId = useRef("");
   // What the open form sent, and what a closed one had sent, when it can have been saved unseen.
   const tried = useRef<NewSession>(undefined);
   const kept = useRef<NewSession>(undefined);
@@ -341,6 +356,7 @@ function Plan() {
         body: JSON.stringify({
           ...Object.fromEntries(form),
           minutes: Number(form.get("minutes")),
+          id: planId.current,
         }),
       });
       return response.ok ? response : await failure(response);
@@ -355,7 +371,8 @@ function Plan() {
     const result = await send(form);
     if (typeof result === "string") return result;
     const saved = listedPlan.safeParse(await result.json().catch(() => null)).data;
-    const next = { day: date, ...(saved && { session: saved.id }) };
+    const day = saved?.date ?? date;
+    const next = { day, ...(saved && { session: saved.id }) };
     // The form was for a log before, and that log can have been saved too.
     const { effort, breathing, legs, upperBody } = draft;
     const left = tried.current && { ...tried.current, effort, breathing, legs, upperBody };
@@ -364,18 +381,21 @@ function Plan() {
     setAdding(undefined);
     if (
       saved &&
+      // Otherwise an earlier try saved it, and much can have changed since.
+      result.status === 201 &&
       left === undefined &&
       typeof record === "object" &&
-      week.from <= date &&
-      date <= week.to
+      week.from <= day &&
+      day <= week.to
     ) {
       setRecord({ ...record, planned: [...record.planned, saved] });
       show(next);
     } else {
-      openWeek(date, next);
+      openWeek(day, next);
     }
+    const isOther = saved !== undefined && !holdsPlan(saved, form);
     const words = left && found && settledWords(found, left);
-    setNotice(["Session saved.", words].filter(Boolean).join(" "));
+    setNotice([isOther ? plannedWords(saved) : "Session saved.", words].filter(Boolean).join(" "));
     focusNext.current = TITLE;
   }
 
@@ -470,6 +490,7 @@ function Plan() {
   }
 
   function openForm(draft = emptySession(open?.day ?? week.date, localDay(new Date()))) {
+    planId.current = newSessionId();
     setAdding(draft);
     focusNext.current = TITLE;
   }

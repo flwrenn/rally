@@ -45,15 +45,14 @@ export function onOtherPlan(log: ListedLog, plan: ListedPlan, logged: readonly L
   return planId !== undefined && planId !== plan.id;
 }
 
+type Kind = Pick<ListedPlan, "sport" | "sportName" | "sessionType">;
+
 /** Whether a log could be of a plan's session. Two sessions of one kind can still be different ones. */
-export function sameKind(
-  log: ListedLog,
-  plan: Pick<ListedPlan, "sport" | "sportName" | "sessionType">,
-): boolean {
+export function sameKind(one: Kind, other: Kind): boolean {
   return (
-    log.sport === plan.sport &&
-    log.sportName === plan.sportName &&
-    log.sessionType === plan.sessionType
+    one.sport === other.sport &&
+    one.sportName === other.sportName &&
+    one.sessionType === other.sessionType
   );
 }
 
