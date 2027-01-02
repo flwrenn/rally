@@ -1,5 +1,5 @@
 // Compares the replanner rules in docs/RULES.md with the table in the engine:
-// each rule's ID, kind, text, grade, and citation, and the words of limit L5
+// each rule's ID, kind, text, grade, basis, and citation, and the words of limit L5
 // (boundary 10 in docs/ARCHITECTURE.md). The two are written by hand, and
 // a proposal shows the code's copy to the user.
 //
@@ -26,29 +26,32 @@ try {
 
 function tableUnder(heading: string, kind: string): string[] {
   const section = text.split(/^## /m).find((part) => part.startsWith(`${heading}\n`)) ?? "";
-  return section.split("\n").flatMap((line) => {
-    const cells = line.split("|").map((cell) => cell.trim());
-    const [, id, rule, grade, , citation] = cells;
-    return id && /^[LP]\d+$/.test(id) ? [[id, kind, rule, grade, citation].join(" | ")] : [];
+  const [, , ...rows] = section.split("\n").filter((line) => line.startsWith("|"));
+  return rows.map((row) => {
+    const [id, ...cells] = row
+      .split("|")
+      .map((cell) => cell.trim())
+      .slice(1, -1);
+    return [id, kind, ...cells].join(" | ");
   });
 }
 
-function wordsOf(language: string): string {
-  const line = text.split("\n").find((each) => each.startsWith(`- **${language}:** `)) ?? "";
-  return `${language} words: ${line.slice(`- **${language}:** `.length)}`;
+function wordsOf(language: string): string[] {
+  const label = `- **${language}:** `;
+  return text
+    .split("\n")
+    .filter((line) => line.startsWith(label))
+    .map((line) => `${language} words: ${line.slice(label.length)}`);
 }
 
 const documented = [
   ...tableUnder("Limits", "limit"),
   ...tableUnder("Preferences", "preference"),
-  wordsOf("English"),
-  wordsOf("French"),
-  wordsOf("Emergency, English"),
-  wordsOf("Emergency, French"),
+  ...["English", "French", "Emergency, English", "Emergency, French"].flatMap(wordsOf),
 ];
 const coded = [
-  ...Object.entries(RULES).map(([id, { kind, text: rule, grade, gradeScope, citation }]) =>
-    [id, kind, rule, gradeScope ? `${grade}, ${gradeScope}` : grade, citation].join(" | "),
+  ...Object.entries(RULES).map(([id, { kind, text: rule, grade, gradeScope, basis, citation }]) =>
+    [id, kind, rule, gradeScope ? `${grade}, ${gradeScope}` : grade, basis, citation].join(" | "),
   ),
   `English words: ${ENGLISH_HEALTH_WORDS.join(", ")}`,
   `French words: ${FRENCH_HEALTH_WORDS.join(", ")}`,
@@ -56,7 +59,9 @@ const coded = [
   `Emergency, French words: ${FRENCH_EMERGENCY_WORDS.join(", ")}`,
 ];
 
-const onlyIn = (some: string[], others: string[]) => some.filter((row) => !others.includes(row));
+const count = (rows: string[], row: string) => rows.filter((each) => each === row).length;
+const onlyIn = (some: string[], others: string[]) =>
+  some.filter((row) => count(some, row) > count(others, row));
 const differences = [
   ...onlyIn(documented, coded).map((row) => `only in the document: ${row}`),
   ...onlyIn(coded, documented).map((row) => `only in the engine:   ${row}`),

@@ -360,8 +360,12 @@ async function scoreBugs(chosen: readonly Round[]): Promise<boolean> {
     allCaught &&= caught.length === own.length && bugs.length >= 20;
   }
   if (!areNew) console.log("   two rounds plant the same bug");
-  const lastTwo = rounds.slice(-2).every((round) => round.survivedFirst.length === 0);
-  return allCaught && rounds.length >= 5 && lastTwo;
+  return allCaught;
+}
+
+function lastTwoCaught(): boolean {
+  const lastTwo = rounds.slice(-2).every(({ survivedFirst }) => survivedFirst.length === 0);
+  return rounds.length >= 5 && lastTwo;
 }
 
 function scoreCheck(): boolean {
@@ -389,14 +393,19 @@ process.on("exit", () => rmSync(frozen, { recursive: true, force: true }));
 
 if (options.round !== undefined) {
   const chosen = rounds.filter(({ round }) => String(round) === options.round);
-  await scoreBugs(chosen);
+  if (chosen.length === 0) {
+    console.error(`there is no round ${options.round}`);
+    process.exit(2);
+  }
+  process.exit((await scoreBugs(chosen)) ? 0 : 1);
 } else {
   const head = git("rev-parse", "HEAD");
   const parts: [string, boolean][] = [
     ["the pushed head, with a clean tree", scoreHead()],
     ["1. every scenario gets its expected verdict and rule IDs", scoreScenarios()],
     ["2. the engine and the checker agree on every generated week", scoreWeeks()],
-    ["3. the last two of at least five rounds were fully caught", await scoreBugs(rounds)],
+    ["3. every planted bug is caught", await scoreBugs(rounds)],
+    ["   the last two of at least five rounds were caught on their first run", lastTwoCaught()],
   ];
   if (!options["skip-check"]) parts.push(["4. pnpm check exits 0", scoreCheck()]);
   const stayed = git("rev-parse", "HEAD") === head && git("status", "--porcelain") === "";
