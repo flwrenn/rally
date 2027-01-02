@@ -130,7 +130,7 @@ A planned session of the week is in one state:
 The mark counts only on a fixed session (D61). **The note's sessions** are the added ones and the ones that the note puts on a day. A session *may be over* when it is ahead on the day of the request, the note does not put it there, and one of these holds:
 
 - Its start time is before the time of the request (D93).
-- It has no start time, and it no longer fits the day by itself because hours have passed (D99). It fitted the day without the note and before any hour of it had passed. With the hours that have passed, it fits neither without the blocked and opened times of the note nor with them. So a session of today still has to move when only the note leaves it no room, as in "no time today".
+- It has no start time, and it no longer fits the day by itself because hours have passed (D99). It fitted the day without the note and before any hour of it had passed. With the hours that have passed, it fits neither without the blocked and opened times of the note nor with them. The hours that a done session holds are closed each time, and no other session counts. So a session of today still has to move when only the note leaves it no room, as in "no time today".
 
 The user may have done it and not logged it yet.
 

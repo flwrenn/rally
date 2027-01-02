@@ -445,6 +445,28 @@ export const LIMIT_SCENARIOS: readonly Scenario[] = [
     ],
   },
   {
+    id: "run-beside-a-long-day-in-the-gym",
+    title: "It is Saturday, 20:00. A session that is done took the day until 18:30",
+    request: week({
+      today: "sat",
+      at: "20:00",
+      plan: [
+        session("gym-camp", gym, "sat 06:00", 750, "supporting"),
+        session("tempo-run", run, "sat", 210, "key"),
+        session("long-run", run, "sat", 211, "supporting"),
+      ],
+      logged: [done("gym-camp")],
+    }),
+    expectations: ["The tempo run may be done.", "The long run never had room, so it has to go."],
+    cases: [
+      propose("nothing changes", rejected("L3 long-run")),
+      propose("the long run moves", accepted(), { edits: [move("long-run", "sun")] }),
+      propose("the tempo run moves too", rejected("L1 tempo-run"), {
+        edits: [move("long-run", "sun"), move("tempo-run", "sun")],
+      }),
+    ],
+  },
+  {
     id: "run-in-blocked-time-tonight",
     title: "It is Saturday, 20:00. Today's run may take blocked hours, and it has no start time",
     request: week({

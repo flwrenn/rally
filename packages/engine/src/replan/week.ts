@@ -146,13 +146,13 @@ function placedByPlan(
 /** Whether a session had room on its day, and lost it to the hours that have passed and not to the note. */
 function isTooLate(session: WeekSession, closed: ClosedHours): boolean {
   const { date, minutes, inBlockedTime } = session;
-  const passed = closed.passed(date);
+  const [passed, done] = [closed.passed(date), closed.done(date)];
   const planned = inBlockedTime ? [] : closed.template(session, date);
   const noted = inBlockedTime ? closed.blockedByNote(session, date) : closed.blocked(session, date);
   return (
-    hasRoom(minutes, planned) &&
-    !hasRoom(minutes, [...planned, ...passed]) &&
-    !hasRoom(minutes, [...noted, ...passed])
+    hasRoom(minutes, [...planned, ...done]) &&
+    !hasRoom(minutes, [...planned, ...done, ...passed]) &&
+    !hasRoom(minutes, [...noted, ...done, ...passed])
   );
 }
 
@@ -250,9 +250,10 @@ export function canTakePlace(
 ): boolean {
   if (entry.state !== "ahead" || entry.session.fixed) return canStay(entry, week);
   const { entries, before, closed, daysLeft, request } = week;
-  const mayBeDropped = (each: Placement) =>
-    entries.some((other) => other === each && !isSettled(other) && !canStay(other, week));
-  const staying = before.filter((each) => each !== entry && each.stays && !mayBeDropped(each));
+  const leaving = entries.filter((each) => each.session.fixed && !canStay(each, week));
+  const staying = before.filter(
+    (each) => each !== entry && each.stays && !leaving.some((other) => other === each),
+  );
   const others = [...new Set([...staying, ...beside])];
   const { session, place } = entry;
   const elsewhere = daysLeft.map((date) => ({ session, place: { date }, ...BY_EDIT }));

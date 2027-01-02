@@ -294,18 +294,23 @@ test("the time of the request closes every minute before it, and none after it",
     const request = week({ today: "sat", at, blocked: [], plan, note: "Today" });
     const place = (start: number) => `sat ${clock(start)}` as const;
     const boulder = (start: number) => ({ edits: [move("boulder", place(start))] });
-    // The jog holds its hours whether it has started or not.
+    // The jog holds its hours whether it may be over or not.
     const isFree = (from: number) => (from + 30 <= 720 || from >= 780) && from + 30 <= WHOLE_DAY;
-    const wrong = (from: number) =>
-      from + 30 > 720 && from < 780 && minute <= 720
-        ? rejected("L3 boulder", "L3 jog")
-        : rejected("L3 boulder");
-    check(
-      request,
-      propose(`${at}, now`, isFree(minute) ? accepted() : wrong(minute), boulder(minute)),
-    );
+    const isInTheWay = (from: number) => from + 30 > 720 && from < 780 && minute <= 720;
+    /** The mobility session of today still needs a minute of the evening (D99). */
+    const isLastOne = (from: number) => from + 30 >= WHOLE_DAY;
+    const verdict = (from: number, fits: boolean) => {
+      const broken = [
+        ...(fits ? [] : (["L3 boulder"] as const)),
+        ...(isInTheWay(from) ? (["L3 jog"] as const) : []),
+        ...(isLastOne(from) ? (["L3 mobility"] as const) : []),
+      ];
+      return broken.length === 0 ? accepted() : rejected(...broken);
+    };
+    check(request, propose(`${at}, now`, verdict(minute, isFree(minute)), boulder(minute)));
     if (minute > 0) {
-      check(request, propose(`${at}, a minute ago`, wrong(minute - 1), boulder(minute - 1)));
+      const late = verdict(minute - 1, false);
+      check(request, propose(`${at}, a minute ago`, late, boulder(minute - 1)));
     }
     const hasStarted = minute > 720;
     const edits = [move("jog", "sun")];

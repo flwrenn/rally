@@ -39,16 +39,23 @@ const longestPhrase = Math.max(
 
 // ---------------------------------------------------------------- text and time
 
-/** Text without letter case and accents. */
+/** Text without letter case and accents, which compares names of sports and session types (D65). */
 function plain(text: string): string {
   const lower = text.toLowerCase();
   // Plain ASCII has no accent to remove.
   if (/^[\x20-\x7e]*$/.test(lower)) return lower;
-  return lower.normalize("NFD").replace(/\p{M}/gu, "");
+  return lower.normalize("NFD").replace(/[\u0300-\u036f]/gu, "");
+}
+
+/** The words of a note, without letter case, accents, and every other mark. */
+function wordsOf(note: string): string[] {
+  const unmarked = note.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  return unmarked.split(/[^\p{L}\p{N}]+/u).filter((word) => word !== "");
 }
 
 function isBlank(text: string | undefined): boolean {
-  return text === undefined || text.trim() === "";
+  if (text === undefined) return true;
+  return text.replace(/\p{White_Space}|\p{Default_Ignorable_Code_Point}|\uFEFF/gu, "") === "";
 }
 
 /** Two sports are the same when their keys are equal. */
@@ -80,15 +87,11 @@ function optionalMinute(time: string | undefined): number | undefined {
 }
 
 function mentionInWords(note: string | undefined): NoteMention {
-  if (note === undefined || isBlank(note)) return "nothing";
-  const words = plain(note)
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => word !== "");
+  const words = wordsOf(note ?? "");
   let found: NoteMention = "nothing";
   for (let first = 0; first < words.length; first++) {
-    let phrase = "";
     for (let length = 1; length <= longestPhrase && first + length <= words.length; length++) {
-      phrase = length === 1 ? (words[first] ?? "") : `${phrase} ${words[first + length - 1]}`;
+      const phrase = words.slice(first, first + length).join(" ");
       if (emergencyPhrases.has(phrase)) return "emergency";
       if (healthPhrases.has(phrase)) found = "health";
     }
@@ -96,10 +99,9 @@ function mentionInWords(note: string | undefined): NoteMention {
   return found;
 }
 
-function moreSerious(a: NoteMention, b: NoteMention): NoteMention {
-  if (a === "emergency" || b === "emergency") return "emergency";
-  if (a === "health" || b === "health") return "health";
-  return "nothing";
+function mostSerious(mentions: readonly NoteMention[]): NoteMention {
+  if (mentions.includes("emergency")) return "emergency";
+  return mentions.includes("health") ? "health" : "nothing";
 }
 
 // ---------------------------------------------------------------- the week as the rules see it
@@ -112,22 +114,29 @@ type Kind = {
   readonly tier: Tier | undefined;
 };
 
-/** Who gave a session its day and time. It decides which hours are closed to the session (D92, D93). */
+/** A day, counted from Monday as 0, and maybe a minute of it. */
+type Spot = { readonly day: number; readonly start: number | undefined };
+
+/** Who gave a session its place. It decides which hours are closed to the session (D92, D93). */
 type Giver = "edit" | "note" | "plan";
 
-/** A session of the week before or after the edits. Days count from Monday, which is 0. */
-type Placed = Kind & {
-  readonly id: PlannedSessionId;
-  readonly minutes: number;
-  readonly day: number;
-  readonly start: number | undefined;
-  readonly isAdded: boolean;
-  readonly isFixed: boolean;
-  /** The note gives the place of the sessions that it adds or puts on a day. */
-  readonly placedBy: Giver;
-  /** The user planned it in blocked time. */
-  readonly inBlockedTime: boolean;
-};
+/** A session of the week before or after the edits. */
+type Placed = Kind &
+  Spot & {
+    readonly id: PlannedSessionId;
+    readonly minutes: number;
+    readonly isAdded: boolean;
+    readonly isFixed: boolean;
+    /** The note gives the place of the sessions that it adds or puts on a day. */
+    readonly placedBy: Giver;
+    /** The user planned it in blocked time. */
+    readonly inBlockedTime: boolean;
+    /** The user may have done it today and not logged it yet (D93, D99). */
+    readonly mayBeOver: boolean;
+  };
+
+/** Minutes since the start of Monday, so that hours after 24:00 are hours of the next day. */
+type Stretch = { readonly from: number; readonly to: number };
 
 type Logged = Kind & {
   readonly day: number;
@@ -136,8 +145,8 @@ type Logged = Kind & {
   readonly carriesOut: PlannedSessionId | undefined;
   /** Carries out a planned session of this week or an earlier one. */
   readonly isPlanned: boolean;
-  /** The start of the hours it holds on its day, if it holds any. */
-  readonly holdsFrom: number | undefined;
+  /** The hours it holds, if it holds any. */
+  readonly holds: Stretch | undefined;
 };
 
 type State =
@@ -145,23 +154,18 @@ type State =
   | { readonly kind: "given up" }
   | { readonly kind: "missed" }
   | { readonly kind: "away" }
-  | {
-      readonly kind: "ahead";
-      readonly day: number;
-      readonly start: number | undefined;
-      readonly placedBy: "note" | "plan";
-    };
+  /** It is in the week before the edits, as this very object. */
+  | { readonly kind: "ahead"; readonly placed: Placed };
 
-type Planned = Kind & {
-  readonly id: PlannedSessionId;
-  readonly minutes: number;
-  /** The day and the time that the plan gave it. */
-  readonly day: number;
-  readonly start: number | undefined;
-  readonly isFixed: boolean;
-  readonly inBlockedTime: boolean;
-  readonly state: State;
-};
+/** A planned session of the week, with the day and the time that the plan gave it. */
+type Planned = Kind &
+  Spot & {
+    readonly id: PlannedSessionId;
+    readonly minutes: number;
+    readonly isFixed: boolean;
+    readonly inBlockedTime: boolean;
+    readonly state: State;
+  };
 
 type Span = {
   readonly day: number;
@@ -171,26 +175,42 @@ type Span = {
   readonly isBlocked: boolean;
 };
 
-type Held = { readonly day: number; readonly from: number; readonly minutes: number };
-
-type Week = {
+/** What closes hours, whatever the sessions of the week are. */
+type Hours = {
   readonly today: number;
   /** The minute of the request. The minutes of today before it have passed. */
   readonly now: number;
+  readonly blockedByTheRequest: readonly Span[];
+  /** What the note blocks and opens, in the order of its assumptions. */
+  readonly changedByTheNote: readonly Span[];
+  readonly heldByDoneSessions: readonly Stretch[];
+};
+
+type Added = { readonly placed: Placed; readonly source: AddedSession };
+
+type Week = {
+  readonly hours: Hours;
   readonly planned: ReadonlyMap<string, Planned>;
-  readonly added: readonly { readonly placed: Placed; readonly source: AddedSession }[];
+  readonly added: readonly Added[];
   readonly before: readonly Placed[];
   readonly logged: readonly Logged[];
   readonly next: readonly (Kind & { readonly day: number })[];
   /** Every ID of a planned session, of this week, an earlier one, or the next one. */
   readonly plannedIds: ReadonlySet<string>;
-  /** What blocks and opens time, the request first and then the note. A later one wins. */
-  readonly spans: readonly Span[];
-  /** Only what the note blocks and opens. */
-  readonly spansOfTheNote: readonly Span[];
-  readonly held: readonly Held[];
   readonly orders: readonly { readonly day: number; readonly first: "strength" | "endurance" }[];
 };
+
+/** The hours from a start time on, or none without a start time. */
+function stretchOf({ day, start }: Spot, minutes: number): Stretch | undefined {
+  if (start === undefined) return undefined;
+  const from = day * MINUTES_IN_DAY + start;
+  return { from, to: from + minutes };
+}
+
+/** Whether two stretches share a minute. */
+function overlap(a: Stretch | undefined, b: Stretch | undefined): boolean {
+  return a !== undefined && b !== undefined && a.from < b.to && b.from < a.to;
+}
 
 /** The last assumption about a session that counts for it (D86). */
 function lastAssumption(
@@ -218,6 +238,16 @@ function lastAssumption(
   return last;
 }
 
+function toSpan(time: TimeSpan, isBlocked: boolean, dayOf: (date: string) => number): Span {
+  return {
+    day: dayOf(time.date),
+    from: minuteNumber(time.start),
+    to: minuteNumber(time.end),
+    sports: time.sports?.map(sportKey),
+    isBlocked,
+  };
+}
+
 function readWeek(request: ReplanRequest, proposal: Proposal): Week {
   const monday = dayNumber(request.weekStart);
   const dayOf = (date: string) => dayNumber(date) - monday;
@@ -241,69 +271,25 @@ function readWeek(request: ReplanRequest, proposal: Proposal): Week {
   const logged = request.logged.map((session): Logged => {
     const carriesOut = session.plannedSessionId;
     const carried = carriesOut === undefined ? undefined : plan.get(carriesOut);
+    const day = dayOf(session.date);
     const isOnItsDay = carried !== undefined && carried.date === session.date;
+    const start = isOnItsDay ? optionalMinute(carried.start) : undefined;
     return {
       sport: sportKey(session),
       type: plain(session.sessionType),
       tier: carriesOut === undefined ? undefined : tiers.get(carriesOut),
-      day: dayOf(session.date),
+      day,
       minutes: session.minutes,
       ratings: session.ratings,
       carriesOut,
       isPlanned: carriesOut !== undefined && tiers.has(carriesOut),
-      holdsFrom: isOnItsDay ? optionalMinute(carried.start) : undefined,
+      holds: stretchOf({ day, start }, session.minutes),
     };
   });
-  const held: Held[] = [];
-  for (const { day, holdsFrom, minutes } of logged) {
-    if (holdsFrom !== undefined) held.push({ day, from: holdsFrom, minutes });
-  }
 
-  const doneIds = new Set<string | undefined>(logged.map(({ carriesOut }) => carriesOut));
-  const planned = new Map<string, Planned>();
   const before: Placed[] = [];
-  for (const session of request.plan) {
-    const day = dayOf(session.date);
-    const start = optionalMinute(session.start);
-    const isDone = doneIds.has(session.id);
-    const last = lastAssumption(session, isDone, day === today, assumptions);
-    let state: State;
-    if (isDone) {
-      state = { kind: "done" };
-    } else if (last?.kind === "give-up") {
-      state = { kind: "given up" };
-    } else if (last?.kind === "skip") {
-      state = { kind: "missed" };
-    } else if (last?.kind === "cannot-attend") {
-      state = { kind: "away" };
-    } else if (last?.kind === "put") {
-      const putStart = optionalMinute(last.start);
-      state = { kind: "ahead", day: dayOf(last.date), start: putStart, placedBy: "note" };
-    } else if (session.fixed && session.cantAttend) {
-      state = { kind: "away" };
-    } else if (day < today) {
-      state = { kind: "missed" };
-    } else {
-      state = { kind: "ahead", day, start, placedBy: "plan" };
-    }
-    const entry: Planned = {
-      id: session.id,
-      sport: sportKey(session),
-      type: plain(session.sessionType),
-      tier: session.tier,
-      minutes: session.minutes,
-      day,
-      start,
-      isFixed: session.fixed,
-      inBlockedTime: session.inBlockedTime,
-      state,
-    };
-    planned.set(session.id, entry);
-    if (state.kind === "ahead") before.push(placeAt(entry, state.day, state.start, state.placedBy));
-  }
-
-  const added: { placed: Placed; source: AddedSession }[] = [];
-  const spansOfTheNote: Span[] = [];
+  const added: Added[] = [];
+  const changedByTheNote: Span[] = [];
   const orders: { day: number; first: "strength" | "endurance" }[] = [];
   for (const assumption of assumptions) {
     if (assumption.kind === "add-session") {
@@ -320,19 +306,67 @@ function readWeek(request: ReplanRequest, proposal: Proposal): Week {
         isFixed: false,
         placedBy: "note",
         inBlockedTime: false,
+        mayBeOver: false,
       };
       added.push({ placed, source });
       before.push(placed);
     } else if (assumption.kind === "block" || assumption.kind === "open") {
-      spansOfTheNote.push(toSpan(assumption, assumption.kind === "block", dayOf));
+      changedByTheNote.push(toSpan(assumption, assumption.kind === "block", dayOf));
     } else if (assumption.kind === "order") {
       orders.push({ day: dayOf(assumption.date), first: assumption.first });
     }
   }
 
-  return {
+  const hours: Hours = {
     today,
     now: minuteNumber(request.requestedAt),
+    blockedByTheRequest: request.blocked.map((time) => toSpan(time, true, dayOf)),
+    changedByTheNote,
+    heldByDoneSessions: logged.flatMap(({ holds }) => (holds === undefined ? [] : [holds])),
+  };
+
+  const doneIds = new Set<string | undefined>(logged.map(({ carriesOut }) => carriesOut));
+  const planned = new Map<string, Planned>();
+  for (const session of request.plan) {
+    const facts = {
+      id: session.id,
+      sport: sportKey(session),
+      type: plain(session.sessionType),
+      tier: session.tier,
+      minutes: session.minutes,
+      day: dayOf(session.date),
+      start: optionalMinute(session.start),
+      isFixed: session.fixed,
+      inBlockedTime: session.inBlockedTime,
+    };
+    const isDone = doneIds.has(session.id);
+    const last = lastAssumption(session, isDone, facts.day === today, assumptions);
+    let state: State;
+    if (isDone) {
+      state = { kind: "done" };
+    } else if (last?.kind === "give-up") {
+      state = { kind: "given up" };
+    } else if (last?.kind === "skip") {
+      state = { kind: "missed" };
+    } else if (last?.kind === "cannot-attend") {
+      state = { kind: "away" };
+    } else if (last?.kind === "put") {
+      const spot = { day: dayOf(last.date), start: optionalMinute(last.start) };
+      state = { kind: "ahead", placed: placeAt(facts, spot, "note") };
+    } else if (session.fixed && session.cantAttend) {
+      state = { kind: "away" };
+    } else if (facts.day < today) {
+      state = { kind: "missed" };
+    } else {
+      const placed = placeAt(facts, facts, "plan");
+      state = { kind: "ahead", placed: { ...placed, mayBeOver: mayBeOver(hours, placed) } };
+    }
+    planned.set(session.id, { ...facts, state });
+    if (state.kind === "ahead") before.push(state.placed);
+  }
+
+  return {
+    hours,
     planned,
     added,
     before,
@@ -344,46 +378,51 @@ function readWeek(request: ReplanRequest, proposal: Proposal): Week {
       day: dayOf(session.date),
     })),
     plannedIds,
-    spans: [...request.blocked.map((time) => toSpan(time, true, dayOf)), ...spansOfTheNote],
-    spansOfTheNote,
-    held,
     orders,
   };
 }
 
-function toSpan(time: TimeSpan, isBlocked: boolean, dayOf: (date: string) => number): Span {
-  return {
-    day: dayOf(time.date),
-    from: minuteNumber(time.start),
-    to: minuteNumber(time.end),
-    sports: time.sports?.map(sportKey),
-    isBlocked,
-  };
+function placeAt(session: Omit<Planned, "state">, { day, start }: Spot, placedBy: Giver): Placed {
+  const { id, sport, type, tier, minutes, isFixed, inBlockedTime } = session;
+  const facts = { id, sport, type, tier, minutes, isFixed, inBlockedTime };
+  return { ...facts, day, start, placedBy, isAdded: false, mayBeOver: false };
 }
 
-function placeAt(
-  session: Planned,
-  day: number,
-  start: number | undefined,
-  placedBy: Giver,
-): Placed {
-  const { id, sport, type, tier, minutes, isFixed, inBlockedTime } = session;
-  const kind = { sport, type, tier };
-  return { ...kind, id, minutes, isFixed, inBlockedTime, day, start, placedBy, isAdded: false };
+/**
+ * Whether a session that is ahead, where the plan gave it its place, may be
+ * over. Hours that have passed close nothing at 00:00, so a request at that
+ * time stands for "before any hour of it had passed".
+ */
+function mayBeOver(hours: Hours, session: Placed): boolean {
+  if (session.day !== hours.today) return false;
+  if (session.start !== undefined) return session.start < hours.now;
+  const fits = (at: Hours) =>
+    hasRoom(closedMinutes(at, session, false), session.minutes, mayRunPastMidnight(session));
+  const withoutTheNote = { ...hours, changedByTheNote: [] };
+  return fits({ ...withoutTheNote, now: 0 }) && !fits(withoutTheNote) && !fits(hours);
+}
+
+/** Whether no proposal may move it. */
+function stays(session: Placed): boolean {
+  if (session.placedBy === "note") return true;
+  return session.placedBy === "plan" && (session.isFixed || session.mayBeOver);
 }
 
 /** The week before the edits, without the sessions that an edit names, and with those it places. */
 function weekAfter(request: ReplanRequest, week: Week, edits: readonly Edit[]): Placed[] {
-  const monday = dayNumber(request.weekStart);
   const named = new Set<string>(edits.map((edit) => edit.sessionId));
   const after = week.before.filter((session) => session.isAdded || !named.has(session.id));
   for (const edit of edits) {
     if (edit.kind === "drop") continue;
     const session = week.planned.get(edit.sessionId);
-    if (session === undefined) continue;
-    after.push(placeAt(session, dayNumber(edit.date) - monday, optionalMinute(edit.start), "edit"));
+    if (session !== undefined) after.push(placeAt(session, spotOf(request, edit), "edit"));
   }
   return after;
+}
+
+function spotOf(request: ReplanRequest, edit: Exclude<Edit, { readonly kind: "drop" }>): Spot {
+  const day = dayNumber(edit.date) - dayNumber(request.weekStart);
+  return { day, start: optionalMinute(edit.start) };
 }
 
 // ---------------------------------------------------------------- room on a day
@@ -394,27 +433,31 @@ function blockedMinutes(spans: readonly Span[], day: number, sport: string): Uin
   for (const span of spans) {
     if (span.day !== day) continue;
     if (span.sports !== undefined && !span.sports.includes(sport)) continue;
-    // A span with its end before its start holds no minute.
+    // A time that ends when it starts, or before, has no minute.
     if (span.from < span.to) minutes.fill(span.isBlocked ? 1 : 0, span.from, span.to);
   }
   return minutes;
 }
 
-/**
- * Whether some start time before 24:00 leaves the session on free minutes only.
- * A session that may run past 24:00 needs no free minutes after it.
- */
-function hasRoom(taken: Uint8Array, minutes: number, mayRunPast: boolean): boolean {
-  let free = 0;
-  for (let minute = 0; minute < MINUTES_IN_DAY; minute++) {
-    free = taken[minute] === 0 ? free + 1 : 0;
-    if (free >= minutes) return true;
-  }
-  return mayRunPast && free > 0;
+/** Marks the minutes of a day that lie in a stretch, which can start or end on another day. */
+function take(taken: Uint8Array, day: number, { from, to }: Stretch): void {
+  const midnight = day * MINUTES_IN_DAY;
+  const first = Math.max(from - midnight, 0);
+  const end = Math.min(to - midnight, MINUTES_IN_DAY);
+  if (first < end) taken.fill(1, first, end);
 }
 
-function take(taken: Uint8Array, from: number, minutes: number): void {
-  taken.fill(1, from, Math.min(from + minutes, MINUTES_IN_DAY));
+/** The table under "Room on a day", and the hours that done sessions hold. 1 is closed. */
+function closedMinutes(hours: Hours, session: Placed, hasNoOtherRoom: boolean): Uint8Array {
+  const { day, sport, start, placedBy } = session;
+  let spans = [...hours.blockedByTheRequest, ...hours.changedByTheNote];
+  if (placedBy === "note" && (start !== undefined || hasNoOtherRoom)) spans = [];
+  if (placedBy === "plan" && session.inBlockedTime) spans = [...hours.changedByTheNote];
+
+  const closed = blockedMinutes(spans, day, sport);
+  if (day === hours.today) closed.fill(1, 0, hours.now);
+  for (const held of hours.heldByDoneSessions) take(closed, day, held);
+  return closed;
 }
 
 /** Only an edit has to end its session by 24:00. */
@@ -422,149 +465,232 @@ function mayRunPastMidnight(session: Placed): boolean {
   return session.placedBy !== "edit";
 }
 
-/** Whether a session that is ahead, where the plan gave it its place, began before the request. */
-function hasStarted(
-  week: Week,
-  { placedBy, day, start }: Pick<Placed, "placedBy" | "day" | "start">,
-): boolean {
-  return placedBy === "plan" && day === week.today && start !== undefined && start < week.now;
+/** The first minute from which on the rest of the day is free, or 1440. */
+function freeToMidnightFrom(taken: Uint8Array): number {
+  return taken.lastIndexOf(1) + 1;
 }
 
-/** The table under "Room on a day", and the hours that done sessions hold. 1 is closed. */
-function closedMinutes(week: Week, session: Placed): Uint8Array {
-  const { day, sport, start, minutes, placedBy } = session;
-  const passed = day === week.today ? week.now : 0;
-  // The blocked times, with the passed hours except for a session of the plan.
-  let closed = blockedMinutes(week.spans, day, sport);
-  if (placedBy !== "plan") take(closed, 0, passed);
-
-  const isNoOtherWayLeft = start !== undefined || !hasRoom(closed, minutes, true);
-  if (placedBy === "note" && isNoOtherWayLeft) {
-    closed = new Uint8Array(MINUTES_IN_DAY);
-    take(closed, 0, passed);
+/** Whether some start time before 24:00 leaves the session on free minutes only. */
+function hasRoom(taken: Uint8Array, minutes: number, mayRunPast: boolean): boolean {
+  let free = 0;
+  for (let minute = 0; minute < MINUTES_IN_DAY; minute++) {
+    free = taken[minute] === 0 ? free + 1 : 0;
+    if (free >= minutes) return true;
   }
-  if (placedBy === "plan" && session.inBlockedTime && isNoOtherWayLeft) {
-    closed = blockedMinutes(week.spansOfTheNote, day, sport);
-  }
-
-  for (const hours of week.held) {
-    if (hours.day === day) take(closed, hours.from, hours.minutes);
-  }
-  return closed;
+  return mayRunPast && freeToMidnightFrom(taken) < MINUTES_IN_DAY;
 }
 
-/** The sessions of one day that do not fit beside the others, with all of them decided at once. */
-function misfits(week: Week, sessions: readonly Placed[]): Set<Placed> {
+/** The sessions of a set that do not fit beside the others, with all of them decided at once. */
+function misfits(hours: Hours, sessions: readonly Placed[]): Set<Placed> {
+  // A day has no other room when one of the note's sessions there has no start
+  // time and does not fit beside those that stay, with the blocked times closed.
+  const daysWithoutOtherRoom = new Set<number>();
+  const staying = sessions.filter(stays);
+  for (const session of misfitsWhen(hours, staying, daysWithoutOtherRoom)) {
+    if (session.placedBy === "note" && session.start === undefined) {
+      daysWithoutOtherRoom.add(session.day);
+    }
+  }
+  return misfitsWhen(hours, sessions, daysWithoutOtherRoom);
+}
+
+function misfitsWhen(
+  hours: Hours,
+  sessions: readonly Placed[],
+  daysWithoutOtherRoom: ReadonlySet<number>,
+): Set<Placed> {
   const out = new Set<Placed>();
-  const timed: { session: Placed; from: number; to: number }[] = [];
+  const closedTo = (session: Placed) =>
+    closedMinutes(hours, session, daysWithoutOtherRoom.has(session.day));
+  const timed: { session: Placed; start: number; stretch: Stretch }[] = [];
   for (const session of sessions) {
-    const from = session.start;
-    if (from !== undefined) timed.push({ session, from, to: from + session.minutes });
+    const { start, minutes } = session;
+    const stretch = stretchOf(session, minutes);
+    if (start !== undefined && stretch !== undefined) timed.push({ session, start, stretch });
   }
 
-  for (const { session, from, to } of timed) {
-    if (hasStarted(week, session)) continue;
-    if (to > MINUTES_IN_DAY && !mayRunPastMidnight(session)) out.add(session);
-    const closed = closedMinutes(week, session);
-    for (let minute = from; minute < to && minute < MINUTES_IN_DAY; minute++) {
+  for (const { session, start, stretch } of timed) {
+    if (session.mayBeOver) continue;
+    const end = start + session.minutes;
+    if (end > MINUTES_IN_DAY && !mayRunPastMidnight(session)) out.add(session);
+    const closed = closedTo(session);
+    for (let minute = start; minute < end && minute < MINUTES_IN_DAY; minute++) {
       if (closed[minute] === 1) out.add(session);
     }
     for (const other of timed) {
-      if (other.session !== session && from < other.to && other.from < to) out.add(session);
+      if (other.session !== session && overlap(stretch, other.stretch)) out.add(session);
     }
   }
 
-  const alone: { session: Placed; taken: Uint8Array }[] = [];
+  // Without a start time, a session holds nothing on the next day, so each day is on its own.
+  const fitAlone = new Map<number, Free[]>();
   for (const session of sessions) {
-    if (session.start !== undefined) continue;
-    const taken = closedMinutes(week, session);
-    for (const other of timed) take(taken, other.from, other.session.minutes);
-    if (hasRoom(taken, session.minutes, mayRunPastMidnight(session)))
-      alone.push({ session, taken });
-    else out.add(session);
+    if (session.start !== undefined || session.mayBeOver) continue;
+    const taken = closedTo(session);
+    for (const { stretch } of timed) take(taken, session.day, stretch);
+    if (!hasRoom(taken, session.minutes, mayRunPastMidnight(session))) {
+      out.add(session);
+      continue;
+    }
+    const there = fitAlone.get(session.day) ?? [];
+    fitAlone.set(session.day, [...there, { session, taken }]);
   }
-  if (alone.length > 1 && !fitTogether(alone)) {
-    for (const { session } of alone) out.add(session);
+  for (const there of fitAlone.values()) {
+    if (there.length < 2 || fitTogether(there)) continue;
+    for (const { session } of there) out.add(session);
   }
   return out;
 }
 
-/** Whether some day from the day of the request to Sunday has room for it, as an edit places it. */
-function hasRoomOnSomeDay(week: Week, session: Planned, beside: readonly Placed[]): boolean {
-  for (let day = week.today; day <= SUNDAY; day++) {
-    const itself = placeAt(session, day, undefined, "edit");
-    const there = beside.filter((other) => other.day === day);
-    if (!misfits(week, [...there, itself]).has(itself)) return true;
-  }
-  return false;
-}
+/** A session without a start time, and the minutes of its day that it can't have. */
+type Free = { readonly session: Placed; readonly taken: Uint8Array };
+
+/** Sessions of one length with the same free minutes, which can trade places. */
+type Alike = {
+  readonly minutes: number;
+  readonly taken: Uint8Array;
+  /** For each minute, the first start from it on that ends by 24:00, or -1. */
+  readonly firstStarts: Int16Array;
+  readonly freeToMidnightFrom: number;
+  /** One of them may run past 24:00. Only the last session of a day can, so one is enough. */
+  mayRunPast: boolean;
+  left: number;
+};
 
 /**
  * Searches the orders in which the sessions can follow one another. In a given
  * order, starting each one as early as possible is never worse. An order is
- * left early when the same sessions already ended as soon in another order.
- * After a session that runs past 24:00, no start is left for another one.
+ * left early when as many alike sessions already ended as soon in another order,
+ * or when too few free minutes follow for the sessions that are left.
  */
-function fitTogether(
-  sessions: readonly { readonly session: Placed; readonly taken: Uint8Array }[],
-): boolean {
-  // For each session, the first start from each minute on, or -1 when there is none.
-  const firstStarts = sessions.map(({ session, taken }) => {
-    const starts = new Int16Array(MINUTES_IN_DAY + 1).fill(-1);
-    const mayRunPast = mayRunPastMidnight(session);
-    let free = 0;
-    for (let minute = MINUTES_IN_DAY - 1; minute >= 0; minute--) {
-      free = taken[minute] === 0 ? free + 1 : 0;
-      const isFreeToMidnight = free > 0 && minute + free === MINUTES_IN_DAY;
-      const isLongEnough = free >= session.minutes || (mayRunPast && isFreeToMidnight);
-      starts[minute] = isLongEnough ? minute : (starts[minute + 1] ?? -1);
-    }
-    return starts;
-  });
+function fitTogether(sessions: readonly Free[]): boolean {
+  const kinds: Alike[] = [];
+  for (const { session, taken } of sessions) {
+    const { minutes } = session;
+    const known = kinds.find(
+      (kind) => kind.minutes === minutes && kind.taken.every((is, at) => is === taken[at]),
+    );
+    const kind = known ?? {
+      minutes,
+      taken,
+      firstStarts: firstStartsOf(taken, minutes),
+      freeToMidnightFrom: freeToMidnightFrom(taken),
+      mayRunPast: false,
+      left: 0,
+    };
+    if (known === undefined) kinds.push(kind);
+    kind.left++;
+    if (mayRunPastMidnight(session)) kind.mayRunPast = true;
+  }
 
-  const soonestEnd = new Map<number, number>();
-  const isPlaced = sessions.map(() => false);
-  const placeRest = (count: number, placedKey: number, clock: number): boolean => {
-    if (count === sessions.length) return true;
-    const known = soonestEnd.get(placedKey);
+  // For each minute, how many from it on are free for one of the sessions at least.
+  const freeFrom = new Int16Array(MINUTES_IN_DAY + 1);
+  for (let minute = MINUTES_IN_DAY - 1; minute >= 0; minute--) {
+    const isFree = kinds.some(({ taken }) => taken[minute] === 0);
+    freeFrom[minute] = (freeFrom[minute + 1] ?? 0) + (isFree ? 1 : 0);
+  }
+  // A session that runs past 24:00 needs only one minute before it.
+  const canRunPast = (kind: Alike) => kind.mayRunPast && kind.freeToMidnightFrom < MINUTES_IN_DAY;
+  const longestPast = Math.max(0, ...kinds.filter(canRunPast).map(({ minutes }) => minutes - 1));
+
+  const soonestEnd = new Map<string, number>();
+  const placeRest = (left: number, clock: number): boolean => {
+    if (left === 0) return true;
+    let needed = 0;
+    for (const kind of kinds) needed += kind.left * kind.minutes;
+    if (needed - longestPast > (freeFrom[clock] ?? 0)) return false;
+    const key = kinds.map((kind) => kind.left).join(" ");
+    const known = soonestEnd.get(key);
     if (known !== undefined && known <= clock) return false;
-    soonestEnd.set(placedKey, clock);
-    for (const [index, { session }] of sessions.entries()) {
-      if (isPlaced[index]) continue;
-      const start = firstStarts[index]?.[clock] ?? -1;
+    soonestEnd.set(key, clock);
+    for (const kind of kinds) {
+      if (kind.left === 0) continue;
+      const lastStart = Math.max(clock, kind.freeToMidnightFrom);
+      if (left === 1 && kind.mayRunPast && lastStart < MINUTES_IN_DAY) return true;
+      const start = kind.firstStarts[clock] ?? -1;
       if (start < 0) continue;
-      isPlaced[index] = true;
-      if (placeRest(count + 1, placedKey + 2 ** index, start + session.minutes)) return true;
-      isPlaced[index] = false;
+      kind.left--;
+      const isFound = placeRest(left - 1, start + kind.minutes);
+      kind.left++;
+      if (isFound) return true;
     }
     return false;
   };
-  return placeRest(0, 0, 0);
+  return placeRest(sessions.length, 0);
 }
 
-/** Whether a fixed session can stay, as L2 says. */
-function canStay(week: Week, session: Planned): boolean {
-  const { state } = session;
-  if (state.kind !== "ahead") return false;
-  const itself = week.before.find((placed) => !placed.isAdded && placed.id === session.id);
-  if (itself === undefined) return false;
-  const beside = week.before.filter(
-    (placed) => placed.day === state.day && (placed.placedBy === "note" || placed.isFixed),
-  );
-  // It is fixed, so it is one of those sessions itself.
-  return !misfits(week, beside).has(itself);
-}
-
-/** Whether a session can still take place, as L4 says. */
-function canTakePlace(week: Week, session: Planned): boolean {
-  const { state } = session;
-  if (state.kind !== "ahead") return false;
-  if (session.isFixed) return canStay(week, session);
-  if (state.day >= week.today) {
-    const itself = placeAt(session, state.day, state.start, state.placedBy);
-    if (misfits(week, [itself]).size === 0) return true;
+function firstStartsOf(taken: Uint8Array, minutes: number): Int16Array {
+  const starts = new Int16Array(MINUTES_IN_DAY + 1).fill(-1);
+  let free = 0;
+  for (let minute = MINUTES_IN_DAY - 1; minute >= 0; minute--) {
+    free = taken[minute] === 0 ? free + 1 : 0;
+    starts[minute] = free >= minutes ? minute : (starts[minute + 1] ?? -1);
   }
-  return hasRoomOnSomeDay(week, session, []);
+  return starts;
+}
+
+function fitsBeside(hours: Hours, session: Placed, others: readonly Placed[]): boolean {
+  return !misfits(hours, [...others, session]).has(session);
+}
+
+/** Whether another session fits at its place without this one and not with it (D88). */
+function takesRoom(hours: Hours, session: Placed, others: readonly Placed[]): boolean {
+  const without = misfits(hours, others);
+  const beside = misfits(hours, [...others, session]);
+  return others.some((other) => !without.has(other) && beside.has(other));
+}
+
+/** The session as an edit places it without a start time, on each day from today to Sunday. */
+function placesForAnEdit(week: Week, session: Planned): Placed[] {
+  const places: Placed[] = [];
+  for (let day = week.hours.today; day <= SUNDAY; day++) {
+    places.push(placeAt(session, { day, start: undefined }, "edit"));
+  }
+  return places;
+}
+
+function hasRoomOnSomeDay(week: Week, session: Planned, beside: readonly Placed[]): boolean {
+  return placesForAnEdit(week, session).some((place) => fitsBeside(week.hours, place, beside));
+}
+
+/**
+ * Whether a fixed session that is ahead can stay, as L2 says. L1 asks this as
+ * if one of the added sessions were not there.
+ */
+function canStay(week: Week, session: Placed, ignored?: Placed): boolean {
+  const others = week.before.filter(
+    (other) => stays(other) && other !== session && other !== ignored,
+  );
+  return fitsBeside(week.hours, session, others) && !takesRoom(week.hours, session, others);
+}
+
+/**
+ * Whether a session can still take place, as L4 says. Only L4 itself gives the
+ * key sessions of the week after. Only L1 ignores an added session.
+ */
+function canTakePlace(
+  week: Week,
+  session: Planned,
+  keySessionsAfter: readonly Placed[],
+  ignored?: Placed,
+): boolean {
+  if (session.state.kind !== "ahead") return false;
+  const { placed } = session.state;
+  if (session.isFixed) return canStay(week, placed, ignored);
+
+  const others = new Set<Placed>(keySessionsAfter);
+  for (const other of week.before) {
+    if (!stays(other) || other === ignored) continue;
+    if (!other.isFixed || canStay(week, other, ignored)) others.add(other);
+  }
+  others.delete(placed);
+
+  const places = placesForAnEdit(week, session);
+  if (placed.day >= week.hours.today) places.push(placed);
+  return places.some(
+    (place) =>
+      fitsBeside(week.hours, place, [...others]) && !takesRoom(week.hours, place, [...others]),
+  );
 }
 
 // ---------------------------------------------------------------- the limits
@@ -578,8 +704,8 @@ function breaksOfL1(week: Week, edits: readonly Edit[]): Break[] {
   for (const edit of edits) {
     const state = week.planned.get(edit.sessionId)?.state;
     if (state === undefined || state.kind === "done") ids.add(edit.sessionId);
-    if (state?.kind === "ahead" && state.placedBy === "note") ids.add(edit.sessionId);
-    if (state?.kind === "ahead" && hasStarted(week, state)) ids.add(edit.sessionId);
+    if (state?.kind === "ahead" && state.placed.mayBeOver) ids.add(edit.sessionId);
+    if (state?.kind === "ahead" && state.placed.placedBy === "note") ids.add(edit.sessionId);
     if (state?.kind === "given up" && edit.kind !== "drop") ids.add(edit.sessionId);
     if (edits.filter((other) => other.sessionId === edit.sessionId).length > 1) {
       ids.add(edit.sessionId);
@@ -619,96 +745,74 @@ function lengthFromLogs(logged: readonly Logged[]): number | undefined {
 }
 
 /** Whether the day of an added session already has a session of its sport (D87). */
-function dayHasSport(
-  week: Week,
-  placed: Placed,
-  others: readonly { readonly placed: Placed; readonly source: AddedSession }[],
-): boolean {
+function dayHasSport(week: Week, added: Placed, others: readonly Added[]): boolean {
+  const isLikeIt = ({ day, sport }: { readonly day: number; readonly sport: string }) =>
+    day === added.day && sport === added.sport;
   for (const session of week.planned.values()) {
-    const { state } = session;
-    if (state.kind !== "ahead" || state.day !== placed.day) continue;
-    if (session.sport === placed.sport && canTakePlace(week, session)) return true;
+    if (session.state.kind !== "ahead" || !isLikeIt(session.state.placed)) continue;
+    if (canTakePlace(week, session, [], added)) return true;
   }
-  for (const logged of week.logged) {
-    if (logged.day === placed.day && logged.sport === placed.sport && logged.isPlanned) {
-      return true;
-    }
-  }
-  return others.some(
-    (other) =>
-      !other.source.isExtra &&
-      other.placed.day === placed.day &&
-      other.placed.sport === placed.sport,
+  return (
+    week.logged.some((logged) => logged.isPlanned && isLikeIt(logged)) ||
+    others.some((other) => !other.source.isExtra && isLikeIt(other.placed))
   );
 }
 
-function breaksOfL2(
-  week: Week,
-  edits: readonly Edit[],
-  isLighterWeek: boolean,
-  dayOf: (date: string) => number,
-): Break[] {
+function breaksOfL2(request: ReplanRequest, week: Week, proposal: Proposal): Break[] {
+  const isLighterWeek = proposal.idea === "lighter-week";
   const ids = new Set<PlannedSessionId>();
-  for (const edit of edits) {
+  for (const edit of proposal.edits) {
     const session = week.planned.get(edit.sessionId);
     if (edit.kind === "move") {
       if (session?.isFixed) ids.add(edit.sessionId);
     } else if (edit.kind === "drop") {
-      if (session?.isFixed && !isLighterWeek && canStay(week, session)) ids.add(edit.sessionId);
+      if (!session?.isFixed || session.state.kind !== "ahead" || isLighterWeek) continue;
+      if (canStay(week, session.state.placed)) ids.add(edit.sessionId);
     } else {
-      if (session === undefined || session.state.kind !== "away") ids.add(edit.sessionId);
-      if (session !== undefined && dayOf(edit.date) === session.day) {
-        const start = optionalMinute(edit.start);
-        const isApart =
-          start !== undefined &&
-          session.start !== undefined &&
-          (start + session.minutes <= session.start || session.start + session.minutes <= start);
-        if (!isApart) ids.add(edit.sessionId);
-      }
+      if (session?.state.kind !== "away") ids.add(edit.sessionId);
+      if (session === undefined) continue;
+      const spot = spotOf(request, edit);
+      const haveBothAStart = spot.start !== undefined && session.start !== undefined;
+      if (spot.day === session.day && !haveBothAStart) ids.add(edit.sessionId);
+      const { minutes } = session;
+      if (overlap(stretchOf(spot, minutes), stretchOf(session, minutes))) ids.add(edit.sessionId);
     }
   }
   return breaksOf("L2", ids);
 }
 
 function breaksOfL3(week: Week, after: readonly Placed[]): Break[] {
-  const breaks: Break[] = [];
-  for (const { id, day } of after) {
-    if (day < week.today || day > SUNDAY) breaks.push({ rule: "L3", sessionIds: [id] });
-  }
-  for (let day = week.today; day <= SUNDAY; day++) {
-    const sessions = after.filter((session) => session.day === day);
-    if (sessions.length === 0) continue;
-    for (const { id } of misfits(week, sessions)) breaks.push({ rule: "L3", sessionIds: [id] });
-  }
-  return breaks;
+  const out = misfits(week.hours, after);
+  const isOnADayOfTheWeekLeft = ({ day }: Placed) => day >= week.hours.today && day <= SUNDAY;
+  return after
+    .filter((session) => !isOnADayOfTheWeekLeft(session) || out.has(session))
+    .map(({ id }) => ({ rule: "L3", sessionIds: [id] }));
 }
 
 function breaksOfL4(week: Week, edits: readonly Edit[], after: readonly Placed[]): Break[] {
   const ids = new Set<PlannedSessionId>();
+  const keySessionsAfter = after.filter(({ tier }) => tier === "key");
   for (const edit of edits) {
     if (edit.kind !== "drop") continue;
     const session = week.planned.get(edit.sessionId);
     if (session === undefined || session.tier !== "key") continue;
     const { sport } = session;
     if (!after.some((other) => other.tier === "optional" && other.sport === sport)) continue;
-    if (canTakePlace(week, session)) ids.add(edit.sessionId);
+    if (canTakePlace(week, session, keySessionsAfter)) ids.add(edit.sessionId);
   }
   return breaksOf("L4", ids);
 }
 
-function breaksOfL5(
-  week: Week,
-  edits: readonly Edit[],
-  isLighterWeek: boolean,
-  dayOf: (date: string) => number,
-): Break[] {
-  if (!isLighterWeek) return [];
+function breaksOfL5(request: ReplanRequest, week: Week, proposal: Proposal): Break[] {
+  if (proposal.idea !== "lighter-week") return [];
   const ids = new Set<PlannedSessionId>(week.added.map(({ placed }) => placed.id));
-  for (const edit of edits) {
+  for (const edit of proposal.edits) {
     if (edit.kind === "substitute") ids.add(edit.sessionId);
     if (edit.kind === "move") {
       const session = week.planned.get(edit.sessionId);
-      if (session !== undefined && dayOf(edit.date) <= session.day) ids.add(edit.sessionId);
+      if (session !== undefined && spotOf(request, edit).day <= session.day) {
+        ids.add(edit.sessionId);
+      }
     }
   }
   return breaksOf("L5", ids);
@@ -721,20 +825,15 @@ function rank(tier: Tier | undefined): number {
 }
 
 function breaksOfP1(week: Week, after: readonly Placed[]): Break[] {
-  type Timed = Kind & {
-    readonly id: PlannedSessionId | undefined;
-    readonly day: number;
-    readonly from: number;
-    readonly to: number;
-  };
+  type Timed = Kind & Stretch & { readonly id: PlannedSessionId | undefined; readonly day: number };
   const timed: Timed[] = [];
-  for (const { id, sport, type, tier, day, start, minutes } of after) {
-    if (start === undefined) continue;
-    timed.push({ id, sport, type, tier, day, from: start, to: start + minutes });
+  for (const session of after) {
+    const { id, sport, type, tier, day, minutes } = session;
+    const stretch = stretchOf(session, minutes);
+    if (stretch !== undefined) timed.push({ id, sport, type, tier, day, ...stretch });
   }
-  for (const { sport, type, tier, day, holdsFrom, minutes } of week.logged) {
-    if (holdsFrom === undefined) continue;
-    timed.push({ id: undefined, sport, type, tier, day, from: holdsFrom, to: holdsFrom + minutes });
+  for (const { sport, type, tier, day, holds } of week.logged) {
+    if (holds !== undefined) timed.push({ id: undefined, sport, type, tier, day, ...holds });
   }
 
   const breaks: Break[] = [];
@@ -824,33 +923,31 @@ function breaksOfP3(week: Week, edits: readonly Edit[]): Break[] {
   return breaks;
 }
 
+/** Whether a reason for the rule names the sessions of the break, no more and no fewer. */
 function isExplained(proposal: Proposal, { rule, sessionIds }: Break): boolean {
   return proposal.exceptions.some(
     (exception) =>
       exception.rule === rule &&
-      sessionIds.includes(exception.sessionId) &&
-      !isBlank(exception.why),
+      !isBlank(exception.why) &&
+      sessionIds.every((id) => exception.sessionIds.includes(id)) &&
+      exception.sessionIds.every((id) => sessionIds.includes(id)),
   );
 }
 
 // ---------------------------------------------------------------- the verdict
 
 export function bruteForceVerdict(request: ReplanRequest, proposal: Proposal): Verdict {
-  const noteMentions = moreSerious(mentionInWords(request.note), proposal.noteMentions);
+  const noteMentions = mostSerious([mentionInWords(request.note), proposal.noteMentions]);
   if (noteMentions === "emergency" && request.continuesPastEmergency !== true) {
     return { kind: "withheld", noteMentions, breaks: [{ rule: "L5", sessionIds: [] }] };
   }
 
   const week = readWeek(request, proposal);
   const { edits } = proposal;
-  const isLighterWeek = proposal.idea === "lighter-week";
-  const monday = dayNumber(request.weekStart);
-  const dayOf = (date: string) => dayNumber(date) - monday;
-
   const first = [
     ...breaksOfL1(week, edits),
-    ...breaksOfL2(week, edits, isLighterWeek, dayOf),
-    ...breaksOfL5(week, edits, isLighterWeek, dayOf),
+    ...breaksOfL2(request, week, proposal),
+    ...breaksOfL5(request, week, proposal),
   ];
   if (first.length > 0) return { kind: "rejected", noteMentions, breaks: first };
 
@@ -870,17 +967,12 @@ export function bruteForceVerdict(request: ReplanRequest, proposal: Proposal): V
 
 // ---------------------------------------------------------------- all proposals of one replan
 
-/** Every session of a week as text, each one once. */
-function describeWeek(sessions: readonly Placed[]): Set<string> {
-  return new Set(
-    sessions.map(({ id, sport, type, tier, minutes, day, start }) =>
-      JSON.stringify([id, sport, type, tier, minutes, day, start ?? "no start time"]),
-    ),
+/** A week as text. Two weeks with the same sessions, each as many times, have the same text. */
+function describeWeek(sessions: readonly Placed[]): string {
+  const lines = sessions.map(({ id, sport, type, tier, minutes, day, start }) =>
+    JSON.stringify([id, sport, type, tier, minutes, day, start ?? "no start time"]),
   );
-}
-
-function isSameWeek(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
-  return a.size === b.size && [...a].every((session) => b.has(session));
+  return lines.sort().join("\n");
 }
 
 /** Whether a planned session is missing from the week after and still fits there (D94). */
@@ -917,21 +1009,23 @@ function countChanges(before: readonly Placed[], after: readonly Placed[]): numb
 }
 
 export function bruteForceReview(request: ReplanRequest, proposals: readonly Proposal[]): Review {
+  // What the model reads in the note for one proposal counts for all of them.
+  const noteMentions = mostSerious(proposals.map((proposal) => proposal.noteMentions));
   const judged = proposals.map((proposal) => {
     const week = readWeek(request, proposal);
     const after = weekAfter(request, week, proposal.edits);
-    const verdict = bruteForceVerdict(request, proposal);
+    const verdict = bruteForceVerdict(request, { ...proposal, noteMentions });
     return { idea: proposal.idea, week, after, verdict, isAccepted: verdict.kind === "accepted" };
   });
 
   const weeks = judged.map(({ after }) => describeWeek(after));
   const repeats: number[] = [];
   for (const [index, week] of weeks.entries()) {
-    if (weeks.slice(0, index).some((earlier) => isSameWeek(earlier, week))) repeats.push(index);
+    if (weeks.slice(0, index).includes(week)) repeats.push(index);
   }
 
   const verdicts = judged.map(({ verdict }) => verdict);
-  const callsForLighterWeek = verdicts.some(({ noteMentions }) => noteMentions !== "nothing");
+  const callsForLighterWeek = verdicts.some((verdict) => verdict.noteMentions !== "nothing");
   const isWithheld = verdicts.some(({ kind }) => kind === "withheld");
   const hasLighterWeek = judged.some(
     ({ idea, isAccepted }) => isAccepted && idea === "lighter-week",
