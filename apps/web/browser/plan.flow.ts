@@ -24,7 +24,7 @@ test("a planned session is added", async ({ rally, week }) => {
   await rally.press(rally.button("Add session"));
   await expect(rally.text("Session saved.")).toBeVisible();
 
-  await rally.expectSaved(`${week.thu.name}: Strength, 45 min planned, Gym`);
+  await rally.expectSaved(`${week.thu.name}: Strength, 45 min planned, Gym, key session`);
   await rally.press(rally.session("Strength"));
   await expect(rally.tier).toHaveValue("key");
 });

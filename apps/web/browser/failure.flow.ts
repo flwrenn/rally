@@ -78,10 +78,8 @@ test.describe("a log whose answer is lost", () => {
     await expect(rally.text(UNCONFIRMED)).toBeVisible();
 
     await rally.press(rally.button("Save log"));
-    await expect(rally.text("This planned session already has a logged session.")).toBeVisible();
-    // The screen does not show that log until the week is read again.
-    await rally.refresh();
-    await rally.expectShown(...oneLog(week));
+    await expect(rally.text("Session logged.")).toBeVisible();
+    await rally.expectSaved(...oneLog(week));
   });
 
   test("shows as saved at once, for another attempt", async ({ rally, week }) => {
@@ -163,6 +161,6 @@ test.describe("a double tap", () => {
     await rally.pressTwice(rally.button("Add session"));
     await expect(rally.text("Session saved.")).toBeVisible();
 
-    await rally.expectSaved(`${week.thu.name}: Strength, 45 min planned, Gym`);
+    await rally.expectSaved(`${week.thu.name}: Strength, 45 min planned, Gym, key session`);
   });
 });
