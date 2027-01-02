@@ -97,27 +97,30 @@ test.describe("an unplanned log whose request never arrives", () => {
     );
   });
 
-  test("leaves the words about the planned session that the form tried since", async ({
-    rally,
-  }) => {
-    await enterClimb(rally);
-    await rally.loseAnswer("POST");
-    await rally.loseRequest("GET");
-    await rally.press(rally.button("Save log"));
-    await expect(rally.text(UNCONFIRMED)).toBeVisible();
+  for (const shown of ["Planned", "Logged"]) {
+    test(`leaves the words about the planned session tried since, on ${shown}`, async ({
+      rally,
+    }) => {
+      await enterClimb(rally);
+      await rally.loseAnswer("POST");
+      await rally.loseRequest("GET");
+      await rally.press(rally.button("Save log"));
+      await expect(rally.text(UNCONFIRMED)).toBeVisible();
 
-    await rally.press(rally.choice("The new session is", "Planned"));
-    await rally.press(rally.choice("Tier", "Key"));
-    await rally.loseAnswer("POST");
-    await rally.press(rally.button("Add session"));
-    await expect(rally.text("The change could not be confirmed.")).toBeVisible();
+      await rally.press(rally.choice("The new session is", "Planned"));
+      await rally.press(rally.choice("Tier", "Key"));
+      await rally.loseAnswer("POST");
+      await rally.press(rally.button("Add session"));
+      await expect(rally.text("The change could not be confirmed.")).toBeVisible();
 
-    // Back in its week, the log is listed.
-    await rally.press(rally.button("Next week"));
-    await rally.press(rally.button("Previous week"));
-    await expect(rally.text("was logged.")).toBeVisible();
-    await expect(rally.text("The change could not be confirmed.")).toBeVisible();
-  });
+      await rally.press(rally.choice("The new session is", shown));
+      // Back in its week, the log is listed.
+      await rally.press(rally.button("Next week"));
+      await rally.press(rally.button("Previous week"));
+      await expect(rally.text("was logged.")).toBeVisible();
+      await expect(rally.text("The change could not be confirmed.")).toBeVisible();
+    });
+  }
 
   test("comes back with room for another planned session, once one was saved", async ({
     rally,
