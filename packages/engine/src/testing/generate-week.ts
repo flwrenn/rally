@@ -268,7 +268,7 @@ function drawType(setting: Setting): string {
  * times, which P1 needs. In "full", sessions fill the open hours to the minute,
  * so that a missed one has no way back but the hours of another, which P3 needs.
  */
-const THEMES = ["any", "any", "any", "pairs", "full"] as const;
+const THEMES = ["any", "any", "any", "pairs", "full", "scarce"] as const;
 type Theme = (typeof THEMES)[number];
 
 /** Mostly a few open hours a day, so that sessions compete for them. */
@@ -276,6 +276,11 @@ function drawWindows({ upTo, pick, chance }: Random, theme: Theme): Window[][] {
   if (theme === "full") {
     const day = [{ from: 480, to: 480 + pick([60, 90, 120]) }];
     return Array.from({ length: 7 }, () => (chance(0.1) ? [] : day));
+  }
+  if (theme === "scarce") {
+    const from = pick([360, 480, 1080]);
+    const day = [{ from, to: from + pick([90, 120, 240]) }];
+    return Array.from({ length: 7 }, () => (chance(0.3) ? day : []));
   }
   const isWide = theme === "pairs" || chance(0.3);
   return Array.from({ length: 7 }, () => {
@@ -347,6 +352,7 @@ function drawMinutes({ random, windows, theme }: Setting, day: number): number {
   const [window] = windows[day] ?? [];
   const open = window ? window.to - window.from : 60;
   if (theme === "full" && chance(0.8)) return pick([open, open, open / 2, 60]);
+  if (theme === "scarce" && chance(0.8)) return pick([240, 120, 90, 60, 30]);
   const part = pick([open, open / 2, open / 3, open - 30, open - 60, open + 1]);
   if (chance(0.3)) return Math.max(1, Math.round(part));
   return chance(0.03)
@@ -368,7 +374,9 @@ function drawPlanned(setting: Setting, id: string, date: string, minutes: number
       userId,
       date,
       sessionType: drawType(setting),
-      tier: setting.random.pick(TIERS),
+      tier: setting.random.pick(
+        setting.theme === "scarce" ? (["key", "key", "optional"] as const) : TIERS,
+      ),
       minutes,
       confirmation: setting.random.chance(0.8) ? entered : confirmed,
     }),
@@ -400,7 +408,7 @@ function drawPlan(setting: Setting): WeekSession[] {
   const { upTo, pick, chance, shuffled } = random;
   const prefix = pick(["session", "session", "s\u00e9ance", "log"]);
   const count = odds.isCrowded ? 12 : (theme === "full" ? 4 : 1) + upTo(7);
-  const isTidy = chance(0.8);
+  const isTidy = theme !== "scarce" && chance(0.8);
   const used = new Map<number, number>();
   const plan = Array.from({ length: count }, (_, index): WeekSession[] => {
     const day = theme === "full" ? upTo(7) : drawDay(setting);
@@ -585,6 +593,17 @@ function drawAdded(setting: Setting, request: ReplanRequest, index: number): Add
   const { random, odds } = setting;
   const { pick, chance, shuffled } = random;
   const { plan, logged, earlierPlan } = request;
+  const [meant] = shuffled(plan.filter((each) => each.fixed && each.date >= request.requestedOn));
+  if (meant && chance(0.2)) {
+    // The model takes the user's words about a fixed session for a session of its own.
+    const { sport, sportName, date, start, minutes, sessionType } = meant;
+    const same = sport === "other" ? { sport, sportName } : { sport };
+    const place = start === undefined || chance(0.2) ? { date } : { date, start };
+    const length = pick([minutes, Math.ceil(minutes / 2), 30]) as typeof minutes;
+    const id = sessionId(`added-${index}`);
+    const added = { ...same, ...place, id, sessionType, minutes: length };
+    return { ...added, fromLogs: [], isExtra: chance(0.3) };
+  }
   const isOdd = chance(odds.oddEdit);
   const sport = drawSport(setting);
   const isTaken = (each: number) =>
@@ -726,7 +745,10 @@ function drawEdits(
     if ((isDone(session) || put.has(session.id)) && !isOdd) return [];
     const isAway = session.fixed && (session.cantAttend || away.has(session.id));
     const needsHelp = session.date < today || isAway;
-    if (session.fixed && !isAway && !chance(0.15)) return [];
+    const isReplaced = assumptions.some(
+      (each) => each.kind === "add-session" && each.session.date === session.date,
+    );
+    if (session.fixed && !isAway && !chance(isReplaced ? 0.5 : 0.15)) return [];
     const isSacrificed = session.tier === "key" && !needsHelp && chance(odds.dropKey);
     if (!isSacrificed && !chance(needsHelp ? 0.7 : odds.edit)) return [];
     const isDropped = isSacrificed || (session.fixed && !isAway) || chance(needsHelp ? 0.2 : 0.35);
@@ -798,13 +820,17 @@ function drawSetting(random: Random): Setting {
     : [];
   return {
     random,
-    odds: theme === "pairs" ? { ...odds, timed: 1 } : odds,
+    odds: {
+      ...odds,
+      ...(theme === "pairs" ? { timed: 1 } : {}),
+      ...(theme === "scarce" ? { dropKey: 0.6, assume: 0.9 } : {}),
+    },
     theme,
     monday,
     today: addDays(monday, pick([0, 1, 2, 3, 4, 5, 6, 2, 3, 4])),
     windows: drawWindows(random, theme),
     days: theme === "pairs" ? [5, 6] : anyDays,
-    sports: theme === "pairs" ? [gym, run] : anySports,
+    sports: theme === "pairs" ? [gym, run] : theme === "scarce" && chance(0.8) ? [run] : anySports,
     types: pick<Setting["types"]>(TYPE_SETS),
     names: pick<Setting["names"]>(NAME_SETS),
     usualRating: pick([3, 6, 7, 7, 8, 8, 9]),

@@ -445,6 +445,25 @@ export const LIMIT_SCENARIOS: readonly Scenario[] = [
     ],
   },
   {
+    id: "run-in-blocked-time-tonight",
+    title: "It is Saturday, 20:00. Today's run may take blocked hours, and it has no start time",
+    request: week({
+      today: "sat",
+      at: "20:00",
+      plan: [inBlockedTime(session("long-run", run, "sat", 200, "key"))],
+      note: "Climbing tonight",
+    }),
+    expectations: ["The run can start until midnight.", "It can't take hours that have passed."],
+    cases: [
+      propose("it starts after the climbing", accepted(), {
+        assume: [add("climbing", climb, "sat 20:00", 239)],
+      }),
+      propose("the climbing leaves no minute before midnight", rejected("L3 long-run"), {
+        assume: [add("climbing", climb, "sat 20:00", 240)],
+      }),
+    ],
+  },
+  {
     id: "no-time-today",
     title: "It is Saturday, 08:00, and the note leaves no time today",
     request: week({
