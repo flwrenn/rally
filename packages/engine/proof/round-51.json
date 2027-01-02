@@ -1,0 +1,151 @@
+{
+  "round": 51,
+  "testsAt": "2116afe",
+  "survivedFirst": ["r51-01", "r51-09"],
+  "bugs": [
+    {
+      "id": "r51-01",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "...[id, sport, sportText, ",
+      "replace": "...[id, sportText, ",
+      "change": "Two weeks are compared by the folded name of the sport alone, so a session of gym and one of a sport outside the list that the user calls Gým count as the same, and the second proposal is reported as a repeat."
+    },
+    {
+      "id": "r51-02",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "JSON.stringify(sessions.sort())",
+      "replace": "JSON.stringify([...new Set(sessions)].sort())",
+      "change": "A week that holds the same session twice at one place counts as the same week as one that holds it once, so the second proposal is reported as a repeat."
+    },
+    {
+      "id": "r51-03",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "weeks.indexOf(week) < index ?",
+      "replace": "weeks.findIndex((each, at) => each === week && (isAccepted(at) || !isAccepted(index))) < index ?",
+      "change": "An accepted proposal that leads to the same week as an earlier refused one is not reported as a repeat, although refused proposals count too."
+    },
+    {
+      "id": "r51-04",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "checkProposal(request, { ...each, noteMentions })",
+      "replace": "checkProposal(request, noteMentions === \"emergency\" ? { ...each, noteMentions } : each)",
+      "change": "Only an emergency sign is shared between the proposals of a replan, so when the model reads pain for one of them, the verdicts of the others say that the note mentions nothing.",
+      "ported": {
+        "find": "judge(request, proposal, reading)",
+        "replace": "judge(request, proposal, reading === \"emergency\" ? reading : proposal.noteMentions)"
+      }
+    },
+    {
+      "id": "r51-05",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "some.every((each) => others.includes(each)) && others.every((each) => some.includes(each))",
+      "replace": "some.length === others.length && some.every((each) => others.includes(each))",
+      "change": "A reason is compared with a break by its length and in one direction, so a reason that names one session of a pair twice explains the pair."
+    },
+    {
+      "id": "r51-06",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "const sessions = after.map(({ session, place }) => {",
+      "replace": "const ahead = after.filter(({ placedBy }) => placedBy !== \"plan that may be over\");\n  const sessions = ahead.map(({ session, place }) => {",
+      "change": "A session of today that may be over is left out when two weeks are compared, so a proposal that reads in the note that the user skipped it counts as a repeat of one that keeps it."
+    },
+    {
+      "id": "r51-07",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "judged.flatMap((week, index) =>\n      isAccepted(index) && !doesWhatItSays(week, accepted) ? [index] : [],",
+      "replace": "accepted.flatMap((week, index) =>\n      doesWhatItSays(week, accepted) ? [] : [index],",
+      "change": "The places of the misnamed proposals are counted in the list of the accepted ones and not in the list of all, so they point at the wrong proposal when an earlier one was refused."
+    },
+    {
+      "id": "r51-08",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "{ exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds)",
+      "replace": "{ exceptions, edits }: Proposal): boolean {\n  const dropped = edits.flatMap((edit) => (edit.kind === \"drop\" ? [edit.sessionId] : []));\n  const kept = (ids: Break[\"sessionIds\"]) => ids.filter((id) => !dropped.includes(id));\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && isSameSet(kept(each.sessionIds), sessionIds)",
+      "change": "The sessions that the proposal drops are taken out of a reason before it is compared with the break, so a reason that names a dropped session besides the pair still explains the pair."
+    },
+    {
+      "id": "r51-09",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "foldLabel(sessionType)",
+      "replace": "sessionType",
+      "change": "Two weeks are compared with the session type as it is written, so two proposals that add the same session as Easy run and as easy run do not count as repeats."
+    },
+    {
+      "id": "r51-10",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "(state === \"ahead\" || state === \"missed\")",
+      "replace": "(state === \"ahead\" || (state === \"missed\" && session.tier !== \"optional\"))",
+      "change": "A missed optional session that a proposal leaves out does not count against Keep everything, although it still fits on a day that is left."
+    },
+    {
+      "id": "r51-11",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "(state === \"ahead\" || state === \"missed\")",
+      "replace": "state !== \"done\"",
+      "change": "A session that the note gives up counts as one that Keep everything should have kept, so a true name is called untrue."
+    },
+    {
+      "id": "r51-12",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "return daysLeft.every((date) => {",
+      "replace": "return daysLeft.filter((date) => date >= session.date).every((date) => {",
+      "change": "Keep everything looks for room only from the planned day of the missing session on, so the name counts as true when the only room is on an earlier day that is still left."
+    },
+    {
+      "id": "r51-13",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "ahead.length + done.length",
+      "replace": "ahead.length + new Set(done.map(({ plannedSessionId }) => plannedSessionId)).size",
+      "change": "Easier days counts the done sessions of a day by the planned session they carried out, so two sessions logged without a plan count as one and a day of three passes for easy."
+    },
+    {
+      "id": "r51-14",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "new Set([...from.keys(), ...to.keys()])",
+      "replace": "new Set(from.keys())",
+      "change": "Smallest change counts only the sessions of the week before the edits, so a missed session that the proposal brings back does not count as a change."
+    },
+    {
+      "id": "r51-15",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "changesOf(week) <= changesOf(other)",
+      "replace": "other.proposal.idea === idea || changesOf(week) <= changesOf(other)",
+      "change": "Smallest change is not compared with another accepted proposal of the same name, so of two such proposals the one that changes more keeps its name."
+    },
+    {
+      "id": "r51-16",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "after.filter(({ place }) => place.date === date)",
+      "replace": "after.filter(({ place, placedBy }) => place.date === date && placedBy !== \"plan that may be over\")",
+      "change": "Easier days leaves out a session of today that may be over, so a day with that one and two more counts as easy."
+    },
+    {
+      "id": "r51-17",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "misfits([...before, visit], closed)",
+      "replace": "misfits([...before.filter((each) => !misfits(before, closed).includes(each)), visit], closed)",
+      "change": "P3 leaves out the sessions that no longer fit their own day, so the hours of a fixed session whose time the note blocks count as room and a full week does not look full."
+    },
+    {
+      "id": "r51-18",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "misfits([...before, visit], closed)",
+      "replace": "misfits([...before.filter((each) => each.placedBy !== \"plan that may be over\"), visit], closed)",
+      "change": "P3 takes a session of today that may be over for gone, so the hours that it still holds after the time of the request count as room and a full week does not look full."
+    },
+    {
+      "id": "r51-19",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "/[\\u0300-\\u036f]/gu",
+      "replace": "/(?<!и)[\\u0300-\\u036f]/gu",
+      "change": "Folding keeps the breve of the Cyrillic й as a letter of its own, so Йога and Иога are two sports, although every mark from U+0300 to U+036F is an accent that does not count."
+    },
+    {
+      "id": "r51-20",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "log.ratings[area] ?? []",
+      "replace": "(log.effort === 0 ? [] : (log.ratings[area] ?? []))",
+      "change": "A logged session with an overall effort of 0 is taken for one that the user never rated, so its body-area ratings do not count towards the average or towards the three that are needed."
+    }
+  ]
+}

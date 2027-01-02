@@ -1,5 +1,12 @@
 import { expect, test } from "vitest";
-import { isSessionType, isSport, isSportName, type SessionSport, SPORTS } from "./sport.ts";
+import {
+  isSameSport,
+  isSessionType,
+  isSport,
+  isSportName,
+  type SessionSport,
+  SPORTS,
+} from "./sport.ts";
 
 test("the sports are trail running, gym, bouldering, and any other sport", () => {
   expect([...SPORTS].sort()).toEqual(["bouldering", "gym", "other", "trail-running"]);
@@ -45,4 +52,20 @@ test("another sport cannot take the name of a sport rally has, so its history do
   for (const name of ["Bouldering", "gym", "GYM", "trail running", "Trail-Running"]) {
     expect(isSportName(name)).toBe(false);
   }
+});
+
+test("accents do not tell two sports apart, and the marks of other scripts do", () => {
+  const named = (sportName: string): SessionSport => {
+    if (!isSportName(sportName)) throw new Error("fixture is not a sport name");
+    return { sport: "other", sportName };
+  };
+  const areOne = (a: string, b: string) => isSameSport(named(a), named(b));
+  expect(areOne("Pádel", "padel")).toBe(true);
+  expect(areOne("e\u0301scalade", "Escalade")).toBe(true);
+  // The breve of the Cyrillic letter is an accent, however the letter is written.
+  expect(areOne("Йога", "иога")).toBe(true);
+  expect(areOne("Йога".normalize("NFD"), "йога")).toBe(true);
+  // Polo and pool in Hindi, and two words of Japanese that a voicing mark tells apart.
+  expect(areOne("पोलो", "पूल")).toBe(false);
+  expect(areOne("ガス", "カス")).toBe(false);
 });

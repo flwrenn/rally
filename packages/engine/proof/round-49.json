@@ -1,0 +1,163 @@
+{
+  "round": 49,
+  "testsAt": "5112ecd",
+  "survivedFirst": [],
+  "bugs": [
+    {
+      "id": "r49-01",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "if (!isLost || session.fixed) return true;",
+      "replace": "if (!isLost || (session.fixed && state === \"ahead\")) return true;",
+      "change": "A fixed session that was missed counts as one that Keep everything should have kept, although a fixed session has no other day and never makes that name untrue."
+    },
+    {
+      "id": "r49-02",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "place: { date }, placedBy: \"edit\" as const };",
+      "replace": "place: { date }, placedBy: \"plan\" as const };",
+      "change": "Keep everything tries a missing session with the rights of the user's own plan, so the hours of today that have passed and a run past midnight count as room, and a true name is called untrue late in the day.",
+      "ported": {
+        "find": "const visit = { session, place: { date }, ...BY_EDIT };",
+        "replace": "const visit = { session, place: { date }, ...BY_EDIT, placedBy: \"plan\" as const };"
+      }
+    },
+    {
+      "id": "r49-03",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "const visit = { session, place: { date }, placedBy: \"edit\" as const };",
+      "replace": "const placedBy = session.inBlockedTime ? (\"plan in blocked time\" as const) : (\"edit\" as const);\n      const visit = { session, place: { date }, placedBy };",
+      "change": "A missing session that the user had planned in blocked time still fits in the blocked hours of any day, so Keep everything is called untrue although no edit could place the session there.",
+      "ported": {
+        "find": "const visit = { session, place: { date }, ...BY_EDIT };",
+        "replace": "const placedBy = session.inBlockedTime ? (\"plan in blocked time\" as const) : (\"edit\" as const);\n      const visit = { session, place: { date }, ...BY_EDIT, placedBy };"
+      }
+    },
+    {
+      "id": "r49-04",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "return daysLeft.every((date) => {",
+      "replace": "return daysLeft.filter((date) => date !== session.date).every((date) => {",
+      "change": "Keep everything looks for room on the other days only, so a session that the proposal drops for no reason goes unnoticed when its own day is the only one with room."
+    },
+    {
+      "id": "r49-05",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "  return entries.every(({ session, state }) => {\n    const isLost = (state === \"ahead\" || state === \"missed\") && !kept.has(session.id);\n    if (!isLost || session.fixed) return true;\n    return daysLeft.every((date) => {",
+      "replace": "  const lost = entries.filter(({ session, state }) => {\n    const isLost = (state === \"ahead\" || state === \"missed\") && !kept.has(session.id);\n    return isLost && !session.fixed;\n  });\n  if (lost.length === 0) return true;\n  return lost.some(({ session }) => {\n    return daysLeft.every((date) => {",
+      "change": "Keep everything is taken for true as soon as one of the missing sessions has no room, although another missing one still fits."
+    },
+    {
+      "id": "r49-06",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "(log) => log.date === date)",
+      "replace": "(log) => log.date === date && log.plannedSessionId !== undefined)",
+      "change": "Easier days does not count a session that the user logged without a plan, so a day with that one and two more still counts as easy."
+    },
+    {
+      "id": "r49-07",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "  return after.every(({ place: { date } }) => {",
+      "replace": "  const dates = new Set([...after.map(({ place }) => place.date), ...request.logged.map((log) => log.date)]);\n  return [...dates].every((date) => {",
+      "change": "Easier days also judges the days on which nothing is left to do, so three sessions that were logged on a day that is over make the name untrue."
+    },
+    {
+      "id": "r49-08",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "const ahead = after.filter(({ place }) => place.date === date);",
+      "replace": "const ahead = after.filter(({ place, placedBy }) => place.date === date && placedBy !== \"note\");",
+      "change": "Easier days leaves out the sessions that the note adds or puts on a day, so a day with one of them and two more still counts as easy."
+    },
+    {
+      "id": "r49-09",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "Map<PlannedSessionId, string> {\n  return new Map(\n    placements.map(({ session, place }) => [session.id, `${place.date} ${place.start ?? \"\"}`]),",
+      "replace": "Map<PlannedSessionId, Placement[\"place\"]> {\n  return new Map(\n    placements.map(({ session, place }) => [session.id, place]),",
+      "change": "Smallest change compares the places as objects and not by their day and time, so a move that puts a session where it already is counts as a change."
+    },
+    {
+      "id": "r49-10",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "from.get(id) !== to.get(id)).length;\n}\n\nfunction placesOf(placements: readonly Placement[]): Map<PlannedSessionId, string> {\n  return new Map(\n    placements.map(({ session, place }) => [session.id, `${place.date} ${place.start ?? \"\"}`]),",
+      "replace": "{\n    const [a, b] = [from.get(id), to.get(id)];\n    const isLater = a?.start !== undefined && b?.start !== undefined && a.start !== b.start;\n    return a?.date !== b?.date || isLater;\n  }).length;\n}\n\nfunction placesOf(placements: readonly Placement[]): Map<PlannedSessionId, Placement[\"place\"]> {\n  return new Map(\n    placements.map(({ session, place }) => [session.id, place]),",
+      "change": "Smallest change compares two start times only when both are known, so a session that stays on its day and loses or gains a start time does not count as changed."
+    },
+    {
+      "id": "r49-11",
+      "file": "packages/engine/src/replan/ideas.ts",
+      "find": "accepted.every((other) => changesOf(week) <= changesOf(other));",
+      "replace": "accepted.every((other) => other.proposal.idea === \"lighter-week\" || changesOf(week) <= changesOf(other));",
+      "change": "Smallest change is not compared with the lighter week, so the name counts as true although the accepted lighter week changes fewer sessions."
+    },
+    {
+      "id": "r49-12",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "verdicts[index]?.kind === \"accepted\";",
+      "replace": "verdicts[index]?.kind !== \"rejected\";",
+      "change": "A withheld proposal counts as accepted when the engine judges a replan, so its name is judged and the smallest change is compared with it."
+    },
+    {
+      "id": "r49-13",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "({ idea }, index) => idea === \"lighter-week\" && isAccepted(index),",
+      "replace": "({ idea }, index) =>\n      idea === \"lighter-week\" && isAccepted(index) && verdicts[index]?.noteMentions !== \"nothing\",",
+      "change": "An accepted lighter week counts only when its own verdict mentions health, so the engine says that it is missing when the model reported the pain with another proposal of the replan."
+    },
+    {
+      "id": "r49-14",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "    const { id, sport, sportName, sessionType, tier, minutes } = session;\n    const sportText = sportName === undefined ? sport : foldLabel(sportName);\n    return JSON.stringify([\n      ...[id, sport,",
+      "replace": "    const { sport, sportName, sessionType, tier, minutes } = session;\n    const sportText = sportName === undefined ? sport : foldLabel(sportName);\n    return JSON.stringify([\n      ...[sport,",
+      "change": "Two weeks are compared without the IDs of their sessions, so a proposal that keeps the other one of two equal sessions counts as a repeat."
+    },
+    {
+      "id": "r49-15",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "isAccepted(index) && !doesWhatItSays(week, accepted) ? [index] : [],",
+      "replace": "isAccepted(index) &&\n      weeks.findIndex((each) => each === weeks[index]) === index &&\n      !doesWhatItSays(week, accepted)\n        ? [index]\n        : [],",
+      "change": "The name of a proposal that repeats an earlier one is not judged, although the same week can go by a true name first and an untrue one after."
+    },
+    {
+      "id": "r49-16",
+      "file": "packages/engine/src/replan/check-proposal.ts",
+      "find": "  const sessions = after.map(({ session, place }) => {\n    const { id, sport, sportName, sessionType, tier, minutes } = session;\n    const sportText = sportName === undefined ? sport : foldLabel(sportName);\n    return JSON.stringify([\n      ...[id, sport, sportText, foldLabel(sessionType), tier, minutes],\n      ...[place.date, place.start ?? \"\"],",
+      "replace": "  const sessions = after.map(({ session, place, placedBy }) => {\n    const { id, sport, sportName, sessionType, tier, minutes } = session;\n    const sportText = sportName === undefined ? sport : foldLabel(sportName);\n    return JSON.stringify([\n      ...[id, sport, sportText, foldLabel(sessionType), tier, minutes],\n      ...[place.date, place.start ?? \"\", placedBy],",
+      "change": "Two weeks also differ by who placed a session, so a proposal that moves a session to where another one reads it in the note does not count as a repeat."
+    },
+    {
+      "id": "r49-17",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "return after.map(({ session, place }) => ({",
+      "replace": "const isOpen = after.filter(({ placedBy }) => placedBy !== \"plan that has started\");\n  return isOpen.map(({ session, place }) => ({",
+      "change": "P1 and P2 leave out a session of today whose start time has passed, as if it were settled, so another session may go too close to it or a hard one may follow it tomorrow without a reason.",
+      "ported": {
+        "find": "return after.map(({ session, place }) => ({",
+        "replace": "const isOpen = after.filter(({ placedBy }) => placedBy !== \"plan that may be over\");\n  return isOpen.map(({ session, place }) => ({"
+      }
+    },
+    {
+      "id": "r49-18",
+      "file": "packages/engine/src/replan/preferences.ts",
+      "find": "    ...each,\n    hours: undefined,",
+      "replace": "    ...each,\n    tier: undefined,\n    hours: undefined,",
+      "change": "A session of next week has no tier in P2, so it gets no estimate from its sport and tier, and a hard Monday goes unnoticed when its session type is new.",
+      "ported": {
+        "find": "tier: session.tier,\n      hours: undefined,",
+        "replace": "tier: undefined,\n      hours: undefined,"
+      }
+    },
+    {
+      "id": "r49-19",
+      "file": "packages/engine/src/replan/expected-rating.ts",
+      "find": "log.ratings[area] ?? []",
+      "replace": "log.ratings[area] || []",
+      "change": "The average leaves out a rating of 0 as if the user had left the area blank, so an area that some sessions do not strain at all is expected to rate too high."
+    },
+    {
+      "id": "r49-20",
+      "file": "packages/engine/src/record/sport.ts",
+      "find": "foldLabel(a.sportName) === foldLabel(b.sportName)",
+      "replace": "foldLabel(a.sportName) === b.sportName.toLowerCase()",
+      "change": "Only the first of two sport names loses its accents, so a session of Pádel does not find what was logged or blocked for padel, although the other way round works."
+    }
+  ]
+}

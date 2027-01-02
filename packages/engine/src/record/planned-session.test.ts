@@ -53,7 +53,7 @@ test("the tiers are key, supporting, and optional", () => {
   for (const tier of ["Key", "A", "priority", ""]) expect(isTier(tier)).toBe(false);
 });
 
-test("a planned session needs its minutes, so that it can be fitted to a slot", () => {
+test("a planned session needs its minutes, so that it can be fitted to a day", () => {
   const { minutes: _, ...withoutMinutes } = entered;
   // @ts-expect-error minutes are required for every planned session (D40)
   expect(fieldsOf(toPlannedSession(withoutMinutes))).toEqual(["minutes"]);

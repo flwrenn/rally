@@ -30,12 +30,13 @@ Run `pnpm check` before you push. The CI job `offline` runs the same command. Th
 - Browser tests are in `apps/web/browser`, one `*.flow.ts` file per kind of flow. `plan` and `log` hold the flows of a plan and its logs, `failure` holds what goes wrong with them, and `unplanned` holds a session that was never planned, with its failures. A new kind, such as editing and deleting, gets a file of its own, also with its failures. `week.ts` holds what a person does on the screen, so that a test reads as a list of steps. `pnpm check` checks their types and does not run them. `pnpm test:browser` does ([how](../CONTRIBUTING.md#run-the-browser-tests)).
 - Each browser test gets an empty week, `week`, in which today is Wednesday, and the empty week after it. Put its sessions there, and never delete one that it did not add. End a flow that saves with `expectSaved`, which compares every session of the week on the screen and again after a refresh, so that a lost or doubled log fails the test.
 - **Never change a committed migration.** Change `packages/db/src/schema.ts` and generate a new one. From milestone 2 the laptop holds real data.
+- **`pnpm score` scores the rule engine.** It runs the scenarios, generated weeks against an independent checker, every planted bug, and `pnpm check`, on the committed head. CI does not run it, because the planted bugs take about half an hour. `packages/engine/proof/README.md` says what each part proves.
 - **A gate that has never been seen to fail is not a gate.** Where practical, test the gate. `scripts/check-engine-purity.sh` has a fixture of planted violations, and the check fails if the gate passes that fixture.
 
 ## Evals
 
 - **Write a scenario before the code it judges.** A scenario in the repo is invented. The owner's retold weeks stay in a folder of the owner's checkout that git ignores (D69 in `docs/DECISIONS.md`).
-- A scenario is one week: the plan, the sessions done, the availability, the note, and the day of the request. It adds past logged sessions when a rule reads them. It has automatic checks that every limit holds, plus two or three written expectations.
+- A scenario is one week: the plan, the sessions done, the blocked times, the note, and the day of the request. It adds past logged sessions when a rule reads them. It has automatic checks that every limit holds, plus two or three written expectations.
 - A scenario is typed code in `packages/engine`, built with the engine's own types (D69).
 - **Rule tests run on every push**, inside `pnpm check`.
 - **The model scenario suite runs on demand.** It saves its report in the repo, and the report names the model that produced it. A report without a model name is not a result.
