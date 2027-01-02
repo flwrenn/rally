@@ -38,11 +38,12 @@ function tableUnder(heading: string, kind: string): string[] {
   });
 }
 
-/** Every list item with the label, however it is indented and whatever its bullet is. */
+/** Every list item that starts with the label, whatever its bullet, its indent and its emphasis. */
 function wordsOf(language: string): string[] {
   return text.split("\n").flatMap((line) => {
-    const [, label, words] = /^\s*(?:[-*+]|\d+[.)])\s+\*\*(.+?):?\*\*:?\s*(.*)$/.exec(line) ?? [];
-    return label === language ? [`${language} words: ${words}`] : [];
+    const [, item = ""] = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(line) ?? [];
+    const [label, ...words] = item.replace(/[*_`]/g, "").split(":");
+    return label === language ? [`${language} words: ${words.join(":").trim()}`] : [];
   });
 }
 

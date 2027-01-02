@@ -1,43 +1,48 @@
 import { expect, test } from "vitest";
-import type { ScenarioCase } from "../scenarios/build.ts";
 import { SCENARIOS } from "../scenarios/index.ts";
 import { check } from "../testing/check.ts";
-import type { Assumption } from "./proposal.ts";
-import { type ReplanRequest, toReplanRequest } from "./request.ts";
+import { toReplanRequest } from "./request.ts";
 
-/** The same object with each field hidden from a spread, and with one more that nobody may read. */
-function odd<T extends object>(given: T): T {
-  const hidden = Object.entries(given).map(([name, value]) => [name, { value }] as const);
-  const stray = {
-    enumerable: true,
-    get: () => {
-      throw new Error("a stray field was read");
-    },
-  };
-  return Object.defineProperties({}, { ...Object.fromEntries(hidden), aheadId: stray }) as T;
+const trap = (name: string, enumerable: boolean): PropertyDescriptor => ({
+  enumerable,
+  get: () => {
+    throw new Error(`${name} was read`);
+  },
+});
+
+/**
+ * The same value, all the way down, with each field hidden from a spread. Each
+ * object also has a field that no type knows, and the ones that its type rules
+ * out, and nobody may read any of them.
+ */
+function odd<T>(given: T): T {
+  if (Array.isArray(given)) return given.map(odd) as T;
+  if (typeof given !== "object" || given === null) return given;
+  const hidden = Object.entries(given).map(([name, value]) => [name, { value: odd(value) }]);
+  const ruledOut = [
+    ...("sport" in given && given.sport !== "other" ? ["sportName"] : []),
+    ...("fixed" in given && !given.fixed ? ["cantAttend"] : []),
+  ].map((name) => [name, trap(name, false)]);
+  const fields = Object.fromEntries([...hidden, ...ruledOut, ["aheadId", trap("aheadId", true)]]);
+  return Object.defineProperties({}, fields) as T;
 }
 
-const LISTS = ["slots", "plan", "logged", "earlierPlan"];
-
-/** The same case, with odd objects in place of the sessions and slots that the note names. */
-function withOddParts(one: ScenarioCase): ScenarioCase {
-  const assumptions = one.proposal.assumptions.map((each): Assumption => {
-    if (each.kind === "add-slot") return { ...each, slot: odd(each.slot) };
-    if (each.kind !== "add-session") return each;
-    const session = odd(each.session);
-    return each.slot ? { ...each, session, slot: odd(each.slot) } : { ...each, session };
-  });
-  return { ...one, proposal: { ...one.proposal, assumptions } };
-}
-
-test("what a session or a slot carries beyond its known fields changes nothing", () => {
+test("what an object carries beyond its known fields changes nothing", () => {
   for (const { request, cases } of SCENARIOS) {
-    const fields = Object.entries(request).map(([name, value]) => [
-      name,
-      LISTS.includes(name) && Array.isArray(value) ? value.map(odd) : value,
-    ]);
-    const given = Object.fromEntries(fields) as ReplanRequest;
-    expect(toReplanRequest(given).ok).toBe(true);
-    check(given, ...cases.map(withOddParts));
+    const given = odd(request);
+    const parsed = toReplanRequest(given);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+    const oddCases = cases.map((each) => ({ ...each, proposal: odd(each.proposal) }));
+    check(given, ...oddCases);
+    check(parsed.value, ...oddCases);
+  }
+});
+
+test("the odd copy is odd", () => {
+  const given = odd({ sport: "gym", fixed: false, minutes: 60 });
+  expect(Object.keys(given)).toEqual(["aheadId"]);
+  expect(given.minutes).toBe(60);
+  for (const name of ["aheadId", "sportName", "cantAttend"]) {
+    expect(() => Reflect.get(given, name)).toThrow(`${name} was read`);
   }
 });

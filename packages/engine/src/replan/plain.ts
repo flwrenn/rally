@@ -37,12 +37,16 @@ function plainSlot({ id, date, start, end, sports }: Slot): Slot {
 
 /** The same request without anything that its objects carry beyond the known fields. */
 export function plainRequest(request: ReplanRequest): ReplanRequest {
+  const { weekStart, requestedOn, note, continuesPastEmergency } = request;
   return {
-    ...request,
+    weekStart,
+    requestedOn,
     slots: request.slots.map(plainSlot),
     plan: request.plan.map(plainWeekSession),
     logged: request.logged.map(plainLog),
     earlierPlan: request.earlierPlan.map(plainPlanned),
+    ...(note === undefined ? {} : { note }),
+    ...(continuesPastEmergency === undefined ? {} : { continuesPastEmergency }),
   };
 }
 
@@ -54,7 +58,9 @@ function plainAssumption(each: Assumption): Assumption {
   return slot === undefined ? plain : { ...plain, slot: plainSlot(slot) };
 }
 
-/** The same proposal, with plain sessions and slots in place of those that the note names. */
+/** The same proposal without anything that its objects carry beyond the known fields. */
 export function plainProposal(proposal: Proposal): Proposal {
-  return { ...proposal, assumptions: proposal.assumptions.map(plainAssumption) };
+  const { week, edits, exceptions, noteMentions } = proposal;
+  const assumptions = proposal.assumptions.map(plainAssumption);
+  return { week, assumptions, edits, exceptions, noteMentions };
 }
