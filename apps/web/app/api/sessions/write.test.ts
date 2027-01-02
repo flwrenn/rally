@@ -105,7 +105,8 @@ test.each([
   { sportName: "Padel" },
   { sport: "other", sportName: "Gym" },
   { userId: "other-user" },
-  { id: newPlannedSessionId() },
+  { id: "plan-1" },
+  { id: newPlannedSessionId().toUpperCase() },
   { confirmation: { kind: "entered" } },
 ])("invalid or server-owned fields are rejected: %j", async (fields) => {
   const before = await list();
@@ -132,6 +133,53 @@ test.each([
   const change = { ...entry, id: saved.id, revision: 1, minutes: 60, ...fields };
   expect((await write("PUT", change)).status).toBe(400);
   expect(await list()).toStrictEqual(before);
+});
+
+/** Adds planned sessions as a user of their own. */
+function adder(name: string) {
+  if (!isUserId(name)) throw new Error("the test made a user id the record refuses");
+  const signedIn = signedInAs(name);
+  const range = new Request(`${endpoint}?from=2026-01-05&to=2026-01-11`);
+  return {
+    add: (fields: object) =>
+      writeSession(request("POST", { ...entry, ...fields }), database.db, signedIn),
+    planned: async () => (await (await listSessions(range, database.db, signedIn)).json()).planned,
+  };
+}
+
+test("a repeat under the same id adds nothing, and is answered with what is stored", async () => {
+  const { add, planned } = adder("presses-twice");
+  const id = newPlannedSessionId();
+  const first = await add({ id });
+  expect(first.status).toBe(201);
+  const stored = await first.json();
+  expect(stored).toMatchObject({ ...entry, id, revision: 1 });
+
+  for (const repeat of [await add({ id }), await add({ id, date: "2026-01-06", minutes: 50 })]) {
+    expect(repeat.status).toBe(200);
+    expect(await repeat.json()).toStrictEqual(stored);
+  }
+  expect(await planned()).toStrictEqual([stored]);
+});
+
+test("two like sessions under ids of their own are both added", async () => {
+  const { add, planned } = adder("plans-two");
+  const ids = [newPlannedSessionId(), newPlannedSessionId()];
+  for (const id of ids) expect((await add({ id })).status).toBe(201);
+  const saved = (await planned()).map(({ id }: { id: string }) => id);
+  expect(saved.sort()).toStrictEqual(ids.sort());
+});
+
+test("the id of another user's planned session is refused without a word about it", async () => {
+  const [mine, theirs] = [adder("guesses"), adder("is-guessed")];
+  const id = newPlannedSessionId();
+  await theirs.add({ id, sessionType: "Private session" });
+
+  const response = await mine.add({ id });
+  expect(response.status).toBe(500);
+  expect(await response.json()).toStrictEqual({ error: "database call failed" });
+  expect(await mine.planned()).toStrictEqual([]);
+  expect(await theirs.planned()).toMatchObject([{ id, sessionType: "Private session" }]);
 });
 
 function signedInAs(userId: UserId): () => Promise<CurrentUser> {
