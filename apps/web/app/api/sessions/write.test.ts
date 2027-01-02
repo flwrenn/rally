@@ -106,7 +106,7 @@ test.each([
   { sport: "other", sportName: "Gym" },
   { userId: "other-user" },
   { id: "plan-1" },
-  { id: newPlannedSessionId().toUpperCase() },
+  { id: "E125F0FE-C44F-4F17-BDFB-FF38E08DEED4" },
   { confirmation: { kind: "entered" } },
 ])("invalid or server-owned fields are rejected: %j", async (fields) => {
   const before = await list();
