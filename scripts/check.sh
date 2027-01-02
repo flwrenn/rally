@@ -42,17 +42,30 @@ done
 step "Rule table"
 node scripts/check-rule-table.ts
 
-step "Rule table gate rejects a changed rule"
+step "Rule table gate rejects a changed document"
 changed_rules=$(mktemp)
-sed 's/| Convention | Coaching convention | None |/| Trial evidence | Coaching convention | None |/' docs/RULES.md >"$changed_rules"
-code=0
-node scripts/check-rule-table.ts "$changed_rules" >/dev/null 2>&1 || code=$?
+rejects() {
+	code=0
+	node scripts/check-rule-table.ts "$changed_rules" >/dev/null 2>&1 || code=$?
+	if [ "$code" -ne 1 ]; then
+		echo "The rule table gate exited $code for a document with $1. It must exit 1." >&2
+		exit 1
+	fi
+	echo "rejected: $1"
+}
+l4='| Convention | Coaching convention | None |'
+sed "s/$l4/| Trial evidence | Coaching convention | None |/" docs/RULES.md >"$changed_rules"
+rejects "a raised evidence grade"
+sed "s/$l4/| Convention | Design choice | None |/" docs/RULES.md >"$changed_rules"
+rejects "another basis"
+awk '1; /^\| L5 \|/ { print "| **L6** | A new limit. | Convention | Design choice | None |" }' \
+	docs/RULES.md >"$changed_rules"
+rejects "a rule that the engine lacks"
+awk '1; /^\| L4 \|/' docs/RULES.md >"$changed_rules"
+rejects "a rule that stands there twice"
+awk '1; /^- \*\*English:\*\* / { print "- **English:** dizzy spell" }' docs/RULES.md >"$changed_rules"
+rejects "a second list of words"
 rm -f "$changed_rules"
-if [ "$code" -ne 1 ]; then
-	echo "The rule table gate exited $code for a document with a raised grade. It must exit 1." >&2
-	exit 1
-fi
-echo "rejected: a raised evidence grade"
 
 step "Dependency direction"
 node scripts/check-dependency-direction.ts
