@@ -62,3 +62,8 @@ export function isSameSport(a: SessionSport, b: SessionSport): boolean {
   if (a.sport !== "other" || b.sport !== "other") return a.sport === b.sport;
   return foldLabel(a.sportName) === foldLabel(b.sportName);
 }
+
+/** The sport of a session and nothing else that its object carries. */
+export function sportOf({ sport, sportName }: SessionSport): SessionSport {
+  return sport === "other" ? { sport, sportName } : { sport };
+}

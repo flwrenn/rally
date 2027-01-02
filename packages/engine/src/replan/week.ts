@@ -2,6 +2,7 @@ import type { PlannedSessionId } from "../record/ids.ts";
 import type { LoggedSession } from "../record/logged-session.ts";
 import type { PlannedSession } from "../record/planned-session.ts";
 import { isSameSport, type SessionSport } from "../record/sport.ts";
+import { plainProposal, plainRequest } from "./plain.ts";
 import type { Assumption, Edit, NamedSession, Proposal } from "./proposal.ts";
 import { isInWeek, type ReplanRequest, type WeekSession } from "./request.ts";
 import type { Slot, SlotId } from "./slot.ts";
@@ -63,7 +64,8 @@ export function isBlank(text: string): boolean {
   return /^[\s\p{White_Space}\p{Default_Ignorable_Code_Point}]*$/u.test(text);
 }
 
-export function toReplanWeek(request: ReplanRequest, proposal: Proposal): ReplanWeek {
+export function toReplanWeek(given: ReplanRequest, offered: Proposal): ReplanWeek {
+  const [request, proposal] = [plainRequest(given), plainProposal(offered)];
   // Without a note there is nothing that an assumption could come from (D63).
   const assumptions = isBlank(request.note ?? "") ? [] : proposal.assumptions;
   const slots = [

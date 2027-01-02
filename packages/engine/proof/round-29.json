@@ -146,7 +146,8 @@
       "change": "Folding a label removes marks only after a letter, so a sport named with an emoji that carries the invisible variation sign, as phones type it, does not match the same emoji without it.",
       "ported": {
         "find": "    .replace(/[\\u0300-\\u036f]/gu, \"\");",
-        "replace": "    .replace(/(\\p{L})[\\u0300-\\u036f]+/gu, \"$1\");"
+        "replace": "    .replace(/(\\p{L})[\\u0300-\\u036f]+/gu, \"$1\");",
+        "change": "Folding a label removes accents only after a letter. The variation sign of the first version is no accent any more, so the example is now an emoji that carries an accent, which does not match the same emoji without it."
       }
     },
     {

@@ -34,8 +34,9 @@ type Bug = {
   find: string;
   replace: string;
   change: string;
-  /** The same mistake in the code as it stands now, when that code was rewritten since. */
-  ported?: { file?: string; find: string; replace: string };
+  /** The same mistake in the code as it stands now, when that code was rewritten since. Its `change`
+   * gives a new example, when the first one no longer shows the mistake. */
+  ported?: { file?: string; find: string; replace: string; change?: string };
   /** Why the mistake can no longer be made, when the rule it broke has changed. */
   retired?: string;
 };
