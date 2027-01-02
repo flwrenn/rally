@@ -216,12 +216,14 @@ function Plan() {
       if (unsure === kept.current) kept.current = undefined;
       else {
         tried.current = undefined;
+        // The log says nothing about a planned session that the form tried since.
+        const isLast = triedKind.current === "log";
         // Entries that are not in the log stay. The next try says what became of them.
-        if (form !== undefined && same) {
+        if (form !== undefined && same && isLast) {
           setAdding(undefined);
           focusNext.current = TITLE;
         }
-        setFormSettled(triedKind.current === "log");
+        setFormSettled(isLast);
       }
       setNotice((said) => said?.replace(UNCONFIRMED, "").trim());
       foundWords.current = { id: log.id, words: savedWords(log, !same) };
