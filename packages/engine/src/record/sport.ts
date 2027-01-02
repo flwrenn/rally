@@ -64,6 +64,8 @@ export function isSameSport(a: SessionSport, b: SessionSport): boolean {
 }
 
 /** The sport of a session and nothing else that its object carries. */
-export function sportOf({ sport, sportName }: SessionSport): SessionSport {
-  return sport === "other" ? { sport, sportName } : { sport };
+export function sportOf(session: SessionSport): SessionSport {
+  return session.sport === "other"
+    ? { sport: session.sport, sportName: session.sportName }
+    : { sport: session.sport };
 }

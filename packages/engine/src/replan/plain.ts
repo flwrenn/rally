@@ -40,13 +40,18 @@ function plainSpan({ date, start, end, sports }: BlockedTime): BlockedTime {
 
 /** The same request without anything that its objects carry beyond the known fields. */
 export function plainRequest(request: ReplanRequest): ReplanRequest {
+  const { weekStart, requestedOn, requestedAt, note, continuesPastEmergency } = request;
   return {
-    ...request,
+    weekStart,
+    requestedOn,
+    requestedAt,
     blocked: request.blocked.map(plainSpan),
     plan: request.plan.map(plainWeekSession),
     logged: request.logged.map(plainLog),
     earlierPlan: request.earlierPlan.map(plainPlanned),
     nextPlan: request.nextPlan.map(plainPlanned),
+    ...(note === undefined ? {} : { note }),
+    ...(continuesPastEmergency === undefined ? {} : { continuesPastEmergency }),
   };
 }
 
@@ -56,7 +61,9 @@ function plainAssumption(each: Assumption): Assumption {
     : each;
 }
 
-/** The same proposal, with plain sessions in place of those that the note adds. */
+/** The same proposal without anything that its objects carry beyond the known fields. */
 export function plainProposal(proposal: Proposal): Proposal {
-  return { ...proposal, assumptions: proposal.assumptions.map(plainAssumption) };
+  const { idea, edits, exceptions, noteMentions } = proposal;
+  const assumptions = proposal.assumptions.map(plainAssumption);
+  return { idea, assumptions, edits, exceptions, noteMentions };
 }

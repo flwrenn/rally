@@ -15,8 +15,12 @@ import { isBlank, type ReplanWeek, toReplanWeek } from "./week.ts";
 
 /** Judges a proposal by every rule. "How the engine reads the rules" in docs/RULES.md says how. */
 export function checkProposal(request: ReplanRequest, proposal: Proposal): Verdict {
+  return judge(request, proposal, proposal.noteMentions);
+}
+
+function judge(request: ReplanRequest, proposal: Proposal, reading: NoteMention): Verdict {
   // Either signal is enough (D64).
-  const noteMentions = mostSerious([mentionIn(request.note ?? ""), proposal.noteMentions]);
+  const noteMentions = mostSerious([mentionIn(request.note ?? ""), reading]);
   if (noteMentions === "emergency" && !request.continuesPastEmergency) {
     return { kind: "withheld", noteMentions, breaks: [{ rule: "L5", sessionIds: [] }] };
   }
@@ -41,8 +45,8 @@ function mostSerious(readings: readonly NoteMention[]): NoteMention {
 /** Judges the proposals of one replan together (D85). */
 export function checkProposals(request: ReplanRequest, proposals: readonly Proposal[]): Review {
   // They all answer one note, so an emergency sign that one of them reads withholds them all.
-  const noteMentions = mostSerious(proposals.map((proposal) => proposal.noteMentions));
-  const verdicts = proposals.map((each) => checkProposal(request, { ...each, noteMentions }));
+  const reading = mostSerious(proposals.map(({ noteMentions }) => noteMentions));
+  const verdicts = proposals.map((proposal) => judge(request, proposal, reading));
   const judged = proposals.map((proposal) => toReplanWeek(request, proposal));
   const weeks = judged.map(weekAfter);
   const isAccepted = (index: number) => verdicts[index]?.kind === "accepted";

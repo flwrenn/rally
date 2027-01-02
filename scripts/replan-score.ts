@@ -361,7 +361,9 @@ async function scoreBugs(chosen: readonly Round[]): Promise<boolean> {
     );
     for (const { bug, caughtBy, problem } of own) {
       if (caughtBy.length === 0)
-        console.log(`   not caught: ${bug.id}, ${bug.change} ${problem ?? ""}`);
+        console.log(
+          `   not caught: ${bug.id}, ${bug.ported?.change ?? bug.change} ${problem ?? ""}`,
+        );
     }
     allCaught &&= caught.length === own.length && bugs.length >= 20;
   }
