@@ -50,8 +50,6 @@ function rewrite(asked: Asked, to: (field: string, value: Value, at: number) => 
 }
 
 function judge(title: string, { request, proposal }: Asked): boolean {
-  const spans = [...request.blocked, ...proposal.assumptions].filter((each) => "end" in each);
-  if (spans.some(({ start, end }) => end <= start)) return false;
   const parsed = toReplanRequest(request);
   if (!parsed.ok) return false;
   compare(parsed.value, proposal, () => title);

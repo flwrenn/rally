@@ -138,9 +138,9 @@ test("a reason with a constant or a match of a pattern in it, or of a length fro
   for (const text of new Set(texts)) {
     for (const why of [text, ` ${text}`, `${text}\n`, `Because ${text} P1`]) {
       for (const reasons of [
-        [because("P1", "jog", why)],
-        [because("P1", "jog", why), because("P2", "jog", "Invented.")],
-        [because("P1", "jog", "Invented."), because("P2", "next", why)],
+        [because("P1 lift jog", why)],
+        [because("P1 lift jog", why), because("P2 jog next", "Invented.")],
+        [because("P1 lift jog", "Invented."), because("P2 jog next", why)],
       ]) {
         const edits = [{ ...move("next", "sun"), reason: why }];
         const { proposal } = propose("", accepted(), { because: reasons, edits });
@@ -252,11 +252,11 @@ test("as many of something as a constant says", () => {
   for (const count of all) {
     const many = <T>(make: (index: number) => T): T[] =>
       Array.from({ length: count }, (_, index) => make(index));
-    const reasons = many(() => because("P2", "jog"));
+    const reasons = many(() => because("P2 lift jog"));
     for (const exceptions of [
       reasons,
-      [...reasons, because("P1", "jog")],
-      [because("P1", "jog"), ...reasons],
+      [...reasons, because("P1 lift jog")],
+      [because("P1 lift jog"), ...reasons],
     ]) {
       compare(request, { ...nothing, exceptions }, () => `${count} reasons`);
     }

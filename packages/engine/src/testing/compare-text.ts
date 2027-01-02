@@ -11,7 +11,6 @@ import {
 import {
   accepted,
   add,
-  because,
   block,
   blocked,
   cannotAttend,
@@ -118,8 +117,9 @@ function compareIds(mine: string, theirs: string, title: string): void {
   });
   const proposals: Parameters<typeof propose>[2][] = [
     {},
-    { because: [because("P2", mine)] },
-    { because: [because("P2", theirs)] },
+    ...[[one], [other], [one, other], [other, one], [one, one]].map((sessionIds) => {
+      return { because: [{ rule: "P2" as const, sessionIds, why: "Invented." }] };
+    }),
     { edits: [drop(mine)] },
     { edits: [drop(theirs)] },
     { edits: [move(theirs, "thu"), drop(mine)] },

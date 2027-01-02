@@ -5,6 +5,7 @@ import {
   type Edit,
   type Proposal,
   type ReplanRequest,
+  RULES,
   type Verdict,
 } from "../index.ts";
 import { toDay } from "../replan/request.ts";
@@ -22,17 +23,18 @@ function toWeek(request: ReplanRequest, { assumptions }: Proposal): Week {
   return { request, assumptions: request.note?.trim() ? assumptions : [] };
 }
 
-/** Every preference has a reason, so that only a limit can refuse the proposal. */
+/** Judges the edits with no reason for a preference, so the breaks of a sound week name those alone. */
 function judge({ request, assumptions }: Week, edits: readonly Edit[]): Verdict {
-  const added = assumptions.flatMap((each) => (each.kind === "add-session" ? [each.session] : []));
-  const exceptions = [...request.plan, ...added].flatMap(({ id }) =>
-    (["P1", "P2", "P3"] as const).map((rule) => ({ rule, sessionId: id, why: "A reason." })),
-  );
-  const proposal = { idea: "keep-everything", assumptions, edits, exceptions } as const;
+  const proposal = { idea: "keep-everything", assumptions, edits, exceptions: [] } as const;
   return checkProposal(
     { ...request, continuesPastEmergency: true },
     { ...proposal, noteMentions: "nothing" },
   );
+}
+
+/** The engine judges the preferences last, so a break of one means that every limit holds. */
+function breaksNoLimit({ breaks }: Verdict): boolean {
+  return breaks.every(({ rule }) => RULES[rule].kind === "preference");
 }
 
 /** The sessions that no edit may touch: the done ones, the ones that have started, and the note's. */
@@ -50,7 +52,7 @@ function settledIn({ request, assumptions }: Week): ReplanRequest["plan"] {
 function noteCanHold(week: Week): boolean {
   const request = { ...week.request, blocked: [], plan: settledIn(week) };
   const isAllowed = judge(week, []).breaks.every(({ rule }) => rule !== "L1");
-  return isAllowed && judge({ ...week, request }, []).kind === "accepted";
+  return isAllowed && breaksNoLimit(judge({ ...week, request }, []));
 }
 
 /** What to try with each session. Dropping only makes a week easier, except for a key session. */
@@ -64,7 +66,8 @@ function waysToEdit(week: Week): (Edit | undefined)[][] {
     const shared = { sessionId: session.id, reason: "A reason." };
     const drop = { kind: "drop", ...shared } as const;
     if (session.fixed) return [undefined, drop];
-    if (session.tier !== "key") return [drop];
+    // A session of today may be over, and then no edit may touch it (D99).
+    if (session.tier !== "key") return session.date === requestedOn ? [drop, undefined] : [drop];
     return [
       drop,
       undefined,
@@ -75,7 +78,7 @@ function waysToEdit(week: Week): (Edit | undefined)[][] {
 
 function hasWayOut(week: Week, ways = waysToEdit(week), edits: readonly Edit[] = []): boolean {
   const [next, ...rest] = ways;
-  if (next === undefined) return judge(week, edits).kind === "accepted";
+  if (next === undefined) return breaksNoLimit(judge(week, edits));
   return next.some((edit) => hasWayOut(week, rest, edit ? [...edits, edit] : edits));
 }
 

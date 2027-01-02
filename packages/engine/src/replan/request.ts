@@ -86,6 +86,9 @@ export function toReplanRequest(input: ReplanRequestInput): Parsed<ReplanRequest
   if (new Date(weekStart).getUTCDay() !== 1) {
     issues.push({ field: "weekStart", problem: "must be a Monday" });
   }
+  if (!isCalendarDate(toDay(weekStart, 6))) {
+    issues.push({ field: "weekStart", problem: "must start a week that ends by 9999-12-31" });
+  }
   if (!isInWeek(weekStart, requestedOn)) {
     issues.push({ field: "requestedOn", problem: "must be a day of the week" });
   }
@@ -98,6 +101,9 @@ export function toReplanRequest(input: ReplanRequestInput): Parsed<ReplanRequest
   if (plan.some(({ date }) => !isInWeek(weekStart, date))) {
     issues.push({ field: "plan", problem: "must be in the week" });
   }
+  if (earlierPlan.some(({ date }) => date >= weekStart)) {
+    issues.push({ field: "earlierPlan", problem: "must be before the week" });
+  }
   const isNextWeek = ({ date }: PlannedSession) =>
     daysBetween(weekStart, date) >= 7 && daysBetween(weekStart, date) < 14;
   if (!nextPlan.every(isNextWeek)) {
@@ -108,6 +114,9 @@ export function toReplanRequest(input: ReplanRequestInput): Parsed<ReplanRequest
   );
   for (const id of repeated(carriedOut)) {
     issues.push({ field: "logged", problem: `must carry out ${id} at most once` });
+  }
+  for (const id of repeated(logged.map((session) => session.id))) {
+    issues.push({ field: "logged", problem: `must not repeat the ID ${id}` });
   }
   if (logged.some((session) => session.date > requestedOn)) {
     issues.push({ field: "logged", problem: "must not be after the day of the request" });

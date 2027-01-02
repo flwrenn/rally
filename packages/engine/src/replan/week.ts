@@ -7,10 +7,12 @@ import {
   BY_EDIT,
   type ClosedHours,
   type Hours,
+  hasRoom,
   hoursOf,
   misfits,
   overlaps,
   type PlacedBy,
+  seenFrom,
   type Visit,
 } from "./day.ts";
 import type { AddedSession, Assumption, Proposal } from "./proposal.ts";
@@ -50,10 +52,16 @@ export type ReplanWeek = {
   readonly after: readonly Placement[];
 };
 
+/** Whether a text holds nothing that anyone can see. \s alone leaves out U+0085 and U+200B. */
+export function isBlank(text: string): boolean {
+  return /^[\s\p{White_Space}\p{Default_Ignorable_Code_Point}]*$/u.test(text);
+}
+
 export function toReplanWeek(request: ReplanRequest, proposal: Proposal): ReplanWeek {
   // Without a note there is nothing that an assumption could come from (D63).
-  const assumptions = request.note?.trim() ? proposal.assumptions : [];
-  const entries = request.plan.map((session) => toEntry(session, request, assumptions));
+  const assumptions = isBlank(request.note ?? "") ? [] : proposal.assumptions;
+  const closed = closedHours(request, assumptions);
+  const entries = request.plan.map((session) => toEntry(session, request, assumptions, closed));
   const added = assumptions.flatMap((each) => (each.kind === "add-session" ? [each.session] : []));
   const joining = added.map(
     (each): Placement => ({
@@ -76,7 +84,7 @@ export function toReplanWeek(request: ReplanRequest, proposal: Proposal): Replan
     entries,
     added,
     orders: assumptions.filter((each) => each.kind === "order"),
-    closed: closedHours(request, assumptions, entries),
+    closed,
     daysLeft: Array.from({ length: 7 }, (_, index) => toDay(request.weekStart, index)).filter(
       (date) => date >= request.requestedOn,
     ),
@@ -93,10 +101,11 @@ function toEntry(
   session: WeekSession,
   request: ReplanRequest,
   assumptions: readonly Assumption[],
+  closed: ClosedHours,
 ): Entry {
   const { logged, requestedOn } = request;
-  const log = logged.find((each) => each.plannedSessionId === session.id);
-  const placedBy = placedByPlan(session, request);
+  const log = logOf(session, logged);
+  const placedBy = placedByPlan(session, request, closed);
   const stays = session.fixed || isSettled({ placedBy });
   const planned = { session, place: placeOf(session), placedBy, stays, log };
   if (log !== undefined) return { ...planned, state: "done" };
@@ -118,15 +127,33 @@ function toEntry(
   }
 }
 
-/** What the plan's own day and time mean, for a session that is still ahead (D92, D93). */
+function logOf({ id }: WeekSession, logged: readonly LoggedSession[]): LoggedSession | undefined {
+  return logged.find((each) => each.plannedSessionId === id);
+}
+
+/** What the plan's own day and time mean, for a session that is still ahead (D92, D93, D99). */
 function placedByPlan(
-  { date, start, inBlockedTime }: WeekSession,
+  session: WeekSession,
   { requestedOn, requestedAt }: ReplanRequest,
+  closed: ClosedHours,
 ): Entry["placedBy"] {
-  if (date === requestedOn && start !== undefined && start < requestedAt) {
-    return "plan that has started";
-  }
+  const { date, start, inBlockedTime } = session;
+  const isLate = start === undefined ? isTooLate(session, closed) : start < requestedAt;
+  if (date === requestedOn && isLate) return "plan that may be over";
   return inBlockedTime ? "plan in blocked time" : "plan";
+}
+
+/** Whether a session had room on its day, and lost it to the hours that have passed and not to the note. */
+function isTooLate(session: WeekSession, closed: ClosedHours): boolean {
+  const { date, minutes, inBlockedTime } = session;
+  const passed = closed.passed(date);
+  const planned = inBlockedTime ? [] : closed.template(session, date);
+  const noted = inBlockedTime ? closed.blockedByNote(session, date) : closed.blocked(session, date);
+  return (
+    hasRoom(minutes, planned) &&
+    !hasRoom(minutes, [...planned, ...passed]) &&
+    !hasRoom(minutes, [...noted, ...passed])
+  );
 }
 
 function isAbout(assumption: Assumption, session: WeekSession, today: CalendarDate): boolean {
@@ -144,9 +171,8 @@ function isAbout(assumption: Assumption, session: WeekSession, today: CalendarDa
 }
 
 function closedHours(
-  { blocked, requestedOn, requestedAt }: ReplanRequest,
+  { blocked, requestedOn, requestedAt, plan, logged }: ReplanRequest,
   assumptions: readonly Assumption[],
-  entries: readonly Entry[],
 ): ClosedHours {
   const template = blocked.map((span) => ({ ...span, kind: "block" as const }));
   const fromNote = assumptions.flatMap((each) =>
@@ -154,11 +180,15 @@ function closedHours(
   );
   const passed = { from: 0, to: minuteOfDay(requestedAt) };
   return {
+    template: blockedHours(template),
     blocked: blockedHours([...template, ...fromNote]),
     blockedByNote: blockedHours(fromNote),
     passed: (date) => (date === requestedOn && passed.to > 0 ? [passed] : []),
     done: (date) =>
-      entries.flatMap((entry) => (entry.log?.date === date && doneHours(entry)) || []),
+      plan.flatMap((session) => {
+        const hours = doneHours({ session, log: logOf(session, logged) });
+        return hours === undefined ? [] : [seenFrom(date, session.date, hours)];
+      }),
   };
 }
 
@@ -172,8 +202,10 @@ function blockedHours(
     let closed: Hours[] = [];
     for (const { kind, start, end } of changes.filter(counts)) {
       const span = { from: minuteOfDay(start), to: minuteOfDay(end) };
-      closed =
-        kind === "block" ? closed.concat(span) : closed.flatMap((each) => without(each, span));
+      // Such a span has no minute in it. toBlockedTime refuses it, and the model may still name it.
+      if (span.from >= span.to) continue;
+      if (kind === "block") closed.push(span);
+      else closed = closed.flatMap((each) => without(each, span));
     }
     return closed;
   };
@@ -189,13 +221,13 @@ function without(hours: Hours, out: Hours): Hours[] {
 }
 
 /** The hours that a done session took, when it was done on its own day and has a start time. */
-export function doneHours({ session, log }: Entry): Hours | undefined {
+export function doneHours({ session, log }: Pick<Entry, "session" | "log">): Hours | undefined {
   return log?.date === session.date ? hoursOf(session.start, log.minutes) : undefined;
 }
 
 /** Whether no edit may touch a session that is ahead, because of the note or the time of the request. */
 export function isSettled({ placedBy }: Pick<Entry, "placedBy">): boolean {
-  return placedBy === "note" || placedBy === "plan that has started";
+  return placedBy === "note" || placedBy === "plan that may be over";
 }
 
 /** Whether a session fits beside others and takes no room that one of them needs. */
@@ -210,13 +242,18 @@ export function canStay(entry: Entry, { before, closed }: ReplanWeek): boolean {
   return entry.state === "ahead" && fitsBeside(entry, others, closed);
 }
 
-/** Whether the user can still do a planned session this week (D62, D83). */
-export function canTakePlace(entry: Entry, week: ReplanWeek): boolean {
+/** Whether the user can still do a planned session this week, beside some others too (D62, D83). */
+export function canTakePlace(
+  entry: Entry,
+  week: ReplanWeek,
+  beside: readonly Placement[] = [],
+): boolean {
   if (entry.state !== "ahead" || entry.session.fixed) return canStay(entry, week);
   const { entries, before, closed, daysLeft, request } = week;
   const mayBeDropped = (each: Placement) =>
     entries.some((other) => other === each && !isSettled(other) && !canStay(other, week));
-  const others = before.filter((each) => each !== entry && each.stays && !mayBeDropped(each));
+  const staying = before.filter((each) => each !== entry && each.stays && !mayBeDropped(each));
+  const others = [...new Set([...staying, ...beside])];
   const { session, place } = entry;
   const elsewhere = daysLeft.map((date) => ({ session, place: { date }, ...BY_EDIT }));
   return [...(place.date >= request.requestedOn ? [entry] : []), ...elsewhere].some((visit) =>

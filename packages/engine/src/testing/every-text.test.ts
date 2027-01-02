@@ -235,10 +235,15 @@ test("two pairs of texts stay two pairs, however they read when joined", () => {
           ],
           past: hard,
         });
-        for (const because of [[], ["a"], [long], [short], ["c"], ["a", short]]) {
-          const exceptions = because.flatMap((id) =>
+        const pairs = [["a", long] as const, [short, "c"] as const];
+        for (const because of [[], [["a"]], [[long]], pairs, pairs.slice(0, 1), pairs.slice(1)]) {
+          const exceptions = because.flatMap((ids) =>
             (["P1", "P2"] as const).map((rule) => {
-              return { rule, sessionId: id as PlannedSessionId, why: "Invented." };
+              return {
+                rule,
+                sessionIds: ids.map((id) => id as PlannedSessionId),
+                why: "Invented.",
+              };
             }),
           );
           const { proposal } = propose("", accepted());
@@ -412,7 +417,7 @@ test("a reason or a note is blank only when it holds nothing but white space", (
   });
   const assume = [giveUp("hill-run")];
   const judge = (text: string) => {
-    const reason = propose("", accepted(), { because: [because("P2", "long-run", text)] });
+    const reason = propose("", accepted(), { because: [because("P2 long-run", text)] });
     compare(broken, reason.proposal, () => `the reason ${JSON.stringify(text)}`);
     const noted = propose("", accepted(), { assume });
     compare({ ...broken, note: text }, noted.proposal, () => `the note ${JSON.stringify(text)}`);
@@ -543,9 +548,7 @@ test("a reason may say anything, also what the rule, the week, or the proposal a
   for (const { title, request, proposal } of SITUATIONS) {
     const { breaks } = checkProposal(request, { ...proposal, exceptions: [] });
     const reasons = breaks.flatMap(({ rule, sessionIds }) =>
-      rule === "P1" || rule === "P2" || rule === "P3"
-        ? sessionIds.map((sessionId) => ({ rule, sessionId }))
-        : [],
+      rule === "P1" || rule === "P2" || rule === "P3" ? [{ rule, sessionIds }] : [],
     );
     if (reasons.length === 0) continue;
     const own = [...textsIn(request), ...textsIn(proposal)];

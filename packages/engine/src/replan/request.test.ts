@@ -70,14 +70,31 @@ test("no two planned sessions share an ID, whichever week they are in", () => {
   expect(problemsOf({ plan: [strength, strength] })).toEqual([
     "plan must not repeat the ID strength",
   ]);
-  expect(problemsOf({ earlierPlan: [strength] })).toEqual(["plan must not repeat the ID strength"]);
+  const earlier = session("strength", run, "last-sun", 60, "key");
+  expect(problemsOf({ earlierPlan: [earlier] })).toEqual(["plan must not repeat the ID strength"]);
   const next = { ...session("strength", run, "next-mon", 60, "key") };
   expect(problemsOf({ nextPlan: [next] })).toEqual(["plan must not repeat the ID strength"]);
+});
+
+test("an earlier plan is from before the week, which has to end by the last day that rally knows", () => {
+  const earlier = (at: "last-sun" | "mon" | "next-mon") => [session("jog", run, at, 20, "key")];
+  expect(problemsOf({ earlierPlan: earlier("last-sun") })).toEqual([]);
+  for (const at of ["mon", "next-mon"] as const) {
+    expect(problemsOf({ earlierPlan: earlier(at) })).toEqual([
+      "earlierPlan must be before the week",
+    ]);
+  }
+  const empty = { blocked: [], plan: [], logged: [], earlierPlan: [], nextPlan: [] };
+  const week = (weekStart: string) =>
+    problemsOf({ ...empty, weekStart, requestedOn: weekStart, requestedAt: "00:00" });
+  expect(week("9999-12-20")).toEqual([]);
+  expect(week("9999-12-27")).toEqual(["weekStart must start a week that ends by 9999-12-31"]);
 });
 
 test("a logged session has happened, and carries out a planned session once", () => {
   expect(problemsOf({ logged: [...request.logged, ...request.logged] })).toEqual([
     "logged must carry out strength at most once",
+    ...request.logged.map(({ id }) => `logged must not repeat the ID ${id}`),
   ]);
   const twoUnplanned = week({
     today: "wed",

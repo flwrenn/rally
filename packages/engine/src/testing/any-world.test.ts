@@ -117,9 +117,16 @@ test("random weeks in a very small world", () => {
       if (chance(40)) return [drop(each.id)];
       return [each.fixed && chance(80) ? substitute(each.id, at()) : move(each.id, at())];
     };
-    const exceptions = plan.flatMap((each): Exception[] =>
-      chance(20) ? [because(pick(["P1", "P2", "P3"]), each.id)] : [],
-    );
+    const exceptions = plan.flatMap((each): Exception[] => {
+      if (!chance(40)) return [];
+      const other = pick(plan).id;
+      const isAlone = other === each.id || chance(30);
+      return [
+        isAlone
+          ? because(`${pick(["P1", "P2", "P3"] as const)} ${each.id}`)
+          : because(`${pick(["P1", "P2"] as const)} ${each.id} ${other}`),
+      ];
+    });
     const proposal = {
       idea: pick(["keep-everything", "keep-everything", ...IDEAS] as const),
       assumptions: Array.from({ length: pick([0, 0, 1, 2, 3]) }, drawAssumption),

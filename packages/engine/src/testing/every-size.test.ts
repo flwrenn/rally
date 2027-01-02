@@ -242,8 +242,8 @@ test("any list can be long, wherever the part that matters stands in it", () => 
       [part, ...filler],
     ];
     for (const reasons of both(
-      many(() => because("P2", "jog")),
-      because("P1", "jog"),
+      many(() => because("P2 lift jog")),
+      because("P1 lift jog"),
     )) {
       const request = week({ today: "wed", plan, note: "About this week" });
       check(request, propose(`${count} reasons`, accepted("P1 lift jog"), { because: reasons }));

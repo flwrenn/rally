@@ -46,9 +46,16 @@ export function normalizeLabel(value: string): string {
   return value.trim().replace(/\s+/gu, " ");
 }
 
-/** A label as rally compares it: letter case and accents do not count (D65). */
+/**
+ * A label as rally compares it: letter case and accents do not count (D65). The
+ * vowel signs of Hindi and the voicing marks of Japanese are no accents. They
+ * tell words apart, so they stay.
+ */
 export function foldLabel(label: string): string {
-  return label.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  return label
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/gu, "");
 }
 
 export function isSameSport(a: SessionSport, b: SessionSport): boolean {

@@ -1,6 +1,7 @@
 import type { SessionSport } from "../record/sport.ts";
 import type { CalendarDate, Minutes } from "../record/time.ts";
 import { minuteOfDay, type Place } from "./blocked-time.ts";
+import { daysBetween } from "./request.ts";
 
 /** A stretch of one day, in minutes from midnight. The last minute is not part of it. */
 export type Hours = { readonly from: number; readonly to: number };
@@ -12,20 +13,22 @@ export type PlacedBy =
   | "plan"
   /** The user planned it in hours that were blocked then. */
   | "plan in blocked time"
-  /** The user planned it for earlier today, and may have done it. */
-  | "plan that has started";
+  /** The user planned it for today, and may have done it by now (D93, D99). */
+  | "plan that may be over";
 
 /** A session on a day, as far as the room there goes. */
 export type Visit = {
   readonly session: SessionSport & { readonly minutes: Minutes };
   readonly place: Place;
   readonly placedBy: PlacedBy;
-  /** Whether no proposal may move it: it is fixed, it has started, or it is one of the note's. */
+  /** Whether no proposal may move it: it is fixed, it may be over, or it is one of the note's. */
   readonly stays: boolean;
 };
 
 /** The hours of a week that a session cannot have. */
 export type ClosedHours = {
+  /** What the user blocked for a sport before any note. */
+  readonly template: (sport: SessionSport, date: CalendarDate) => readonly Hours[];
   /** What the template and the note block for a sport, less what the note opens. */
   readonly blocked: (sport: SessionSport, date: CalendarDate) => readonly Hours[];
   readonly blockedByNote: (sport: SessionSport, date: CalendarDate) => readonly Hours[];
@@ -51,17 +54,22 @@ export function hoursOf(start: Place["start"], minutes: number): Hours | undefin
   return { from, to: from + minutes };
 }
 
-/** The visits that do not fit their day beside the others there. */
+/** The same hours, counted from the midnight of another day, so that they can reach into it (D101). */
+export function seenFrom(date: CalendarDate, day: CalendarDate, { from, to }: Hours): Hours {
+  const minutes = daysBetween(date, day) * WHOLE_DAY;
+  return { from: from + minutes, to: to + minutes };
+}
+
+/** The visits that do not fit their day beside the others. */
 export function misfits<T extends Visit>(visits: readonly T[], closed: ClosedHours): T[] {
   const dates = [...new Set(visits.map(({ place }) => place.date))];
+  const staying = visits.filter(({ stays }) => stays);
   return dates.flatMap((date) => {
-    const onDay = visits.filter(({ place }) => place.date === date);
-    const staying = onDay.filter(({ stays }) => stays);
     // The user's own word opens blocked hours when the day has no other room (D87).
     const noteNeedsMore = misfitsOn(date, staying, closed, false).some(
       ({ placedBy, place }) => placedBy === "note" && place.start === undefined,
     );
-    return misfitsOn(date, onDay, closed, noteNeedsMore);
+    return misfitsOn(date, visits, closed, noteNeedsMore);
   });
 }
 
@@ -71,26 +79,31 @@ function misfitsOn<T extends Visit>(
   closed: ClosedHours,
   noteNeedsMore: boolean,
 ): T[] {
-  const done = closed.done(date);
-  const known = visits.map((visit) => ({
-    visit,
-    hours: hoursOf(visit.place.start, visit.session.minutes),
-    minutes: visit.session.minutes,
-    closed: [...closedFor(visit, closed, noteNeedsMore), ...done],
-    mayRunOver: visit.placedBy !== "edit",
-  }));
-  const timed = known.flatMap(({ hours, ...each }) => (hours ? [{ ...each, hours }] : []));
-  const clashing = timed.filter(({ visit, hours, closed: own, mayRunOver }) => {
-    if (visit.placedBy === "plan that has started") return false;
+  const taken = visits.flatMap((visit) => {
+    const hours = hoursOf(visit.place.start, visit.session.minutes);
+    return hours ? [{ visit, hours: seenFrom(date, visit.place.date, hours) }] : [];
+  });
+  const onDay = visits
+    .filter(({ place, placedBy }) => place.date === date && placedBy !== "plan that may be over")
+    .map((visit) => ({
+      visit,
+      minutes: visit.session.minutes,
+      closed: [...closedFor(visit, closed, noteNeedsMore), ...closed.done(date)],
+      mayRunOver: visit.placedBy !== "edit",
+    }));
+  const clashing = onDay.filter(({ visit, closed: own, mayRunOver }) => {
+    const hours = taken.find((each) => each.visit === visit)?.hours;
+    if (hours === undefined) return false;
     if (!mayRunOver && hours.to > WHOLE_DAY) return true;
-    const others = timed.flatMap((other) => (other.visit === visit ? [] : [other.hours]));
+    const others = taken.filter((each) => each.visit !== visit).map((each) => each.hours);
     return [...own, ...others].some((each) => overlaps(each, hours));
   });
 
-  const taken = timed.map(({ hours }) => hours);
-  const flexible = known
-    .filter(({ hours }) => hours === undefined)
-    .map((each) => ({ ...each, closed: [...each.closed, ...taken] }));
+  // Nobody knows when a session without a start time ends, so it keeps clear of this day alone.
+  const today = taken.map(({ hours }) => hours).filter(({ from }) => from < WHOLE_DAY);
+  const flexible = onDay
+    .filter(({ visit }) => visit.place.start === undefined)
+    .map((each) => ({ ...each, closed: [...each.closed, ...today] }));
   const able = flexible.filter((each) => endAfter(0, each) !== undefined);
   const unable = flexible.filter((each) => !able.includes(each));
   const crowded = canFollowEachOther(able) ? [] : able;
@@ -111,13 +124,18 @@ function closedFor(
     case "note":
       return place.start !== undefined || noteNeedsMore ? passed : [...blocked, ...passed];
     case "plan in blocked time":
-      return closed.blockedByNote(session, place.date);
+      return [...closed.blockedByNote(session, place.date), ...passed];
     case "plan":
-    case "plan that has started":
-      return blocked;
+    case "plan that may be over":
+      return [...blocked, ...passed];
     default:
       return placedBy satisfies never;
   }
+}
+
+/** Whether a session fits somewhere between closed hours. It may run past midnight. */
+export function hasRoom(minutes: Minutes, closed: readonly Hours[]): boolean {
+  return endAfter(0, { minutes, closed, mayRunOver: true }) !== undefined;
 }
 
 type Flexible = {
@@ -136,38 +154,65 @@ function endAfter(minute: number, { minutes, closed, mayRunOver }: Flexible): nu
     if (inTheWay.length === 0) {
       return from < WHOLE_DAY && (mayRunOver || hours.to <= WHOLE_DAY) ? hours.to : undefined;
     }
-    from = Math.max(...inTheWay.map(({ to }) => to));
+    from = inTheWay.reduce((latest, { to }) => Math.max(latest, to), from);
   }
 }
 
+/** A day with more sessions than this gets a quick look at its open minutes first. */
+const FEW = 8;
+
 /**
- * Whether the sessions can take place one after another in some order. For each
- * group of them, it keeps the earliest minute at which the whole group can be
- * over. That minute is all that the next session depends on. Sessions that are
- * alike count as one kind, so that a crowd of them stays quick to judge.
+ * Whether the sessions can take place one after another in some order. It tries
+ * the longest first and goes back when the rest does not fit. All that the rest
+ * depends on is which sessions are left and the minute from which they can
+ * start, so it tries no such group again from the same minute or a later one.
+ * Sessions that are alike count as one kind, so that a crowd is quick to judge.
  */
 function canFollowEachOther(sessions: readonly Flexible[]): boolean {
-  const kinds = new Map<string, Flexible[]>();
-  for (const { minutes, closed, mayRunOver } of sessions) {
-    const kind = JSON.stringify([minutes, mayRunOver, closed]);
-    kinds.set(kind, [...(kinds.get(kind) ?? []), { minutes, closed, mayRunOver }]);
+  if (sessions.length > FEW && !hasMinutesFor(sessions)) return false;
+  const kinds = new Map<string, { readonly each: Flexible; count: number }>();
+  for (const { minutes, closed, mayRunOver } of [...sessions].sort(byLength)) {
+    const each = { minutes, closed, mayRunOver };
+    const known = kinds.get(JSON.stringify(each));
+    if (known) known.count += 1;
+    else kinds.set(JSON.stringify(each), { each, count: 1 });
   }
   const alike = [...kinds.values()];
-  // How many sessions of each kind a group holds, and when that group is over.
-  let groups = new Map([[JSON.stringify(alike.map(() => 0)), 0]]);
-  for (const _ of sessions) {
-    const larger = new Map<string, number>();
-    for (const [group, end] of groups) {
-      const held: number[] = JSON.parse(group);
-      alike.forEach((kind, index) => {
-        const next = kind[held[index] ?? 0];
-        const over = next && endAfter(end, next);
-        if (over === undefined) return;
-        const key = JSON.stringify(held.map((count, each) => (each === index ? count + 1 : count)));
-        larger.set(key, Math.min(over, larger.get(key) ?? over));
-      });
-    }
-    groups = larger;
-  }
-  return groups.size > 0;
+  const failedFrom = new Map<string, number>();
+  const canFollow = (minute: number, left: readonly number[]): boolean => {
+    if (left.every((count) => count === 0)) return true;
+    const group = left.join();
+    if (minute >= (failedFrom.get(group) ?? Number.POSITIVE_INFINITY)) return false;
+    const fits = alike.some(({ each }, index) => {
+      const end = left[index] ? endAfter(minute, each) : undefined;
+      const rest = left.map((count, other) => (other === index ? count - 1 : count));
+      return end !== undefined && canFollow(end, rest);
+    });
+    if (!fits) failedFrom.set(group, minute);
+    return fits;
+  };
+  return canFollow(
+    0,
+    alike.map(({ count }) => count),
+  );
+}
+
+function byLength(a: Flexible, b: Flexible): number {
+  return b.minutes - a.minutes;
+}
+
+/** Whether the day has as many open minutes as the sessions take, wherever those minutes are. */
+function hasMinutesFor(sessions: readonly Flexible[]): boolean {
+  const isOpenTo = ({ closed }: Flexible, minute: number) =>
+    closed.every(({ from, to }) => minute < from || to <= minute);
+  const open = Array.from({ length: WHOLE_DAY }, (_, minute) => minute).filter((minute) =>
+    sessions.some((each) => isOpenTo(each, minute)),
+  ).length;
+  const needed = sessions.reduce((sum, { minutes }) => sum + minutes, 0);
+  // Only one session can run past midnight, and it starts before.
+  const afterMidnight = sessions.reduce((most, each) => {
+    const runsOver = each.mayRunOver && isOpenTo(each, WHOLE_DAY - 1);
+    return runsOver ? Math.max(most, each.minutes - 1) : most;
+  }, 0);
+  return needed <= open + afterMidnight;
 }

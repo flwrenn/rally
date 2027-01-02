@@ -2,7 +2,7 @@ import type { LoggedSession } from "../record/logged-session.ts";
 import { foldLabel, isSameSport } from "../record/sport.ts";
 import type { CalendarDate } from "../record/time.ts";
 import type { Place } from "./blocked-time.ts";
-import { hoursOf, misfits, overlaps } from "./day.ts";
+import { hoursOf, misfits, overlaps, seenFrom } from "./day.ts";
 import type { AddedSession, Edit } from "./proposal.ts";
 import type { Break, LimitId } from "./verdict.ts";
 import {
@@ -74,10 +74,14 @@ function usualMinutes(logged: readonly LoggedSession[]): number | undefined {
 /** Whether the day has a session of the sport already, so that the note means that one (D87). */
 function dayHasSportOf(session: AddedSession, week: ReplanWeek): boolean {
   const { request, entries, added } = week;
+  // The added session takes no room here, or it could push out the very session that the note means.
+  const before = week.before.filter((each) => each.session.id !== session.id);
   const known = new Set([...request.earlierPlan, ...request.plan].map(({ id }) => id));
   return [
     ...entries.flatMap((entry) =>
-      canTakePlace(entry, week) ? [{ ...entry.session, date: entry.place.date }] : [],
+      canTakePlace(entry, { ...week, before })
+        ? [{ ...entry.session, date: entry.place.date }]
+        : [],
     ),
     // An unplanned session leaves room for one that the note adds.
     ...request.logged.filter((log) => log.plannedSessionId && known.has(log.plannedSessionId)),
@@ -107,10 +111,10 @@ export function breaksOfL2(week: ReplanWeek): Break[] {
 
 /** The user can't attend at the time of the session itself, so the alternative is at another one. */
 function leavesOwnHours({ session }: Entry, { date, start }: Place): boolean {
-  if (date !== session.date) return true;
   const own = hoursOf(session.start, session.minutes);
   const other = hoursOf(start, session.minutes);
-  return own !== undefined && other !== undefined && !overlaps(own, other);
+  if (own === undefined || other === undefined) return date !== session.date;
+  return !overlaps(own, seenFrom(session.date, date, other));
 }
 
 export function breaksOfL3({ after, closed, daysLeft }: ReplanWeek): Break[] {
@@ -124,11 +128,15 @@ export function breaksOfL3({ after, closed, daysLeft }: ReplanWeek): Break[] {
 
 export function breaksOfL4(week: ReplanWeek): Break[] {
   const kept = week.after.filter(({ session }) => session.tier === "optional");
+  // Dropping an optional session gives nothing back when another key session needs the room (D100).
+  const keys = week.after.filter(({ session }) => session.tier === "key");
   const broken = week.proposal.edits.filter((edit) => {
     const entry = entryOf(edit, week);
     if (edit.kind !== "drop" || entry?.session.tier !== "key") return false;
     const { session } = entry;
-    return kept.some((other) => isSameSport(other.session, session)) && canTakePlace(entry, week);
+    return (
+      kept.some((other) => isSameSport(other.session, session)) && canTakePlace(entry, week, keys)
+    );
   });
   return breaksOf(
     "L4",

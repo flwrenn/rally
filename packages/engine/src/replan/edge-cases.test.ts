@@ -2,9 +2,13 @@ import { expect, test } from "vitest";
 import {
   accepted,
   add,
+  because,
+  blocked,
   climb,
   done,
+  drop,
   first,
+  giveUp,
   gym,
   move,
   propose,
@@ -19,14 +23,15 @@ import { checkProposals } from "./check-proposal.ts";
 import type { Exception } from "./proposal.ts";
 import type { ReplanRequest } from "./request.ts";
 
-// Cases that a planted bug got through once.
+// Cases that a planted bug or a mistake of the engine got through once.
 
 const hard = (legs: number, count = 3) => Array.from({ length: count }, () => ({ legs }));
 
 test("a reason never excuses a limit", () => {
   const request = week({ today: "wed", plan: [session("jog", run, "fri 12:00", 60, "key")] });
   for (const rule of ["L3", "L1", "P1", "P2", "P3", "", "l3"]) {
-    const because = [{ rule, sessionId: request.plan[0]?.id, why: "Lunch" } as Exception];
+    const sessionIds = request.plan.map(({ id }) => id);
+    const because = [{ rule, sessionIds, why: "Lunch" } as Exception];
     check(request, propose(`a reason for ${rule}`, rejected("L3 jog"), { because }));
   }
 });
@@ -159,4 +164,87 @@ test("a crowd of sessions on one day is judged as fast as a few", () => {
     week({ today: "mon", plan: [lift, ...jogs(77, 10)] }),
     propose("ten minutes too many", rejected(...all)),
   );
+});
+
+test("a crowd of sessions that all differ is judged as fast", () => {
+  const jogs = (count: number, shortest: number) =>
+    Array.from({ length: count }, (_, index) =>
+      session(`jog-${index}`, run, "sat", shortest + index, "key"),
+    );
+  check(week({ today: "mon", plan: jogs(24, 28) }), propose("948 minutes", accepted()));
+  const tooMany = jogs(40, 5);
+  const all = tooMany.map(({ id }) => `L3 ${id}` as const);
+  check(week({ today: "mon", plan: tooMany }), propose("980 minutes", rejected(...all)));
+});
+
+test("an emergency sign that the model reads for one proposal withholds all of them", () => {
+  const request = week({ today: "wed", plan: [], note: "I blacked out" });
+  const readings = ["nothing", "emergency", "health"] as const;
+  const proposals = readings.map((reads) => propose("", accepted(), { reads }).proposal);
+  const kinds = (of: typeof request) => checkProposals(of, proposals).verdicts.map((v) => v.kind);
+  expect(kinds(request)).toEqual(["withheld", "withheld", "withheld"]);
+  const { verdicts } = checkProposals({ ...request, continuesPastEmergency: true }, proposals);
+  expect(verdicts.map((v) => v.kind)).toEqual(["accepted", "accepted", "accepted"]);
+  expect(verdicts.map((v) => v.noteMentions)).toEqual(["emergency", "emergency", "emergency"]);
+});
+
+test("a proposal that names a session twice is no copy of the one that names it once", () => {
+  const request = week({ today: "wed", plan: [session("lift", gym, "thu", 60, "key")] });
+  const twice = propose("", accepted(), { edits: [move("lift", "sat"), move("lift", "sat")] });
+  const once = propose("", accepted(), { edits: [move("lift", "sat")] });
+  expect(checkProposals(request, [twice.proposal, once.proposal]).repeats).toEqual([]);
+});
+
+test("a time that ends when it starts, or before, blocks and opens nothing", () => {
+  const plan = [session("jog", run, "sat 09:00", 120, "key")];
+  const request = week({ today: "wed", plan, note: "About Saturday" });
+  const ten = blocked("sat 10:00-11:00");
+  for (const kind of ["block", "open"] as const) {
+    for (const end of [ten.start, blocked("sat 09:30-10:00").start]) {
+      const assume = [{ ...ten, kind, end }];
+      check(request, propose(`${kind} until ${end}`, accepted(), { assume }));
+    }
+  }
+});
+
+test("a note or a reason that shows nothing says nothing, whichever character it is", () => {
+  const plan = [
+    session("lift", gym, "sat 09:00", 60, "key"),
+    session("jog", run, "sat 10:00", 60, "key"),
+    session("mobility", gym, "sun", 60, "optional"),
+  ];
+  for (const blank of [
+    "",
+    " ",
+    "\u0085",
+    "\u00a0",
+    "\u2028",
+    "\u3000",
+    "\ufeff",
+    "\u200b",
+    " \u0085\u2060\n",
+  ]) {
+    const title = JSON.stringify(blank);
+    const request = week({ today: "wed", plan, note: blank });
+    check(
+      request,
+      propose(`${title} as a reason`, rejected("P1 lift jog"), {
+        because: [because("P1 lift jog", blank)],
+      }),
+      propose(`${title} as a note`, rejected("L4 lift"), {
+        assume: [giveUp("lift")],
+        edits: [drop("lift")],
+      }),
+      propose(`${title} gives nothing up`, rejected("P1 lift jog"), { assume: [giveUp("lift")] }),
+    );
+  }
+});
+
+test("a field that no type knows changes nothing", () => {
+  const logged = ["mon", "tue"].map((on) =>
+    unplanned("lift", gym, on as "mon" | "tue", 60, { legs: 9 }),
+  );
+  const request = week({ today: "wed", plan: [], logged });
+  const named = request.logged.map((log) => ({ ...log, aheadId: "x", hours: {}, stays: true }));
+  check({ ...request, logged: named }, propose("two hard days that are done", accepted()));
 });

@@ -512,9 +512,10 @@ function drawLogs(setting: Setting, plan: readonly WeekSession[]) {
     const id = `earlier-${earlierPlan.length}`;
     const tier = pick(TIERS);
     const wasMissed = chance(0.2);
-    earlierPlan.push(
-      value(toPlannedSession({ ...fields, id, userId, tier, confirmation: entered })),
-    );
+    // It can be logged this week, but it was planned for an earlier one.
+    const date = fields.date < monday ? fields.date : addDays(monday, -1 - upTo(3));
+    const planned = { ...fields, date, id, userId, tier, confirmation: entered };
+    earlierPlan.push(value(toPlannedSession(planned)));
     if (!wasMissed) log(fields, id);
   }
   return { logged: shuffled(logged), earlierPlan: shuffled(earlierPlan) };
@@ -760,10 +761,19 @@ function drawExceptions(
     ...joining.map((each) => each.session.id),
     sessionId("unknown"),
   ];
-  const drawn = ids.flatMap((id) =>
-    (["P1", "P2", "P3"] as const).flatMap((rule) =>
+  const alone = ids.map((id) => [id]);
+  // A pair can stand in either order, and a reason may name a session too many.
+  const pairs = ids.flatMap((one, index) =>
+    ids.slice(index + 1).map((other) => {
+      const pair = chance(0.5) ? [one, other] : [other, one];
+      return chance(0.05) ? [...pair, sessionId("unknown")] : pair;
+    }),
+  );
+  const named = { P1: [...alone, ...pairs], P2: [...alone, ...pairs], P3: alone };
+  const drawn = (["P1", "P2", "P3"] as const).flatMap((rule) =>
+    named[rule].flatMap((sessionIds) =>
       Array.from({ length: chance(odds.explain) ? pick([1, 1, 2]) : 0 }, (): Exception => {
-        return { rule, sessionId: id, why: chance(0.85) ? pick(REASONS) : pick(BLANKS) };
+        return { rule, sessionIds, why: chance(0.85) ? pick(REASONS) : pick(BLANKS) };
       }),
     ),
   );

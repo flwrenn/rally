@@ -10,11 +10,11 @@ import type { Break, PreferenceId } from "./verdict.ts";
 import { doneHours, type ReplanWeek } from "./week.ts";
 
 /** A session on a day, whether it is logged, in the week after, or planned for next week. */
-type Bout = SessionSport & {
+type Bout = {
+  readonly session: SessionSport & { readonly sessionType: SessionType };
   /** Set for a session of the week after. A break names only those. */
-  readonly aheadId?: PlannedSessionId;
+  readonly aheadId: PlannedSessionId | undefined;
   readonly date: CalendarDate;
-  readonly sessionType: SessionType;
   readonly tier: Tier | undefined;
   /** Undefined when nobody knows when the session started. */
   readonly hours: Hours | undefined;
@@ -27,9 +27,9 @@ const BODY_AREAS: readonly BodyArea[] = ["breathing", "legs", "upperBody"];
 
 export function breaksOfP1(week: ReplanWeek): Break[] {
   const bouts = [...doneBouts(week), ...boutsAhead(week)];
-  const runs = bouts.filter(({ sport }) => sport === "trail-running");
+  const runs = bouts.filter(({ session }) => session.sport === "trail-running");
   return bouts
-    .filter(({ sport }) => sport === "gym")
+    .filter(({ session }) => session.sport === "gym")
     .flatMap((strength) =>
       runs
         .filter((endurance) => endurance.date === strength.date)
@@ -59,12 +59,17 @@ function ranksAbove(a: Tier | undefined, b: Tier | undefined): boolean {
 
 export function breaksOfP2(week: ReplanWeek): Break[] {
   const history = tieredLogs(week);
-  const nextWeek = week.request.nextPlan.map((each) => ({
-    ...each,
-    hours: undefined,
-    ratings: {},
-  }));
-  const bouts: Bout[] = [...doneBouts(week), ...boutsAhead(week), ...nextWeek];
+  const nextWeek = week.request.nextPlan.map(
+    (session): Bout => ({
+      session,
+      aheadId: undefined,
+      date: session.date,
+      tier: session.tier,
+      hours: undefined,
+      ratings: {},
+    }),
+  );
+  const bouts = [...doneBouts(week), ...boutsAhead(week), ...nextWeek];
   const hard = bouts.flatMap((bout) => {
     const areas = highAreas(bout, history);
     return areas.length === 0 ? [] : [{ bout, areas }];
@@ -77,9 +82,9 @@ export function breaksOfP2(week: ReplanWeek): Break[] {
   );
 }
 
-function highAreas(bout: Bout, history: readonly TieredLog[]): BodyArea[] {
+function highAreas({ session, tier, ratings }: Bout, history: readonly TieredLog[]): BodyArea[] {
   return BODY_AREAS.filter((area) => {
-    const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;
+    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average;
     return rating !== undefined && rating >= HIGH;
   });
 }
@@ -117,15 +122,23 @@ function tieredLogs({ request }: ReplanWeek): TieredLog[] {
 function doneBouts(week: ReplanWeek): Bout[] {
   return tieredLogs(week).map(({ log, tier }) => {
     const entry = week.entries.find((each) => each.log === log);
-    return { ...log, tier, hours: entry && doneHours(entry) };
+    return {
+      session: log,
+      aheadId: undefined,
+      date: log.date,
+      tier,
+      hours: entry && doneHours(entry),
+      ratings: log.ratings,
+    };
   });
 }
 
 function boutsAhead({ after }: ReplanWeek): Bout[] {
   return after.map(({ session, place }) => ({
-    ...session,
+    session,
     aheadId: session.id,
     date: place.date,
+    tier: session.tier,
     hours: hoursOf(place.start, session.minutes),
     ratings: {},
   }));
