@@ -103,7 +103,11 @@
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "  const words = foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];\n  const text = ` ${words.join(\" \")} `;",
       "replace": "  const text = ` ${foldLabel(note).replace(/[^\\p{L}\\p{N}]/gu, \" \")} `;",
-      "change": "L5 misses a phrase of two words, such as food poisoning, when more than one character stands between the words."
+      "change": "L5 misses a phrase of two words, such as food poisoning, when more than one character stands between the words.",
+      "ported": {
+        "find": "  const words =\n    foldLabel(note)\n      .replace(/\\p{M}/gu, \"\")\n      .match(/[\\p{L}\\p{N}]+/gu) ?? [];\n  const text = ` ${words.join(\" \")} `;",
+        "replace": "  const plain = foldLabel(note).replace(/\\p{M}/gu, \"\");\n  const text = ` ${plain.replace(/[^\\p{L}\\p{N}]/gu, \" \")} `;"
+      }
     },
     {
       "id": "r1-11",
@@ -117,7 +121,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/[\\u0300-\\u0308]/gu, \"\")",
-      "change": "Labels are folded without the cedilla or the ring, so française and francaise name two different sports."
+      "change": "Labels are folded without the cedilla or the ring, so française and francaise name two different sports.",
+      "ported": {
+        "find": "[\\u0300-\\u036f]",
+        "replace": "[\\u0300-\\u0308]"
+      }
     },
     {
       "id": "r1-13",
@@ -145,7 +153,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    const slot = entries.find((entry) => entry.log === log)?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier, start };",
       "replace": "    const entry = entries.find((each) => each.log === log);\n    const start = entry?.ownSlot.date === log.date ? minuteOfDay(entry.ownSlot.start) : undefined;\n    return { ...log, tier, start, minutes: entry?.session.minutes ?? log.minutes };",
-      "change": "P1 takes the planned minutes of a done session and not its logged minutes, so the gap is wrong when the session ran longer or shorter than planned."
+      "change": "P1 takes the planned minutes of a done session and not its logged minutes, so the gap is wrong when the session ran longer or shorter than planned.",
+      "ported": {
+        "find": "    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings, tier, start };",
+        "replace": "    const planned = entries.find((entry) => entry.log === log)?.session;\n    return { ...log, aheadId: undefined, date, minutes: planned?.minutes ?? minutes, sessionType, ratings, tier, start };"
+      }
     },
     {
       "id": "r1-17",
@@ -170,7 +182,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )\n  );",
       "replace": "  const exception = exceptions.find(\n    (each) => each.rule === rule && sessionIds.includes(each.sessionId),\n  );\n  return RULES[rule].kind === \"preference\" && !!exception?.why.trim();",
-      "change": "Only the first reason that names a session of the break is read, so a blank reason for one session hides a good reason for the other."
+      "change": "Only the first reason that names a session of the break is read, so a blank reason for one session hides a good reason for the other.",
+      "ported": {
+        "find": "  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why),\n    )\n  );",
+        "replace": "  const exception = exceptions.find(\n    (each) => each.rule === rule && sessionIds.includes(each.sessionId),\n  );\n  return RULES[rule].kind === \"preference\" && !isBlank(exception?.why ?? \"\");"
+      }
     },
     {
       "id": "r1-20",

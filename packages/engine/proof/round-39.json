@@ -29,7 +29,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    const slot = entries.find((entry) => entry.log === log)?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier, start };",
       "replace": "    const entry = entries.find((each) => each.log === log);\n    const slot = entry?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    const wasCutShort = entry !== undefined && log.minutes < entry.session.minutes;\n    const unrated = { breathing: 0, legs: 0, upperBody: 0 } as BodyAreaRatings;\n    const ratings = wasCutShort ? { ...unrated, ...log.ratings } : log.ratings;\n    return { ...log, tier, start, ratings };",
-      "change": "A session of this week that was logged with fewer minutes than planned gets no expected rating for the areas that the user left blank, so P2 misses it before a hard day."
+      "change": "A session of this week that was logged with fewer minutes than planned gets no expected rating for the areas that the user left blank, so P2 misses it before a hard day.",
+      "ported": {
+        "find": "    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings, tier, start };",
+        "replace": "    const planned = entries.find((entry) => entry.log === log)?.session;\n    const wasCutShort = planned !== undefined && minutes < planned.minutes;\n    const unrated = { breathing: 0, legs: 0, upperBody: 0 } as BodyAreaRatings;\n    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings: wasCutShort ? { ...unrated, ...ratings } : ratings, tier, start };"
+      }
     },
     {
       "id": "r39-05",
@@ -92,7 +96,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )",
       "replace": "    exceptions.some((each) => each.rule === rule && each.why.trim() !== \"\") &&\n    exceptions.some((each) => sessionIds.includes(each.sessionId) && each.why.trim() !== \"\")",
-      "change": "A break counts as explained when one reason is for its rule and another reason names its session, although no single reason does both."
+      "change": "A break counts as explained when one reason is for its rule and another reason names its session, although no single reason does both.",
+      "ported": {
+        "find": "    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why),\n    )",
+        "replace": "    exceptions.some((each) => each.rule === rule && !isBlank(each.why)) &&\n    exceptions.some((each) => sessionIds.includes(each.sessionId) && !isBlank(each.why))"
+      }
     },
     {
       "id": "r39-14",
@@ -113,7 +121,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "  return label.toLowerCase().normalize(\"NFD\").replace(/\\p{M}/gu, \"\");",
       "replace": "  const plain = label.toLowerCase().normalize(\"NFD\").replace(/\\p{M}/gu, \"\");\n  return plain.replaceAll(\"ø\", \"o\").replaceAll(\"ł\", \"l\").replaceAll(\"đ\", \"d\");",
-      "change": "Folding a label also takes the stroke off the letters ø, ł and đ, which are letters of their own and carry no accent, so łyżwy and lyzwy are one sport."
+      "change": "Folding a label also takes the stroke off the letters ø, ł and đ, which are letters of their own and carry no accent, so łyżwy and lyzwy are one sport.",
+      "ported": {
+        "find": "  return label\n    .toLowerCase()\n    .normalize(\"NFD\")\n    .replace(/[\\u0300-\\u036f]/gu, \"\");",
+        "replace": "  const plain = label\n    .toLowerCase()\n    .normalize(\"NFD\")\n    .replace(/[\\u0300-\\u036f]/gu, \"\");\n  return plain.replaceAll(\"ø\", \"o\").replaceAll(\"ł\", \"l\").replaceAll(\"đ\", \"d\");"
+      }
     },
     {
       "id": "r39-17",

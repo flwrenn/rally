@@ -87,7 +87,11 @@
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "  const words = foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];\n  const text = ` ${words.join(\" \")} `;",
       "replace": "  const words = note.match(/[\\p{L}\\p{N}]+/gu) ?? [];\n  const text = ` ${foldLabel(words.join(\" \"))} `;",
-      "change": "L5 splits the note into words before it removes the accents, so a word typed with separate combining accents breaks in two and is missed."
+      "change": "L5 splits the note into words before it removes the accents, so a word typed with separate combining accents breaks in two and is missed.",
+      "ported": {
+        "find": "  const words =\n    foldLabel(note)\n      .replace(/\\p{M}/gu, \"\")\n      .match(/[\\p{L}\\p{N}]+/gu) ?? [];\n  const text = ` ${words.join(\" \")} `;",
+        "replace": "  const words = note.match(/[\\p{L}\\p{N}]+/gu) ?? [];\n  const text = ` ${foldLabel(words.join(\" \")).replace(/\\p{M}/gu, \"\")} `;"
+      }
     },
     {
       "id": "r2-11",
@@ -155,7 +159,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "{ exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )\n  );",
       "replace": "{ exceptions, edits }: Proposal): boolean {\n  const concerned = edits.map((edit) => edit.sessionId).filter((id) => sessionIds.includes(id));\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && concerned.includes(each.sessionId) && each.why.trim() !== \"\",\n    )\n  );",
-      "change": "A reason counts only when it names a session that the proposal edits, so a reason that names the untouched session of the pair is ignored."
+      "change": "A reason counts only when it names a session that the proposal edits, so a reason that names the untouched session of the pair is ignored.",
+      "ported": {
+        "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why),\n    )\n  );",
+        "replace": "function isExplained({ rule, sessionIds }: Break, { exceptions, edits }: Proposal): boolean {\n  const concerned = edits.map((edit) => edit.sessionId).filter((id) => sessionIds.includes(id));\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && concerned.includes(each.sessionId) && !isBlank(each.why),\n    )\n  );"
+      }
     },
     {
       "id": "r2-20",

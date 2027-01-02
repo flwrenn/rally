@@ -120,14 +120,19 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",",
       "replace": "      (each) =>\n        each.rule === rule &&\n        sessionIds.some((id) => id === each.sessionId || each.why.includes(id)) &&\n        each.why.trim() !== \"\",",
-      "change": "A reason that is given for another session also explains a break when its text mentions the ID of a session in that break, so a break that no reason names is accepted."
+      "change": "A reason that is given for another session also explains a break when its text mentions the ID of a session in that break, so a break that no reason names is accepted.",
+      "ported": {
+        "find": "      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why),",
+        "replace": "      (each) =>\n        each.rule === rule &&\n        sessionIds.some((id) => id === each.sessionId || each.why.includes(id)) &&\n        !isBlank(each.why),"
+      }
     },
     {
       "id": "r37-18",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "each.why.replace(/[\\s\\p{Cf}]/gu, \"\") !== \"\"",
-      "change": "A reason that holds only an invisible character that is not white space, such as a zero-width space, counts as blank, so the proposal is rejected."
+      "change": "A reason that holds only an invisible character that is not white space, such as a zero-width space, counts as blank, so the proposal is rejected.",
+      "retired": "docs/RULES.md now says: \"A text is blank when it holds nothing but white space and characters that show nothing. Unicode calls them `White_Space` and `Default_Ignorable_Code_Point`, and a byte order mark counts too.\" A zero-width space is one of them. The mistake is the rule now."
     },
     {
       "id": "r37-19",
@@ -141,7 +146,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "/\\p{M}/gu",
       "replace": "/[\\p{M}\\p{Emoji_Modifier}]/gu",
-      "change": "Folding a label also removes the skin tone of an emoji, so two sports that the user names with the same emoji in two skin tones are one sport, although they differ by more than case and accents."
+      "change": "Folding a label also removes the skin tone of an emoji, so two sports that the user names with the same emoji in two skin tones are one sport, although they differ by more than case and accents.",
+      "ported": {
+        "find": "[\\u0300-\\u036f]",
+        "replace": "[\\u0300-\\u036f\\p{Emoji_Modifier}]"
+      }
     }
   ]
 }

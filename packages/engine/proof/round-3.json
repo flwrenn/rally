@@ -142,7 +142,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "return { ...log, tier, start };",
       "replace": "return { ...log, date: slot?.date ?? log.date, tier, start };",
-      "change": "P1 and P2 count a done session on the day it was planned and not on the day it was logged."
+      "change": "P1 and P2 count a done session on the day it was planned and not on the day it was logged.",
+      "ported": {
+        "find": "    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings, tier, start };",
+        "replace": "    return { ...log, aheadId: undefined, date: slot?.date ?? date, minutes, sessionType, ratings, tier, start };"
+      }
     },
     {
       "id": "r3-17",

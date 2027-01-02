@@ -120,14 +120,22 @@
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "  const words = foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];",
       "replace": "  const words = foldLabel(note.replaceAll(\"\\\\n\", \"\\n\")).match(/[\\p{L}\\p{N}]+/gu) ?? [];",
-      "change": "A backslash and an n that the user typed are read as a line break, so the n is lost and a word such as \\nill reads as ill, although only whole listed words may match."
+      "change": "A backslash and an n that the user typed are read as a line break, so the n is lost and a word such as \\nill reads as ill, although only whole listed words may match.",
+      "ported": {
+        "find": "foldLabel(note)",
+        "replace": "foldLabel(note.replaceAll(\"\\\\n\", \"\\n\"))"
+      }
     },
     {
       "id": "r42-18",
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "foldLabel(note).match(",
       "replace": "foldLabel(note.replace(/:[\\w-]+:/g, \" \")).match(",
-      "change": "A word between two colons is taken for the name of an emoji and left out of the search, so a health word or an emergency sign that is written that way is missed."
+      "change": "A word between two colons is taken for the name of an emoji and left out of the search, so a health word or an emergency sign that is written that way is missed.",
+      "ported": {
+        "find": "foldLabel(note)",
+        "replace": "foldLabel(note.replace(/:[\\w-]+:/g, \" \"))"
+      }
     },
     {
       "id": "r42-19",

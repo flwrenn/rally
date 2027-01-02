@@ -127,7 +127,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/[\\p{M}\\p{So}]/gu, \"\")",
-      "change": "Folding a label also removes emoji and other symbols, so two sports that the user names with one emoji each, such as table tennis and badminton, are one sport."
+      "change": "Folding a label also removes emoji and other symbols, so two sports that the user names with one emoji each, such as table tennis and badminton, are one sport.",
+      "ported": {
+        "find": "[\\u0300-\\u036f]",
+        "replace": "[\\u0300-\\u036f\\p{So}]"
+      }
     },
     {
       "id": "r25-19",
@@ -141,7 +145,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "!/^(none|n\\/a)?$/i.test(each.why.trim())",
-      "change": "A reason that says none or n/a counts as blank, although only a reason with no text is blank, so the proposal is rejected."
+      "change": "A reason that says none or n/a counts as blank, although only a reason with no text is blank, so the proposal is rejected.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!isBlank(each.why) && !/^(none|n\\/a)$/i.test(each.why.trim())"
+      }
     }
   ]
 }

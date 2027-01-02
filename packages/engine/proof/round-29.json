@@ -36,7 +36,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return { ...log, tier, start };",
       "replace": "    const planned = entries.find((entry) => entry.log === log)?.session.minutes ?? 0;\n    return { ...log, tier, start, minutes: Math.max(log.minutes, planned) };",
-      "change": "A done session counts for the longer of its planned and its logged minutes, so one that was cut short still ends as late as planned and P1 reads too few hours after it."
+      "change": "A done session counts for the longer of its planned and its logged minutes, so one that was cut short still ends as late as planned and P1 reads too few hours after it.",
+      "ported": {
+        "find": "    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings, tier, start };",
+        "replace": "    const planned = entries.find((entry) => entry.log === log)?.session;\n    return { ...log, aheadId: undefined, date, minutes: Math.max(minutes, planned?.minutes ?? 0), sessionType, ratings, tier, start };"
+      }
     },
     {
       "id": "r29-06",
@@ -64,7 +68,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "({ log, tier }): Bout => {\n    const slot = entries.find((entry) => entry.log === log)?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier, start };",
       "replace": "({ log }): Bout => {\n    const entry = entries.find((each) => each.log === log);\n    const slot = entry?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    return { ...log, tier: entry?.session.tier, start };",
-      "change": "A done session takes its own tier only from the plan of this week, so last Sunday's session with an unrated area gets no estimate from its sport and tier, and P2 misses it before a hard Monday."
+      "change": "A done session takes its own tier only from the plan of this week, so last Sunday's session with an unrated area gets no estimate from its sport and tier, and P2 misses it before a hard Monday.",
+      "ported": {
+        "find": "({ log, tier }): Bout => {\n    const slot = entries.find((entry) => entry.log === log)?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    // A field that no type knows may come with a log, so none of these is left to the spread.\n    const { date, minutes, sessionType, ratings } = log;\n    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings, tier, start };",
+        "replace": "({ log }): Bout => {\n    const entry = entries.find((each) => each.log === log);\n    const slot = entry?.ownSlot;\n    const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;\n    // A field that no type knows may come with a log, so none of these is left to the spread.\n    const { date, minutes, sessionType, ratings } = log;\n    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings, tier: entry?.session.tier, start };"
+      }
     },
     {
       "id": "r29-10",
@@ -106,14 +114,22 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "!/^\\s*$/m.test(each.why)",
-      "change": "The test for a blank reason looks at each line on its own, so a good reason that ends with a line break or holds an empty line counts as blank."
+      "change": "The test for a blank reason looks at each line on its own, so a good reason that ends with a line break or holds an empty line counts as blank.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!each.why.split(/[\\n\\r\\u2028\\u2029]/).some((line) => isBlank(line))"
+      }
     },
     {
       "id": "r29-16",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",",
       "replace": "const TEXT = /\\S/g;\n\nfunction isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && TEXT.test(each.why),",
-      "change": "The pattern that looks for text in a reason is shared and remembers where its last match ended, so after a few good reasons the next short one counts as blank."
+      "change": "The pattern that looks for text in a reason is shared and remembers where its last match ended, so after a few good reasons the next short one counts as blank.",
+      "ported": {
+        "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why),\n    )\n  );",
+        "replace": "const TEXT = /[^\\s\\p{White_Space}\\p{Default_Ignorable_Code_Point}]/gu;\n\nfunction isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why) && TEXT.test(each.why),\n    )\n  );"
+      }
     },
     {
       "id": "r29-17",
@@ -127,7 +143,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/(\\p{L})\\p{M}+/gu, \"$1\")",
-      "change": "Folding a label removes marks only after a letter, so a sport named with an emoji that carries the invisible variation sign, as phones type it, does not match the same emoji without it."
+      "change": "Folding a label removes marks only after a letter, so a sport named with an emoji that carries the invisible variation sign, as phones type it, does not match the same emoji without it.",
+      "ported": {
+        "find": "    .replace(/[\\u0300-\\u036f]/gu, \"\");",
+        "replace": "    .replace(/(\\p{L})[\\u0300-\\u036f]+/gu, \"$1\");"
+      }
     },
     {
       "id": "r29-19",

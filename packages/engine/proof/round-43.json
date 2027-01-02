@@ -99,14 +99,22 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "/\\p{L}/u.test(each.why)",
-      "change": "A reason that holds no letter, such as an emoji or a time like 18:30, counts as blank, so the proposal is rejected although only a reason with no text is blank."
+      "change": "A reason that holds no letter, such as an emoji or a time like 18:30, counts as blank, so the proposal is rejected although only a reason with no text is blank.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!isBlank(each.why) && /\\p{L}/u.test(each.why)"
+      }
     },
     {
       "id": "r43-15",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "![\"\", RULES[rule].text].includes(each.why.trim())",
-      "change": "A reason that only repeats the text of the rule counts as blank, so the proposal is rejected although it gives a reason."
+      "change": "A reason that only repeats the text of the rule counts as blank, so the proposal is rejected although it gives a reason.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!isBlank(each.why) && each.why.trim() !== RULES[rule].text"
+      }
     },
     {
       "id": "r43-16",

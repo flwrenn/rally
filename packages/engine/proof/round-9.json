@@ -99,7 +99,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "each.why.replaceAll(\" \", \"\") !== \"\"",
-      "change": "Only spaces make a reason blank, so a reason that holds nothing but a line break or a tab explains a break."
+      "change": "Only spaces make a reason blank, so a reason that holds nothing but a line break or a tab explains a break.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!(isBlank(each.why) && /^ *$/.test(each.why))"
+      }
     },
     {
       "id": "r9-15",
@@ -134,14 +138,22 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/\\p{M}/gu, \"\").replaceAll(\"-\", \" \")",
-      "change": "Folding a label also turns a hyphen into a space, so hill-repeats and hill repeats become one session type and share their ratings."
+      "change": "Folding a label also turns a hyphen into a space, so hill-repeats and hill repeats become one session type and share their ratings.",
+      "ported": {
+        "find": "    .replace(/[\\u0300-\\u036f]/gu, \"\");",
+        "replace": "    .replace(/[\\u0300-\\u036f]/gu, \"\")\n    .replaceAll(\"-\", \" \");"
+      }
     },
     {
       "id": "r9-20",
       "file": "packages/engine/src/record/sport.ts",
       "find": "label.toLowerCase()",
       "replace": "label.replace(/[A-Z]/g, (letter) => letter.toLowerCase())",
-      "change": "Only the letters A to Z lose their case before the accents are removed, so a label that starts with É never matches the same label with é."
+      "change": "Only the letters A to Z lose their case before the accents are removed, so a label that starts with É never matches the same label with é.",
+      "ported": {
+        "find": "    .toLowerCase()\n    .normalize(\"NFD\")",
+        "replace": "    .replace(/[A-Z]/g, (letter) => letter.toLowerCase())\n    .normalize(\"NFD\")"
+      }
     }
   ]
 }

@@ -29,7 +29,11 @@
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "const words = foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];",
       "replace": "const words = [...new Set(foldLabel(note).match(/[\\p{L}\\p{N}]+/gu))];",
-      "change": "Each word of the note is kept only once, so a phrase such as pain in my chest is missed when one of its words already came earlier in the note."
+      "change": "Each word of the note is kept only once, so a phrase such as pain in my chest is missed when one of its words already came earlier in the note.",
+      "ported": {
+        "find": "  const words =\n    foldLabel(note)\n      .replace(/\\p{M}/gu, \"\")\n      .match(/[\\p{L}\\p{N}]+/gu) ?? [];",
+        "replace": "  const plain = foldLabel(note).replace(/\\p{M}/gu, \"\");\n  const words = [...new Set(plain.match(/[\\p{L}\\p{N}]+/gu))];"
+      }
     },
     {
       "id": "r6-05",

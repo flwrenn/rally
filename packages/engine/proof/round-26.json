@@ -15,7 +15,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "request.note?.trim() ?",
       "replace": "/^.*\\S/.test(request.note ?? \"\") ?",
-      "change": "Only the first line of the note is looked at to see whether there is a note, so the assumptions of a note that starts with an empty line change nothing."
+      "change": "Only the first line of the note is looked at to see whether there is a note, so the assumptions of a note that starts with an empty line change nothing.",
+      "ported": {
+        "find": "  const assumptions = isBlank(request.note ?? \"\") ? [] : proposal.assumptions;",
+        "replace": "  const [firstLine = \"\"] = (request.note ?? \"\").split(/[\\n\\r\\u2028\\u2029]/);\n  const assumptions = isBlank(firstLine) ? [] : proposal.assumptions;"
+      }
     },
     {
       "id": "r26-03",
@@ -136,7 +140,11 @@
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "foldLabel(note).match(",
       "replace": "foldLabel(note.replace(/[^.!?\\n]*\\?/g, \" \")).match(",
-      "change": "A question is taken out of the note because it states nothing, so a health word or an emergency sign in one is missed, as in Can I run with chest pain?"
+      "change": "A question is taken out of the note because it states nothing, so a health word or an emergency sign in one is missed, as in Can I run with chest pain?",
+      "ported": {
+        "find": "foldLabel(note)",
+        "replace": "foldLabel(note.replace(/[^.!?\\n]*\\?/g, \" \"))"
+      }
     },
     {
       "id": "r26-18",

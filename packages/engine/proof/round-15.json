@@ -15,7 +15,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return { ...log, tier, start };",
       "replace": "    const room = slot ? minuteOfDay(slot.end) - minuteOfDay(slot.start) : log.minutes;\n    return { ...log, tier, start, minutes: Math.min(log.minutes, room) };",
-      "change": "A done session that ran past the end of its slot counts as over when the slot ended, so P1 reads a gap that is longer than the real one."
+      "change": "A done session that ran past the end of its slot counts as over when the slot ended, so P1 reads a gap that is longer than the real one.",
+      "ported": {
+        "find": "    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings, tier, start };",
+        "replace": "    const room = slot ? minuteOfDay(slot.end) - minuteOfDay(slot.start) : minutes;\n    return { ...log, aheadId: undefined, date, minutes: Math.min(minutes, room), sessionType, ratings, tier, start };"
+      }
     },
     {
       "id": "r15-03",
@@ -99,7 +103,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "each.why.trim().length > 1",
-      "change": "A reason of one character, such as the Chinese word for busy, counts as blank."
+      "change": "A reason of one character, such as the Chinese word for busy, counts as blank.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!isBlank(each.why) && each.why.trim().length > 1"
+      }
     },
     {
       "id": "r15-15",
@@ -127,21 +135,33 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "label.toLowerCase().normalize(\"NFD\")",
       "replace": "label.normalize(\"NFD\").replace(/\\p{Lu}/gu, (letter) => letter.toLowerCase())",
-      "change": "Capitals are folded one letter at a time, so a Greek name in capitals that ends in sigma, such as ΧΟΡΟΣ, does not match Χορός."
+      "change": "Capitals are folded one letter at a time, so a Greek name in capitals that ends in sigma, such as ΧΟΡΟΣ, does not match Χορός.",
+      "ported": {
+        "find": "    .toLowerCase()\n    .normalize(\"NFD\")",
+        "replace": "    .normalize(\"NFD\")\n    .replace(/\\p{Lu}/gu, (letter) => letter.toLowerCase())"
+      }
     },
     {
       "id": "r15-19",
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/(\\p{L})\\p{M}/gu, \"$1\")",
-      "change": "Folding takes one accent off each letter, so a letter that carries two, as in the Vietnamese Bơi ếch, does not match the plain letter."
+      "change": "Folding takes one accent off each letter, so a letter that carries two, as in the Vietnamese Bơi ếch, does not match the plain letter.",
+      "ported": {
+        "find": "    .replace(/[\\u0300-\\u036f]/gu, \"\");",
+        "replace": "    .replace(/(\\p{L})[\\u0300-\\u036f]/gu, \"$1\");"
+      }
     },
     {
       "id": "r15-20",
       "file": "packages/engine/src/record/sport.ts",
       "find": "/\\p{M}/gu",
       "replace": "/[\\u0300-\\u06ff]/gu",
-      "change": "The range of accents that folding removes also holds the Greek, Cyrillic, Hebrew and Arabic letters, so any two names in those alphabets, such as теннис and бокс, are one sport."
+      "change": "The range of accents that folding removes also holds the Greek, Cyrillic, Hebrew and Arabic letters, so any two names in those alphabets, such as теннис and бокс, are one sport.",
+      "ported": {
+        "find": "[\\u0300-\\u036f]",
+        "replace": "[\\u0300-\\u06ff]"
+      }
     }
   ]
 }

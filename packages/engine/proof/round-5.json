@@ -15,7 +15,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )\n  );",
       "replace": "  const bySession = new Map(exceptions.map((each) => [each.sessionId, each]));\n  const reasons = sessionIds.flatMap((id) => bySession.get(id) ?? []);\n  return (\n    RULES[rule].kind === \"preference\" &&\n    reasons.some((each) => each.rule === rule && each.why.trim() !== \"\")\n  );",
-      "change": "Only one reason is kept for each session, so when a session has a reason for P1 and another for P2, the last one replaces the first."
+      "change": "Only one reason is kept for each session, so when a session has a reason for P1 and another for P2, the last one replaces the first.",
+      "ported": {
+        "find": "  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why),\n    )\n  );",
+        "replace": "  const bySession = new Map(exceptions.map((each) => [each.sessionId, each]));\n  const reasons = sessionIds.flatMap((id) => bySession.get(id) ?? []);\n  return (\n    RULES[rule].kind === \"preference\" &&\n    reasons.some((each) => each.rule === rule && !isBlank(each.why))\n  );"
+      }
     },
     {
       "id": "r5-03",
@@ -43,7 +47,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "/\\w/.test(each.why)",
-      "change": "A reason counts only when it has an unaccented Latin letter or a digit, so a reason in another script counts as blank."
+      "change": "A reason counts only when it has an unaccented Latin letter or a digit, so a reason in another script counts as blank.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!isBlank(each.why) && /\\w/.test(each.why)"
+      }
     },
     {
       "id": "r5-07",
@@ -57,7 +65,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "return { ...log, tier, start };",
       "replace": "const planned = entries.find((entry) => entry.log === log)?.session;\n    return { ...log, sessionType: planned?.sessionType ?? log.sessionType, tier, start };",
-      "change": "A session of this week that is done is expected to rate like the session type that was planned and not like the one that was logged."
+      "change": "A session of this week that is done is expected to rate like the session type that was planned and not like the one that was logged.",
+      "ported": {
+        "find": "    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings, tier, start };",
+        "replace": "    const planned = entries.find((entry) => entry.log === log)?.session;\n    return { ...log, aheadId: undefined, date, minutes, sessionType: planned?.sessionType ?? sessionType, ratings, tier, start };"
+      }
     },
     {
       "id": "r5-09",
@@ -71,7 +83,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "replace(/\\p{M}/gu, \"\")",
       "replace": "replace(/\\p{M}/u, \"\")",
-      "change": "Only the first accent of a label is removed, so a label with two accents, such as Séance légère, does not match the same label without them."
+      "change": "Only the first accent of a label is removed, so a label with two accents, such as Séance légère, does not match the same label without them.",
+      "ported": {
+        "find": "[\\u0300-\\u036f]/gu",
+        "replace": "[\\u0300-\\u036f]/u"
+      }
     },
     {
       "id": "r5-11",

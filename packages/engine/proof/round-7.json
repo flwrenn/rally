@@ -134,7 +134,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "replace(/\\p{M}/gu, \"\")",
       "replace": "replace(/\\p{Diacritic}/gu, \"\")",
-      "change": "Folding a label also removes signs that Unicode calls diacritics but that are not accents, such as the middle dot, so débutant·e and débutante become one session type."
+      "change": "Folding a label also removes signs that Unicode calls diacritics but that are not accents, such as the middle dot, so débutant·e and débutante become one session type.",
+      "ported": {
+        "find": "[\\u0300-\\u036f]",
+        "replace": "[\\u0300-\\u036f\\p{Diacritic}]"
+      }
     },
     {
       "id": "r7-20",

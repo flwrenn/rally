@@ -141,7 +141,8 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "/\\p{M}/gu",
       "replace": "/[\\u0300-\\u036f]/g",
-      "change": "Only the accents of the Latin, Greek and Cyrillic alphabets are removed, so a Hebrew or Arabic label with vowel signs does not match the same label without them."
+      "change": "Only the accents of the Latin, Greek and Cyrillic alphabets are removed, so a Hebrew or Arabic label with vowel signs does not match the same label without them.",
+      "retired": "docs/RULES.md now says: \"An accent is a combining mark from U+0300 to U+036F, as in é. The marks of other scripts, such as the vowel signs of Hindi, are part of the word.\" The mistake is the rule now."
     }
   ]
 }

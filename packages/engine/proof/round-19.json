@@ -106,14 +106,22 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )",
       "replace": "    exceptions.filter(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    ).length === 1",
-      "change": "A break counts as explained only when exactly one reason fits it, so a pair with a good reason for each of its two sessions leads to a rejection."
+      "change": "A break counts as explained only when exactly one reason fits it, so a pair with a good reason for each of its two sessions leads to a rejection.",
+      "ported": {
+        "find": "    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why),\n    )",
+        "replace": "    exceptions.filter(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why),\n    ).length === 1"
+      }
     },
     {
       "id": "r19-16",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )",
       "replace": "function isExplained({ rule, sessionIds }: Break, { edits, exceptions }: Proposal): boolean {\n  const said = [\"\", ...edits.map((edit) => edit.reason.trim())];\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) =>\n        each.rule === rule && sessionIds.includes(each.sessionId) && !said.includes(each.why.trim()),\n    )",
-      "change": "A reason for breaking a preference does not count when it has the same words as the reason of an edit."
+      "change": "A reason for breaking a preference does not count when it has the same words as the reason of an edit.",
+      "ported": {
+        "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why),\n    )\n  );",
+        "replace": "function isExplained({ rule, sessionIds }: Break, { edits, exceptions }: Proposal): boolean {\n  const said = edits.map((edit) => edit.reason.trim());\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) =>\n        each.rule === rule &&\n        sessionIds.includes(each.sessionId) &&\n        !isBlank(each.why) &&\n        !said.includes(each.why.trim()),\n    )\n  );"
+      }
     },
     {
       "id": "r19-17",

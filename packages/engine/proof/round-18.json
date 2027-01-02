@@ -61,7 +61,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "request.note?.trim() ? proposal.assumptions : []",
       "replace": "request.note?.trim() && !request.continuesPastEmergency ? proposal.assumptions : []",
-      "change": "Once the user goes on past an emergency sign, the assumptions of the note no longer apply, so a session that the note gives up still counts as ahead."
+      "change": "Once the user goes on past an emergency sign, the assumptions of the note no longer apply, so a session that the note gives up still counts as ahead.",
+      "ported": {
+        "find": "  const assumptions = isBlank(request.note ?? \"\") ? [] : proposal.assumptions;",
+        "replace": "  const isOver = isBlank(request.note ?? \"\") || request.continuesPastEmergency;\n  const assumptions = isOver ? [] : proposal.assumptions;"
+      }
     },
     {
       "id": "r18-09",

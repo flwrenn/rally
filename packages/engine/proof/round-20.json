@@ -143,7 +143,11 @@
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];",
       "replace": "(foldLabel(note).match(/[\\s\\S]{1,1000}/g) ?? []).flatMap(\n    (part) => part.match(/[\\p{L}\\p{N}]+/gu) ?? [],\n  );",
-      "change": "A long note is read in pieces of 1000 characters, so a health word that lies across the end of a piece is cut in two and missed."
+      "change": "A long note is read in pieces of 1000 characters, so a health word that lies across the end of a piece is cut in two and missed.",
+      "ported": {
+        "find": "  const words =\n    foldLabel(note)\n      .replace(/\\p{M}/gu, \"\")\n      .match(/[\\p{L}\\p{N}]+/gu) ?? [];",
+        "replace": "  const plain = foldLabel(note).replace(/\\p{M}/gu, \"\");\n  const words = (plain.match(/[\\s\\S]{1,1000}/g) ?? []).flatMap(\n    (part) => part.match(/[\\p{L}\\p{N}]+/gu) ?? [],\n  );"
+      }
     },
     {
       "id": "r20-19",

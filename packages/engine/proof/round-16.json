@@ -43,7 +43,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "request.note?.trim()",
       "replace": "/[\\p{L}\\p{N}]/u.test(request.note ?? \"\")",
-      "change": "A note with no letter and no digit, such as an emoji alone, counts as blank, so its assumptions change nothing."
+      "change": "A note with no letter and no digit, such as an emoji alone, counts as blank, so its assumptions change nothing.",
+      "ported": {
+        "find": "  const assumptions = isBlank(request.note ?? \"\") ? [] : proposal.assumptions;",
+        "replace": "  const note = request.note ?? \"\";\n  const assumptions = isBlank(note) || !/[\\p{L}\\p{N}]/u.test(note) ? [] : proposal.assumptions;"
+      }
     },
     {
       "id": "r16-07",

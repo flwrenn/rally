@@ -36,7 +36,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return [{ ...session, aheadId: session.id, date, start: minuteOfDay(slot.start), ratings: {} }];",
       "replace": "    const planned = entries.find((entry) => entry.session.id === session.id)?.session;\n    // A break names what the proposal can change, and a fixed session does not move.\n    const isMovable = !planned?.fixed || planned.cantAttend;\n    const named = isMovable ? { aheadId: session.id } : {};\n    return [{ ...session, ...named, date, start: minuteOfDay(slot.start), ratings: {} }];",
-      "change": "A break of P1 or P2 does not name a fixed session that the user attends, so a pair of a done session and a fixed one, or of two fixed ones, is not reported at all."
+      "change": "A break of P1 or P2 does not name a fixed session that the user attends, so a pair of a done session and a fixed one, or of two fixed ones, is not reported at all.",
+      "ported": {
+        "find": "    return [{ ...session, aheadId: session.id, date, start: minuteOfDay(slot.start), ratings: {} }];",
+        "replace": "    const planned = entries.find((entry) => entry.session.id === session.id)?.session;\n    // A break names what the proposal can change, and a fixed session does not move.\n    const isMovable = !planned?.fixed || planned.cantAttend;\n    const aheadId = isMovable ? session.id : undefined;\n    return [{ ...session, aheadId, date, start: minuteOfDay(slot.start), ratings: {} }];"
+      }
     },
     {
       "id": "r13-06",
@@ -106,7 +110,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/\\p{M}/gu, \"\").replaceAll(\"œ\", \"oe\")",
-      "change": "Folding a label also writes the letter œ as oe, so the session types cœur and coeur become one and share their ratings, although they differ by more than case and accents."
+      "change": "Folding a label also writes the letter œ as oe, so the session types cœur and coeur become one and share their ratings, although they differ by more than case and accents.",
+      "ported": {
+        "find": "    .replace(/[\\u0300-\\u036f]/gu, \"\");",
+        "replace": "    .replace(/[\\u0300-\\u036f]/gu, \"\")\n    .replaceAll(\"œ\", \"oe\");"
+      }
     },
     {
       "id": "r13-16",

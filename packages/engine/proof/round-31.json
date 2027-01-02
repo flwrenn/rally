@@ -103,7 +103,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const hard = toBouts(week, history).map(",
       "replace": "  const { earlierPlan, logged } = week.request;\n  const unlogged = earlierPlan\n    .filter(({ id }) => !logged.some((log) => log.plannedSessionId === id))\n    .map((session): Bout => ({ ...session, start: undefined, ratings: {} }));\n  const hard = [...unlogged, ...toBouts(week, history)].map(",
-      "change": "P2 takes a planned session of an earlier week that was never logged as done, so a hard one that was missed last Sunday counts against a hard one on Monday."
+      "change": "P2 takes a planned session of an earlier week that was never logged as done, so a hard one that was missed last Sunday counts against a hard one on Monday.",
+      "ported": {
+        "find": "  const hard = toBouts(week, history).map(",
+        "replace": "  const { earlierPlan, logged } = week.request;\n  const unlogged = earlierPlan\n    .filter(({ id }) => !logged.some((log) => log.plannedSessionId === id))\n    .map((session): Bout => ({ ...session, aheadId: undefined, start: undefined, ratings: {} }));\n  const hard = [...unlogged, ...toBouts(week, history)].map("
+      }
     },
     {
       "id": "r31-15",

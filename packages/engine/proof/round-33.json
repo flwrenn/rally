@@ -8,7 +8,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "{ exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )",
       "replace": "{ edits, exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    (exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    ) ||\n      // The reason of an edit can say why as well, when it names the rule.\n      edits.some((edit) => sessionIds.includes(edit.sessionId) && edit.reason.includes(rule)))",
-      "change": "The reason of an edit also explains a break when it cites the preference, as in \"Breaks P1, but Friday is full\", although only a reason that the proposal gives for that rule counts."
+      "change": "The reason of an edit also explains a break when it cites the preference, as in \"Breaks P1, but Friday is full\", although only a reason that the proposal gives for that rule counts.",
+      "ported": {
+        "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why),\n    )\n  );",
+        "replace": "function isExplained({ rule, sessionIds }: Break, { edits, exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    (exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why),\n    ) ||\n      // The reason of an edit can say why as well, when it names the rule.\n      edits.some((edit) => sessionIds.includes(edit.sessionId) && edit.reason.includes(rule)))\n  );"
+      }
     },
     {
       "id": "r33-02",
@@ -71,14 +75,22 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "label.toLowerCase().normalize(\"NFD\")",
       "replace": "label.toLowerCase().replace(/[äöü]/gu, \"$&e\").normalize(\"NFD\")",
-      "change": "Folding writes the German ä, ö and ü as ae, oe and ue, so a label with an umlaut no longer matches the same label without it."
+      "change": "Folding writes the German ä, ö and ü as ae, oe and ue, so a label with an umlaut no longer matches the same label without it.",
+      "ported": {
+        "find": "    .toLowerCase()\n    .normalize(\"NFD\")",
+        "replace": "    .toLowerCase()\n    .replace(/[äöü]/gu, \"$&e\")\n    .normalize(\"NFD\")"
+      }
     },
     {
       "id": "r33-11",
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/[\\p{M}\\p{Cf}]/gu, \"\")",
-      "change": "Folding a label also removes invisible format characters such as a zero-width joiner, so two sport names that differ by more than case and accents become one."
+      "change": "Folding a label also removes invisible format characters such as a zero-width joiner, so two sport names that differ by more than case and accents become one.",
+      "ported": {
+        "find": "[\\u0300-\\u036f]",
+        "replace": "[\\u0300-\\u036f\\p{Cf}]"
+      }
     },
     {
       "id": "r33-12",

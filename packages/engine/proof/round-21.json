@@ -141,7 +141,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "  return label.toLowerCase().normalize(\"NFD\").replace(/\\p{M}/gu, \"\");",
       "replace": "  // Taken apart, a letter starts with its plain form, and its accents follow.\n  const letters = [...label.toLowerCase().normalize(\"NFC\")];\n  return letters.map((letter) => [...letter.normalize(\"NFD\")][0]).join(\"\").replace(/\\p{M}/gu, \"\");",
-      "change": "Folding keeps only the first part of each character, and a Korean syllable is made of several letters, so 야구 (baseball) and 양궁 (archery) become one sport."
+      "change": "Folding keeps only the first part of each character, and a Korean syllable is made of several letters, so 야구 (baseball) and 양궁 (archery) become one sport.",
+      "ported": {
+        "find": "  return label\n    .toLowerCase()\n    .normalize(\"NFD\")\n    .replace(/[\\u0300-\\u036f]/gu, \"\");",
+        "replace": "  // Taken apart, a letter starts with its plain form, and its accents follow.\n  const letters = [...label.toLowerCase().normalize(\"NFC\")];\n  return letters\n    .map((letter) => [...letter.normalize(\"NFD\")][0])\n    .join(\"\")\n    .replace(/[\\u0300-\\u036f]/gu, \"\");"
+      }
     }
   ]
 }

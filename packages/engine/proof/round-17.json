@@ -15,7 +15,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return { ...log, tier, start };",
       "replace": "    const { sport, sportName } = entries.find((entry) => entry.log === log)?.session ?? log;\n    return { ...log, sport, sportName, tier, start } as Bout;",
-      "change": "A done session counts as the sport that was planned and not as the one that was logged, so a run done in place of a gym session is still strength for P1."
+      "change": "A done session counts as the sport that was planned and not as the one that was logged, so a run done in place of a gym session is still strength for P1.",
+      "ported": {
+        "find": "    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings, tier, start };",
+        "replace": "    const { sport, sportName } = entries.find((entry) => entry.log === log)?.session ?? log;\n    return { ...log, sport, sportName, aheadId: undefined, date, minutes, sessionType, ratings, tier, start } as Bout;"
+      }
     },
     {
       "id": "r17-03",

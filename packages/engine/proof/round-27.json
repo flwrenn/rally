@@ -57,14 +57,22 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return { ...log, tier, start };",
       "replace": "    // A hard area in a session that felt like nothing is a slip of the finger.\n    const ratings = log.effort > 2 ? log.ratings : {};\n    return { ...log, tier, start, ratings };",
-      "change": "P2 passes over the body-area ratings of a done session when its overall effort was 2 or less, so a rating of 9 for the legs does not count there."
+      "change": "P2 passes over the body-area ratings of a done session when its overall effort was 2 or less, so a rating of 9 for the legs does not count there.",
+      "ported": {
+        "find": "    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings, tier, start };",
+        "replace": "    // A hard area in a session that felt like nothing is a slip of the finger.\n    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings: log.effort > 2 ? ratings : {}, tier, start };"
+      }
     },
     {
       "id": "r27-09",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return { ...log, tier, start };",
       "replace": "    // Nobody trains longer than this without a break.\n    const minutes = Math.min(log.minutes, HOURS_APART.most);\n    return { ...log, tier, start, minutes };",
-      "change": "P1 counts a done session for at most 6 hours, so after a run of 8 hours it reads 2 hours of rest too many."
+      "change": "P1 counts a done session for at most 6 hours, so after a run of 8 hours it reads 2 hours of rest too many.",
+      "ported": {
+        "find": "    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings, tier, start };",
+        "replace": "    // Nobody trains longer than this without a break.\n    return { ...log, aheadId: undefined, date, minutes: Math.min(minutes, HOURS_APART.most), sessionType, ratings, tier, start };"
+      }
     },
     {
       "id": "r27-10",
@@ -106,7 +114,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "each.why.trim() !== \"\" && mentionIn(each.why) === \"nothing\"",
-      "change": "A reason that mentions pain, injury, or illness does not explain a broken preference, so the proposal is rejected although it says why."
+      "change": "A reason that mentions pain, injury, or illness does not explain a broken preference, so the proposal is rejected although it says why.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!isBlank(each.why) && mentionIn(each.why) === \"nothing\""
+      }
     },
     {
       "id": "r27-16",
@@ -127,7 +139,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/\\p{M}/gu, \"\").replaceAll(\"’\", \"'\")",
-      "change": "Folding a label also writes a curly apostrophe as a straight one, so two sport names that differ by more than case and accents become one."
+      "change": "Folding a label also writes a curly apostrophe as a straight one, so two sport names that differ by more than case and accents become one.",
+      "ported": {
+        "find": "    .replace(/[\\u0300-\\u036f]/gu, \"\");",
+        "replace": "    .replace(/[\\u0300-\\u036f]/gu, \"\")\n    .replaceAll(\"’\", \"'\");"
+      }
     },
     {
       "id": "r27-19",

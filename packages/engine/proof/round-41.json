@@ -106,14 +106,22 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "(rule === \"P3\" || each.why.trim() !== \"\")",
-      "change": "For P3 a blank reason is enough, as if a full week explained itself, so the proposal is accepted although it does not say why."
+      "change": "For P3 a blank reason is enough, as if a full week explained itself, so the proposal is accepted although it does not say why.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "(rule === \"P3\" || !isBlank(each.why))"
+      }
     },
     {
       "id": "r41-16",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",",
       "replace": "function isExplained({ rule, sessionIds }: Break, { exceptions, edits }: Proposal): boolean {\n  // A reason that is left blank is the one that the edit already gives.\n  const reasonOf = ({ sessionId, why }: Proposal[\"exceptions\"][number]) =>\n    why.trim() || edits.find((edit) => edit.sessionId === sessionId)?.reason.trim();\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && reasonOf(each),",
-      "change": "A blank reason for breaking a preference is filled in with the reason of the edit of that session, so the proposal is accepted although it does not say why it breaks the preference."
+      "change": "A blank reason for breaking a preference is filled in with the reason of the edit of that session, so the proposal is accepted although it does not say why it breaks the preference.",
+      "ported": {
+        "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why),\n    )\n  );",
+        "replace": "function isExplained({ rule, sessionIds }: Break, { exceptions, edits }: Proposal): boolean {\n  // A reason that is left blank is the one that the edit already gives.\n  const reasonOf = ({ sessionId, why }: Proposal[\"exceptions\"][number]) =>\n    isBlank(why) ? (edits.find((edit) => edit.sessionId === sessionId)?.reason ?? \"\") : why;\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(reasonOf(each)),\n    )\n  );"
+      }
     },
     {
       "id": "r41-17",
@@ -134,7 +142,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "  return label.toLowerCase()",
       "replace": "  // Two or three capitals are an abbreviation, which is written in no other way.\n  if (/^\\p{Lu}{2,3}$/u.test(label)) return label;\n  return label.toLowerCase()",
-      "change": "A label of two or three capitals is taken for an abbreviation and keeps its case, so SUP and sup are two different sports."
+      "change": "A label of two or three capitals is taken for an abbreviation and keeps its case, so SUP and sup are two different sports.",
+      "ported": {
+        "find": "  return label\n    .toLowerCase()",
+        "replace": "  // Two or three capitals are an abbreviation, which is written in no other way.\n  if (/^\\p{Lu}{2,3}$/u.test(label)) return label;\n  return label\n    .toLowerCase()"
+      }
     },
     {
       "id": "r41-20",
