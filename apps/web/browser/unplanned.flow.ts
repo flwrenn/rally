@@ -97,6 +97,58 @@ test.describe("an unplanned log whose request never arrives", () => {
     );
   });
 
+  test("leaves the words about the planned session that the form tried since", async ({
+    rally,
+  }) => {
+    await enterClimb(rally);
+    await rally.loseAnswer("POST");
+    await rally.loseRequest("GET");
+    await rally.press(rally.button("Save log"));
+    await expect(rally.text(UNCONFIRMED)).toBeVisible();
+
+    await rally.press(rally.choice("The new session is", "Planned"));
+    await rally.press(rally.choice("Tier", "Key"));
+    await rally.loseAnswer("POST");
+    await rally.press(rally.button("Add session"));
+    await expect(rally.text("The change could not be confirmed.")).toBeVisible();
+
+    // Back in its week, the log is listed.
+    await rally.press(rally.button("Next week"));
+    await rally.press(rally.button("Previous week"));
+    await expect(rally.text("was logged.")).toBeVisible();
+    await expect(rally.text("The change could not be confirmed.")).toBeVisible();
+  });
+
+  test("comes back with room for another planned session, once one was saved", async ({
+    rally,
+    week,
+  }) => {
+    await enterClimb(rally);
+    await rally.loseRequest("POST");
+    await rally.loseRequest("GET");
+    await rally.press(rally.button("Save log"));
+    await expect(rally.text(UNCONFIRMED)).toBeVisible();
+
+    await rally.press(rally.choice("The new session is", "Planned"));
+    await rally.press(rally.choice("Tier", "Key"));
+    // The session is saved, and then nobody can look for the log.
+    await rally.loseRequest("GET");
+    await rally.press(rally.button("Add session"));
+    await expect(rally.text("Session saved.")).toBeVisible();
+
+    await rally.press(rally.button("Add session"));
+    await expect(rally.field("Session type")).toHaveValue("Extra climb");
+    await rally.press(rally.choice("The new session is", "Planned"));
+    await rally.field("Minutes").fill("30");
+    await rally.press(rally.choice("Tier", "Optional"));
+    await rally.press(rally.button("Add session"));
+    await expect(rally.text("Session saved.")).toBeVisible();
+    await rally.expectSaved(
+      `${week.wed.name}: Extra climb, 60 min planned, Bouldering, key session`,
+      `${week.wed.name}: Extra climb, 30 min planned, Bouldering`,
+    );
+  });
+
   test("is saved once when it arrives after a second Save", async ({ rally, week }) => {
     await enterClimb(rally);
     const arrive = await rally.holdRequest("POST");
