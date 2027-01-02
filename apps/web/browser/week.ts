@@ -216,14 +216,10 @@ export class Rally {
     await expect.poll(() => this.#sessions()).toEqual(sessions);
   }
 
-  async refresh() {
-    await this.#page.reload();
-  }
-
   /** Expects these sessions and no others on the screen, and again after a refresh. */
   async expectSaved(...sessions: string[]) {
     await this.expectShown(...sessions);
-    await this.refresh();
+    await this.#page.reload();
     await this.expectShown(...sessions);
   }
 
