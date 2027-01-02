@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { NewSession } from "./ground";
 import { ANSWER_MS, answer, entryIn, kindIn, refusal } from "./log-entry";
 import { invalidEntry } from "./planned-session";
-import { type ListedLog, type ListedPlan, listedLog, listedPlan } from "./week-record";
+import { type ListedLog, type ListedPlan, listedLog, listedPlan, sameKind } from "./week-record";
 
 /** Nothing was changed, for certain. */
 type Refused = { kind: "refused"; text: string };
@@ -42,6 +42,18 @@ export function planRefusal(body: unknown): string {
     default:
       return "The session details were invalid.";
   }
+}
+
+/** Whether a planned session holds what its form holds. An earlier try can have saved it before a change. */
+export function holdsPlan(plan: ListedPlan, form: FormData): boolean {
+  const kind = kindIn(form);
+  return (
+    typeof kind !== "string" &&
+    sameKind(plan, kind) &&
+    plan.date === form.get("date") &&
+    plan.minutes === answer(form, "minutes") &&
+    plan.tier === form.get("tier")
+  );
 }
 
 type Ask<S> = {

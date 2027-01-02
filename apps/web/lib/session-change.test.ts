@@ -13,7 +13,7 @@ import { writeSession } from "../app/api/sessions/write";
 import type { CurrentUser } from "./current-user";
 import { filledLog, filledPlan } from "./editing";
 import { saveLog } from "./log-entry";
-import { changeLog, changePlan, deleteLog, deletePlan } from "./session-change";
+import { changeLog, changePlan, deleteLog, deletePlan, holdsPlan } from "./session-change";
 import { weekResponse } from "./week-record";
 
 let database: TestDatabase;
@@ -96,6 +96,27 @@ async function athlete() {
 }
 
 const LOST = "The connection failed. The change could not be confirmed.";
+
+test("a planned session holds its form until one of the entries changes", async () => {
+  const { plan } = await athlete();
+  const form = (entries: Record<string, string> = {}) => {
+    const data = new FormData();
+    const typed = { ...run, sessionType: " Esy  walk ", minutes: "40", tier: "key", ...entries };
+    for (const [name, value] of Object.entries(typed)) data.set(name, value);
+    return data;
+  };
+  expect(holdsPlan(plan, form())).toBe(true);
+  for (const change of [
+    { date: "2026-12-22" },
+    { sport: "gym" },
+    { sportName: "Padel" },
+    { sessionType: "Easy walk" },
+    { minutes: "45" },
+    { tier: "optional" },
+  ]) {
+    expect(holdsPlan(plan, form(change)), JSON.stringify(change)).toBe(false);
+  }
+});
 
 test("a log takes the entries of its form, and a blank rating is cleared", async () => {
   const { log, send, week } = await athlete();

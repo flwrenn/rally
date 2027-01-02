@@ -4,13 +4,20 @@ import {
   DatabaseError,
   deletePlannedSession,
   FIRST_REVISION,
+  isMintedId,
   newPlannedSessionId,
   savePlannedSession,
 } from "@rally/db";
 import { isPlannedSessionId, toPlannedSession, type UserId } from "@rally/engine";
+import { z } from "zod";
 import type { CurrentUser } from "../../../lib/current-user";
 import { parseDeletion } from "../../../lib/deletion";
 import { planChange, planEntry } from "../../../lib/planned-session";
+
+const newPlan = planEntry.extend({
+  /** The id to save this one under, once. */
+  id: z.string().refine(isMintedId).optional(),
+});
 
 export async function writeSession(
   request: Request,
@@ -40,11 +47,12 @@ const overtaken = (session: object) =>
   Response.json({ error: "planned session changed", session }, { status: 409 });
 
 async function add(body: unknown, db: Database, userId: UserId): Promise<Response> {
-  const entry = planEntry.safeParse(body);
+  const entry = newPlan.safeParse(body);
   if (!entry.success) return Response.json({ error: "invalid planned session" }, { status: 400 });
+  const { id = newPlannedSessionId(), ...fields } = entry.data;
   const parsed = toPlannedSession({
-    ...entry.data,
-    id: newPlannedSessionId(),
+    ...fields,
+    id,
     userId,
     confirmation: { kind: "entered" },
   });
@@ -54,8 +62,10 @@ async function add(body: unknown, db: Database, userId: UserId): Promise<Respons
       { status: 400 },
     );
   }
-  await savePlannedSession(db, parsed.value);
-  return Response.json({ ...parsed.value, revision: FIRST_REVISION }, { status: 201 });
+  const result = await savePlannedSession(db, parsed.value);
+  return result.kind === "saved"
+    ? Response.json({ ...parsed.value, revision: FIRST_REVISION }, { status: 201 })
+    : Response.json(result.session);
 }
 
 async function change(body: unknown, db: Database, userId: UserId): Promise<Response> {

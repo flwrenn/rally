@@ -30,6 +30,7 @@ export {
   movePlanLink,
   type SaveAttemptResult,
   type SaveLoggedSessionResult,
+  type SavePlannedSessionResult,
   saveAttempt,
   saveLoggedSession,
   savePlannedSession,
