@@ -1,6 +1,6 @@
 import { expect, type Rally, test, type Week } from "./week";
 
-// Each of these lost or doubled a log before. The refresh at the end shows the record as it is.
+// Each of these lost or doubled a session before. The refresh at the end shows the record as it is.
 
 const UNCONFIRMED = "The connection failed. The log could not be confirmed.";
 
@@ -33,6 +33,17 @@ async function openTwoLogs(rally: Rally, week: Week) {
   await rally.open();
   await rally.press(rally.session("Hill repeats").first());
 }
+
+/** Opens Thursday and fills in a planned session of 45 minutes. */
+async function enterPlan(rally: Rally, week: Week) {
+  await rally.press(rally.day(week.thu));
+  await rally.press(rally.button("Add session"));
+  await rally.press(rally.choice("Sport", "Gym"));
+  await rally.field("Session type").fill("Strength");
+  await rally.field("Minutes").fill("45");
+  await rally.press(rally.choice("Tier", "Key"));
+}
+const onePlan = ({ thu }: Week) => `${thu.name}: Strength, 45 min planned, Gym, key session`;
 
 test.describe("a log whose request never arrives", () => {
   test("is saved once by a second Save", async ({ rally, week }) => {
@@ -107,6 +118,47 @@ test.describe("a log whose answer is lost", () => {
   });
 });
 
+test.describe("a planned session whose answer is lost", () => {
+  const PLAN_UNCONFIRMED = "The connection failed. The change could not be confirmed.";
+
+  test("is not added again by a second Add session", async ({ rally, week }) => {
+    await rally.open();
+    await enterPlan(rally, week);
+    await rally.loseAnswer("POST");
+    await rally.press(rally.button("Add session"));
+    await expect(rally.text(PLAN_UNCONFIRMED)).toBeVisible();
+
+    await rally.press(rally.button("Add session"));
+    await expect(rally.text("Session saved.")).toBeVisible();
+    await rally.expectSaved(onePlan(week));
+  });
+
+  test("stays as it was saved when its form changed since", async ({ rally, week }) => {
+    await rally.open();
+    await enterPlan(rally, week);
+    await rally.loseAnswer("POST");
+    await rally.press(rally.button("Add session"));
+    await expect(rally.text(PLAN_UNCONFIRMED)).toBeVisible();
+
+    await rally.field("Minutes").fill("60");
+    await rally.press(rally.button("Add session"));
+    const words = "was planned. The form held other values, and they were not saved.";
+    await expect(rally.text(words)).toBeVisible();
+    await rally.expectSaved(onePlan(week));
+  });
+
+  test("can have another one like it beside it, entered on purpose", async ({ rally, week }) => {
+    await rally.open();
+    for (const _ of ["morning", "evening"]) {
+      await enterPlan(rally, week);
+      await rally.press(rally.button("Add session"));
+      await expect(rally.text("Session saved.")).toBeVisible();
+      await rally.press(rally.button(`Close ${week.thu.name}`));
+    }
+    await rally.expectSaved(onePlan(week), onePlan(week));
+  });
+});
+
 test.describe("a move of the plan", () => {
   test("changes nothing when its request never arrives", async ({ rally, week }) => {
     await openTwoLogs(rally, week);
@@ -153,16 +205,11 @@ test.describe("a double tap", () => {
 
   test("on Add session adds one planned session", async ({ rally, week }) => {
     await rally.open();
-    await rally.press(rally.day(week.thu));
-    await rally.press(rally.button("Add session"));
-    await rally.press(rally.choice("Sport", "Gym"));
-    await rally.field("Session type").fill("Strength");
-    await rally.field("Minutes").fill("45");
-    await rally.press(rally.choice("Tier", "Key"));
+    await enterPlan(rally, week);
     await rally.slowDown("POST");
     await rally.pressTwice(rally.button("Add session"));
     await expect(rally.text("Session saved.")).toBeVisible();
 
-    await rally.expectSaved(`${week.thu.name}: Strength, 45 min planned, Gym, key session`);
+    await rally.expectSaved(onePlan(week));
   });
 });
