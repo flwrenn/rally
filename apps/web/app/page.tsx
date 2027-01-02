@@ -40,7 +40,7 @@ import {
   holdsSession,
   LOG_DELETED,
   moveLink,
-  newLogId,
+  newSessionId,
   saveAttempt,
   saveLog,
   saveUnplanned,
@@ -422,7 +422,7 @@ function Plan() {
     setNotice(undefined);
     // A week that was read meanwhile can have settled the form by the log that is gone now.
     setFormSettled(false);
-    setAdding({ ...draft, id: newLogId() });
+    setAdding({ ...draft, id: newSessionId() });
   }
 
   /** Looks for a log that no try confirmed. A week that is read meanwhile can list it too. */
@@ -483,7 +483,7 @@ function Plan() {
       openWeek(week.date, open);
       openForm();
     } else if (found === "deleted") {
-      openForm({ ...left, id: newLogId() });
+      openForm({ ...left, id: newSessionId() });
     } else {
       tried.current = left;
       openForm(left);
@@ -546,7 +546,7 @@ function Plan() {
 
   /** Gives the card of a plan another id, once the log that had it was deleted. */
   function renewDraft(plan: ListedPlan) {
-    changeDraft(plan, (draft) => ({ ...draft, id: newLogId() }));
+    changeDraft(plan, (draft) => ({ ...draft, id: newSessionId() }));
   }
 
   function changeDraft(plan: ListedPlan, change: (draft: Draft) => Draft) {
