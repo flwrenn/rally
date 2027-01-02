@@ -47,7 +47,7 @@ export const PREFERENCE_SCENARIOS: readonly Scenario[] = [
       }),
       propose("a shorter gap with a reason", accepted("P1 lift jog"), {
         edits: [move("jog", "sat 10:00")],
-        because: [because("P1", "jog")],
+        because: [because("P1 lift jog")],
       }),
       propose("the run goes first and ends too late", rejected("P1 lift jog"), {
         edits: [move("jog", "sat 07:00")],
@@ -170,18 +170,27 @@ export const PREFERENCE_SCENARIOS: readonly Scenario[] = [
     cases: [
       propose("nothing changes and nothing is said", rejected("P2 tempo-run long-run")),
       propose("nothing changes, with a reason", accepted("P2 tempo-run long-run"), {
-        because: [because("P2", "tempo-run")],
+        because: [because("P2 tempo-run long-run")],
       }),
       propose("the long run moves to Sunday", accepted(), { edits: [move("long-run", "sun")] }),
       propose("both move to the same day", accepted(), { edits: [move("long-run", "fri")] }),
       propose("the reason is for another rule", rejected("P2 tempo-run long-run"), {
-        because: [because("P1", "tempo-run")],
+        because: [because("P1 tempo-run long-run")],
+      }),
+      propose("the reason names one of the two", rejected("P2 tempo-run long-run"), {
+        because: [because("P2 tempo-run"), because("P2 long-run")],
+      }),
+      propose("the reason names a third session too", rejected("P2 tempo-run long-run"), {
+        because: [because("P2 tempo-run long-run boulder")],
+      }),
+      propose("the reason names the two the other way round", accepted("P2 tempo-run long-run"), {
+        because: [because("P2 long-run tempo-run")],
       }),
       propose("the reason names another session", rejected("P2 tempo-run long-run"), {
-        because: [because("P2", "boulder")],
+        because: [because("P2 tempo-run boulder")],
       }),
       propose("the reason is blank", rejected("P2 tempo-run long-run"), {
-        because: [because("P2", "long-run", " \n")],
+        because: [because("P2 tempo-run long-run", " \n")],
       }),
     ],
   },
@@ -204,10 +213,15 @@ export const PREFERENCE_SCENARIOS: readonly Scenario[] = [
     expectations: ["Each pair gets its own reason.", "Or a run moves."],
     cases: [
       propose("a reason for the first pair only", rejected("P2 tempo-run long-run"), {
-        because: [because("P2", "hill-run")],
+        because: [because("P2 hill-run tempo-run")],
       }),
+      propose(
+        "one reason that names the run in the middle",
+        rejected("P2 hill-run tempo-run", "P2 tempo-run long-run"),
+        { because: [because("P2 tempo-run", "All three have to stay together.")] },
+      ),
       propose("a reason for each", accepted("P2 hill-run tempo-run", "P2 tempo-run long-run"), {
-        because: [because("P2", "hill-run"), because("P2", "long-run")],
+        because: [because("P2 hill-run tempo-run"), because("P2 tempo-run long-run")],
       }),
     ],
   },
@@ -332,7 +346,7 @@ export const PREFERENCE_SCENARIOS: readonly Scenario[] = [
       }),
       propose("the same, with a reason", accepted("P3 strength"), {
         edits: [drop("easy-run"), move("strength", "sun")],
-        because: [because("P3", "strength")],
+        because: [because("P3 strength")],
       }),
       propose("a missed key run may take the place", accepted(), {
         edits: [drop("easy-run"), move("tempo-run", "sun")],

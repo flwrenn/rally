@@ -380,6 +380,116 @@ export const LIMIT_SCENARIOS: readonly Scenario[] = [
     ],
   },
   {
+    id: "run-of-tonight-without-a-time",
+    title: "It is Saturday, 20:00. Today's run has no start time, and two hours are left",
+    request: week({
+      today: "sat",
+      at: "20:00",
+      plan: [
+        session("easy-run", run, "sat", 60, "supporting"),
+        session("strength", gym, "tue", 60, "supporting"),
+        session("circuit", gym, "wed", 61, "supporting"),
+      ],
+      note: "No time tonight",
+    }),
+    expectations: ["The run still takes an hour of the evening.", "One more hour is left."],
+    cases: [
+      propose("the run and the gym session fill the evening", accepted(), {
+        edits: [move("strength", "sat 20:00")],
+      }),
+      propose("without a time they fill it too", accepted(), { edits: [move("strength", "sat")] }),
+      propose("half an hour on each side is no room for the run", rejected("L3 easy-run"), {
+        edits: [move("strength", "sat 20:30")],
+      }),
+      propose("a minute too many", rejected("L3 easy-run", "L3 circuit"), {
+        edits: [move("circuit", "sat")],
+      }),
+      propose("the run moves and leaves the evening free", accepted(), {
+        edits: [move("easy-run", "sun"), move("circuit", "sat")],
+      }),
+      propose("the note leaves no time, so the run can't stay", rejected("L3 easy-run"), {
+        assume: [block("sat 20:00-24:00")],
+      }),
+      propose("the note leaves no time, and the run moves", accepted(), {
+        assume: [block("sat 20:00-24:00")],
+        edits: [move("easy-run", "sun")],
+      }),
+    ],
+  },
+  {
+    id: "run-too-long-for-tonight",
+    title: "It is Saturday, 20:00. Today's run has no start time and takes three hours",
+    request: week({
+      today: "sat",
+      at: "20:00",
+      plan: [
+        session("long-run", run, "sat", 180, "key"),
+        session("circuit", gym, "wed", 120, "supporting"),
+      ],
+      note: "A free evening",
+    }),
+    expectations: ["The run is not touched, because it may be done.", "The evening is free."],
+    cases: [
+      propose("nothing changes", accepted()),
+      propose("the circuit fills the evening", accepted(), { edits: [move("circuit", "sat")] }),
+      propose("the run moves", rejected("L1 long-run"), { edits: [move("long-run", "sun")] }),
+      propose("the run is dropped", rejected("L1 long-run"), { edits: [drop("long-run")] }),
+      propose("the note says that it was skipped", accepted(), {
+        assume: [skip("long-run")],
+        edits: [move("long-run", "sun")],
+      }),
+      propose("the note opens the night, so the run is still to do and moves", accepted(), {
+        assume: [open("sat 22:00-24:00")],
+        edits: [move("long-run", "sun")],
+      }),
+    ],
+  },
+  {
+    id: "no-time-today",
+    title: "It is Saturday, 08:00, and the note leaves no time today",
+    request: week({
+      today: "sat",
+      at: "08:00",
+      plan: [session("easy-run", run, "sat", 60, "supporting")],
+      note: "No time today",
+    }),
+    expectations: ["The run moves to Sunday.", "It does not count as done."],
+    cases: [
+      propose("the run stays", rejected("L3 easy-run"), { assume: [block("sat")] }),
+      propose("the run moves", accepted(), {
+        assume: [block("sat")],
+        edits: [move("easy-run", "sun")],
+      }),
+    ],
+  },
+  {
+    id: "run-in-the-night-of-the-race",
+    title: "A race from Saturday, 19:00, ends on Sunday at 05:00",
+    request: week({
+      today: "thu",
+      blocked: [],
+      plan: [
+        session("night-race", run, "sat 19:00", 600, "key"),
+        session("strength", gym, "tue", 60, "supporting"),
+        session("long-climb", climb, "wed", 1140, "supporting"),
+      ],
+    }),
+    expectations: ["Nothing else starts before the race ends.", "Sunday is free from 05:00."],
+    cases: [
+      propose("a minute before the end", rejected("L3 night-race", "L3 strength"), {
+        edits: [move("strength", "sun 04:59")],
+      }),
+      propose("when it ends", accepted(), { edits: [move("strength", "sun 05:00")] }),
+      propose("all that is left of Sunday", accepted(), { edits: [move("long-climb", "sun")] }),
+      propose("more than is left of Sunday", rejected("L3 long-climb", "L3 strength"), {
+        edits: [move("long-climb", "sun"), move("strength", "sun")],
+      }),
+      propose("without a start time nobody knows when the race ends", accepted(), {
+        edits: [move("night-race", "sat"), move("strength", "sun 00:00")],
+      }),
+    ],
+  },
+  {
     id: "asked-in-the-evening",
     title: "It is Saturday, 20:00, and two hours of the day are left",
     request: week({
@@ -751,6 +861,45 @@ export const LIMIT_SCENARIOS: readonly Scenario[] = [
       propose("the user needs an hour of it for a climb", accepted(), {
         assume: [add("climbing", climb, "sat 10:00", 60, { isExtra: true })],
         edits: [drop("long-run")],
+      }),
+    ],
+  },
+  {
+    id: "two-key-runs-and-one-morning",
+    title: "Saturday morning is the only opening, and two key runs need it",
+    request: week({
+      today: "thu",
+      blocked: [
+        ...["thu", "fri", "sun"].map((day) => blocked(`${day} 00:00-24:00`)),
+        ...[blocked("sat 00:00-08:00"), blocked("sat 12:00-24:00")],
+      ],
+      plan: [
+        session("long-run", run, "sat", 200, "key"),
+        session("intervals", run, "fri", 90, "key"),
+        session("strides", run, "fri", 40, "key"),
+      ],
+      note: "Only Saturday morning, and an easy run with Sam on Sunday",
+    }),
+    expectations: ["One of the two long ones goes.", "The run with Sam stays."],
+    cases: [
+      propose("the long run needs the morning", accepted(), {
+        assume: [add("with-sam", run, "sun 10:00", 40)],
+        edits: [drop("intervals"), move("strides", "sat")],
+      }),
+      propose("the intervals need it", accepted(), {
+        assume: [add("with-sam", run, "sun 10:00", 40)],
+        edits: [drop("long-run"), move("intervals", "sat"), move("strides", "sat")],
+      }),
+      propose("the strides fit beside the long run", rejected("L4 strides"), {
+        assume: [add("with-sam", run, "sun 10:00", 40)],
+        edits: [drop("intervals"), drop("strides")],
+      }),
+      propose("none is left", rejected("L4 long-run", "L4 intervals", "L4 strides"), {
+        assume: [add("with-sam", run, "sun 10:00", 40)],
+        edits: [drop("long-run"), drop("intervals"), drop("strides")],
+      }),
+      propose("the run with Sam is not in the week", accepted(), {
+        edits: [drop("long-run"), drop("intervals"), drop("strides")],
       }),
     ],
   },

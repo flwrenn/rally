@@ -288,6 +288,31 @@ export const NOTE_SCENARIOS: readonly Scenario[] = [
     ],
   },
   {
+    id: "gym-with-sam-during-the-class",
+    title: "The note names the hour of the fixed class on that day",
+    request: week({
+      today: "wed",
+      plan: [session("gym-class", gym, "thu 19:00", 60, "key", "fixed"), tempo],
+      note: "Gym with Sam on Thursday at 19:00",
+    }),
+    expectations: ["The note means the class.", "The class is not replaced by a shorter session."],
+    cases: [
+      propose("the class stays and nothing is added", accepted()),
+      propose("a shorter session takes its place", rejected("L1 gym-with-sam"), {
+        assume: [add("gym-with-sam", gym, "thu 19:00", 30)],
+        edits: [drop("gym-class")],
+      }),
+      propose("a shorter one before it", rejected("L1 gym-with-sam", "L2 gym-class"), {
+        assume: [add("gym-with-sam", gym, "thu 18:00", 30)],
+        edits: [drop("gym-class")],
+      }),
+      propose("the model says that the note asks for one more at that hour", accepted(), {
+        assume: [add("gym-with-sam", gym, "thu 19:00", 30, { isExtra: true })],
+        edits: [drop("gym-class")],
+      }),
+    ],
+  },
+  {
     id: "climbing-with-a-friend",
     title: "The note adds a session, and it holds in every proposal",
     request: week({

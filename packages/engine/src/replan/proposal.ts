@@ -49,10 +49,10 @@ export type Assumption =
       readonly first: "strength" | "endurance";
     };
 
-/** Why the proposal breaks a preference, for one session that the break names. */
+/** Why the proposal breaks a preference. It names the sessions of the break that it explains (D89). */
 export type Exception = {
   readonly rule: PreferenceId;
-  readonly sessionId: PlannedSessionId;
+  readonly sessionIds: readonly PlannedSessionId[];
   readonly why: string;
 };
 

@@ -311,8 +311,10 @@ export function first(kind: "strength" | "endurance", day: Day): Assumption {
   return { kind: "order", date: DAYS[day] as string as CalendarDate, first: kind };
 }
 
-export function because(rule: PreferenceId, name: string, why = "Invented reason."): Exception {
-  return { rule, sessionId: sessionId(name), why };
+/** Reads "P2 strength long-run" as a reason for the break of P2 that names both sessions. */
+export function because(text: `${PreferenceId} ${string}`, why = "Invented reason."): Exception {
+  const [rule, ...names] = text.split(" ");
+  return { rule: rule as PreferenceId, sessionIds: names.map(sessionId), why };
 }
 
 /** Reads "P2 strength long-run" as a break of P2 that names both sessions. */
