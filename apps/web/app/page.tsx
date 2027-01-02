@@ -53,6 +53,7 @@ import {
   deletePlan,
   holdsPlan,
   planRefusal,
+  UNREAD,
 } from "../lib/session-change";
 import { localDay, weekOf } from "../lib/week";
 import {
@@ -366,13 +367,14 @@ function Plan() {
   }
 
   async function planSession(draft: NewSession, form: FormData) {
-    const date = form.get("date");
-    if (!isCalendarDate(date)) return "The session details were invalid.";
+    if (!isCalendarDate(form.get("date"))) return "The session details were invalid.";
     const result = await send(form);
     if (typeof result === "string") return result;
     const saved = listedPlan.safeParse(await result.json().catch(() => null)).data;
-    const day = saved?.date ?? date;
-    const next = { day, ...(saved && { session: saved.id }) };
+    // An earlier try can have saved other values, so the form stays for the next one.
+    if (saved === undefined) return UNREAD.text;
+    const day = saved.date;
+    const next = { day, session: saved.id };
     // The form was for a log before, and that log can have been saved too.
     const { effort, breathing, legs, upperBody } = draft;
     const left = tried.current && { ...tried.current, effort, breathing, legs, upperBody };
@@ -380,7 +382,6 @@ function Plan() {
     tried.current = undefined;
     setAdding(undefined);
     if (
-      saved &&
       // Otherwise an earlier try saved it, and much can have changed since.
       result.status === 201 &&
       left === undefined &&
@@ -393,9 +394,9 @@ function Plan() {
     } else {
       openWeek(day, next);
     }
-    const isOther = saved !== undefined && !holdsPlan(saved, form);
+    const said = holdsPlan(saved, form) ? "Session saved." : plannedWords(saved);
     const words = left && found && settledWords(found, left);
-    setNotice([isOther ? plannedWords(saved) : "Session saved.", words].filter(Boolean).join(" "));
+    setNotice([said, words].filter(Boolean).join(" "));
     focusNext.current = TITLE;
   }
 
@@ -489,9 +490,11 @@ function Plan() {
     focusNext.current = ADD;
   }
 
-  function openForm(draft = emptySession(open?.day ?? week.date, localDay(new Date()))) {
-    planId.current = newSessionId();
-    setAdding(draft);
+  /** Opens the New session form, empty or with what a closed one held. */
+  function openForm(held?: NewSession) {
+    // A form that comes back can have saved its planned session, so it keeps the id of that one.
+    if (held === undefined) planId.current = newSessionId();
+    setAdding(held ?? emptySession(open?.day ?? week.date, localDay(new Date())));
     focusNext.current = TITLE;
   }
 

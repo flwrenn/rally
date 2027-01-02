@@ -100,7 +100,7 @@ async function ask<S>({ method, path, body, noun, stored, refused, send }: Ask<S
   return { kind: "refused", text } satisfies Refused;
 }
 
-const UNREAD: Unconfirmed = {
+export const UNREAD: Unconfirmed = {
   kind: "unconfirmed",
   text: "The answer could not be read. The change could not be confirmed.",
 };
