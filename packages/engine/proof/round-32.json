@@ -8,7 +8,11 @@
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "const words = foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];",
       "replace": "// A combining accent belongs to the word it stands in.\n  const words = (note.match(/[\\p{L}\\p{M}\\p{N}]+/gu) ?? []).map((word) => foldLabel(word));",
-      "change": "The invisible variation sign that follows an emoji such as ⚠️ counts as a word of its own and folds to nothing, so two spaces stand between the words around it and an emergency sign such as chest ⚠️ pain is missed."
+      "change": "The invisible variation sign that follows an emoji such as ⚠️ counts as a word of its own and folds to nothing, so two spaces stand between the words around it and an emergency sign such as chest ⚠️ pain is missed.",
+      "ported": {
+        "find": "  const words =\n    foldLabel(note)\n      .replace(/\\p{M}/gu, \"\")\n      .match(/[\\p{L}\\p{N}]+/gu) ?? [];",
+        "replace": "  // A combining accent belongs to the word it stands in.\n  const words = (note.match(/[\\p{L}\\p{M}\\p{N}]+/gu) ?? []).map((word) =>\n    foldLabel(word).replace(/\\p{M}/gu, \"\"),\n  );"
+      }
     },
     {
       "id": "r32-02",

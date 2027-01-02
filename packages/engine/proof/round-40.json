@@ -128,14 +128,22 @@
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "const words = foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];",
       "replace": "// Two or three capitals are an abbreviation, such as HR or RPE.\n  const spelled = note.replace(/(?<![\\p{L}\\p{N}])\\p{Lu}{2,3}(?![\\p{L}\\p{N}])/gu, \"x\");\n  const words = foldLabel(spelled).match(/[\\p{L}\\p{N}]+/gu) ?? [];",
-      "change": "A word of two or three capitals is taken for an abbreviation such as HR or RPE, so a health word such as FLU or ILL is missed when it is written in capitals."
+      "change": "A word of two or three capitals is taken for an abbreviation such as HR or RPE, so a health word such as FLU or ILL is missed when it is written in capitals.",
+      "ported": {
+        "find": "  const words =\n    foldLabel(note)",
+        "replace": "  // Two or three capitals are an abbreviation, such as HR or RPE.\n  const spelled = note.replace(/(?<![\\p{L}\\p{N}])\\p{Lu}{2,3}(?![\\p{L}\\p{N}])/gu, \"x\");\n  const words =\n    foldLabel(spelled)"
+      }
     },
     {
       "id": "r40-17",
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "foldLabel(note).match(",
       "replace": "foldLabel(note.replace(/#\\S+/g, \"#\")).match(",
-      "change": "Tags that start with # are taken out of the note before the search, so a health word that stands only in a tag, such as #sick, is missed."
+      "change": "Tags that start with # are taken out of the note before the search, so a health word that stands only in a tag, such as #sick, is missed.",
+      "ported": {
+        "find": "foldLabel(note)",
+        "replace": "foldLabel(note.replace(/#\\S+/g, \"#\"))"
+      }
     },
     {
       "id": "r40-18",

@@ -15,14 +15,22 @@
       "file": "packages/engine/src/replan/ideas.ts",
       "find": "place: { date }, placedBy: \"edit\" as const };",
       "replace": "place: { date }, placedBy: \"plan\" as const };",
-      "change": "Keep everything tries a missing session with the rights of the user's own plan, so the hours of today that have passed and a run past midnight count as room, and a true name is called untrue late in the day."
+      "change": "Keep everything tries a missing session with the rights of the user's own plan, so the hours of today that have passed and a run past midnight count as room, and a true name is called untrue late in the day.",
+      "ported": {
+        "find": "const visit = { session, place: { date }, ...BY_EDIT };",
+        "replace": "const visit = { session, place: { date }, ...BY_EDIT, placedBy: \"plan\" as const };"
+      }
     },
     {
       "id": "r49-03",
       "file": "packages/engine/src/replan/ideas.ts",
       "find": "const visit = { session, place: { date }, placedBy: \"edit\" as const };",
       "replace": "const placedBy = session.inBlockedTime ? (\"plan in blocked time\" as const) : (\"edit\" as const);\n      const visit = { session, place: { date }, placedBy };",
-      "change": "A missing session that the user had planned in blocked time still fits in the blocked hours of any day, so Keep everything is called untrue although no edit could place the session there."
+      "change": "A missing session that the user had planned in blocked time still fits in the blocked hours of any day, so Keep everything is called untrue although no edit could place the session there.",
+      "ported": {
+        "find": "const visit = { session, place: { date }, ...BY_EDIT };",
+        "replace": "const placedBy = session.inBlockedTime ? (\"plan in blocked time\" as const) : (\"edit\" as const);\n      const visit = { session, place: { date }, ...BY_EDIT, placedBy };"
+      }
     },
     {
       "id": "r49-04",
@@ -120,14 +128,22 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "return after.map(({ session, place }) => ({",
       "replace": "const isOpen = after.filter(({ placedBy }) => placedBy !== \"plan that has started\");\n  return isOpen.map(({ session, place }) => ({",
-      "change": "P1 and P2 leave out a session of today whose start time has passed, as if it were settled, so another session may go too close to it or a hard one may follow it tomorrow without a reason."
+      "change": "P1 and P2 leave out a session of today whose start time has passed, as if it were settled, so another session may go too close to it or a hard one may follow it tomorrow without a reason.",
+      "ported": {
+        "find": "return after.map(({ session, place }) => ({",
+        "replace": "const isOpen = after.filter(({ placedBy }) => placedBy !== \"plan that may be over\");\n  return isOpen.map(({ session, place }) => ({"
+      }
     },
     {
       "id": "r49-18",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    ...each,\n    hours: undefined,",
       "replace": "    ...each,\n    tier: undefined,\n    hours: undefined,",
-      "change": "A session of next week has no tier in P2, so it gets no estimate from its sport and tier, and a hard Monday goes unnoticed when its session type is new."
+      "change": "A session of next week has no tier in P2, so it gets no estimate from its sport and tier, and a hard Monday goes unnoticed when its session type is new.",
+      "ported": {
+        "find": "tier: session.tier,\n      hours: undefined,",
+        "replace": "tier: undefined,\n      hours: undefined,"
+      }
     },
     {
       "id": "r49-19",

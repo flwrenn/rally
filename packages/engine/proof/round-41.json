@@ -8,7 +8,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": ".filter((endurance) => !sitsWell(strength, endurance, week.orders))",
       "replace": "// A brick is meant to follow the other session right away.\n        .filter((endurance) => !/\\bbrick\\b/i.test(endurance.sessionType))\n        .filter((endurance) => !sitsWell(strength, endurance, week.orders))",
-      "change": "P1 passes over a run whose session type says brick, as if it were meant to follow the gym session right away, so that pair needs no reason although P1 reads only the sport and the tier."
+      "change": "P1 passes over a run whose session type says brick, as if it were meant to follow the gym session right away, so that pair needs no reason although P1 reads only the sport and the tier.",
+      "ported": {
+        "find": ".filter((endurance) => !sitsWell(strength, endurance, week.orders))",
+        "replace": "// A brick is meant to follow the other session right away.\n        .filter((endurance) => !/\\bbrick\\b/i.test(endurance.session.sessionType))\n        .filter((endurance) => !sitsWell(strength, endurance, week.orders))"
+      }
     },
     {
       "id": "r41-02",
@@ -91,7 +95,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": ".filter((second) => first.areas.some((area) => second.areas.includes(area)))",
       "replace": ".filter((second) =>\n        first.areas.some(\n          (area) =>\n            second.areas.includes(area) &&\n            // Being out of breath in one sport does not tire the next one.\n            (area !== \"breathing\" || first.bout.sport === second.bout.sport),\n        ),\n      )",
-      "change": "P2 counts hard breathing only between two sessions of the same sport, so a run and a gym session on consecutive days that share only that area need no reason."
+      "change": "P2 counts hard breathing only between two sessions of the same sport, so a run and a gym session on consecutive days that share only that area need no reason.",
+      "ported": {
+        "find": ".filter((second) => first.areas.some((area) => second.areas.includes(area)))",
+        "replace": ".filter((second) =>\n        first.areas.some(\n          (area) =>\n            second.areas.includes(area) &&\n            // Being out of breath in one sport does not tire the next one.\n            (area !== \"breathing\" || first.bout.session.sport === second.bout.session.sport),\n        ),\n      )"
+      }
     },
     {
       "id": "r41-13",
@@ -112,14 +120,22 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "(rule === \"P3\" || each.why.trim() !== \"\")",
-      "change": "For P3 a blank reason is enough, as if a full week explained itself, so the proposal is accepted although it does not say why."
+      "change": "For P3 a blank reason is enough, as if a full week explained itself, so the proposal is accepted although it does not say why.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "(rule === \"P3\" || !isBlank(each.why))"
+      }
     },
     {
       "id": "r41-16",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",",
       "replace": "function isExplained({ rule, sessionIds }: Break, { exceptions, edits }: Proposal): boolean {\n  // A reason that is left blank is the one that the edit already gives.\n  const reasonOf = ({ sessionId, why }: Proposal[\"exceptions\"][number]) =>\n    why.trim() || edits.find((edit) => edit.sessionId === sessionId)?.reason.trim();\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && reasonOf(each),",
-      "change": "A blank reason for breaking a preference is filled in with the reason of the edit of that session, so the proposal is accepted although it does not say why it breaks the preference."
+      "change": "A blank reason for breaking a preference is filled in with the reason of the edit of that session, so the proposal is accepted although it does not say why it breaks the preference.",
+      "ported": {
+        "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds) && !isBlank(each.why),\n    )\n  );\n",
+        "replace": "function isExplained({ rule, sessionIds }: Break, { exceptions, edits }: Proposal): boolean {\n  // A reason that is left blank is the one that the edit already gives.\n  const given = edits.find((edit) => sessionIds.includes(edit.sessionId))?.reason ?? \"\";\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds) && !isBlank(isBlank(each.why) ? given : each.why),\n    )\n  );\n"
+      }
     },
     {
       "id": "r41-17",
@@ -142,7 +158,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "  return label.toLowerCase()",
       "replace": "  // Two or three capitals are an abbreviation, which is written in no other way.\n  if (/^\\p{Lu}{2,3}$/u.test(label)) return label;\n  return label.toLowerCase()",
-      "change": "A label of two or three capitals is taken for an abbreviation and keeps its case, so SUP and sup are two different sports."
+      "change": "A label of two or three capitals is taken for an abbreviation and keeps its case, so SUP and sup are two different sports.",
+      "ported": {
+        "find": "  return label\n    .toLowerCase()",
+        "replace": "  // Two or three capitals are an abbreviation, which is written in no other way.\n  if (/^\\p{Lu}{2,3}$/u.test(label)) return label;\n  return label\n    .toLowerCase()"
+      }
     },
     {
       "id": "r41-20",

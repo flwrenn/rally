@@ -31,7 +31,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;",
       "replace": "    // A session does not count towards its own estimate.\n    const others = history.filter(({ log }) => String(log.id) !== bout.aheadId);\n    const rating = bout.ratings[area] ?? expectedRating(bout, area, others)?.average;",
-      "change": "To keep a session out of its own estimate, P2 leaves out the logged session with the same ID, although the IDs of planned and logged sessions are of two kinds, so a session ahead can fall short of the three ratings it needs."
+      "change": "To keep a session out of its own estimate, P2 leaves out the logged session with the same ID, although the IDs of planned and logged sessions are of two kinds, so a session ahead can fall short of the three ratings it needs.",
+      "ported": {
+        "find": "function highAreas({ session, tier, ratings }: Bout, history: readonly TieredLog[]): BodyArea[] {\n  return BODY_AREAS.filter((area) => {\n    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average;\n",
+        "replace": "function highAreas({ session, tier, ratings, aheadId }: Bout, history: readonly TieredLog[]): BodyArea[] {\n  return BODY_AREAS.filter((area) => {\n    // A session does not count towards its own estimate.\n    const others = history.filter(({ log }) => String(log.id) !== aheadId);\n    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, others)?.average;\n"
+      }
     },
     {
       "id": "r45-05",
@@ -129,7 +133,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "  const signals = [mentionIn(request.note ?? \"\"), proposal.noteMentions];",
       "replace": "  const named = proposal.assumptions.flatMap((each) =>\n    each.kind === \"add-session\" ? [each.session.sessionType] : [],\n  );\n  const signals = [mentionIn([request.note ?? \"\", ...named].join(\". \")), proposal.noteMentions];",
-      "change": "The session type of a session that the note adds is searched for the listed words too, so a type such as injury prevention counts as a health mention although the note has no listed word."
+      "change": "The session type of a session that the note adds is searched for the listed words too, so a type such as injury prevention counts as a health mention although the note has no listed word.",
+      "ported": {
+        "find": "const noteMentions = mostSerious([mentionIn(request.note ?? \"\"), reading]);",
+        "replace": "const named = proposal.assumptions.flatMap((each) =>\n    each.kind === \"add-session\" ? [each.session.sessionType] : [],\n  );\n  const noteMentions = mostSerious([\n    mentionIn([request.note ?? \"\", ...named].join(\". \")),\n    reading,\n  ]);"
+      }
     },
     {
       "id": "r45-18",

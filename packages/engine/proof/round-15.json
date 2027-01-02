@@ -24,7 +24,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))",
       "replace": "        .filter((endurance) => {\n          const sameDay = bouts.filter(({ sport, date }) => sport === \"gym\" && date === endurance.date);\n          return !sameDay.some((each) => sitsWell(each, endurance, week.orders));\n        })",
-      "change": "A run is fine for P1 as soon as one gym session of the day sits well with it, so a second gym session on that day may sit right next to the run."
+      "change": "A run is fine for P1 as soon as one gym session of the day sits well with it, so a second gym session on that day may sit right next to the run.",
+      "ported": {
+        "find": "        .filter((endurance) => !sitsWell(strength, endurance, week.orders))",
+        "replace": "        .filter((endurance) => {\n          const sameDay = bouts.filter(\n            ({ session, date }) => session.sport === \"gym\" && date === endurance.date,\n          );\n          return !sameDay.some((each) => sitsWell(each, endurance, week.orders));\n        })"
+      }
     },
     {
       "id": "r15-04",
@@ -106,7 +110,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "each.why.trim().length > 1",
-      "change": "A reason of one character, such as the Chinese word for busy, counts as blank."
+      "change": "A reason of one character, such as the Chinese word for busy, counts as blank.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!isBlank(each.why) && each.why.trim().length > 1"
+      }
     },
     {
       "id": "r15-15",
@@ -135,21 +143,33 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "label.toLowerCase().normalize(\"NFD\")",
       "replace": "label.normalize(\"NFD\").replace(/\\p{Lu}/gu, (letter) => letter.toLowerCase())",
-      "change": "Capitals are folded one letter at a time, so a Greek name in capitals that ends in sigma, such as ΧΟΡΟΣ, does not match Χορός."
+      "change": "Capitals are folded one letter at a time, so a Greek name in capitals that ends in sigma, such as ΧΟΡΟΣ, does not match Χορός.",
+      "ported": {
+        "find": "    .toLowerCase()\n    .normalize(\"NFD\")",
+        "replace": "    .normalize(\"NFD\")\n    .replace(/\\p{Lu}/gu, (letter) => letter.toLowerCase())"
+      }
     },
     {
       "id": "r15-19",
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/(\\p{L})\\p{M}/gu, \"$1\")",
-      "change": "Folding takes one accent off each letter, so a letter that carries two, as in the Vietnamese Bơi ếch, does not match the plain letter."
+      "change": "Folding takes one accent off each letter, so a letter that carries two, as in the Vietnamese Bơi ếch, does not match the plain letter.",
+      "ported": {
+        "find": "    .replace(/[\\u0300-\\u036f]/gu, \"\");",
+        "replace": "    .replace(/(\\p{L})[\\u0300-\\u036f]/gu, \"$1\");"
+      }
     },
     {
       "id": "r15-20",
       "file": "packages/engine/src/record/sport.ts",
       "find": "/\\p{M}/gu",
       "replace": "/[\\u0300-\\u06ff]/gu",
-      "change": "The range of accents that folding removes also holds the Greek, Cyrillic, Hebrew and Arabic letters, so any two names in those alphabets, such as теннис and бокс, are one sport."
+      "change": "The range of accents that folding removes also holds the Greek, Cyrillic, Hebrew and Arabic letters, so any two names in those alphabets, such as теннис and бокс, are one sport.",
+      "ported": {
+        "find": "[\\u0300-\\u036f]",
+        "replace": "[\\u0300-\\u06ff]"
+      }
     }
   ]
 }

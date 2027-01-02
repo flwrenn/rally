@@ -37,7 +37,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": ".filter(({ sport }) => sport === \"gym\")",
       "replace": ".filter(({ sport, sportName = \"\" }) => sport === \"gym\" || /strength|weight/i.test(sportName))",
-      "change": "P1 also takes a sport outside rally's list for strength when its name says so, so weightlifting and a run on the same day have to sit 3 to 6 hours apart."
+      "change": "P1 also takes a sport outside rally's list for strength when its name says so, so weightlifting and a run on the same day have to sit 3 to 6 hours apart.",
+      "ported": {
+        "find": ".filter(({ session }) => session.sport === \"gym\")",
+        "replace": ".filter(\n      ({ session }) =>\n        session.sport === \"gym\" || /strength|weight/i.test(session.sportName ?? \"\"),\n    )"
+      }
     },
     {
       "id": "r25-06",
@@ -74,7 +78,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;",
       "replace": "const expected = expectedRating(bout, area, history)?.average;\n    const rating = Math.min(bout.ratings[area] ?? expected ?? 0, expected ?? 10);",
-      "change": "P2 takes the lower of what the user rated and what was expected, so a done session that turned out hard does not count when its session type usually rates low."
+      "change": "P2 takes the lower of what the user rated and what was expected, so a done session that turned out hard does not count when its session type usually rates low.",
+      "ported": {
+        "find": "    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average;\n",
+        "replace": "    const expected = expectedRating({ ...session, tier }, area, history)?.average;\n    const rating = Math.min(ratings[area] ?? expected ?? 0, expected ?? 10);\n"
+      }
     },
     {
       "id": "r25-11",
@@ -134,7 +142,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/[\\p{M}\\p{So}]/gu, \"\")",
-      "change": "Folding a label also removes emoji and other symbols, so two sports that the user names with one emoji each, such as table tennis and badminton, are one sport."
+      "change": "Folding a label also removes emoji and other symbols, so two sports that the user names with one emoji each, such as table tennis and badminton, are one sport.",
+      "ported": {
+        "find": "[\\u0300-\\u036f]",
+        "replace": "[\\u0300-\\u036f\\p{So}]"
+      }
     },
     {
       "id": "r25-19",
@@ -148,7 +160,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "!/^(none|n\\/a)?$/i.test(each.why.trim())",
-      "change": "A reason that says none or n/a counts as blank, although only a reason with no text is blank, so the proposal is rejected."
+      "change": "A reason that says none or n/a counts as blank, although only a reason with no text is blank, so the proposal is rejected.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!isBlank(each.why) && !/^(none|n\\/a)$/i.test(each.why.trim())"
+      }
     }
   ]
 }

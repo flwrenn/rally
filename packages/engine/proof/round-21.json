@@ -54,7 +54,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    .filter(({ sport }) => sport === \"gym\")",
       "replace": "    // The trials cover the lower body only.\n    .filter((bout) => {\n      const legs = expectedRating(bout, \"legs\", tieredLogs(week))?.average ?? HIGH;\n      return bout.sport === \"gym\" && legs >= HIGH;\n    })",
-      "change": "P1 leaves out a gym session that is expected to rate below 7 on the legs, because the trials behind the rule cover the lower body only."
+      "change": "P1 leaves out a gym session that is expected to rate below 7 on the legs, because the trials behind the rule cover the lower body only.",
+      "ported": {
+        "find": ".filter(({ session }) => session.sport === \"gym\")",
+        "replace": "// The trials cover the lower body only.\n    .filter(({ session, tier }) => {\n      const rating = expectedRating({ ...session, tier }, \"legs\", tieredLogs(week));\n      return session.sport === \"gym\" && (rating?.average ?? HIGH) >= HIGH;\n    })"
+      }
     },
     {
       "id": "r21-08",
@@ -69,7 +73,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "      .filter((second) => first.areas.some((area) => second.areas.includes(area)))",
       "replace": "      .filter((second) => {\n        // Two runs back to back at the weekend are a training block.\n        const isWeekend = new Date(first.bout.date).getUTCDay() === 6;\n        const areRuns = [first, second].every(({ bout }) => bout.sport === \"trail-running\");\n        return !(isWeekend && areRuns) && first.areas.some((area) => second.areas.includes(area));\n      })",
-      "change": "P2 takes two runs on a Saturday and the Sunday after it for a training block, so two hard runs at the weekend need no reason."
+      "change": "P2 takes two runs on a Saturday and the Sunday after it for a training block, so two hard runs at the weekend need no reason.",
+      "ported": {
+        "find": "      .filter((second) => first.areas.some((area) => second.areas.includes(area)))",
+        "replace": "      .filter((second) => {\n        // Two runs back to back at the weekend are a training block.\n        const isWeekend = new Date(first.bout.date).getUTCDay() === 6;\n        const areRuns = [first, second].every(({ bout }) => bout.session.sport === \"trail-running\");\n        return !(isWeekend && areRuns) && first.areas.some((area) => second.areas.includes(area));\n      })"
+      }
     },
     {
       "id": "r21-10",
@@ -112,7 +120,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "    const unexplained = found.filter((each) => !isExplained(each, proposal));",
       "replace": "    // The proposal cannot change a fixed session, so a reason has to be about the other one.\n    const attended = request.plan.filter((session) => session.fixed && !session.cantAttend);\n    const exceptions = proposal.exceptions.filter(\n      ({ sessionId }) => !attended.some(({ id }) => id === sessionId),\n    );\n    const unexplained = found.filter((each) => !isExplained(each, { ...proposal, exceptions }));",
-      "change": "A reason that names a fixed session which the user attends is ignored, although the break names that session."
+      "change": "A reason that names a fixed session which the user attends is ignored, although the break names that session.",
+      "ported": {
+        "find": "    const unexplained = found.filter((each) => !isExplained(each, proposal));",
+        "replace": "    // The proposal cannot change a fixed session, so a reason has to be about the other one.\n    const attended = request.plan.filter((session) => session.fixed && !session.cantAttend);\n    const exceptions = proposal.exceptions.filter(\n      ({ sessionIds }) => !attended.some(({ id }) => sessionIds.includes(id)),\n    );\n    const unexplained = found.filter((each) => !isExplained(each, { ...proposal, exceptions }));"
+      }
     },
     {
       "id": "r21-16",
@@ -149,7 +161,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "  return label.toLowerCase().normalize(\"NFD\").replace(/\\p{M}/gu, \"\");",
       "replace": "  // Taken apart, a letter starts with its plain form, and its accents follow.\n  const letters = [...label.toLowerCase().normalize(\"NFC\")];\n  return letters.map((letter) => [...letter.normalize(\"NFD\")][0]).join(\"\").replace(/\\p{M}/gu, \"\");",
-      "change": "Folding keeps only the first part of each character, and a Korean syllable is made of several letters, so 야구 (baseball) and 양궁 (archery) become one sport."
+      "change": "Folding keeps only the first part of each character, and a Korean syllable is made of several letters, so 야구 (baseball) and 양궁 (archery) become one sport.",
+      "ported": {
+        "find": "  return label\n    .toLowerCase()\n    .normalize(\"NFD\")\n    .replace(/[\\u0300-\\u036f]/gu, \"\");",
+        "replace": "  // Taken apart, a letter starts with its plain form, and its accents follow.\n  const letters = [...label.toLowerCase().normalize(\"NFC\")];\n  return letters\n    .map((letter) => [...letter.normalize(\"NFD\")][0])\n    .join(\"\")\n    .replace(/[\\u0300-\\u036f]/gu, \"\");"
+      }
     }
   ]
 }

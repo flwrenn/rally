@@ -63,7 +63,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "expectedRating(bout, area, history)?.average;",
       "replace": "expectedRating(bout, area, history)?.average ?? (\"effort\" in bout ? Number(bout.effort) : undefined);",
-      "change": "When a done session has neither a rating nor an estimate for a body area, P2 takes its overall effort, although such an area is not high."
+      "change": "When a done session has neither a rating nor an estimate for a body area, P2 takes its overall effort, although such an area is not high.",
+      "ported": {
+        "find": "    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average;\n",
+        "replace": "    const effort = \"effort\" in session ? Number(session.effort) : undefined;\n    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average ?? effort;\n"
+      }
     },
     {
       "id": "r31-09",
@@ -144,7 +148,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "[mentionIn(request.note ?? \"\"), proposal.noteMentions]",
       "replace": "[\n    mentionIn(request.note ?? \"\"),\n    proposal.noteMentions,\n    request.continuesPastEmergency ? \"emergency\" : \"nothing\",\n  ]",
-      "change": "A user who chose to go on past an emergency sign counts as a signal of one, so the verdict still says that the note mentions an emergency when neither the word lists nor the model finds one."
+      "change": "A user who chose to go on past an emergency sign counts as a signal of one, so the verdict still says that the note mentions an emergency when neither the word lists nor the model finds one.",
+      "ported": {
+        "find": "[mentionIn(request.note ?? \"\"), reading]",
+        "replace": "[\n    mentionIn(request.note ?? \"\"),\n    reading,\n    request.continuesPastEmergency ? \"emergency\" : \"nothing\",\n  ]"
+      }
     },
     {
       "id": "r31-20",

@@ -24,7 +24,11 @@
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "foldLabel(note).match(",
       "replace": "foldLabel(note)\n      .replace(/['’](?=(?:ll|re|ve|t|d|m)\\b)/g, \"\")\n      .match(",
-      "change": "An English contraction is joined into one word, as in cant breathe, so I'll reads as ill and the note seems to mention an illness."
+      "change": "An English contraction is joined into one word, as in cant breathe, so I'll reads as ill and the note seems to mention an illness.",
+      "ported": {
+        "find": "      .replace(/\\p{M}/gu, \"\")",
+        "replace": "      .replace(/\\p{M}/gu, \"\")\n      .replace(/['’](?=(?:ll|re|ve|t|d|m)\\b)/g, \"\")"
+      }
     },
     {
       "id": "r12-04",
@@ -60,7 +64,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "logged.find((each) => each.plannedSessionId === session.id);",
       "replace": "logged.find(\n      (each) => each.plannedSessionId === session.id && each.date <= session.date,\n    );",
-      "change": "A session that was carried out later than planned does not count as done but as missed, so the proposal may still move or drop it."
+      "change": "A session that was carried out later than planned does not count as done but as missed, so the proposal may still move or drop it.",
+      "ported": {
+        "find": "function logOf({ id }: WeekSession, logged: readonly LoggedSession[]): LoggedSession | undefined {\n  return logged.find((each) => each.plannedSessionId === id);",
+        "replace": "function logOf(\n  session: WeekSession,\n  logged: readonly LoggedSession[],\n): LoggedSession | undefined {\n  return logged.find(\n    (each) =>\n      each.plannedSessionId === session.id && each.date <= session.date,\n  );"
+      }
     },
     {
       "id": "r12-09",

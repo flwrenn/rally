@@ -118,7 +118,11 @@
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "foldLabel(note).match(",
       "replace": "foldLabel(note)\n      .replace(/['’]s\\b/g, \"\")\n      .match(",
-      "change": "An English 's is taken off the word before it, so the words on both sides of it join up, and my chest's pain-free reads as the emergency sign chest pain."
+      "change": "An English 's is taken off the word before it, so the words on both sides of it join up, and my chest's pain-free reads as the emergency sign chest pain.",
+      "ported": {
+        "find": "      .replace(/\\p{M}/gu, \"\")",
+        "replace": "      .replace(/\\p{M}/gu, \"\")\n      .replace(/['’]s\\b/g, \"\")"
+      }
     },
     {
       "id": "r28-16",

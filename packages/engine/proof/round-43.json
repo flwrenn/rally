@@ -23,7 +23,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "      .filter((second) => first.areas.some((area) => second.areas.includes(area)))",
       "replace": "      .filter((second) => {\n        const ratingOf = (bout: Bout, area: BodyArea) =>\n          bout.ratings[area] ?? expectedRating(bout, area, history)?.average ?? 0;\n        return first.areas.some(\n          (area) =>\n            second.areas.includes(area) &&\n            ratingOf(second.bout, area) >= ratingOf(first.bout, area),\n        );\n      })",
-      "change": "P2 lets a hard day follow a harder one, so a session that rates 7 on the legs the day after one that rates 9 needs no reason, although both are high."
+      "change": "P2 lets a hard day follow a harder one, so a session that rates 7 on the legs the day after one that rates 9 needs no reason, although both are high.",
+      "ported": {
+        "find": "      .filter((second) => first.areas.some((area) => second.areas.includes(area)))",
+        "replace": "      .filter((second) => {\n        const ratingOf = ({ session, tier, ratings }: Bout, area: BodyArea) =>\n          ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average ?? 0;\n        return first.areas.some(\n          (area) =>\n            second.areas.includes(area) &&\n            ratingOf(second.bout, area) >= ratingOf(first.bout, area),\n        );\n      })"
+      }
     },
     {
       "id": "r43-04",
@@ -107,14 +111,22 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "/\\p{L}/u.test(each.why)",
-      "change": "A reason that holds no letter, such as an emoji or a time like 18:30, counts as blank, so the proposal is rejected although only a reason with no text is blank."
+      "change": "A reason that holds no letter, such as an emoji or a time like 18:30, counts as blank, so the proposal is rejected although only a reason with no text is blank.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!isBlank(each.why) && /\\p{L}/u.test(each.why)"
+      }
     },
     {
       "id": "r43-15",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "![\"\", RULES[rule].text].includes(each.why.trim())",
-      "change": "A reason that only repeats the text of the rule counts as blank, so the proposal is rejected although it gives a reason."
+      "change": "A reason that only repeats the text of the rule counts as blank, so the proposal is rejected although it gives a reason.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!isBlank(each.why) && each.why.trim() !== RULES[rule].text"
+      }
     },
     {
       "id": "r43-16",

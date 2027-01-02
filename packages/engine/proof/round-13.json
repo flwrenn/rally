@@ -8,7 +8,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "const runs = bouts.filter(({ sport }) => sport === \"trail-running\");",
       "replace": "const runs = bouts.filter(({ sport }) => sport !== \"gym\" && sport !== \"bouldering\");",
-      "change": "P1 takes every sport outside rally's list for endurance, so a gym session and padel on the same day have to sit 3 to 6 hours apart."
+      "change": "P1 takes every sport outside rally's list for endurance, so a gym session and padel on the same day have to sit 3 to 6 hours apart.",
+      "ported": {
+        "find": "bouts.filter(({ session }) => session.sport === \"trail-running\");",
+        "replace": "bouts.filter(\n    ({ session }) => session.sport !== \"gym\" && session.sport !== \"bouldering\",\n  );"
+      }
     },
     {
       "id": "r13-02",
@@ -31,7 +35,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;\n    return rating !== undefined && rating >= HIGH;",
       "replace": "    const rated = bout.ratings[area];\n    if (rated !== undefined) return rated > HIGH;\n    const expected = expectedRating(bout, area, history)?.average;\n    return expected !== undefined && expected >= HIGH;",
-      "change": "A rating of exactly 7 that the user gave does not count as high in P2, although an expected rating of exactly 7 does."
+      "change": "A rating of exactly 7 that the user gave does not count as high in P2, although an expected rating of exactly 7 does.",
+      "ported": {
+        "find": "    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average;\n    return rating !== undefined && rating >= HIGH;\n",
+        "replace": "    const rated = ratings[area];\n    if (rated !== undefined) return rated > HIGH;\n    const expected = expectedRating({ ...session, tier }, area, history)?.average;\n    return expected !== undefined && expected >= HIGH;\n"
+      }
     },
     {
       "id": "r13-05",
@@ -115,7 +123,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/\\p{M}/gu, \"\").replaceAll(\"œ\", \"oe\")",
-      "change": "Folding a label also writes the letter œ as oe, so the session types cœur and coeur become one and share their ratings, although they differ by more than case and accents."
+      "change": "Folding a label also writes the letter œ as oe, so the session types cœur and coeur become one and share their ratings, although they differ by more than case and accents.",
+      "ported": {
+        "find": "    .replace(/[\\u0300-\\u036f]/gu, \"\");",
+        "replace": "    .replace(/[\\u0300-\\u036f]/gu, \"\")\n    .replaceAll(\"œ\", \"oe\");"
+      }
     },
     {
       "id": "r13-16",
@@ -137,7 +149,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "    const unexplained = found.filter((each) => !isExplained(each, proposal));",
       "replace": "    const exceptions = proposal.exceptions.filter(({ sessionId }) =>\n      request.plan.some(({ id }) => id === sessionId),\n    );\n    const unexplained = found.filter((each) => !isExplained(each, { ...proposal, exceptions }));",
-      "change": "A reason counts only when it names a planned session, so a reason that names the session that the note adds is ignored."
+      "change": "A reason counts only when it names a planned session, so a reason that names the session that the note adds is ignored.",
+      "ported": {
+        "find": "    const unexplained = found.filter((each) => !isExplained(each, proposal));",
+        "replace": "    const exceptions = proposal.exceptions.filter(({ sessionIds }) =>\n      sessionIds.every((sessionId) => request.plan.some(({ id }) => id === sessionId)),\n    );\n    const unexplained = found.filter((each) => !isExplained(each, { ...proposal, exceptions }));"
+      }
     },
     {
       "id": "r13-19",

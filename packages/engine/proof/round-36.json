@@ -46,7 +46,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "  const assumptions = request.note?.trim() ? proposal.assumptions : [];",
       "replace": "  const hasNote = Boolean(request.note?.trim()) || proposal.noteMentions !== \"nothing\";\n  const assumptions = hasNote ? proposal.assumptions : [];",
-      "change": "When the model reports that the note mentions health or an emergency, the assumptions apply even though there is no note, or only a blank one, that they could come from."
+      "change": "When the model reports that the note mentions health or an emergency, the assumptions apply even though there is no note, or only a blank one, that they could come from.",
+      "ported": {
+        "find": "  const assumptions = isBlank(request.note ?? \"\") ? [] : proposal.assumptions;",
+        "replace": "  const hasNote = !isBlank(request.note ?? \"\") || proposal.noteMentions !== \"nothing\";\n  const assumptions = hasNote ? proposal.assumptions : [];"
+      }
     },
     {
       "id": "r36-07",

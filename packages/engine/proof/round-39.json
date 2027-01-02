@@ -8,21 +8,33 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  const runs = bouts.filter(({ sport }) => sport === \"trail-running\");\n  return bouts\n    .filter(({ sport }) => sport === \"gym\")",
       "replace": "  const isEndurance = ({ sport, sessionType }: Bout) =>\n    sport === \"trail-running\" || (sport === \"gym\" && /treadmill|cardio/i.test(sessionType));\n  const runs = bouts.filter(isEndurance);\n  return bouts\n    .filter((bout) => bout.sport === \"gym\" && !isEndurance(bout))",
-      "change": "P1 takes a gym session whose session type says treadmill or cardio for endurance, so it and a strength session in the gym on the same day have to sit 3 to 6 hours apart, although P1 reads only the sport."
+      "change": "P1 takes a gym session whose session type says treadmill or cardio for endurance, so it and a strength session in the gym on the same day have to sit 3 to 6 hours apart, although P1 reads only the sport.",
+      "ported": {
+        "find": "  const runs = bouts.filter(({ session }) => session.sport === \"trail-running\");\n  return bouts\n    .filter(({ session }) => session.sport === \"gym\")",
+        "replace": "  const isEndurance = ({ session: { sport, sessionType } }: Bout) =>\n    sport === \"trail-running\" || (sport === \"gym\" && /treadmill|cardio/i.test(sessionType));\n  const runs = bouts.filter(isEndurance);\n  return bouts\n    .filter((bout) => bout.session.sport === \"gym\" && !isEndurance(bout))"
+      }
     },
     {
       "id": "r39-02",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": ".filter(({ sport }) => sport === \"gym\")",
       "replace": ".filter(\n      ({ sport, date }) =>\n        sport === \"gym\" ||\n        (sport === \"bouldering\" && week.orders.some((order) => order.date === date)),\n    )",
-      "change": "On a day for which the note asks for an order between strength and endurance, P1 also counts a bouldering session as strength, so P1 judges it against a run of that day."
+      "change": "On a day for which the note asks for an order between strength and endurance, P1 also counts a bouldering session as strength, so P1 judges it against a run of that day.",
+      "ported": {
+        "find": ".filter(({ session }) => session.sport === \"gym\")",
+        "replace": ".filter(\n      ({ session: { sport }, date }) =>\n        sport === \"gym\" ||\n        (sport === \"bouldering\" && week.orders.some((order) => order.date === date)),\n    )"
+      }
     },
     {
       "id": "r39-03",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;",
       "replace": "    const isSplit = ({ log }: TieredLog) =>\n      log.date === bout.date && log.sport === bout.sport && log.sportName === bout.sportName;\n    const rating =\n      bout.ratings[area] === undefined\n        ? expectedRating(bout, area, history)?.average\n        : history.filter(isSplit).reduce((sum, { log }) => sum + (log.ratings[area] ?? 0), 0);",
-      "change": "P2 reads two logged sessions of one sport on one day as one session that was split and adds up their ratings, so two easy runs of one day count as a hard one."
+      "change": "P2 reads two logged sessions of one sport on one day as one session that was split and adds up their ratings, so two easy runs of one day count as a hard one.",
+      "ported": {
+        "find": "function highAreas({ session, tier, ratings }: Bout, history: readonly TieredLog[]): BodyArea[] {\n  return BODY_AREAS.filter((area) => {\n    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average;\n",
+        "replace": "function highAreas({ session, tier, ratings, date }: Bout, history: readonly TieredLog[]): BodyArea[] {\n  return BODY_AREAS.filter((area) => {\n    const isSplit = ({ log }: TieredLog) =>\n      log.date === date && log.sport === session.sport && log.sportName === session.sportName;\n    const rating =\n      ratings[area] === undefined\n        ? expectedRating({ ...session, tier }, area, history)?.average\n        : history.filter(isSplit).reduce((sum, { log }) => sum + (log.ratings[area] ?? 0), 0);\n"
+      }
     },
     {
       "id": "r39-04",
@@ -37,7 +49,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return rating !== undefined && rating >= HIGH;",
       "replace": "    if (rating === undefined) return bout.sessionType.toLowerCase().includes(area);\n    return rating >= HIGH;",
-      "change": "When nothing gives a rating for an area, a session whose session type names that area, such as legs and core, counts as high on it, although an area with no estimate is not high."
+      "change": "When nothing gives a rating for an area, a session whose session type names that area, such as legs and core, counts as high on it, although an area with no estimate is not high.",
+      "ported": {
+        "find": "    return rating !== undefined && rating >= HIGH;\n",
+        "replace": "    if (rating === undefined) return session.sessionType.toLowerCase().includes(area);\n    return rating >= HIGH;\n"
+      }
     },
     {
       "id": "r39-06",
@@ -98,7 +114,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )",
       "replace": "    exceptions.some((each) => each.rule === rule && each.why.trim() !== \"\") &&\n    exceptions.some((each) => sessionIds.includes(each.sessionId) && each.why.trim() !== \"\")",
-      "change": "A break counts as explained when one reason is for its rule and another reason names its session, although no single reason does both."
+      "change": "A break counts as explained when one reason is for its rule and another reason names its session, although no single reason does both.",
+      "ported": {
+        "find": "    exceptions.some(\n      (each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds) && !isBlank(each.why),\n    )\n",
+        "replace": "    exceptions.some((each) => each.rule === rule && !isBlank(each.why)) &&\n    exceptions.some((each) => isSameSet(each.sessionIds, sessionIds) && !isBlank(each.why))\n"
+      }
     },
     {
       "id": "r39-14",
@@ -121,7 +141,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "  return label.toLowerCase().normalize(\"NFD\").replace(/\\p{M}/gu, \"\");",
       "replace": "  const plain = label.toLowerCase().normalize(\"NFD\").replace(/\\p{M}/gu, \"\");\n  return plain.replaceAll(\"ø\", \"o\").replaceAll(\"ł\", \"l\").replaceAll(\"đ\", \"d\");",
-      "change": "Folding a label also takes the stroke off the letters ø, ł and đ, which are letters of their own and carry no accent, so łyżwy and lyzwy are one sport."
+      "change": "Folding a label also takes the stroke off the letters ø, ł and đ, which are letters of their own and carry no accent, so łyżwy and lyzwy are one sport.",
+      "ported": {
+        "find": "  return label\n    .toLowerCase()\n    .normalize(\"NFD\")\n    .replace(/[\\u0300-\\u036f]/gu, \"\");",
+        "replace": "  const plain = label\n    .toLowerCase()\n    .normalize(\"NFD\")\n    .replace(/[\\u0300-\\u036f]/gu, \"\");\n  return plain.replaceAll(\"ø\", \"o\").replaceAll(\"ł\", \"l\").replaceAll(\"đ\", \"d\");"
+      }
     },
     {
       "id": "r39-17",

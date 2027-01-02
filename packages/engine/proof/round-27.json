@@ -46,14 +46,22 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  return BODY_AREAS.filter((area) => {",
       "replace": "  // A recovery session is an easy one by definition.\n  if (/\\brecovery\\b/i.test(bout.sessionType)) return [];\n  return BODY_AREAS.filter((area) => {",
-      "change": "P2 takes a session whose type says recovery for an easy one, even when the user rated it high."
+      "change": "P2 takes a session whose type says recovery for an easy one, even when the user rated it high.",
+      "ported": {
+        "find": "  return BODY_AREAS.filter((area) => {\n",
+        "replace": "  // A recovery session is an easy one by definition.\n  if (/\\brecovery\\b/i.test(session.sessionType)) return [];\n  return BODY_AREAS.filter((area) => {\n"
+      }
     },
     {
       "id": "r27-07",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;\n    return rating !== undefined && rating >= HIGH;",
       "replace": "    const rated = bout.ratings[area];\n    if (rated !== undefined) return rated >= HIGH;\n    const expected = expectedRating(bout, area, history);\n    if (expected === undefined) return false;\n    return expected.from === \"session type\" ? expected.average >= HIGH : expected.average > HIGH;",
-      "change": "An estimate that falls back on the sport and tier has to be above 7 to count as high in P2, although an average of exactly 7 is high too."
+      "change": "An estimate that falls back on the sport and tier has to be above 7 to count as high in P2, although an average of exactly 7 is high too.",
+      "ported": {
+        "find": "    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average;\n    return rating !== undefined && rating >= HIGH;\n",
+        "replace": "    const rated = ratings[area];\n    if (rated !== undefined) return rated >= HIGH;\n    const expected = expectedRating({ ...session, tier }, area, history);\n    if (expected === undefined) return false;\n    return expected.from === \"session type\" ? expected.average >= HIGH : expected.average > HIGH;\n"
+      }
     },
     {
       "id": "r27-08",
@@ -104,14 +112,22 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "  const signals = [mentionIn(request.note ?? \"\"), proposal.noteMentions];",
       "replace": "  // The name of a planned session says nothing about how the user feels.\n  const note = request.plan.reduce(\n    (text, { sessionType }) => text.replaceAll(sessionType, \" \"),\n    request.note ?? \"\",\n  );\n  const signals = [mentionIn(note), proposal.noteMentions];",
-      "change": "The names of the planned session types are taken out of the note before the search, so a listed word or phrase that overlaps one is missed, as a cold in a cold plunge."
+      "change": "The names of the planned session types are taken out of the note before the search, so a listed word or phrase that overlaps one is missed, as a cold in a cold plunge.",
+      "ported": {
+        "find": "const noteMentions = mostSerious([mentionIn(request.note ?? \"\"), reading]);",
+        "replace": "// The name of a planned session says nothing about how the user feels.\n  const note = request.plan.reduce(\n    (text, { sessionType }) => text.replaceAll(sessionType, \" \"),\n    request.note ?? \"\",\n  );\n  const noteMentions = mostSerious([mentionIn(note), reading]);"
+      }
     },
     {
       "id": "r27-15",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "each.why.trim() !== \"\" && mentionIn(each.why) === \"nothing\"",
-      "change": "A reason that mentions pain, injury, or illness does not explain a broken preference, so the proposal is rejected although it says why."
+      "change": "A reason that mentions pain, injury, or illness does not explain a broken preference, so the proposal is rejected although it says why.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!isBlank(each.why) && mentionIn(each.why) === \"nothing\""
+      }
     },
     {
       "id": "r27-16",
@@ -134,7 +150,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/\\p{M}/gu, \"\").replaceAll(\"’\", \"'\")",
-      "change": "Folding a label also writes a curly apostrophe as a straight one, so two sport names that differ by more than case and accents become one."
+      "change": "Folding a label also writes a curly apostrophe as a straight one, so two sport names that differ by more than case and accents become one.",
+      "ported": {
+        "find": "    .replace(/[\\u0300-\\u036f]/gu, \"\");",
+        "replace": "    .replace(/[\\u0300-\\u036f]/gu, \"\")\n    .replaceAll(\"’\", \"'\");"
+      }
     },
     {
       "id": "r27-19",

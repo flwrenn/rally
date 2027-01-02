@@ -40,14 +40,22 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;",
       "replace": "    const known = history.filter(({ log }) => log.date <= bout.date);\n    const rating = bout.ratings[area] ?? expectedRating(bout, area, known)?.average;",
-      "change": "The expected rating of a done session leaves out the sessions that were logged after it, so an area without a rating can fall short of the three ratings that the full history has."
+      "change": "The expected rating of a done session leaves out the sessions that were logged after it, so an area without a rating can fall short of the three ratings that the full history has.",
+      "ported": {
+        "find": "function highAreas({ session, tier, ratings }: Bout, history: readonly TieredLog[]): BodyArea[] {\n  return BODY_AREAS.filter((area) => {\n    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average;\n",
+        "replace": "function highAreas({ session, tier, ratings, date }: Bout, history: readonly TieredLog[]): BodyArea[] {\n  return BODY_AREAS.filter((area) => {\n    const known = history.filter(({ log }) => log.date <= date);\n    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, known)?.average;\n"
+      }
     },
     {
       "id": "r9-06",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "expectedRating(bout, area, history)?.average;",
       "replace": "expectedRating(bout.aheadId === undefined ? { ...bout, tier: undefined } : bout, area, history)?.average;",
-      "change": "A done session with no rating for an area is estimated from its session type only and never from its sport and tier."
+      "change": "A done session with no rating for an area is estimated from its session type only and never from its sport and tier.",
+      "ported": {
+        "find": "const bouts = [...doneBouts(week), ...boutsAhead(week), ...nextWeek];",
+        "replace": "const done = doneBouts(week).map((bout) => ({ ...bout, tier: undefined }));\n  const bouts = [...done, ...boutsAhead(week), ...nextWeek];"
+      }
     },
     {
       "id": "r9-07",
@@ -104,7 +112,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "each.why.replaceAll(\" \", \"\") !== \"\"",
-      "change": "Only spaces make a reason blank, so a reason that holds nothing but a line break or a tab explains a break."
+      "change": "Only spaces make a reason blank, so a reason that holds nothing but a line break or a tab explains a break.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!(isBlank(each.why) && /^ *$/.test(each.why))"
+      }
     },
     {
       "id": "r9-15",
@@ -118,14 +130,22 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "sessionIds.includes(each.sessionId)",
       "replace": "sessionIds.join(\" \").includes(each.sessionId)",
-      "change": "The ID in a reason is looked for as text inside the IDs of the break, so a reason that names run-1 also explains a break of run-10."
+      "change": "The ID in a reason is looked for as text inside the IDs of the break, so a reason that names run-1 also explains a break of run-10.",
+      "ported": {
+        "find": "function isSameSet<T>(some: readonly T[], others: readonly T[]): boolean {\n  return some.every((each) => others.includes(each)) && others.every((each) => some.includes(each));",
+        "replace": "function isSameSet(named: readonly string[], ids: readonly string[]): boolean {\n  return (\n    named.every((name) => ids.some((id) => id.includes(name))) &&\n    ids.every((id) => named.some((name) => id.includes(name)))\n  );"
+      }
     },
     {
       "id": "r9-17",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "[mentionIn(request.note ?? \"\"), proposal.noteMentions]",
       "replace": "[\n    mentionIn([request.note, ...proposal.edits.map((edit) => edit.reason)].join(\" \")),\n    proposal.noteMentions,\n  ]",
-      "change": "The word lists are also matched against the reasons that the proposal gives for its edits, so a word such as sore in a reason counts as if the note mentioned it."
+      "change": "The word lists are also matched against the reasons that the proposal gives for its edits, so a word such as sore in a reason counts as if the note mentioned it.",
+      "ported": {
+        "find": "[mentionIn(request.note ?? \"\"), reading]",
+        "replace": "[\n    mentionIn([request.note, ...proposal.edits.map((edit) => edit.reason)].join(\" \")),\n    reading,\n  ]"
+      }
     },
     {
       "id": "r9-18",
@@ -140,14 +160,22 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/\\p{M}/gu, \"\").replaceAll(\"-\", \" \")",
-      "change": "Folding a label also turns a hyphen into a space, so hill-repeats and hill repeats become one session type and share their ratings."
+      "change": "Folding a label also turns a hyphen into a space, so hill-repeats and hill repeats become one session type and share their ratings.",
+      "ported": {
+        "find": "    .replace(/[\\u0300-\\u036f]/gu, \"\");",
+        "replace": "    .replace(/[\\u0300-\\u036f]/gu, \"\")\n    .replaceAll(\"-\", \" \");"
+      }
     },
     {
       "id": "r9-20",
       "file": "packages/engine/src/record/sport.ts",
       "find": "label.toLowerCase()",
       "replace": "label.replace(/[A-Z]/g, (letter) => letter.toLowerCase())",
-      "change": "Only the letters A to Z lose their case before the accents are removed, so a label that starts with É never matches the same label with é."
+      "change": "Only the letters A to Z lose their case before the accents are removed, so a label that starts with É never matches the same label with é.",
+      "ported": {
+        "find": "    .toLowerCase()\n    .normalize(\"NFD\")",
+        "replace": "    .replace(/[A-Z]/g, (letter) => letter.toLowerCase())\n    .normalize(\"NFD\")"
+      }
     }
   ]
 }

@@ -15,7 +15,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )\n  );",
       "replace": "  const reasons = new Map(exceptions.map((each) => [`${each.rule} ${each.sessionId}`, each.why]));\n  return (\n    RULES[rule].kind === \"preference\" &&\n    sessionIds.some((id) => (reasons.get(`${rule} ${id}`) ?? \"\").trim() !== \"\")\n  );",
-      "change": "When a proposal gives two reasons for the same preference and the same session, only the last one is kept, so a blank second one hides the good first one."
+      "change": "When a proposal gives two reasons for the same preference and the same session, only the last one is kept, so a blank second one hides the good first one.",
+      "ported": {
+        "find": "  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds) && !isBlank(each.why),\n    )\n  );\n",
+        "replace": "  const last = exceptions.filter((each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds)).at(-1);\n  return RULES[rule].kind === \"preference\" && !isBlank(last?.why ?? \"\");\n"
+      }
     },
     {
       "id": "r23-03",
@@ -57,7 +61,8 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "\\p{M}",
       "replace": "\\p{Mn}",
-      "change": "Folding a label removes only the marks that take no space of their own, so a Hindi name with a vowel sign that stands beside its letter does not match the same name without it."
+      "change": "Folding a label removes only the marks that take no space of their own, so a Hindi name with a vowel sign that stands beside its letter does not match the same name without it.",
+      "retired": "docs/RULES.md now says: \"An accent is a combining mark from U+0300 to U+036F, as in é. The marks of other scripts, such as the vowel signs of Hindi, are part of the word.\" So a Hindi name with a vowel sign must not match the same name without it, and every mark from U+0300 to U+036F takes no space of its own. The mistake is the rule now."
     },
     {
       "id": "r23-09",
@@ -124,7 +129,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    return rating !== undefined && rating >= HIGH;",
       "replace": "    // With nothing to go on, a key session that took place was most likely a hard one.\n    if (rating === undefined) return bout.aheadId === undefined && bout.tier === \"key\";\n    return rating >= HIGH;",
-      "change": "A done key session with no rating and no estimate counts as high on every body area, where an area with neither is not high."
+      "change": "A done key session with no rating and no estimate counts as high on every body area, where an area with neither is not high.",
+      "ported": {
+        "find": "    return rating !== undefined && rating >= HIGH;\n",
+        "replace": "    // With nothing to go on, a key session that took place was most likely a hard one.\n    if (rating === undefined) return \"effort\" in session && tier === \"key\";\n    return rating >= HIGH;\n"
+      }
     },
     {
       "id": "r23-18",

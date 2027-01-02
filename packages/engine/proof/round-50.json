@@ -1,0 +1,147 @@
+{
+  "round": 50,
+  "testsAt": "2116afe",
+  "survivedFirst": ["r50-03", "r50-05", "r50-06"],
+  "bugs": [
+    {
+      "id": "r50-01",
+      "file": "packages/engine/src/replan/day.ts",
+      "find": "return hours ? [{ visit,",
+      "replace": "return hours && daysBetween(visit.place.date, date) <= 1 ? [{ visit,",
+      "change": "A session that lasts past two midnights holds no hours on the third day, because only the day before is looked at, so a session without a start time is accepted there although the long one fills the day."
+    },
+    {
+      "id": "r50-02",
+      "file": "packages/engine/src/replan/day.ts",
+      "find": "filter(({ from }) => from < WHOLE_DAY)",
+      "replace": "filter(({ from }) => from <= WHOLE_DAY)",
+      "change": "A session that starts at exactly 00:00 on the next day also keeps a session without a start time from running past midnight, so an untouched late one breaks L3, although it only has to keep clear of its own day."
+    },
+    {
+      "id": "r50-03",
+      "file": "packages/engine/src/replan/day.ts",
+      "find": "({ placedBy, place }) => placedBy === \"note\" && place.start === undefined,",
+      "replace": "({ placedBy }) => placedBy === \"note\",",
+      "change": "A session that the note puts at a start time where it clashes also counts as a sign that the day has no other room, so the blocked times open for the note's other sessions of that day and L3 no longer reports one that is crowded out beside an edit."
+    },
+    {
+      "id": "r50-04",
+      "file": "packages/engine/src/replan/day.ts",
+      "find": "misfitsOn(date, staying, closed, false)",
+      "replace": "misfitsOn(date, staying.filter(({ place }) => place.date === date), closed, false)",
+      "change": "Whether the day has no other room for the note's session is asked without the session that runs into the day from the evening before, so the blocked times stay closed although that one takes the only open hours."
+    },
+    {
+      "id": "r50-05",
+      "file": "packages/engine/src/replan/day.ts",
+      "find": "sessions.some((each) => isOpenTo(each, minute))",
+      "replace": "sessions.every((each) => isOpenTo(each, minute))",
+      "change": "On a day with more than eight sessions without a start time only the minutes that are open to every one of them count, so sessions of two sports with different blocked times are refused although they fit."
+    },
+    {
+      "id": "r50-06",
+      "file": "packages/engine/src/replan/day.ts",
+      "find": "Math.max(most, each.minutes - 1) : most;",
+      "replace": "Math.max(most, each.minutes - 1) : 0;",
+      "change": "On a day with more than eight sessions without a start time the minutes after midnight are forgotten when a session that may not run past midnight comes later in the list, so a day that just fits is refused."
+    },
+    {
+      "id": "r50-07",
+      "file": "packages/engine/src/replan/day.ts",
+      "find": "{ minutes, closed, mayRunOver: true }",
+      "replace": "{ minutes, closed, mayRunOver: false }",
+      "change": "A session of today without a start time counts as one that may be over as soon as it can no longer end by midnight, although it may still start before, so L1 refuses to move or drop it late in the evening."
+    },
+    {
+      "id": "r50-08",
+      "file": "packages/engine/src/replan/day.ts",
+      "find": "visits.filter(({ stays }) => stays)",
+      "replace": "visits.filter(({ stays, placedBy }) => stays || placedBy === \"edit\")",
+      "change": "A session that the proposal moves to the day also counts when the engine asks whether the note's session has other room there, so the blocked times open to make place for the edit and L3 accepts both."
+    },
+    {
+      "id": "r50-09",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "\\p{Default_Ignorable_Code_Point}",
+      "replace": "\\p{Cf}",
+      "change": "Only format characters count as invisible, so a note that holds nothing but another character that shows nothing, such as a Hangul filler, counts as a note and its assumptions apply."
+    },
+    {
+      "id": "r50-10",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "const planned = inBlockedTime ? [] : closed.template(session, date);",
+      "replace": "const planned = closed.template(session, date);",
+      "change": "A session of today without a start time that the user planned in blocked time is measured against those blocked times, so when the note blocks the rest of today it counts as one that may be over and L1 refuses to move it, although only the note left it no room."
+    },
+    {
+      "id": "r50-11",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "!hasRoom(minutes, [...noted, ...done, ...passed])",
+      "replace": "!hasRoom(minutes, [...noted, ...passed])",
+      "change": "The last of the three tests for a session of today that may be over forgets the hours of a done session that reach past the time of the request, so the session still counts as ahead and the proposal may drop or move it."
+    },
+    {
+      "id": "r50-12",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "if (span.from >= span.to) continue;",
+      "replace": "if (span.from >= span.to) break;",
+      "change": "A time without any minute in it ends the list, so the times that the note blocks or opens after it on that day do not count."
+    },
+    {
+      "id": "r50-13",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "const others = [...new Set([...staying, ...beside])];",
+      "replace": "const others = [...staying, ...beside];",
+      "change": "A key session without a start time that stays is counted twice, once as staying and once as a key session of the week after, so a dropped key session beside it seems to have no room and L4 is silent."
+    },
+    {
+      "id": "r50-14",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "? [entry] : []",
+      "replace": "? [{ ...entry, ...BY_EDIT }] : []",
+      "change": "The plan's own place of a dropped key session is tried with the rights of an edit, so one that was planned in blocked time or runs past midnight counts as lost when no other day has room, and L4 is silent."
+    },
+    {
+      "id": "r50-15",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "each.session.fixed && !canStay(each, week)",
+      "replace": "each.session.fixed && !week.after.includes(each)",
+      "change": "A fixed session that a lighter week drops although it can stay leaves its room to others, so L4 reports a dropped key session that has room only in those hours."
+    },
+    {
+      "id": "r50-16",
+      "file": "packages/engine/src/replan/week.ts",
+      "find": "before.filter((each) => each !== entry && each.stays);",
+      "replace": "before.filter(\n    (each) => each !== entry && each.stays && each.placedBy !== \"plan that may be over\",\n  );",
+      "change": "A session of earlier today that may still be going on is not counted when L2 asks whether a fixed session can stay, so the proposal may not drop a fixed one that overlaps it."
+    },
+    {
+      "id": "r50-17",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "canTakePlace(entry, week, keys)",
+      "replace": "canTakePlace(\n        entry,\n        week,\n        keys.filter((other) => isSameSport(other.session, session)),\n      )",
+      "change": "L4 leaves room only for the other key sessions of the same sport, so a dropped key run counts as one that can still take place although a key gym session needs the only open hours."
+    },
+    {
+      "id": "r50-18",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "(each) => each.session.id !== session.id",
+      "replace": "(each) => !week.added.some(({ id }) => id === each.session.id)",
+      "change": "None of the sessions that the note adds takes room when L1 looks for a session that the note could mean, so a fixed run that an added gym session pushes out still keeps an added run off that day."
+    },
+    {
+      "id": "r50-19",
+      "file": "packages/engine/src/replan/limits.ts",
+      "find": "return !overlaps(own, seenFrom(session.date, date, other));",
+      "replace": "return date < session.date || !overlaps(own, seenFrom(session.date, date, other));",
+      "change": "An alternative on the day before never counts as overlapping the session itself, so one that runs past midnight into the session's own hours is reported under L3 and not under L2."
+    },
+    {
+      "id": "r50-20",
+      "file": "packages/engine/src/replan/health-words.ts",
+      "find": "/\\p{M}/gu",
+      "replace": "/\\p{Mn}/gu",
+      "change": "Only marks that take no space are removed and not the enclosing ones, so a keycap sign ends a word, and a number in a keycap typed right before sore reads as a mention of health."
+    }
+  ]
+}

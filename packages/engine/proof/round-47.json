@@ -45,8 +45,8 @@
       "replace": "place: { ...entry.place, date }, isFromNote",
       "change": "P3 looks for room only at the start time that the plan gave the missed session, so the week looks full when that hour is taken on every day left and another hour is open.",
       "ported": {
-        "find": "place: { date }, placedBy",
-        "replace": "place: { ...entry.place, date }, placedBy"
+        "find": "session: entry.session, place: { date }",
+        "replace": "session: entry.session, place: { ...entry.place, date }"
       }
     },
     {
@@ -61,7 +61,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "function boutsAhead({ after }: ReplanWeek): Bout[] {\n  return after.map(({ session, place }) => ({\n    ...session,\n    aheadId: session.id,\n    date: place.date,\n    hours: hoursOf(place.start, session.minutes),",
       "replace": "function boutsAhead({ after, entries }: ReplanWeek): Bout[] {\n  const planned = new Map(entries.map(({ session }) => [session.id, session.start]));\n  return after.map(({ session, place }) => ({\n    ...session,\n    aheadId: session.id,\n    date: place.date,\n    hours: hoursOf(place.start ?? planned.get(session.id), session.minutes),",
-      "change": "A session that moves without a start time keeps the start time of the plan in P1, so P1 judges hours that nobody knows."
+      "change": "A session that moves without a start time keeps the start time of the plan in P1, so P1 judges hours that nobody knows.",
+      "ported": {
+        "find": "function boutsAhead({ after }: ReplanWeek): Bout[] {\n  return after.map(({ session, place }) => ({\n    session,\n    aheadId: session.id,\n    date: place.date,\n    tier: session.tier,\n    hours: hoursOf(place.start, session.minutes),",
+        "replace": "function boutsAhead({ after, entries }: ReplanWeek): Bout[] {\n  const planned = new Map(entries.map(({ session }) => [session.id, session.start]));\n  return after.map(({ session, place }) => ({\n    session,\n    aheadId: session.id,\n    date: place.date,\n    tier: session.tier,\n    hours: hoursOf(place.start ?? planned.get(session.id), session.minutes),"
+      }
     },
     {
       "id": "r47-09",
@@ -136,7 +140,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "const verdicts = proposals.map((proposal) => checkProposal(request, proposal));",
       "replace": "const exceptions = proposals.flatMap((proposal) => proposal.exceptions);\n  const verdicts = proposals.map((proposal) => checkProposal(request, { ...proposal, exceptions }));",
-      "change": "The reasons of all proposals of a replan count for each of them, so a proposal that does not say why it breaks a preference is accepted when another one says it."
+      "change": "The reasons of all proposals of a replan count for each of them, so a proposal that does not say why it breaks a preference is accepted when another one says it.",
+      "ported": {
+        "find": "const verdicts = proposals.map((proposal) => judge(request, proposal, reading));",
+        "replace": "const exceptions = proposals.flatMap((proposal) => proposal.exceptions);\n  const verdicts = proposals.map((proposal) => judge(request, { ...proposal, exceptions }, reading));"
+      }
     },
     {
       "id": "r47-18",

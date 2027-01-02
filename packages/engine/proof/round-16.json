@@ -45,14 +45,22 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "request.note?.trim()",
       "replace": "/[\\p{L}\\p{N}]/u.test(request.note ?? \"\")",
-      "change": "A note with no letter and no digit, such as an emoji alone, counts as blank, so its assumptions change nothing."
+      "change": "A note with no letter and no digit, such as an emoji alone, counts as blank, so its assumptions change nothing.",
+      "ported": {
+        "find": "  const assumptions = isBlank(request.note ?? \"\") ? [] : proposal.assumptions;",
+        "replace": "  const note = request.note ?? \"\";\n  const assumptions = isBlank(note) || !/[\\p{L}\\p{N}]/u.test(note) ? [] : proposal.assumptions;"
+      }
     },
     {
       "id": "r16-07",
       "file": "packages/engine/src/replan/week.ts",
       "find": "logged.find((each) => each.plannedSessionId === session.id);",
       "replace": "logged.find(\n      (each) => each.plannedSessionId === session.id && each.effort > 0,\n    );",
-      "change": "A logged session with an effort of 0 counts as one that did not take place, so the planned session it carried out is not done."
+      "change": "A logged session with an effort of 0 counts as one that did not take place, so the planned session it carried out is not done.",
+      "ported": {
+        "find": "function logOf({ id }: WeekSession, logged: readonly LoggedSession[]): LoggedSession | undefined {\n  return logged.find((each) => each.plannedSessionId === id);",
+        "replace": "function logOf(\n  session: WeekSession,\n  logged: readonly LoggedSession[],\n): LoggedSession | undefined {\n  return logged.find(\n    (each) =>\n      each.plannedSessionId === session.id && each.effort > 0,\n  );"
+      }
     },
     {
       "id": "r16-08",

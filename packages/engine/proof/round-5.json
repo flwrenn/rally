@@ -15,7 +15,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )\n  );",
       "replace": "  const bySession = new Map(exceptions.map((each) => [each.sessionId, each]));\n  const reasons = sessionIds.flatMap((id) => bySession.get(id) ?? []);\n  return (\n    RULES[rule].kind === \"preference\" &&\n    reasons.some((each) => each.rule === rule && each.why.trim() !== \"\")\n  );",
-      "change": "Only one reason is kept for each session, so when a session has a reason for P1 and another for P2, the last one replaces the first."
+      "change": "Only one reason is kept for each session, so when a session has a reason for P1 and another for P2, the last one replaces the first.",
+      "ported": {
+        "find": "  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds) && !isBlank(each.why),\n    )\n  );\n",
+        "replace": "  const bySession = new Map(\n    exceptions.flatMap((each) => each.sessionIds.map((id) => [id, each] as const)),\n  );\n  return (\n    RULES[rule].kind === \"preference\" &&\n    [...bySession.values()].some(\n      (each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds) && !isBlank(each.why),\n    )\n  );\n"
+      }
     },
     {
       "id": "r5-03",
@@ -44,7 +48,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "/\\w/.test(each.why)",
-      "change": "A reason counts only when it has an unaccented Latin letter or a digit, so a reason in another script counts as blank."
+      "change": "A reason counts only when it has an unaccented Latin letter or a digit, so a reason in another script counts as blank.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!isBlank(each.why) && /\\w/.test(each.why)"
+      }
     },
     {
       "id": "r5-07",
@@ -74,7 +82,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "replace(/\\p{M}/gu, \"\")",
       "replace": "replace(/\\p{M}/u, \"\")",
-      "change": "Only the first accent of a label is removed, so a label with two accents, such as Séance légère, does not match the same label without them."
+      "change": "Only the first accent of a label is removed, so a label with two accents, such as Séance légère, does not match the same label without them.",
+      "ported": {
+        "find": "[\\u0300-\\u036f]/gu",
+        "replace": "[\\u0300-\\u036f]/u"
+      }
     },
     {
       "id": "r5-11",

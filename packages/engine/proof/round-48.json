@@ -15,14 +15,22 @@
       "file": "packages/engine/src/replan/day.ts",
       "find": "closed: usual, mayRunOver: true }",
       "replace": "closed: usual, mayRunOver: false }",
-      "change": "When the engine asks whether a day has open hours that are long enough for a session without a start time, open hours that reach midnight only count when the session ends by then, so the blocked times open for it although another way is left."
+      "change": "When the engine asks whether a day has open hours that are long enough for a session without a start time, open hours that reach midnight only count when the session ends by then, so the blocked times open for it although another way is left.",
+      "ported": {
+        "find": "    const noteNeedsMore = misfitsOn(date, staying, closed, false).some(\n      ({ placedBy, place }) => placedBy === \"note\" && place.start === undefined,\n    );",
+        "replace": "    const asked = staying.map((each) =>\n      each.placedBy === \"note\" && each.place.start === undefined\n        ? { ...each, placedBy: \"edit\" as const }\n        : each,\n    );\n    const noteNeedsMore = misfitsOn(date, asked, closed, false).some(\n      ({ placedBy, place }) => placedBy === \"edit\" && place.start === undefined,\n    );"
+      }
     },
     {
       "id": "r48-03",
       "file": "packages/engine/src/replan/day.ts",
       "find": "const taken = timed.map(({ hours }) => hours);",
       "replace": "const taken = timed.flatMap(({ visit, hours }) =>\n    visit.placedBy === \"plan that has started\" ? [] : [hours],\n  );",
-      "change": "A session that has started no longer takes its hours from the sessions without a start time, so one of those may go into the rest of today although the started session fills it."
+      "change": "A session that has started no longer takes its hours from the sessions without a start time, so one of those may go into the rest of today although the started session fills it.",
+      "ported": {
+        "find": "const today = taken.map(",
+        "replace": "const today = taken\n    .filter(({ visit }) => visit.placedBy !== \"plan that may be over\")\n    .map("
+      }
     },
     {
       "id": "r48-04",
@@ -36,14 +44,22 @@
       "file": "packages/engine/src/replan/day.ts",
       "find": "return unlessNeeded([...blocked, ...passed], passed);",
       "replace": "return unlessNeeded(\n        [...blocked, ...passed],\n        [...closed.blockedByNote(session, place.date), ...passed],\n      );",
-      "change": "The note's word opens only the hours that the template blocks and not the ones that the note itself blocks, so a note that blocks a day and puts a session there anyway breaks L3."
+      "change": "The note's word opens only the hours that the template blocks and not the ones that the note itself blocks, so a note that blocks a day and puts a session there anyway breaks L3.",
+      "ported": {
+        "find": "noteNeedsMore ? passed : [...blocked, ...passed];",
+        "replace": "noteNeedsMore\n        ? [...closed.blockedByNote(session, place.date), ...passed]\n        : [...blocked, ...passed];"
+      }
     },
     {
       "id": "r48-06",
       "file": "packages/engine/src/replan/week.ts",
       "find": "  if (date === requestedOn && start !== undefined && start < requestedAt) {\n    return \"plan that has started\";\n  }\n  return inBlockedTime ? \"plan in blocked time\" : \"plan\";",
       "replace": "  if (inBlockedTime) return \"plan in blocked time\";\n  const hasStarted = date === requestedOn && start !== undefined && start < requestedAt;\n  return hasStarted ? \"plan that has started\" : \"plan\";",
-      "change": "A session of earlier today that the user planned in blocked hours does not count as started, so L1 lets a proposal drop or move it."
+      "change": "A session of earlier today that the user planned in blocked hours does not count as started, so L1 lets a proposal drop or move it.",
+      "ported": {
+        "find": "  if (date === requestedOn && isLate) return \"plan that may be over\";\n  return inBlockedTime ? \"plan in blocked time\" : \"plan\";",
+        "replace": "  if (inBlockedTime) return \"plan in blocked time\";\n  return date === requestedOn && isLate ? \"plan that may be over\" : \"plan\";"
+      }
     },
     {
       "id": "r48-07",
@@ -57,7 +73,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "return { ...planned, place: placeOf(last), placedBy: \"note\", state: \"ahead\" };",
       "replace": "return {\n        ...planned,\n        place: placeOf(last),\n        placedBy: \"note\",\n        state: last.date < requestedOn ? \"missed\" : \"ahead\",\n      };",
-      "change": "A session that the note puts on a day before the request counts as missed and leaves the week, so L3 does not report that its day has passed."
+      "change": "A session that the note puts on a day before the request counts as missed and leaves the week, so L3 does not report that its day has passed.",
+      "ported": {
+        "find": "return { ...planned, place: placeOf(last), placedBy: \"note\", stays: true, state: \"ahead\" };",
+        "replace": "return {\n        ...planned,\n        place: placeOf(last),\n        placedBy: \"note\",\n        stays: true,\n        state: last.date < requestedOn ? \"missed\" : \"ahead\",\n      };"
+      }
     },
     {
       "id": "r48-09",
@@ -71,35 +91,55 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "return [{ session, place: placeOf(edit), placedBy: \"edit\" }];",
       "replace": "const isBack = edit.date === session.date && edit.start === session.start;\n    const placedBy = isBack ? placedByPlan(session, request) : \"edit\";\n    return [{ session, place: placeOf(edit), placedBy }];",
-      "change": "A move that names the day and time that the plan already gave the session counts as the user's own plan and not as an edit, so it may put the session in blocked hours without a break of L3."
+      "change": "A move that names the day and time that the plan already gave the session counts as the user's own plan and not as an edit, so it may put the session in blocked hours without a break of L3.",
+      "ported": {
+        "find": "return [{ session, place: placeOf(edit), ...BY_EDIT }];",
+        "replace": "const isBack = edit.date === session.date && edit.start === session.start;\n    const placedBy = isBack ? placedByPlan(session, request, closed) : \"edit\";\n    return [{ session, place: placeOf(edit), placedBy, stays: false }];"
+      }
     },
     {
       "id": "r48-11",
       "file": "packages/engine/src/replan/week.ts",
       "find": "daysLeft.map((date): Visit",
       "replace": "daysLeft.filter((date) => date !== place.date).map((date): Visit",
-      "change": "When the hours of a session no longer fit it, the engine looks for room on the other days only and not at other hours of the same day, so a dropped key session counts as lost for L4 although its own day still has room."
+      "change": "When the hours of a session no longer fit it, the engine looks for room on the other days only and not at other hours of the same day, so a dropped key session counts as lost for L4 although its own day still has room.",
+      "ported": {
+        "find": "const elsewhere = daysLeft.map((date) => ({ session, place: { date }, ...BY_EDIT }));",
+        "replace": "const elsewhere = daysLeft\n    .filter((date) => date !== place.date)\n    .map((date) => ({ session, place: { date }, ...BY_EDIT }));"
+      }
     },
     {
       "id": "r48-12",
       "file": "packages/engine/src/replan/week.ts",
       "find": "placedBy: \"edit\" }));",
       "replace": "placedBy: entry.placedBy }));",
-      "change": "A session that the user planned in blocked hours is taken to open blocked hours on every other day too, so a dropped key session that has no day left counts for L4 as one that can still take place."
+      "change": "A session that the user planned in blocked hours is taken to open blocked hours on every other day too, so a dropped key session that has no day left counts for L4 as one that can still take place.",
+      "ported": {
+        "find": "const elsewhere = daysLeft.map((date) => ({ session, place: { date }, ...BY_EDIT }));",
+        "replace": "const placedBy = entry.placedBy === \"plan in blocked time\" ? entry.placedBy : (\"edit\" as const);\n  const elsewhere = daysLeft.map((date) => ({ session, place: { date }, placedBy, stays: false }));"
+      }
     },
     {
       "id": "r48-13",
       "file": "packages/engine/src/replan/week.ts",
       "find": "(each.placedBy === \"note\" || fixed.has(each.session.id))",
       "replace": "((each.placedBy === \"note\" && each.place.start !== undefined) || fixed.has(each.session.id))",
-      "change": "A session that the note gives no start time is in nobody's way when L2 asks whether a fixed session can stay, so a fixed session without a start time counts as one that can stay although the two do not fit on the day together."
+      "change": "A session that the note gives no start time is in nobody's way when L2 asks whether a fixed session can stay, so a fixed session without a start time counts as one that can stay although the two do not fit on the day together.",
+      "ported": {
+        "find": "  const others = before.filter((each) => each !== entry && each.stays);",
+        "replace": "  const others = before.filter(\n    (each) =>\n      each !== entry &&\n      each.stays &&\n      (each.placedBy !== \"note\" || each.place.start !== undefined),\n  );"
+      }
     },
     {
       "id": "r48-14",
       "file": "packages/engine/src/replan/limits.ts",
       "find": "if (entry.state === \"ahead\" && isSettled) return false;",
       "replace": "if (entry.state !== \"missed\" && isSettled) return false;",
-      "change": "A session of earlier today that the user can't attend or gave up counts as started once its start time has passed, so L1 refuses its alternative or its drop."
+      "change": "A session of earlier today that the user can't attend or gave up counts as started once its start time has passed, so L1 refuses its alternative or its drop.",
+      "ported": {
+        "find": "  if (entry.state === \"ahead\" && isSettled(entry)) return false;",
+        "replace": "  if (entry.state !== \"missed\" && isSettled(entry)) return false;"
+      }
     },
     {
       "id": "r48-15",
@@ -120,7 +160,11 @@
       "file": "packages/engine/src/replan/limits.ts",
       "find": "week.after.filter(({ session }) => session.tier === \"optional\")",
       "replace": "week.after.filter(\n    ({ session, placedBy }) =>\n      session.tier === \"optional\" && placedBy !== \"plan that has started\",\n  )",
-      "change": "L4 does not count an optional session that has started today as kept, although it is still in the week after, so a key session of the same sport may be dropped beside it."
+      "change": "L4 does not count an optional session that has started today as kept, although it is still in the week after, so a key session of the same sport may be dropped beside it.",
+      "ported": {
+        "find": "week.after.filter(({ session }) => session.tier === \"optional\")",
+        "replace": "week.after.filter(\n    ({ session, placedBy }) =>\n      session.tier === \"optional\" && placedBy !== \"plan that may be over\",\n  )"
+      }
     },
     {
       "id": "r48-18",
@@ -134,7 +178,11 @@
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "const words = foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];",
       "replace": "const words = foldLabel(note.replace(/\\p{L}+[ :]+0 ?\\/ ?10/gu, \" \")).match(/[\\p{L}\\p{N}]+/gu) ?? [];",
-      "change": "A word that the note rates 0/10 is taken out before the search, so the listed word in knee pain 0/10 is missed, although a listed word counts whatever stands beside it."
+      "change": "A word that the note rates 0/10 is taken out before the search, so the listed word in knee pain 0/10 is missed, although a listed word counts whatever stands beside it.",
+      "ported": {
+        "find": "foldLabel(note)",
+        "replace": "foldLabel(note.replace(/\\p{L}+[ :]+0 ?\\/ ?10/gu, \" \"))"
+      }
     },
     {
       "id": "r48-20",

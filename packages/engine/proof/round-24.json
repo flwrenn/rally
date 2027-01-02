@@ -134,7 +134,11 @@
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "foldLabel(note).match(",
       "replace": "foldLabel(note.replace(/(\\p{Ll})(\\p{Lu})/gu, \"$1 $2\")).match(",
-      "change": "A capital inside a word starts a new word, so a name such as TearDrop reads as the health word tear."
+      "change": "A capital inside a word starts a new word, so a name such as TearDrop reads as the health word tear.",
+      "ported": {
+        "find": "foldLabel(note)",
+        "replace": "foldLabel(note.replace(/(\\p{Ll})(\\p{Lu})/gu, \"$1 $2\"))"
+      }
     },
     {
       "id": "r24-18",

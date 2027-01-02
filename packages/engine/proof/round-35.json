@@ -127,7 +127,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "each.why.trim() !== \"\"",
       "replace": "each.why.trim() !== \"\" &&\n        // The app shows a reason on a card, and a longer one would be cut off.\n        each.why.length <= 280",
-      "change": "A reason of more than 280 characters does not count, although only a blank reason is no reason, so the proposal is rejected."
+      "change": "A reason of more than 280 characters does not count, although only a blank reason is no reason, so the proposal is rejected.",
+      "ported": {
+        "find": "!isBlank(each.why)",
+        "replace": "!isBlank(each.why) &&\n        // The app shows a reason on a card, and a longer one would be cut off.\n        each.why.length <= 280"
+      }
     },
     {
       "id": "r35-18",

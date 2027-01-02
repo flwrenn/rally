@@ -54,8 +54,8 @@
       "change": "L5 skips a blank note before it reads the model's flag, so a flag that comes with a blank note does not stop the proposal.",
       "ported": {
         "file": "packages/engine/src/replan/check-proposal.ts",
-        "find": "const signals = [mentionIn(request.note ?? \"\"), proposal.noteMentions];",
-        "replace": "const signals = [\n    mentionIn(request.note ?? \"\"),\n    request.note?.trim() === \"\" ? \"nothing\" : proposal.noteMentions,\n  ];"
+        "find": "const noteMentions = mostSerious([mentionIn(request.note ?? \"\"), reading]);",
+        "replace": "const isBlankNote = request.note !== undefined && isBlank(request.note);\n  const noteMentions = mostSerious([\n    mentionIn(request.note ?? \"\"),\n    isBlankNote ? \"nothing\" : reading,\n  ]);"
       }
     },
     {
@@ -116,7 +116,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "bout.ratings[area] ?? expectedRating",
       "replace": "bout.ratings[area] || expectedRating",
-      "change": "A logged rating of 0 counts as no rating, so P2 uses the expected rating of a session that did not strain the area at all."
+      "change": "A logged rating of 0 counts as no rating, so P2 uses the expected rating of a session that did not strain the area at all.",
+      "ported": {
+        "find": "ratings[area] ?? expectedRating",
+        "replace": "ratings[area] || expectedRating"
+      }
     },
     {
       "id": "r3-15",

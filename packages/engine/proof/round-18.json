@@ -43,7 +43,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "logged.find((each) => each.plannedSessionId === session.id)",
       "replace": "logged.find(\n      (each) => each.plannedSessionId === session.id && each.minutes * 2 >= session.minutes,\n    )",
-      "change": "A logged session that lasted less than half of the planned minutes does not count as having carried the planned one out, so the proposal may still drop or move that one."
+      "change": "A logged session that lasted less than half of the planned minutes does not count as having carried the planned one out, so the proposal may still drop or move that one.",
+      "ported": {
+        "find": "function logOf({ id }: WeekSession, logged: readonly LoggedSession[]): LoggedSession | undefined {\n  return logged.find((each) => each.plannedSessionId === id);",
+        "replace": "function logOf(\n  session: WeekSession,\n  logged: readonly LoggedSession[],\n): LoggedSession | undefined {\n  return logged.find(\n    (each) =>\n      each.plannedSessionId === session.id && each.minutes * 2 >= session.minutes,\n  );"
+      }
     },
     {
       "id": "r18-07",
@@ -58,7 +62,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "request.note?.trim() ? proposal.assumptions : []",
       "replace": "request.note?.trim() && !request.continuesPastEmergency ? proposal.assumptions : []",
-      "change": "Once the user goes on past an emergency sign, the assumptions of the note no longer apply, so a session that the note gives up still counts as ahead."
+      "change": "Once the user goes on past an emergency sign, the assumptions of the note no longer apply, so a session that the note gives up still counts as ahead.",
+      "ported": {
+        "find": "  const assumptions = isBlank(request.note ?? \"\") ? [] : proposal.assumptions;",
+        "replace": "  const isOver = isBlank(request.note ?? \"\") || request.continuesPastEmergency;\n  const assumptions = isOver ? [] : proposal.assumptions;"
+      }
     },
     {
       "id": "r18-09",

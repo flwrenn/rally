@@ -24,14 +24,22 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    const rating = bout.ratings[area] ??",
       "replace": "    if (area === \"upperBody\" && bout.sport === \"trail-running\") return false;\n    const rating = bout.ratings[area] ??",
-      "change": "P2 looks only at the breathing and the legs of a trail run, so a run that rates high on the upper body does not count next to a hard climbing day."
+      "change": "P2 looks only at the breathing and the legs of a trail run, so a run that rates high on the upper body does not count next to a hard climbing day.",
+      "ported": {
+        "find": "    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average;\n",
+        "replace": "    if (area === \"upperBody\" && session.sport === \"trail-running\") return false;\n    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average;\n"
+      }
     },
     {
       "id": "r17-04",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  return BODY_AREAS.filter((area) => {\n    const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;\n    return rating !== undefined && rating >= HIGH;\n  });",
       "replace": "  const high = BODY_AREAS.filter((area) => {\n    const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;\n    return rating !== undefined && rating >= HIGH;\n  });\n  return high.length > 1 ? [...BODY_AREAS] : high;",
-      "change": "A session that rates high on two body areas counts as high on the third one too, so P2 reports it next to a session that shares no area with it."
+      "change": "A session that rates high on two body areas counts as high on the third one too, so P2 reports it next to a session that shares no area with it.",
+      "ported": {
+        "find": "  return BODY_AREAS.filter((area) => {\n    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average;\n    return rating !== undefined && rating >= HIGH;\n  });",
+        "replace": "  const high = BODY_AREAS.filter((area) => {\n    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average;\n    return rating !== undefined && rating >= HIGH;\n  });\n  return high.length > 1 ? [...BODY_AREAS] : high;"
+      }
     },
     {
       "id": "r17-05",
@@ -53,7 +61,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "      runs\n        .filter(",
       "replace": "      [...runs, ...bouts.filter((each) => each.sport === \"gym\" && each !== strength)]\n        .filter(",
-      "change": "P1 also pairs two gym sessions on the same day, although it asks only about one of strength and one of endurance."
+      "change": "P1 also pairs two gym sessions on the same day, although it asks only about one of strength and one of endurance.",
+      "ported": {
+        "find": "      runs\n        .filter(",
+        "replace": "      [...runs, ...bouts.filter((each) => each.session.sport === \"gym\" && each !== strength)]\n        .filter("
+      }
     },
     {
       "id": "r17-08",
@@ -98,7 +110,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "    explained.push(...found);",
       "replace": "    explained.push(...new Map(found.map((each) => [each.sessionIds.join(\" \"), each])).values());",
-      "change": "An accepted verdict lists one break for the same sessions, so when a session breaks both P1 and P2 against done sessions, only the break of P2 is listed."
+      "change": "An accepted verdict lists one break for the same sessions, so when a session breaks both P1 and P2 against done sessions, only the break of P2 is listed.",
+      "ported": {
+        "find": "explained = explained.concat(found);",
+        "replace": "explained = explained.concat([\n      ...new Map(found.map((each) => [each.sessionIds.join(\" \"), each])).values(),\n    ]);"
+      }
     },
     {
       "id": "r17-14",

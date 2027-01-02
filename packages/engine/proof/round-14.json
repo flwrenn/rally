@@ -128,7 +128,11 @@
       "file": "packages/engine/src/replan/health-words.ts",
       "find": "const words = foldLabel(note).match(/[\\p{L}\\p{N}]+/gu) ?? [];\n  const text = ` ${words.join(\" \")} `;",
       "replace": "const sentences = note\n    .split(/[.!?]\\s+(?=\\p{Lu})/u)\n    .map((sentence) => (foldLabel(sentence).match(/[\\p{L}\\p{N}]+/gu) ?? []).join(\" \"));\n  const text = ` ${sentences.join(\" . \")} `;",
-      "change": "A phrase counts only inside one sentence, so an emergency sign is missed when a full stop and a capital letter stand between its words, as in My chest. Pain since noon."
+      "change": "A phrase counts only inside one sentence, so an emergency sign is missed when a full stop and a capital letter stand between its words, as in My chest. Pain since noon.",
+      "ported": {
+        "find": "  const words =\n    foldLabel(note)\n      .replace(/\\p{M}/gu, \"\")\n      .match(/[\\p{L}\\p{N}]+/gu) ?? [];\n  const text = ` ${words.join(\" \")} `;",
+        "replace": "  const plain = (text: string) => foldLabel(text).replace(/\\p{M}/gu, \"\");\n  const sentences = note\n    .split(/[.!?]\\s+(?=\\p{Lu})/u)\n    .map((sentence) => (plain(sentence).match(/[\\p{L}\\p{N}]+/gu) ?? []).join(\" \"));\n  const text = ` ${sentences.join(\" . \")} `;"
+      }
     },
     {
       "id": "r14-17",

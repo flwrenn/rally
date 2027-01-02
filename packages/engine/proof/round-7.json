@@ -105,21 +105,33 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "mentionIn(request.note ?? \"\"), proposal.noteMentions",
       "replace": "proposal.noteMentions === \"nothing\" ? mentionIn(request.note ?? \"\") : proposal.noteMentions",
-      "change": "The word list counts only when the model reports nothing, so a note with an emergency sign is not withheld when the model reports health."
+      "change": "The word list counts only when the model reports nothing, so a note with an emergency sign is not withheld when the model reports health.",
+      "ported": {
+        "find": "[mentionIn(request.note ?? \"\"), reading]",
+        "replace": "[reading === \"nothing\" ? mentionIn(request.note ?? \"\") : reading]"
+      }
     },
     {
       "id": "r7-15",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "sessionIds.includes(each.sessionId)",
       "replace": "sessionIds[0] === each.sessionId",
-      "change": "A reason explains a pair only when it names the first session of the break, so a good reason that names the second one is ignored."
+      "change": "A reason explains a pair only when it names the first session of the break, so a good reason that names the second one is ignored.",
+      "ported": {
+        "find": "isSameSet(each.sessionIds, sessionIds)",
+        "replace": "isSameSet(each.sessionIds, sessionIds) && each.sessionIds[0] === sessionIds[0]"
+      }
     },
     {
       "id": "r7-16",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "explained.push(...found);",
       "replace": "explained.push(...new Map(found.map((each) => [each.rule, each])).values());",
-      "change": "An accepted verdict lists each broken preference once, so when two pairs break the same preference and both are explained, only the last pair is listed."
+      "change": "An accepted verdict lists each broken preference once, so when two pairs break the same preference and both are explained, only the last pair is listed.",
+      "ported": {
+        "find": "explained = explained.concat(found);",
+        "replace": "explained = explained.concat([\n      ...new Map(found.map((each) => [each.rule, each])).values(),\n    ]);"
+      }
     },
     {
       "id": "r7-17",
@@ -142,7 +154,11 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "replace(/\\p{M}/gu, \"\")",
       "replace": "replace(/\\p{Diacritic}/gu, \"\")",
-      "change": "Folding a label also removes signs that Unicode calls diacritics but that are not accents, such as the middle dot, so débutant·e and débutante become one session type."
+      "change": "Folding a label also removes signs that Unicode calls diacritics but that are not accents, such as the middle dot, so débutant·e and débutante become one session type.",
+      "ported": {
+        "find": "[\\u0300-\\u036f]",
+        "replace": "[\\u0300-\\u036f\\p{Diacritic}]"
+      }
     },
     {
       "id": "r7-20",

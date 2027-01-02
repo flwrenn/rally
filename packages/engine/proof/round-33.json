@@ -8,7 +8,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "{ exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )",
       "replace": "{ edits, exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    (exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    ) ||\n      // The reason of an edit can say why as well, when it names the rule.\n      edits.some((edit) => sessionIds.includes(edit.sessionId) && edit.reason.includes(rule)))",
-      "change": "The reason of an edit also explains a break when it cites the preference, as in \"Breaks P1, but Friday is full\", although only a reason that the proposal gives for that rule counts."
+      "change": "The reason of an edit also explains a break when it cites the preference, as in \"Breaks P1, but Friday is full\", although only a reason that the proposal gives for that rule counts.",
+      "ported": {
+        "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds) && !isBlank(each.why),\n    )\n  );\n",
+        "replace": "function isExplained({ rule, sessionIds }: Break, { edits, exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    (exceptions.some(\n      (each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds) && !isBlank(each.why),\n    ) ||\n      // The reason of an edit can say why as well, when it names the rule.\n      edits.some((edit) => sessionIds.includes(edit.sessionId) && edit.reason.includes(rule)))\n  );\n"
+      }
     },
     {
       "id": "r33-02",
@@ -22,7 +26,11 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "const unexplained = found.filter((each) => !isExplained(each, proposal));",
       "replace": "// An edit that says nothing for itself cannot be excused.\n    const silent = proposal.edits.filter((edit) => edit.reason.trim() === \"\");\n    const silentIds = silent.map((edit) => edit.sessionId);\n    const exceptions = proposal.exceptions.filter((each) => !silentIds.includes(each.sessionId));\n    const unexplained = found.filter((each) => !isExplained(each, { ...proposal, exceptions }));",
-      "change": "A reason for breaking a preference does not count when the edit of the session it names has a blank reason of its own."
+      "change": "A reason for breaking a preference does not count when the edit of the session it names has a blank reason of its own.",
+      "ported": {
+        "find": "    const unexplained = found.filter((each) => !isExplained(each, proposal));",
+        "replace": "    // An edit that says nothing for itself cannot be excused.\n    const silent = proposal.edits.filter((edit) => edit.reason.trim() === \"\");\n    const exceptions = proposal.exceptions.filter(\n      ({ sessionIds }) => !silent.some(({ sessionId }) => sessionIds.includes(sessionId)),\n    );\n    const unexplained = found.filter((each) => !isExplained(each, { ...proposal, exceptions }));"
+      }
     },
     {
       "id": "r33-04",
@@ -73,14 +81,22 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "label.toLowerCase().normalize(\"NFD\")",
       "replace": "label.toLowerCase().replace(/[äöü]/gu, \"$&e\").normalize(\"NFD\")",
-      "change": "Folding writes the German ä, ö and ü as ae, oe and ue, so a label with an umlaut no longer matches the same label without it."
+      "change": "Folding writes the German ä, ö and ü as ae, oe and ue, so a label with an umlaut no longer matches the same label without it.",
+      "ported": {
+        "find": "    .toLowerCase()\n    .normalize(\"NFD\")",
+        "replace": "    .toLowerCase()\n    .replace(/[äöü]/gu, \"$&e\")\n    .normalize(\"NFD\")"
+      }
     },
     {
       "id": "r33-11",
       "file": "packages/engine/src/record/sport.ts",
       "find": ".replace(/\\p{M}/gu, \"\")",
       "replace": ".replace(/[\\p{M}\\p{Cf}]/gu, \"\")",
-      "change": "Folding a label also removes invisible format characters such as a zero-width joiner, so two sport names that differ by more than case and accents become one."
+      "change": "Folding a label also removes invisible format characters such as a zero-width joiner, so two sport names that differ by more than case and accents become one.",
+      "ported": {
+        "find": "[\\u0300-\\u036f]",
+        "replace": "[\\u0300-\\u036f\\p{Cf}]"
+      }
     },
     {
       "id": "r33-12",
@@ -134,21 +150,33 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "      .filter((second) => first.areas.some((area) => second.areas.includes(area)))",
       "replace": "      .filter((second) =>\n        first.areas.some((area) => {\n          // Two estimates that both fell back on the tier are too weak for a break.\n          const isKnown = [first.bout, second.bout].some(\n            (bout) =>\n              bout.ratings[area] !== undefined ||\n              expectedRating(bout, area, history)?.from === \"session type\",\n          );\n          return isKnown && second.areas.includes(area);\n        }),\n      )",
-      "change": "P2 passes over a pair when both sessions are estimated from the sport and tier, as if two estimates that fell back could not break it."
+      "change": "P2 passes over a pair when both sessions are estimated from the sport and tier, as if two estimates that fell back could not break it.",
+      "ported": {
+        "find": "      .filter((second) => first.areas.some((area) => second.areas.includes(area)))",
+        "replace": "      .filter((second) =>\n        first.areas.some((area) => {\n          // Two estimates that both fell back on the tier are too weak for a break.\n          const isKnown = [first.bout, second.bout].some(\n            ({ session, tier, ratings }) =>\n              ratings[area] !== undefined ||\n              expectedRating({ ...session, tier }, area, history)?.from === \"session type\",\n          );\n          return isKnown && second.areas.includes(area);\n        }),\n      )"
+      }
     },
     {
       "id": "r33-19",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "        .filter((endurance) => endurance.date === strength.date)",
       "replace": "        .filter((endurance) => endurance.date === strength.date)\n        .filter(({ date }) => {\n          const done = bouts.filter((bout) => bout.aheadId === undefined && bout.date === date);\n          const isMixed = done.some((a) => a.sport === \"gym\" && runs.some((b) => done.includes(b)));\n          // Both kinds already happened today, so there is nothing left to keep apart.\n          return !isMixed;\n        })",
-      "change": "Once the user has done both a gym session and a run on a day, P1 no longer judges a third session on that day."
+      "change": "Once the user has done both a gym session and a run on a day, P1 no longer judges a third session on that day.",
+      "ported": {
+        "find": "        .filter((endurance) => endurance.date === strength.date)",
+        "replace": "        .filter((endurance) => endurance.date === strength.date)\n        .filter(({ date }) => {\n          const done = bouts.filter((bout) => bout.aheadId === undefined && bout.date === date);\n          const isMixed = done.some(\n            (a) => a.session.sport === \"gym\" && runs.some((b) => done.includes(b)),\n          );\n          // Both kinds already happened today, so there is nothing left to keep apart.\n          return !isMixed;\n        })"
+      }
     },
     {
       "id": "r33-20",
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "daysBetween(first.bout.date, second.bout.date) === 1)",
       "replace": "daysBetween(first.bout.date, second.bout.date) === 1)\n      .filter((second) => first.bout.sport === second.bout.sport)",
-      "change": "P2 pairs only sessions of the same sport, so a gym session that is hard on the legs may come the day before a run that is hard on the legs."
+      "change": "P2 pairs only sessions of the same sport, so a gym session that is hard on the legs may come the day before a run that is hard on the legs.",
+      "ported": {
+        "find": "daysBetween(first.bout.date, second.bout.date) === 1)",
+        "replace": "daysBetween(first.bout.date, second.bout.date) === 1)\n      .filter((second) => first.bout.session.sport === second.bout.session.sport)"
+      }
     }
   ]
 }

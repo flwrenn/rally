@@ -32,7 +32,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "  return BODY_AREAS.filter((area) => {\n    const rating = bout.ratings[area] ?? expectedRating(bout, area, history)?.average;\n    return rating !== undefined && rating >= HIGH;\n  });",
       "replace": "  const ratings = BODY_AREAS.map(\n    (area) => bout.ratings[area] ?? expectedRating(bout, area, history)?.average ?? 0,\n  );\n  const highest = Math.max(HIGH, ...ratings);\n  return BODY_AREAS.filter((_, index) => ratings[index] === highest);",
-      "change": "P2 looks only at the area that a session strains most, so a session with breathing 9 and legs 7 does not count as high on the legs."
+      "change": "P2 looks only at the area that a session strains most, so a session with breathing 9 and legs 7 does not count as high on the legs.",
+      "ported": {
+        "find": "  return BODY_AREAS.filter((area) => {\n    const rating = ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average;\n    return rating !== undefined && rating >= HIGH;\n  });",
+        "replace": "  const estimates = BODY_AREAS.map(\n    (area) => ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average ?? 0,\n  );\n  const highest = Math.max(HIGH, ...estimates);\n  return BODY_AREAS.filter((_, index) => estimates[index] === highest);"
+      }
     },
     {
       "id": "r19-05",
@@ -54,7 +58,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "    .filter(({ sport }) => sport === \"gym\")",
       "replace": "    .filter(({ sport, sessionType }) => sport === \"gym\" && !/upper body/i.test(sessionType))",
-      "change": "P1 leaves out a gym session whose type names the upper body, because the trials behind the rule cover the lower body only."
+      "change": "P1 leaves out a gym session whose type names the upper body, because the trials behind the rule cover the lower body only.",
+      "ported": {
+        "find": ".filter(({ session }) => session.sport === \"gym\")",
+        "replace": ".filter(\n      ({ session }) => session.sport === \"gym\" && !/upper body/i.test(session.sessionType),\n    )"
+      }
     },
     {
       "id": "r19-08",
@@ -113,14 +121,22 @@
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )",
       "replace": "    exceptions.filter(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    ).length === 1",
-      "change": "A break counts as explained only when exactly one reason fits it, so a pair with a good reason for each of its two sessions leads to a rejection."
+      "change": "A break counts as explained only when exactly one reason fits it, so a pair with a good reason for each of its two sessions leads to a rejection.",
+      "ported": {
+        "find": "    exceptions.some(\n      (each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds) && !isBlank(each.why),\n    )\n",
+        "replace": "    exceptions.filter(\n      (each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds) && !isBlank(each.why),\n    ).length === 1\n"
+      }
     },
     {
       "id": "r19-16",
       "file": "packages/engine/src/replan/check-proposal.ts",
       "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== \"\",\n    )",
       "replace": "function isExplained({ rule, sessionIds }: Break, { edits, exceptions }: Proposal): boolean {\n  const said = [\"\", ...edits.map((edit) => edit.reason.trim())];\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) =>\n        each.rule === rule && sessionIds.includes(each.sessionId) && !said.includes(each.why.trim()),\n    )",
-      "change": "A reason for breaking a preference does not count when it has the same words as the reason of an edit."
+      "change": "A reason for breaking a preference does not count when it has the same words as the reason of an edit.",
+      "ported": {
+        "find": "function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boolean {\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds) && !isBlank(each.why),\n    )\n  );\n",
+        "replace": "function isExplained({ rule, sessionIds }: Break, { edits, exceptions }: Proposal): boolean {\n  const said = edits.map((edit) => edit.reason.trim());\n  return (\n    RULES[rule].kind === \"preference\" &&\n    exceptions.some(\n      (each) => each.rule === rule && isSameSet(each.sessionIds, sessionIds) && !isBlank(each.why) && !said.includes(each.why.trim()),\n    )\n  );\n"
+      }
     },
     {
       "id": "r19-17",

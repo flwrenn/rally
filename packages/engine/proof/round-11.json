@@ -45,7 +45,11 @@
       "file": "packages/engine/src/replan/preferences.ts",
       "find": "bout.ratings[area] ?? expectedRating(bout, area, history)?.average",
       "replace": "expectedRating(bout, area, history)?.average ?? bout.ratings[area]",
-      "change": "P2 rates a done session by what was expected of it and reads the rating that the user gave only when nothing was expected."
+      "change": "P2 rates a done session by what was expected of it and reads the rating that the user gave only when nothing was expected.",
+      "ported": {
+        "find": "ratings[area] ?? expectedRating({ ...session, tier }, area, history)?.average",
+        "replace": "expectedRating({ ...session, tier }, area, history)?.average ?? ratings[area]"
+      }
     },
     {
       "id": "r11-07",
@@ -148,7 +152,8 @@
       "file": "packages/engine/src/record/sport.ts",
       "find": "/\\p{M}/gu",
       "replace": "/[\\u0300-\\u036f]/g",
-      "change": "Only the accents of the Latin, Greek and Cyrillic alphabets are removed, so a Hebrew or Arabic label with vowel signs does not match the same label without them."
+      "change": "Only the accents of the Latin, Greek and Cyrillic alphabets are removed, so a Hebrew or Arabic label with vowel signs does not match the same label without them.",
+      "retired": "docs/RULES.md now says: \"An accent is a combining mark from U+0300 to U+036F, as in é. The marks of other scripts, such as the vowel signs of Hindi, are part of the word.\" The mistake is the rule now."
     }
   ]
 }

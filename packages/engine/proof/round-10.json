@@ -67,7 +67,11 @@
       "file": "packages/engine/src/replan/week.ts",
       "find": "logged.find((each) => each.plannedSessionId === session.id);",
       "replace": "logged.find((each) =>\n      each.plannedSessionId === undefined\n        ? each.date === session.date &&\n          isSameSport(each, session) &&\n          each.sessionType === session.sessionType\n        : each.plannedSessionId === session.id,\n    );",
-      "change": "A logged session that was not planned makes a planned session done when both have the same day, sport and session type, so the proposal may no longer drop or move that one."
+      "change": "A logged session that was not planned makes a planned session done when both have the same day, sport and session type, so the proposal may no longer drop or move that one.",
+      "ported": {
+        "find": "function logOf({ id }: WeekSession, logged: readonly LoggedSession[]): LoggedSession | undefined {\n  return logged.find((each) => each.plannedSessionId === id);",
+        "replace": "function logOf(\n  session: WeekSession,\n  logged: readonly LoggedSession[],\n): LoggedSession | undefined {\n  return logged.find(\n    (each) =>\n      (each.plannedSessionId === undefined\n        ? each.date === session.date &&\n          isSameSport(each, session) &&\n          each.sessionType === session.sessionType\n        : each.plannedSessionId === session.id),\n  );"
+      }
     },
     {
       "id": "r10-10",
