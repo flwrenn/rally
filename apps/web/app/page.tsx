@@ -25,6 +25,7 @@ import {
   type NewSession,
   type Open,
   placeOf,
+  type SessionKind,
   settleDrafts,
   typesIn,
   unsavedIn,
@@ -150,9 +151,11 @@ function Plan() {
   const [editing, setEditing] = useState<Editing>();
   // Kept by plan, so that looking at another day does not lose what was entered.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  // The id that the open form saves a planned session under, for all its tries. Its draft has
+  // The id that the open form saves a planned session under, until one is confirmed. Its draft has
   // another one for a log, because one form can have saved both.
   const planId = useRef("");
+  // The kind that the open form tried last, which its words are about.
+  const triedKind = useRef<SessionKind>(undefined);
   // What the open form sent, and what a closed one had sent, when it can have been saved unseen.
   const tried = useRef<NewSession>(undefined);
   const kept = useRef<NewSession>(undefined);
@@ -218,7 +221,7 @@ function Plan() {
           setAdding(undefined);
           focusNext.current = TITLE;
         }
-        setFormSettled(true);
+        setFormSettled(triedKind.current === "log");
       }
       setNotice((said) => said?.replace(UNCONFIRMED, "").trim());
       foundWords.current = { id: log.id, words: savedWords(log, !same) };
@@ -373,6 +376,8 @@ function Plan() {
     const saved = listedPlan.safeParse(await result.json().catch(() => null)).data;
     // An earlier try can have saved other values, so the form stays for the next one.
     if (saved === undefined) return UNREAD.text;
+    // The form can come back for its log, and then adds another session.
+    planId.current = newSessionId();
     const day = saved.date;
     const next = { day, session: saved.id };
     // The form was for a log before, and that log can have been saved too.
@@ -855,11 +860,12 @@ function Plan() {
               onEnter={(field, value) =>
                 setAdding(enter(adding, field, value, localDay(new Date())))
               }
-              onAdd={whileSaving((entries: FormData) =>
-                adding.kind === "log"
+              onAdd={whileSaving((entries: FormData) => {
+                triedKind.current = adding.kind;
+                return adding.kind === "log"
                   ? logUnplanned(adding, entries)
-                  : planSession(adding, entries),
-              )}
+                  : planSession(adding, entries);
+              })}
             />
           </NoEarlyTaps>
         ),
