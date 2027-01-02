@@ -62,6 +62,9 @@ test("accents do not tell two sports apart, and the marks of other scripts do", 
   const areOne = (a: string, b: string) => isSameSport(named(a), named(b));
   expect(areOne("Pádel", "padel")).toBe(true);
   expect(areOne("e\u0301scalade", "Escalade")).toBe(true);
+  // The breve of the Cyrillic letter is an accent, however the letter is written.
+  expect(areOne("Йога", "иога")).toBe(true);
+  expect(areOne("Йога".normalize("NFD"), "йога")).toBe(true);
   // Polo and pool in Hindi, and two words of Japanese that a voicing mark tells apart.
   expect(areOne("पोलो", "पूल")).toBe(false);
   expect(areOne("ガス", "カス")).toBe(false);

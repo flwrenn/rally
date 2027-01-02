@@ -169,9 +169,11 @@ const NAME_SETS = [
   ["ju-jitsu", "ju jitsu"],
   ["ju-jitsu", "jujitsu"],
   ["water polo", "waterpolo"],
+  ["\u0439\u043e\u0433\u0430", "\u0438\u043e\u0433\u0430"],
+  ["\u30ac\u30b9", "\u30ab\u30b9"],
 ] as const;
 const MARKS = ["\u0301", "\u0327", "\u030a", "\u0308", "\u064e", "\u20dd"] as const;
-const BLANKS = ["", " ", "\n\t", "\u00a0", "\u3000"] as const;
+const BLANKS = ["", " ", "\n\t", "\u00a0", "\u3000", "\u0085", "\u200b", "\u3164"] as const;
 const REASONS = [
   reason,
   "-",
@@ -653,7 +655,10 @@ function drawAssumptions(setting: Setting, request: ReplanRequest): Assumption[]
       { from: some, to: Math.min(1440, some + 30 * (1 + upTo(10))) },
     ]);
     const sports = Array.from({ length: 1 + upTo(2) }, () => drawSport(setting));
-    return toBlock(addDays(monday, day), span, chance(0.3) ? sports : undefined);
+    const drawn = toBlock(addDays(monday, day), span, chance(0.3) ? sports : undefined);
+    // A model may give a time that ends before it starts. It has no minute in it.
+    const isTurned = chance(0.05) && drawn.end !== "24:00";
+    return isTurned ? { ...drawn, start: drawn.end, end: drawn.start } : drawn;
   };
   const drawOne = (index: number): Assumption[] => {
     const about = pick([sessionId("unknown"), ...request.plan.map((session) => session.id)]);
@@ -788,6 +793,7 @@ function drawExceptions(
   const pairs = ids.flatMap((one, index) =>
     ids.slice(index + 1).map((other) => {
       const pair = chance(0.5) ? [one, other] : [other, one];
+      if (chance(0.05)) return chance(0.5) ? [one, one] : [other, one, one];
       return chance(0.05) ? [...pair, sessionId("unknown")] : pair;
     }),
   );
@@ -887,8 +893,27 @@ export function generateReplan(seed: number): {
   const proposals: Proposal[] = [];
   for (let count = upTo(5); count > 0; count -= 1) {
     const [earlier] = shuffled(proposals);
-    if (earlier === undefined || chance(0.6)) proposals.push(drawProposal(setting, request));
-    else proposals.push({ ...earlier, idea: pick([...IDEAS]), edits: shuffled(earlier.edits) });
+    if (earlier === undefined || chance(0.6)) {
+      proposals.push(drawProposal(setting, request));
+      continue;
+    }
+    // The same added session, in other capitals or with other accents, or now and then another one.
+    const assumptions = earlier.assumptions.map((each): Assumption => {
+      if (each.kind !== "add-session" || chance(0.5)) return each;
+      const { session } = each;
+      const retold = session.sessionType.normalize("NFC").toUpperCase();
+      const sessionType = chance(0.8) ? retold : drawType(setting);
+      return {
+        ...each,
+        session: { ...session, sessionType: sessionType as typeof session.sessionType },
+      };
+    });
+    proposals.push({
+      ...earlier,
+      idea: pick([...IDEAS]),
+      edits: shuffled(earlier.edits),
+      assumptions,
+    });
   }
   return { request, proposals };
 }

@@ -24,24 +24,26 @@ try {
   process.exit(2);
 }
 
+/** Every row of a table in the section, in whatever form Markdown allows, but for its head. */
 function tableUnder(heading: string, kind: string): string[] {
   const section = text.split(/^## /m).find((part) => part.startsWith(`${heading}\n`)) ?? "";
-  const [, , ...rows] = section.split("\n").filter((line) => line.startsWith("|"));
+  const [, , ...rows] = section.split("\n").filter((line) => /(?<!\\)\|/.test(line));
   return rows.map((row) => {
-    const [id, ...cells] = row
-      .split("|")
-      .map((cell) => cell.trim())
-      .slice(1, -1);
-    return [id, kind, ...cells].join(" | ");
+    const cells = row
+      .trim()
+      .replace(/^\||\|$/g, "")
+      .split("|");
+    const [id, ...rest] = cells.map((cell) => cell.trim());
+    return [id, kind, ...rest].join(" | ");
   });
 }
 
+/** Every list item with the label, however it is indented and whatever its bullet is. */
 function wordsOf(language: string): string[] {
-  const label = `- **${language}:** `;
-  return text
-    .split("\n")
-    .filter((line) => line.startsWith(label))
-    .map((line) => `${language} words: ${line.slice(label.length)}`);
+  return text.split("\n").flatMap((line) => {
+    const [, label, words] = /^\s*(?:[-*+]|\d+[.)])\s+\*\*(.+?):?\*\*:?\s*(.*)$/.exec(line) ?? [];
+    return label === language ? [`${language} words: ${words}`] : [];
+  });
 }
 
 const documented = [

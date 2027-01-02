@@ -15,6 +15,7 @@ import {
   seenFrom,
   type Visit,
 } from "./day.ts";
+import { plainProposal, plainRequest } from "./plain.ts";
 import type { AddedSession, Assumption, Proposal } from "./proposal.ts";
 import { type ReplanRequest, toDay, type WeekSession } from "./request.ts";
 
@@ -57,7 +58,8 @@ export function isBlank(text: string): boolean {
   return /^[\s\p{White_Space}\p{Default_Ignorable_Code_Point}]*$/u.test(text);
 }
 
-export function toReplanWeek(request: ReplanRequest, proposal: Proposal): ReplanWeek {
+export function toReplanWeek(given: ReplanRequest, offered: Proposal): ReplanWeek {
+  const [request, proposal] = [plainRequest(given), plainProposal(offered)];
   // Without a note there is nothing that an assumption could come from (D63).
   const assumptions = isBlank(request.note ?? "") ? [] : proposal.assumptions;
   const closed = closedHours(request, assumptions);

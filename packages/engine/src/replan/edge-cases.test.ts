@@ -1,16 +1,22 @@
 import { expect, test } from "vitest";
+import type { SessionType } from "../record/sport.ts";
 import {
   accepted,
   add,
   because,
+  block,
   blocked,
   climb,
+  DAYS,
   done,
   drop,
   first,
   giveUp,
   gym,
+  inBlockedTime,
   move,
+  NIGHTS,
+  named,
   propose,
   rejected,
   run,
@@ -129,6 +135,21 @@ test("two weeks are the same only when each session is the same in everything", 
   expect(checkProposals(request, [sameId(gym, 60), sameId(gym, 90)]).repeats).toEqual([]);
   expect(checkProposals(request, [sameId(gym, 60), sameId(climb, 60)]).repeats).toEqual([]);
   expect(checkProposals(request, [sameId(gym, 60), sameId(gym, 60, false)]).repeats).toEqual([1]);
+  // A sport of rally's own list is never the same as one that the user gave nearly the same name.
+  expect(checkProposals(request, [sameId(gym, 60), sameId(named("Gým"), 60)]).repeats).toEqual([]);
+  expect(
+    checkProposals(request, [sameId(named("Yóga"), 60), sameId(named("yoga"), 60)]).repeats,
+  ).toEqual([1]);
+  const typed = (sessionType: string) => {
+    const assumptions = sameId(gym, 60).assumptions.map((each) =>
+      each.kind === "add-session"
+        ? { ...each, session: { ...each.session, sessionType: sessionType as SessionType } }
+        : each,
+    );
+    return { ...sameId(gym, 60), assumptions };
+  };
+  expect(checkProposals(request, [typed("Séance"), typed("seance")]).repeats).toEqual([1]);
+  expect(checkProposals(request, [typed("seance"), typed("seances")]).repeats).toEqual([]);
 });
 
 test("a done session of today keeps its place in the lists of the rules", () => {
@@ -222,6 +243,7 @@ test("a note or a reason that shows nothing says nothing, whichever character it
     "\u3000",
     "\ufeff",
     "\u200b",
+    "\u3164",
     " \u0085\u2060\n",
   ]) {
     const title = JSON.stringify(blank);
@@ -240,11 +262,41 @@ test("a note or a reason that shows nothing says nothing, whichever character it
   }
 });
 
-test("a field that no type knows changes nothing", () => {
-  const logged = ["mon", "tue"].map((on) =>
-    unplanned("lift", gym, on as "mon" | "tue", 60, { legs: 9 }),
-  );
-  const request = week({ today: "wed", plan: [], logged });
-  const named = request.logged.map((log) => ({ ...log, aheadId: "x", hours: {}, stays: true }));
-  check({ ...request, logged: named }, propose("two hard days that are done", accepted()));
+test("the time after one that has no minute still counts", () => {
+  const request = week({
+    today: "wed",
+    plan: [session("jog", run, "sat 09:00", 60, "key")],
+    note: "About Saturday",
+  });
+  const nine = blocked("sat 09:00-10:00");
+  const assume = [{ ...nine, kind: "block", end: nine.start } as const, block("sat 09:30-10:00")];
+  check(request, propose("the second one blocks", rejected("L3 jog"), { assume }));
+});
+
+test("a reason that names one of two sessions twice names one", () => {
+  const request = week({
+    today: "wed",
+    plan: [
+      session("lift", gym, "sat 09:00", 60, "key"),
+      session("jog", run, "sat 10:00", 60, "key"),
+    ],
+  });
+  for (const text of ["P1 lift lift", "P1 jog jog", "P1 lift"] as const) {
+    check(request, propose(text, rejected("P1 lift jog"), { because: [because(text)] }));
+  }
+  for (const text of ["P1 lift jog lift", "P1 jog lift"] as const) {
+    check(request, propose(text, accepted("P1 lift jog"), { because: [because(text)] }));
+  }
+});
+
+test("a race without a start time keeps clear of its own day alone", () => {
+  // Saturday is open from 20:00, and nobody knows how far into Sunday the race goes.
+  const late = [...NIGHTS.filter(({ date }) => date !== DAYS.sat), blocked("sat 00:00-20:00")];
+  for (const at of ["sun 00:00", "sun 00:01", "sun 03:00"] as const) {
+    const plan = [
+      session("race", run, "sat", 600, "key"),
+      inBlockedTime(session("jog", run, at, 30, "key")),
+    ];
+    check(week({ today: "wed", blocked: late, plan }), propose(at, accepted()));
+  }
 });

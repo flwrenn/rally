@@ -34,8 +34,9 @@ type Bug = {
   find: string;
   replace: string;
   change: string;
-  /** The same mistake in the code as it stands now, when that code was rewritten since. */
-  ported?: { file?: string; find: string; replace: string };
+  /** The same mistake in the code as it stands now, when that code was rewritten since. Its `change`
+   * gives a new example, when the first one no longer shows the mistake. */
+  ported?: { file?: string; find: string; replace: string; change?: string };
   /** Why the mistake can no longer be made, when the rule it broke has changed. */
   retired?: string;
 };
@@ -54,7 +55,13 @@ type Fate = { bug: Bug; caughtBy: string[]; problem?: string };
  * most of the time, so the ones that catch the most bugs a second go first.
  */
 const MASS_TESTS = [
-  ["any-world.test.ts", "every-size.test.ts", "every-value.test.ts", "every-variant.test.ts"],
+  [
+    "any-world.test.ts",
+    "full-day.test.ts",
+    "every-size.test.ts",
+    "every-value.test.ts",
+    "every-variant.test.ts",
+  ],
   [
     "agreement.test.ts",
     "agreement-more.test.ts",
