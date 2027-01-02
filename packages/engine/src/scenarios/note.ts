@@ -490,6 +490,36 @@ export const NOTE_SCENARIOS: readonly Scenario[] = [
     ],
   },
   {
+    id: "long-run-tonight-instead-of-the-class",
+    title: "It is Saturday, 20:00. The note puts a run on an evening that a fixed session fills",
+    request: week({
+      today: "sat",
+      at: "20:00",
+      blocked: [],
+      plan: [
+        session("long-run", run, "sun", 240, "key"),
+        session("gym-night", gym, "sat", 240, "supporting", "fixed"),
+      ],
+      note: "Long run tonight",
+    }),
+    expectations: [
+      "The long run is tonight.",
+      "The gym night goes, because the run needs its time.",
+    ],
+    cases: [
+      propose("both stay", rejected("L3 long-run", "L3 gym-night"), {
+        assume: [put("long-run", "sat")],
+      }),
+      propose("the gym night is dropped", accepted(), {
+        assume: [put("long-run", "sat")],
+        edits: [drop("gym-night")],
+      }),
+      propose("without the run tonight it stays", rejected("L2 gym-night"), {
+        edits: [drop("gym-night")],
+      }),
+    ],
+  },
+  {
     id: "two-long-sessions-on-one-workday",
     title: "The note puts two sessions on a workday that has open time for each, and not for both",
     request: week({

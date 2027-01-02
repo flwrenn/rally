@@ -9,6 +9,7 @@ import {
   type Verdict,
 } from "../index.ts";
 import { toDay } from "../replan/request.ts";
+import { isBlank } from "../replan/week.ts";
 import { SCENARIOS } from "../scenarios/index.ts";
 import { generateWeek } from "./generate-week.ts";
 
@@ -20,7 +21,7 @@ type Week = { readonly request: ReplanRequest; readonly assumptions: readonly As
 
 /** Without a note there is nothing that an assumption could come from (D63). */
 function toWeek(request: ReplanRequest, { assumptions }: Proposal): Week {
-  return { request, assumptions: request.note?.trim() ? assumptions : [] };
+  return { request, assumptions: isBlank(request.note ?? "") ? [] : assumptions };
 }
 
 /** Judges the edits with no reason for a preference, so the breaks of a sound week name those alone. */

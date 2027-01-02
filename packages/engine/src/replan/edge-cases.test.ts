@@ -209,6 +209,15 @@ test("an emergency sign that the model reads for one proposal withholds all of t
   expect(verdicts.map((v) => v.noteMentions)).toEqual(["emergency", "emergency", "emergency"]);
 });
 
+test("pain that the model reads for one proposal counts for all of them", () => {
+  const request = week({ today: "wed", plan: [], note: "That old thing again" });
+  const readings = ["nothing", "health", "nothing"] as const;
+  const proposals = readings.map((reads) => propose("", accepted(), { reads }).proposal);
+  const { verdicts, lacksLighterWeek } = checkProposals(request, proposals);
+  expect(verdicts.map((v) => v.noteMentions)).toEqual(["health", "health", "health"]);
+  expect(lacksLighterWeek).toBe(true);
+});
+
 test("a proposal that names a session twice is no copy of the one that names it once", () => {
   const request = week({ today: "wed", plan: [session("lift", gym, "thu", 60, "key")] });
   const twice = propose("", accepted(), { edits: [move("lift", "sat"), move("lift", "sat")] });

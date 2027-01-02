@@ -4,6 +4,7 @@ import {
   add,
   blocked,
   climb,
+  drop,
   gym,
   inBlockedTime,
   move,
@@ -19,7 +20,7 @@ import { drawsFrom } from "./draws.ts";
 // a few minutes more or less than it has, one that runs into it from Friday
 // night, and one that starts early on Sunday.
 
-const DAYS = 40_000;
+const DAYS = 60_000;
 
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
@@ -35,6 +36,7 @@ test("the sessions of one full day, and the nights around it", () => {
     const short = Array.from({ length: count - 1 }, () => pick([5, 10, 10, 20]));
     const left = open - short.reduce((sum, minutes) => sum + minutes, 0);
     const last = left + pick([-5, 0, 0, 1, 5, 240, 600]);
+    const hasDrops = chance(25);
     const assumptions: Assumption[] = [];
     const edits: Edit[] = [];
     const plan = [...short, Math.max(1, last)].map((minutes, index): WeekSession => {
@@ -46,6 +48,7 @@ test("the sessions of one full day, and the nights around it", () => {
       const isMoved = mark === undefined && chance(20);
       const planned = session(name, pick(sports), isMoved ? "thu" : at, minutes, tier, mark);
       if (isMoved) edits.push(move(name, at));
+      else if (hasDrops && chance(mark ? 60 : 10)) edits.push(drop(name));
       else if (chance(20)) assumptions.push(put(name, at));
       return chance(12) ? inBlockedTime(planned) : planned;
     });
