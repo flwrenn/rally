@@ -186,6 +186,14 @@ export class Rally {
     });
   }
 
+  /** The server does what the next request asks, but the app can't read its answer. */
+  cutAnswer(method: Method) {
+    return this.#intercept(method, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: "{" });
+    });
+  }
+
   /** The app gives up on the next request, which reaches the server only once this is called. */
   async holdRequest(method: Method): Promise<() => Promise<void>> {
     let held: Request | undefined;

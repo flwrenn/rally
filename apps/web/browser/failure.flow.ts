@@ -147,6 +147,24 @@ test.describe("a planned session whose answer is lost", () => {
     await rally.expectSaved(onePlan(week));
   });
 
+  test("is not said to be saved while an answer cannot be read", async ({ rally, week }) => {
+    await rally.open();
+    await enterPlan(rally, week);
+    await rally.loseAnswer("POST");
+    await rally.press(rally.button("Add session"));
+    await expect(rally.text(PLAN_UNCONFIRMED)).toBeVisible();
+
+    await rally.field("Minutes").fill("60");
+    await rally.cutAnswer("POST");
+    await rally.press(rally.button("Add session"));
+    await expect(rally.text("The change could not be confirmed.")).toBeVisible();
+    await expect(rally.field("Minutes")).toHaveValue("60");
+
+    await rally.press(rally.button("Add session"));
+    await expect(rally.text("The form held other values")).toBeVisible();
+    await rally.expectSaved(onePlan(week));
+  });
+
   test("can have another one like it beside it, entered on purpose", async ({ rally, week }) => {
     await rally.open();
     for (const _ of ["morning", "evening"]) {
