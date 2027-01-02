@@ -45,3 +45,27 @@ export function isSportName(value: unknown): value is SportName {
 export function normalizeLabel(value: string): string {
   return value.trim().replace(/\s+/gu, " ");
 }
+
+/**
+ * A label as rally compares it: letter case and accents do not count (D65). The
+ * vowel signs of Hindi and the voicing marks of Japanese are no accents. They
+ * tell words apart, so they stay.
+ */
+export function foldLabel(label: string): string {
+  return label
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/gu, "");
+}
+
+export function isSameSport(a: SessionSport, b: SessionSport): boolean {
+  if (a.sport !== "other" || b.sport !== "other") return a.sport === b.sport;
+  return foldLabel(a.sportName) === foldLabel(b.sportName);
+}
+
+/** The sport of a session and nothing else that its object carries. */
+export function sportOf(session: SessionSport): SessionSport {
+  return session.sport === "other"
+    ? { sport: session.sport, sportName: session.sportName }
+    : { sport: session.sport };
+}

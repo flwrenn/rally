@@ -66,3 +66,47 @@ export {
   isMinutes,
   type Minutes,
 } from "./record/time.ts";
+export { checkProposal } from "./replan/check-proposal.ts";
+export {
+  type BodyArea,
+  type ExpectedRating,
+  expectedRating,
+  type TieredLog,
+} from "./replan/expected-rating.ts";
+export {
+  ENGLISH_EMERGENCY_WORDS,
+  ENGLISH_HEALTH_WORDS,
+  FRENCH_EMERGENCY_WORDS,
+  FRENCH_HEALTH_WORDS,
+} from "./replan/health-words.ts";
+export type {
+  Assumption,
+  Edit,
+  Exception,
+  NamedSession,
+  Proposal,
+} from "./replan/proposal.ts";
+export {
+  type ReplanRequest,
+  type ReplanRequestInput,
+  toReplanRequest,
+  type WeekSession,
+} from "./replan/request.ts";
+export { RULES, type Rule } from "./replan/rules.ts";
+export {
+  isSlotId,
+  isTimeOfDay,
+  type Slot,
+  type SlotId,
+  type SlotInput,
+  type TimeOfDay,
+  toSlot,
+} from "./replan/slot.ts";
+export type {
+  Break,
+  LimitId,
+  NoteMention,
+  PreferenceId,
+  RuleId,
+  Verdict,
+} from "./replan/verdict.ts";
