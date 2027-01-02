@@ -36,6 +36,7 @@ test("the tier of a planned session changes", async ({ rally, week }) => {
   await rally.press(rally.session("Easy run"));
   await rally.tier.selectOption("Optional");
   await expect(rally.text("Tier saved.")).toBeVisible();
+  await expect(rally.tier).toHaveValue("optional");
 
   await rally.expectSaved(`${week.thu.name}: Easy run, 40 min planned, Trail running`);
   await rally.press(rally.session("Easy run"));

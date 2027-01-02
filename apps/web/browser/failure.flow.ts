@@ -77,8 +77,10 @@ test.describe("a log whose answer is lost", () => {
     await rally.press(rally.button("Save log"));
     await expect(rally.text(UNCONFIRMED)).toBeVisible();
 
+    // The first Save did arrive, so its 35 minutes stay.
+    await rally.field("Minutes").fill("36");
     await rally.press(rally.button("Save log"));
-    await expect(rally.text("Session logged.")).toBeVisible();
+    await expect(rally.text("held other values, and they were not saved.")).toBeVisible();
     await rally.expectSaved(...oneLog(week));
   });
 
