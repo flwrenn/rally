@@ -451,6 +451,50 @@ function logsOf(userId: UserId) {
 // without either lock of a move, they failed.
 const rounds = [1, 2, 3];
 
+describe("saving a planned session whose id is taken", () => {
+  test("answers with the one that is stored, and changes nothing", async () => {
+    const userId = newUser();
+    const stored = planned({ userId, minutes: 45 });
+    expect(await savePlannedSession(database.db, stored)).toStrictEqual({ kind: "saved" });
+
+    const changed = planned({ userId, id: stored.id, date: "2026-01-08", minutes: 50 });
+    expect(await savePlannedSession(database.db, changed)).toStrictEqual({
+      kind: "already-saved",
+      session: { ...stored, revision: 1 },
+    });
+    expect(await listPlannedSessions(database.db, userId, week)).toStrictEqual([stored]);
+  });
+
+  test.each(rounds)("saves one of two copies that arrive at once, round %i", async () => {
+    const userId = newUser();
+    const session = planned({ userId });
+
+    const results = await Promise.all([1, 2].map(() => savePlannedSession(database.db, session)));
+
+    expect(results).toContainEqual({ kind: "saved" });
+    expect(results).toContainEqual({ kind: "already-saved", session: { ...session, revision: 1 } });
+    expect(await listPlannedSessions(database.db, userId, week)).toStrictEqual([session]);
+  });
+
+  test("answers like that in a restored database too", async () => {
+    // A restore makes the constraints in the order of their names, so the primary key comes last.
+    const restored = await openTestDatabase();
+    const primaryKey = "planned_sessions_pkey";
+    await restored.execute(`alter table planned_sessions drop constraint ${primaryKey}`);
+    await restored.execute(
+      `alter table planned_sessions add constraint ${primaryKey} primary key (id)`,
+    );
+    const session = planned({ userId: newUser() });
+    await savePlannedSession(restored.db, session);
+
+    expect(await savePlannedSession(restored.db, session)).toStrictEqual({
+      kind: "already-saved",
+      session: { ...session, revision: 1 },
+    });
+    await restored.close();
+  });
+});
+
 describe("saving a log whose id is taken", () => {
   test("answers with the log that is stored, and changes nothing", async () => {
     const userId = newUser();
