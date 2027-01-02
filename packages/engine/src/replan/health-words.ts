@@ -44,7 +44,10 @@ export const FRENCH_EMERGENCY_WORDS = (
 
 /** The most serious thing that the note mentions, as a whole word or phrase of a list (D64). */
 export function mentionIn(note: string): NoteMention {
-  const words = foldLabel(note).match(/[\p{L}\p{N}]+/gu) ?? [];
+  const words =
+    foldLabel(note)
+      .replace(/\p{M}/gu, "")
+      .match(/[\p{L}\p{N}]+/gu) ?? [];
   const text = ` ${words.join(" ")} `;
   const holds = (list: readonly string[]) => list.some((word) => text.includes(` ${word} `));
   if (holds(ENGLISH_EMERGENCY_WORDS) || holds(FRENCH_EMERGENCY_WORDS)) return "emergency";

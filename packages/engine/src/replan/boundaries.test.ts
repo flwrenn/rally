@@ -252,7 +252,7 @@ test("a reason or a note is blank when it holds nothing but white space", () => 
       ...(note === undefined ? {} : { note }),
     });
   const spaces = [
-    ..." \t\n\v\f\r\u00a0\u1680\u2000\u2003\u200a\u2028\u2029\u202f\u205f\u3000\ufeff",
+    ..." \t\n\v\f\r\u00a0\u1680\u2000\u2003\u200a\u2028\u2029\u202f\u205f\u3000\ufeff\u0085\u200b\u2060",
   ];
   const broken = "P2 long-run hill-run";
   for (const why of ["", ...spaces, spaces.join("")]) {

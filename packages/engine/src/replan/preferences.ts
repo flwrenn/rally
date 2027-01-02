@@ -12,7 +12,7 @@ import type { ReplanWeek } from "./week.ts";
 /** A session on a day, whether it is logged or in the week after. */
 type Bout = SessionSport & {
   /** Set for a session of the week after. A break names only those. */
-  readonly aheadId?: PlannedSessionId;
+  readonly aheadId: PlannedSessionId | undefined;
   readonly date: CalendarDate;
   /** Minutes from midnight. Undefined when nothing says when the session started. */
   readonly start: number | undefined;
@@ -104,7 +104,9 @@ function toBouts({ entries, after }: ReplanWeek, history: readonly TieredLog[]):
   const done = history.map(({ log, tier }): Bout => {
     const slot = entries.find((entry) => entry.log === log)?.ownSlot;
     const start = slot?.date === log.date ? minuteOfDay(slot.start) : undefined;
-    return { ...log, tier, start };
+    // A field that no type knows may come with a log, so none of these is left to the spread.
+    const { date, minutes, sessionType, ratings } = log;
+    return { ...log, aheadId: undefined, date, minutes, sessionType, ratings, tier, start };
   });
   const ahead = after.flatMap(({ session, slot }): Bout[] => {
     if (slot === undefined) return [];

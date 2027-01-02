@@ -209,7 +209,11 @@ function onlySport({ sport, sportName }: SessionSport): SessionSport {
   return sport === "other" ? { sport, sportName } : { sport };
 }
 
-const foldOf = (label: string) => label.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const foldOf = (label: string) =>
+  label
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/gu, "")
+    .toLowerCase();
 
 /** What the week itself calls something else: its dates, times, labels, rules, and tiers. */
 function wordsOf({ request, proposal }: GeneratedWeek): string[] {

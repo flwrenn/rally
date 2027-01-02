@@ -4,7 +4,7 @@
 
 | Part | What it proves |
 |---|---|
-| Scenarios | Each invented week in `src/scenarios` gets the verdict and the rule IDs that were written by hand from `docs/RULES.md`, before the engine existed. |
+| Scenarios | Each invented week in `src/scenarios` gets the verdict and the rule IDs that were written by hand from `docs/RULES.md`. The weeks for a new rule are committed before the engine follows it. Others were added later, for a planted bug that the tests had missed. `log.tsv` says which. |
 | Generated weeks | The engine and `src/testing/brute-force-checker.ts` give the same verdict, with the same rules and sessions. An agent wrote the checker from the rules document and the types alone, and a fresh one brought it up to date after each change of the rules. It imports no function of the engine. The table counts the weeks that broke each rule, so a rule that no week reaches shows as 0. |
 | Planted bugs | Each `round-N.json` holds 20 bugs that a fresh agent wrote from the engine's source, without the tests, the scenarios, or the checker. The score plants each one in a copy of the engine and runs the quick tests and the rule table gate. When those pass, it runs the mass tests, which try generated and enumerated input by the thousand. `survivedFirst` keeps the bugs that got through on the first run. The owner changed the rules after round 3 and again after round 39. A bug whose code was rewritten since has a `ported` form with the same mistake. A bug is `retired`, with the reason, when the new rules ask for what it does or when it can no longer change a verdict. |
 | `pnpm check` | The check that CI runs. |

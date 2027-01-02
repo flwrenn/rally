@@ -1514,3 +1514,10 @@ test("the slot that an added session brings is a slot like any other", () => {
     }),
   );
 });
+
+test("a field that no type knows changes nothing", () => {
+  const logged = (["mon", "tue"] as const).map((on) => unplanned("lift", gym, on, 60, { legs: 9 }));
+  const request = week({ today: "wed", plan: [], logged });
+  const named = request.logged.map((log) => ({ ...log, aheadId: "x", start: 540 }));
+  check({ ...request, logged: named }, propose("two hard days that are done", accepted()));
+});

@@ -91,6 +91,9 @@ export function toReplanRequest(input: ReplanRequestInput): Parsed<ReplanRequest
   for (const id of repeated(carriedOut)) {
     issues.push({ field: "logged", problem: `must carry out ${id} at most once` });
   }
+  for (const id of repeated(logged.map((session) => session.id))) {
+    issues.push({ field: "logged", problem: `must not repeat the ID ${id}` });
+  }
   if (logged.some((session) => session.date > requestedOn)) {
     issues.push({ field: "logged", problem: "must not be after the day of the request" });
   }

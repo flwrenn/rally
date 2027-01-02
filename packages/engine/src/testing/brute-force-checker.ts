@@ -52,6 +52,7 @@ const EMERGENCY = [...EMERGENCY_IN_ENGLISH.split(", "), ...EMERGENCY_IN_FRENCH.s
 function readNote(note: string): NoteMention {
   // An apostrophe parts two words, because the list writes "can't" as "can t".
   const words = fold(note)
+    .replace(/\p{M}/gu, "")
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word !== "");
   const text = ` ${words.join(" ")} `;
@@ -68,11 +69,16 @@ function moreSerious(one: NoteMention, other: NoteMention): NoteMention {
 
 /** Drops accents and letter case. */
 function fold(text: string): string {
-  return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/gu, "");
 }
 
 function isBlank(text: string): boolean {
-  return text.trim() === "";
+  return [...text].every(
+    (each) => each.trim() === "" || /\p{White_Space}|\p{Default_Ignorable_Code_Point}/u.test(each),
+  );
 }
 
 // ---- The week before the edits ----

@@ -62,6 +62,7 @@ test("a session of the week sits in a slot on its own day, under its own ID", ()
 test("a logged session has happened, and carries out a planned session once", () => {
   expect(problemsOf({ logged: [...request.logged, ...request.logged] })).toEqual([
     "logged must carry out strength at most once",
+    ...request.logged.map(({ id }) => `logged must not repeat the ID ${id}`),
   ]);
   const twoUnplanned = week({
     today: "wed",

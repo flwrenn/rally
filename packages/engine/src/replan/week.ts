@@ -58,9 +58,14 @@ export type ReplanWeek = {
   readonly heldAfter: readonly Hold[];
 };
 
+/** Whether a text holds nothing that anyone can see. \s alone leaves out U+0085 and U+200B. */
+export function isBlank(text: string): boolean {
+  return /^[\s\p{White_Space}\p{Default_Ignorable_Code_Point}]*$/u.test(text);
+}
+
 export function toReplanWeek(request: ReplanRequest, proposal: Proposal): ReplanWeek {
   // Without a note there is nothing that an assumption could come from (D63).
-  const assumptions = request.note?.trim() ? proposal.assumptions : [];
+  const assumptions = isBlank(request.note ?? "") ? [] : proposal.assumptions;
   const slots = [
     ...request.slots,
     ...assumptions.flatMap((each) =>

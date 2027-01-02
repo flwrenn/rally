@@ -3,7 +3,7 @@ import type { Proposal } from "./proposal.ts";
 import type { ReplanRequest } from "./request.ts";
 import { GROUPS, RULES } from "./rules.ts";
 import { type Break, NOTE_MENTIONS, type Verdict } from "./verdict.ts";
-import { toReplanWeek } from "./week.ts";
+import { isBlank, toReplanWeek } from "./week.ts";
 
 /** Judges a proposal by every rule. "How the engine reads the rules" in docs/RULES.md says how. */
 export function checkProposal(request: ReplanRequest, proposal: Proposal): Verdict {
@@ -32,7 +32,7 @@ function isExplained({ rule, sessionIds }: Break, { exceptions }: Proposal): boo
   return (
     RULES[rule].kind === "preference" &&
     exceptions.some(
-      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && each.why.trim() !== "",
+      (each) => each.rule === rule && sessionIds.includes(each.sessionId) && !isBlank(each.why),
     )
   );
 }

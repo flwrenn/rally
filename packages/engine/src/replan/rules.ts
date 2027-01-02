@@ -13,6 +13,8 @@ export type Rule = {
   readonly grade: "Trial evidence" | "Expert guideline" | "Convention";
   /** What the grade holds for, when that is less than the rule says. */
   readonly gradeScope?: string;
+  /** Where the design thread took the rule from. */
+  readonly basis: string;
   readonly citation: string;
   readonly group: (typeof GROUPS)[number];
   readonly breaks: (week: ReplanWeek) => readonly Break[];
@@ -24,6 +26,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
     kind: "limit",
     text: "The replanner never adds a session on its own. Every session in the week after is one of the week's planned sessions, the alternative that L2 allows, or a session that the note asks to add. The replanner may drop, move, or substitute.",
     grade: "Convention",
+    basis: "Design choice",
     citation: "None",
     group: "edits",
     breaks: breaksOfL1,
@@ -32,6 +35,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
     kind: "limit",
     text: 'A fixed session does not move. When the user marks it "can\'t attend", it leaves the week, and the replanner may propose one alternative: the same session done alone, in a free slot. The proposal labels it as the alternative.',
     grade: "Convention",
+    basis: "Design choice",
     citation: "None",
     group: "edits",
     breaks: breaksOfL2,
@@ -40,6 +44,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
     kind: "limit",
     text: "A session goes only in an available slot that lists its sport and is long enough for it.",
     grade: "Convention",
+    basis: "Design choice",
     citation: "None",
     group: "week",
     breaks: breaksOfL3,
@@ -48,6 +53,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
     kind: "limit",
     text: "No optional session is left to do, in its own slot or in a new one, while a key session of the same sport that can still take place is dropped.",
     grade: "Convention",
+    basis: "Coaching convention",
     citation: "None",
     group: "week",
     breaks: breaksOfL4,
@@ -56,6 +62,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
     kind: "limit",
     text: "When the note mentions pain, injury, illness, or an emergency sign, the replanner offers a lighter week beside an ordinary replan, and the app points to a professional. The lighter week starts from the planned week as the note's assumptions describe it, without a session that the note asks to add or the availability that only this session brings. It only drops sessions or moves them to a later day, and it holds no alternative from L2. For an emergency sign, the app points to medical help first, and shows both proposals only if the user continues.",
     grade: "Convention",
+    basis: "Product boundary",
     citation: "None",
     group: "edits",
     breaks: breaksOfL5,
@@ -65,6 +72,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
     text: "Strength and endurance sessions on the same day sit 3 to 6 hours apart. The session in the higher tier goes first.",
     grade: "Trial evidence",
     gradeScope: "lower body only. Endurance first is a convention.",
+    basis: "Trial evidence, lower body only",
     citation: "Spacing [42 A], [43 A], [47 A]. Order [45 A], [46 A].",
     group: "preferences",
     breaks: breaksOfP1,
@@ -73,6 +81,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
     kind: "preference",
     text: "No two sessions expected to rate high on the same body area fall on consecutive days.",
     grade: "Convention",
+    basis: "Coaching convention, from the user's own history",
     citation: "None for the rule. The ratings follow [23 A], [24 A].",
     group: "preferences",
     breaks: breaksOfP2,
@@ -81,6 +90,7 @@ export const RULES: Readonly<Record<RuleId, Rule>> = {
     kind: "preference",
     text: "A missed supporting or optional session is dropped, not moved, when the week is full.",
     grade: "Convention",
+    basis: "Coaching convention",
     citation: "None for the rule. Related: [50 A].",
     group: "preferences",
     breaks: breaksOfP3,

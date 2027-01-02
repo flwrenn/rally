@@ -1,6 +1,6 @@
 # Replanner rules
 
-The rules the engine applies to a proposal, with each rule's kind, evidence grade, and citation. The code in `packages/engine` must carry the same ID, kind, grade, and citation for each rule. When this table and the code disagree, fix one of them in the same pull request.
+The rules the engine applies to a proposal, with each rule's kind, evidence grade, and citation. The code in `packages/engine` must carry the same ID, kind, grade, basis, and citation for each rule. When this table and the code disagree, fix one of them in the same pull request.
 
 **No coach has reviewed these rules.** The review is planned in two parts with no date (D27 in `docs/DECISIONS.md`).
 
@@ -66,7 +66,7 @@ Notes on the preferences:
 
 ## How the engine reads the rules
 
-The rules above leave cases open. This section states how the engine decides each one. Where a rule can be read two ways, the engine takes the stricter reading (D78, proposed). The questions from O15 on in `docs/DECISIONS.md` ask the owner about these readings.
+The rules above leave cases open. This section states how the engine decides each one. Where a rule can be read two ways, the engine takes the stricter reading (D78), except in O23 and in the second case of O16. The questions from O15 on in `docs/DECISIONS.md` ask the owner about these readings.
 
 ### The verdict
 
@@ -85,7 +85,7 @@ A withheld proposal is not judged further. Otherwise the engine judges in three 
 ### The week before and the week after
 
 - **The week** runs from Monday to Sunday.
-- **The note's assumptions apply first.** They give up a planned session, count a session of today as missed because the user skipped it, take away a slot or some of its sports, add a slot, add a session that the note asks for, or ask for an order between strength and endurance on one day. Without a note, or with a blank one, they change nothing, because there is nothing to take them from (D63).
+- **The note's assumptions apply first.** They give up a planned session, count a session of today as missed because the user skipped it, take away a slot or some of its sports, add a slot, add a session that the note asks for, or ask for an order between strength and endurance on one day. Without a note, or with a blank one, they change nothing, because there is nothing to take them from (D63). A text is blank when it holds nothing but white space and characters that show nothing. Unicode calls them `White_Space` and `Default_Ignorable_Code_Point`, and a byte order mark counts too.
 - **A slot ID names one slot.** When an added slot reuses an ID, no slot with that ID is available. Taking a slot away wins over adding it. A slot that is not available keeps its day and its hours, so a session that is placed there still clashes with others. A reused ID then stands for the slot that had it first.
 - **A planned session is in one state.** It is *done* when a logged session carries it out. Otherwise it is *given up* when an assumption gives it up. Otherwise it is *missed* when its day is before the day of the request, or when its day is the day of the request and the note says that the user skipped it. Otherwise it is *ahead* (D62, D63). A skipped session is one of today that is not done. For any other session, the assumption changes nothing.
 - **A session marked "can't attend"** has left the week, unless a logged session carries it out. The mark counts only on a fixed session (D58, D61).
@@ -104,7 +104,7 @@ A withheld proposal is not judged further. Otherwise the engine judges in three 
 - **L4** is broken for a key session that the proposal drops while it can still take place, when the week after holds an optional session of the same sport. A session can still take place when it is ahead, it is not marked "can't attend", and some available slot lists its sport and is long enough for it, whether or not a session holds that slot (D62, O29). For a fixed session, only its own slot counts. A session that the note adds is optional. An optional session that is already done was not kept by the proposal. Each such key session is one break.
 - **L5** takes what the note mentions from two signals, the word lists below and the model's own reading, and the more serious of the two counts. An emergency sign outranks health, and health outranks nothing. The model's reading counts even when there is no note. L5 then judges only a proposal that says it is the lighter week, whatever the note mentions. It is broken by a session that the note adds, by a substitute, and by a move of a planned session to a day that is not later than the day the plan gave it. So the lighter week has neither the added session nor the slot that only this session brings (D64). A move to a slot that no one knows has no day, and L3 judges it. Each session ID is one break.
 
-Sports are the same when they are the same sport of rally's list, or have the same name when they are outside it, ignoring letter case and accents. Session types compare the same way (D65).
+Sports are the same when they are the same sport of rally's list, or have the same name when they are outside it, ignoring letter case and accents. An accent is a combining mark from U+0300 to U+036F, as in é. The marks of other scripts, such as the vowel signs of Hindi, are part of the word. Session types compare the same way (D65).
 
 ### The preferences
 
@@ -116,7 +116,7 @@ A preference judges pairs or sessions in the week after. A pair is one break of 
 
 ### Words for L5
 
-The engine matches whole words and phrases after removing accents and letter case. The lists are a convention. The model's reading covers wording that they lack (D64).
+The engine matches whole words and phrases after removing letter case, accents, and every other mark. The lists are a convention. The model's reading covers wording that they lack (D64).
 
 - **English:** ache, aches, aching, achy, backache, blister, blisters, bronchitis, bruise, bruised, a cold, concussion, cough, coughing, covid, cramp, cramping, cramps, diarrhea, diarrhoea, dislocated, dizziness, dizzy, fever, feverish, flu, food poisoning, fracture, fractured, headache, headaches, hurt, hurting, hurts, ill, illness, infected, infection, inflamed, inflammation, injured, injuries, injury, limp, limping, migraine, migraines, nausea, nauseous, numb, numbness, pain, painful, pains, shin splints, sick, sickness, sore, soreness, sprain, sprained, strain, strained, swelling, swollen, tear, tendinitis, tendinopathy, tendonitis, tingling, torn, unwell, virus, vomiting
 - **French:** ampoule, ampoules, angine, blesse, blessee, blessees, blesses, blessure, blessures, bronchite, claquage, commotion, contracture, contractures, courbature, courbatures, crampe, crampes, dechirure, diarrhee, douleur, douleurs, douloureuse, douloureuses, douloureux, elongation, enflamme, enrhume, enrhumee, entorse, fievre, foulure, gastro, gonfle, gonflee, grippe, grippee, hernie, lumbago, luxation, mal, malade, malades, maladie, maux, nausee, nausees, periostite, rhume, sciatique, souffrant, souffrante, souffre, tendinite, tendinites, tousse, toux, vertige, vertiges, vomi, vomis, vomissements
