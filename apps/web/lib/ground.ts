@@ -1,5 +1,5 @@
 import { normalizeLabel } from "@rally/engine";
-import { type AREAS, holds, newLogId } from "./log-entry";
+import { type AREAS, holds, newSessionId } from "./log-entry";
 import {
   type ListedLog,
   type ListedPlan,
@@ -97,7 +97,7 @@ export function enterLog(draft: Draft, fields: LogDraft): Draft {
 /** Another attempt is mostly logged on the day it is done, so its date starts today. */
 export function attemptDraft(plan: ListedPlan, first: ListedLog, today: string): Draft {
   const fields = { ...emptyDraft(plan), date: today };
-  return { ...firstDraft(plan, newLogId()), fields, first };
+  return { ...firstDraft(plan, newSessionId()), fields, first };
 }
 
 /** Puts a card on its plan as it is now. Minutes and a date that nobody entered follow it. */
@@ -219,7 +219,7 @@ const kindOn = (date: string, today: string): SessionKind => (date > today ? "pl
 
 export function emptySession(date: string, today: string): NewSession {
   return {
-    id: newLogId(),
+    id: newSessionId(),
     kind: kindOn(date, today),
     settled: false,
     date,

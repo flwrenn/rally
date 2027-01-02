@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { listSessions } from "../app/api/sessions/list";
 import { writeLoggedSession } from "../app/api/sessions/logged/write";
 import type { CurrentUser } from "./current-user";
-import { holds, moveLink, newLogId, saveAttempt, saveLog } from "./log-entry";
+import { holds, moveLink, newSessionId, saveAttempt, saveLog } from "./log-entry";
 import { weekResponse } from "./week-record";
 
 let database: TestDatabase;
@@ -76,7 +76,7 @@ async function aborted() {
   if (plan === undefined) throw new Error("the plan was not listed");
   const saved = await saveLog(
     plan,
-    newLogId(),
+    newSessionId(),
     card({ date: TUE, minutes: "10", effort: "2" }),
     send,
   );
@@ -86,7 +86,7 @@ async function aborted() {
     plan,
     first,
     /** What the card of another attempt holds from the moment it opens. */
-    attempt: { id: newLogId(), first },
+    attempt: { id: newSessionId(), first },
     send,
     week,
     lose: (lost: Loss) => losses.push(lost),
@@ -169,7 +169,12 @@ test.each([{ breathing: "9" }, { minutes: "48" }, { effort: "8" }])(
 
 test("a plan that took another log meanwhile keeps it, and names it for the next try", async () => {
   const { plan, first, attempt, send, logs } = await aborted();
-  const elsewhere = await saveAttempt(plan, { id: newLogId(), first }, redo("2026-12-28"), send);
+  const elsewhere = await saveAttempt(
+    plan,
+    { id: newSessionId(), first },
+    redo("2026-12-28"),
+    send,
+  );
   if (elsewhere.kind !== "saved") throw new Error(elsewhere.text);
 
   // The same values as the log that is on the plan, and still another attempt.

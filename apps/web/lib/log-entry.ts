@@ -174,8 +174,8 @@ export async function saveLog(
   return sendLog(plan, entry, { id, plannedSessionId: plan.id }, send);
 }
 
-/** The id of a new log. Not `crypto.randomUUID`, which a browser lacks on plain http. */
-export function newLogId(): string {
+/** The id of a new session. Not `crypto.randomUUID`, which a browser lacks on plain http. */
+export function newSessionId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   const variant = "89ab".charAt(Number.parseInt(hex.charAt(16), 16) % 4);

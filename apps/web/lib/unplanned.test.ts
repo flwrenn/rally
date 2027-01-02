@@ -6,7 +6,7 @@ import { readLoggedSession } from "../app/api/sessions/logged/read";
 import { writeLoggedSession } from "../app/api/sessions/logged/write";
 import type { CurrentUser } from "./current-user";
 import { emptySession } from "./ground";
-import { findLog, holdsSession, newLogId, saveUnplanned } from "./log-entry";
+import { findLog, holdsSession, newSessionId, saveUnplanned } from "./log-entry";
 import { compareWeek, weekResponse } from "./week-record";
 
 let database: TestDatabase;
@@ -65,7 +65,7 @@ function athlete() {
     return response;
   };
   return {
-    id: newLogId(),
+    id: newSessionId(),
     send,
     sent: () => sent,
     lose: (lost: Loss) => losses.push(lost),

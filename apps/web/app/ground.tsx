@@ -11,7 +11,7 @@ import {
   unlogged,
   viewOf,
 } from "../lib/ground";
-import { type Attempt, newLogId } from "../lib/log-entry";
+import { type Attempt, newSessionId } from "../lib/log-entry";
 import { localDay } from "../lib/week";
 import {
   isKey,
@@ -275,7 +275,7 @@ type WorkProps = Pick<
 
 function Work({ entry, day, today, saving, logged, drafts, onDraft, ...on }: WorkProps) {
   // The id of a first log. Its card keeps it from the first entry on.
-  const [newId] = useState(newLogId);
+  const [newId] = useState(newSessionId);
   if (entry.kind !== "plan") {
     return (
       <>
